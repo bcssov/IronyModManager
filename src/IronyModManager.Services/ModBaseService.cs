@@ -897,6 +897,30 @@ namespace IronyModManager.Services
                 return Regex.Replace(code, CleanVariablesPattern, " ");
             }
 
+            HashSet<string> collectVariableReferences(string code)
+            {
+                if (string.IsNullOrWhiteSpace(code))
+                {
+                    return [];
+                }
+
+                var references = cleanCodeForVarCheck(code).Split(" ", StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+                foreach (Match expression in MathRegex.Matches(code))
+                {
+                    // Inline math uses bare identifiers. Collect references without changing the expression.
+                    var tokens = expression.Groups[1].Value.Split([' ', '\t', '\n', '\r', '+', '/', '*', '%', '-', ')', '(', '|'], StringSplitOptions.RemoveEmptyEntries);
+                    foreach (var token in tokens)
+                    {
+                        if ((char.IsLetter(token[0]) || token[0] == '_') && token.All(c => char.IsLetterOrDigit(c) || c == '_'))
+                        {
+                            references.Add($"{Parser.Common.Constants.Scripts.VariableId}{token}");
+                        }
+                    }
+                }
+
+                return references;
+            }
+
             static bool evalNamespace(string code, string id)
             {
                 var split = code.Split(Parser.Common.Constants.Scripts.EqualsOperator, StringSplitOptions.RemoveEmptyEntries);
@@ -957,15 +981,51 @@ namespace IronyModManager.Services
                 var variableDefinitions = definitions.Where(p => !IsValidDefinitionType(p));
                 if (variableDefinitions.Any())
                 {
+                    var variablesById = variableDefinitions.Where(p => p.ValueType == ValueType.Variable).ToLookup(p => p.Id, StringComparer.Ordinal);
+                    var referencesByCode = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
                     foreach (var definition in otherDefinitions)
                     {
-                        var originalCode = cleanCodeForVarCheck(definition.OriginalCode).Split(" ", StringSplitOptions.RemoveEmptyEntries);
+                        var originalCode = collectVariableReferences(definition.OriginalCode);
+                        var pending = new Queue<string>(variablesById.Select(p => p.Key).Where(originalCode.Contains));
+                        while (pending.TryDequeue(out var id))
+                        {
+                            foreach (var variable in variablesById[id])
+                            {
+                                var code = string.IsNullOrWhiteSpace(variable.OriginalCode) ? variable.Code ?? string.Empty : variable.OriginalCode;
+                                if (!referencesByCode.TryGetValue(code, out var references))
+                                {
+                                    references = collectVariableReferences(code);
+                                    referencesByCode.Add(code, references);
+                                }
+
+                                foreach (var reference in references)
+                                {
+                                    // Each local ID is queued once, including when declarations form a cycle.
+                                    if (variablesById.Contains(reference) && originalCode.Add(reference))
+                                    {
+                                        pending.Enqueue(reference);
+                                    }
+                                }
+                            }
+                        }
+
                         var namespaces = variableDefinitions.Where(p => p.ValueType == ValueType.Namespace && evalNamespace(p.Code, definition.Id));
                         var variables = variableDefinitions.Where(p => originalCode.Contains(p.Id));
                         var allVars = namespaces.Concat(variables);
                         if (allVars.Any())
                         {
                             definition.Variables = [.. allVars];
+                        }
+
+                        if (definition.ContainsInlineIdentifier && definition.Code.SplitOnNewLine().Any(line =>
+                            {
+                                var separator = line.IndexOf(Parser.Common.Constants.Scripts.EqualsOperator);
+                                return separator > 0 && line[..separator].Trim().Trim('"').Equals(Parser.Common.Constants.Stellaris.InlineScriptId, StringComparison.OrdinalIgnoreCase);
+                            }))
+                        {
+                            // Inline expansion consumes the caller's root. Keep dependencies attached and
+                            // assemble their declarations when the resolved definitions are merged again.
+                            continue;
                         }
 
                         if (string.IsNullOrWhiteSpace(definition.CodeTag))
