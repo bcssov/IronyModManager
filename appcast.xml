@@ -4,10 +4,10 @@
 		<title>Irony Mod Manager</title>
 		<language>en</language>
 		<item>
-			<title>1.28.112</title>
+			<title>1.28.113</title>
 			<description>## Current Release Notes
 
-* Stellaris 4.6 CS support 
+* Resolve #627
 
 ## Release Notes 1.28
 
@@ -52,14 +52,14 @@
 * Improve macOS update experience with manual release-page updates
 * Improve conflict analysis equivalence filtering
 </description>
-			<pubDate>Tue, 24 Nov 2026 02:33:54 +01:00</pubDate>
-			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.112/linux-x64.zip" sparkle:version="1.28.112.15831" sparkle:shortVersionString="1.28.112" length="109353446" sparkle:os="linux" type="application/zip" sparkle:signature="PijuobKhaCZ82S5v75rfLF4+4EksStet9OgpZAdFofwopDcnAJx1cQGwL0Jv9quNHKNAG5Y1sYdjXoC124gxAg=="/>
+			<pubDate>Tue, 01 Dec 2026 23:14:05 +01:00</pubDate>
+			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.113/linux-x64.zip" sparkle:version="1.28.113.20440" sparkle:shortVersionString="1.28.113" length="109354785" sparkle:os="linux" type="application/zip" sparkle:signature="Jfx/Cj/szHk5wrTK0Z/9ipe5gwfBOdaJiPIo5YZZ64zFeAa8R4uggFtijcvqa2xU/wUxG965Amml4mLb1znNBQ=="/>
 		</item>
 		<item>
-			<title>1.28.112</title>
+			<title>1.28.113</title>
 			<description>## Current Release Notes
 
-* Stellaris 4.6 CS support 
+* Resolve #627
 
 ## Release Notes 1.28
 
@@ -104,14 +104,14 @@
 * Improve macOS update experience with manual release-page updates
 * Improve conflict analysis equivalence filtering
 </description>
-			<pubDate>Tue, 24 Nov 2026 02:34:07 +01:00</pubDate>
-			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.112/osx-x64.zip" sparkle:version="1.28.112.15831" sparkle:shortVersionString="1.28.112" length="96885104" sparkle:os="osx" type="application/zip" sparkle:signature="rLpa8ftqPIjZV6weSAvBQwT2w1ormyQrkGq1diTpoAxi2L6WDJzqeMJDfrDrWZYAg9+7szFgCgj7LRDVeVNLCA=="/>
+			<pubDate>Tue, 01 Dec 2026 23:14:19 +01:00</pubDate>
+			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.113/osx-x64.zip" sparkle:version="1.28.113.20440" sparkle:shortVersionString="1.28.113" length="96886474" sparkle:os="osx" type="application/zip" sparkle:signature="Ruro/3kqTsILit7Son9At69c+41dvqDRJQn9fezmNNiAfQbRSLl2vWorNYcxS5jlDgumCVWMInTcKoswEyBsDg=="/>
 		</item>
 		<item>
-			<title>1.28.112</title>
+			<title>1.28.113</title>
 			<description>## Current Release Notes
 
-* Stellaris 4.6 CS support 
+* Resolve #627
 
 ## Release Notes 1.28
 
@@ -156,14 +156,14 @@
 * Improve macOS update experience with manual release-page updates
 * Improve conflict analysis equivalence filtering
 </description>
-			<pubDate>Tue, 24 Nov 2026 02:34:15 +01:00</pubDate>
-			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.112/win-x64-setup.zip" sparkle:version="1.28.112.15831" sparkle:shortVersionString="1.28.112" length="78635149" sparkle:os="windows" type="application/zip" sparkle:signature="nbQUciTUWDa8cw8nEL3BVA68M2wXOBnqHOPUvpBnLXGMZnhBJgCiHiHXbZgBf6Zu1tRWuRdpsfdSqYJ4rz0sDQ=="/>
+			<pubDate>Tue, 01 Dec 2026 23:14:27 +01:00</pubDate>
+			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.113/win-x64-setup.zip" sparkle:version="1.28.113.20440" sparkle:shortVersionString="1.28.113" length="78630849" sparkle:os="windows" type="application/zip" sparkle:signature="bjuHdEZWAOJ2v/6uXgzgdnjqfixxf4llKTbNfOBMqVWfk4eQqWQ57KMUQDpM4L7+br1PzfeUO3ueoJMMChfPAw=="/>
 		</item>
 		<item>
-			<title>1.28.112</title>
+			<title>1.28.113</title>
 			<description>## Current Release Notes
 
-* Stellaris 4.6 CS support 
+* Resolve #627
 
 ## Release Notes 1.28
 
@@ -208,8 +208,8 @@
 * Improve macOS update experience with manual release-page updates
 * Improve conflict analysis equivalence filtering
 </description>
-			<pubDate>Tue, 24 Nov 2026 02:34:27 +01:00</pubDate>
-			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.112/win-x64.zip" sparkle:version="1.28.112.15831" sparkle:shortVersionString="1.28.112" length="109928727" sparkle:os="windows" type="application/zip" sparkle:signature="y6lx1BG+SR+k8qwcl6xgarlipdRw/mCR55Mx3r+Tmi9ki7Z+ySS14U3+kGnsGY/CDHtgcyinza893HMS/eh2AQ=="/>
+			<pubDate>Tue, 01 Dec 2026 23:14:40 +01:00</pubDate>
+			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.113/win-x64.zip" sparkle:version="1.28.113.20440" sparkle:shortVersionString="1.28.113" length="109930061" sparkle:os="windows" type="application/zip" sparkle:signature="U1pMApEEzbu5rpFQi44i/SIHDTMi6KQbXigFqq8pIYBdyXSsiD9ghzOaDcLtixqhHCT2SgvUPburWrXClmNPAg=="/>
 		</item>
 	</channel>
 </rss>
