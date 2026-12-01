@@ -39,14 +39,14 @@ namespace IronyModManager.Services.Registrations
         #region Fields
 
         /// <summary>
-        /// The hoi4 cache version
+        /// The hoi4 cache version. Epoch 25 includes direct and transitive file-local variable dependencies.
         /// </summary>
-        private const int HOI4CacheVersion = 24;
+        private const int HOI4CacheVersion = 25;
 
         /// <summary>
-        /// The stellaris cache version. Epoch 36 excludes partial files rejected during inline expansion.
+        /// The stellaris cache version. Epoch 37 includes direct and transitive file-local variable dependencies.
         /// </summary>
-        private const int StellarisCacheVersion = 36;
+        private const int StellarisCacheVersion = 37;
 
         /// <summary>
         /// The path resolver
