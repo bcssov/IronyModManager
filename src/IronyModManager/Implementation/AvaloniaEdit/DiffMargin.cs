@@ -14,7 +14,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -43,19 +42,9 @@ namespace IronyModManager.Implementation.AvaloniaEdit
         private const double LineMargin = 4d;
 
         /// <summary>
-        /// The font family
+        /// The diff lines displayed in the margin.
         /// </summary>
-        private FontFamily fontFamily;
-
-        /// <summary>
-        /// The font size
-        /// </summary>
-        private double fontSize;
-
-        /// <summary>
-        /// The maximum line number length
-        /// </summary>
-        private int maxLineNumberLength = 1;
+        private IList<MergeViewerControlViewModel.DiffPieceWithIndex> lines;
 
         /// <summary>
         /// The selecting
@@ -69,6 +58,15 @@ namespace IronyModManager.Implementation.AvaloniaEdit
 
         #endregion Fields
 
+        #region Constructors
+
+        static DiffMargin()
+        {
+            AffectsMeasure<DiffMargin>(TextBlock.FontFamilyProperty, TextBlock.FontSizeProperty);
+        }
+
+        #endregion Constructors
+
         #region Properties
 
         /// <summary>
@@ -81,7 +79,21 @@ namespace IronyModManager.Implementation.AvaloniaEdit
         /// Gets or sets a value representing the lines.<see cref="System.Collections.Generic.IList{IronyModManager.ViewModels.Controls.MergeViewerControlViewModel.DiffPieceWithIndex}" />
         /// </summary>
         /// <value>The lines.</value>
-        public IList<MergeViewerControlViewModel.DiffPieceWithIndex> Lines { get; set; }
+        public IList<MergeViewerControlViewModel.DiffPieceWithIndex> Lines
+        {
+            get => lines;
+            set
+            {
+                var previousLastIndex = lines?.LastOrDefault()?.Index;
+                lines = value;
+                if (previousLastIndex != lines?.LastOrDefault()?.Index)
+                {
+                    InvalidateMeasure();
+                }
+
+                InvalidateVisual();
+            }
+        }
 
         #endregion Properties
 
@@ -140,10 +152,10 @@ namespace IronyModManager.Implementation.AvaloniaEdit
         /// <returns>A Size.<see cref="Size" /></returns>
         protected override Size MeasureOverride(Size availableSize)
         {
-            if (Lines == null || Lines.Count == 0)
+            if (Lines == null || Lines.Count == 0 || TextView == null)
             {
-                fontFamily = GetValue(TextBlock.FontFamilyProperty);
-                fontSize = GetValue(TextBlock.FontSizeProperty);
+                var fontFamily = GetValue(TextBlock.FontFamilyProperty);
+                var fontSize = GetValue(TextBlock.FontSizeProperty);
 
                 var txt = TextFormatterFactory.CreateFormattedText(this, new string('9', 2), fontFamily, fontSize, GetValue(TemplatedControl.ForegroundProperty));
                 return new Size(txt.Bounds.Width + (LineMargin * 2), 0);
@@ -153,27 +165,6 @@ namespace IronyModManager.Implementation.AvaloniaEdit
             var typeFace = CreateTypeface();
             var lineText = new FormattedText(text, typeFace, TextView.GetValue(TextBlock.FontSizeProperty), TextAlignment.Left, TextWrapping.NoWrap, Size.Empty);
             return new Size(lineText.Bounds.Width + (LineMargin * 2), 0);
-        }
-
-        /// <summary>
-        /// Called when [document changed].
-        /// </summary>
-        /// <param name="oldDocument">The old document.</param>
-        /// <param name="newDocument">The new document.</param>
-        protected override void OnDocumentChanged(TextDocument oldDocument, TextDocument newDocument)
-        {
-            if (oldDocument != null)
-            {
-                TextDocumentWeakEventManager.LineCountChanged.RemoveHandler(oldDocument, OnDocumentLineCountChanged);
-            }
-
-            base.OnDocumentChanged(oldDocument, newDocument);
-            if (newDocument != null)
-            {
-                TextDocumentWeakEventManager.LineCountChanged.AddHandler(newDocument, OnDocumentLineCountChanged);
-            }
-
-            OnDocumentLineCountChanged();
         }
 
         /// <summary>
@@ -269,14 +260,17 @@ namespace IronyModManager.Implementation.AvaloniaEdit
             if (oldTextView != null)
             {
                 oldTextView.VisualLinesChanged -= TextViewVisualLinesChanged;
+                oldTextView.PropertyChanged -= TextViewPropertyChanged;
             }
 
             base.OnTextViewChanged(oldTextView, newTextView);
             if (newTextView != null)
             {
                 newTextView.VisualLinesChanged += TextViewVisualLinesChanged;
+                newTextView.PropertyChanged += TextViewPropertyChanged;
             }
 
+            InvalidateMeasure();
             InvalidateVisual();
         }
 
@@ -338,44 +332,19 @@ namespace IronyModManager.Implementation.AvaloniaEdit
             return new SimpleSegment(startOffset, endOffset - startOffset);
         }
 
-        /// <summary>
-        /// Handles the <see cref="E:DocumentLineCountChanged" /> event.
-        /// </summary>
-        /// <param name="sender">The sender.</param>
-        /// <param name="e">The <see cref="EventArgs" /> instance containing the event data.</param>
-        private void OnDocumentLineCountChanged(object sender, EventArgs e)
+        private void TextViewPropertyChanged(object sender, AvaloniaPropertyChangedEventArgs args)
         {
-            OnDocumentLineCountChanged();
-        }
-
-        /// <summary>
-        /// Called when [document line count changed].
-        /// </summary>
-        private void OnDocumentLineCountChanged()
-        {
-            var documentLineCount = Document?.LineCount ?? 1;
-            var newLength = documentLineCount.ToString(CultureInfo.CurrentCulture).Length;
-
-            if (newLength < 2)
+            if (args.Property == TextBlock.FontFamilyProperty || args.Property == TextBlock.FontSizeProperty ||
+                args.Property == TextBlock.FontStyleProperty || args.Property == TextBlock.FontWeightProperty)
             {
-                newLength = 2;
-            }
-
-            if (newLength != maxLineNumberLength)
-            {
-                maxLineNumberLength = newLength;
                 InvalidateMeasure();
+                InvalidateVisual();
             }
         }
 
-        /// <summary>
-        /// Texts the view visual lines changed.
-        /// </summary>
-        /// <param name="sender">The sender.</param>
-        /// <param name="e">The <see cref="EventArgs" /> instance containing the event data.</param>
         private void TextViewVisualLinesChanged(object sender, EventArgs e)
         {
-            InvalidateMeasure();
+            InvalidateVisual();
         }
 
         #endregion Methods
