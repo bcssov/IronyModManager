@@ -24,6 +24,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using AvaloniaEdit;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Search;
@@ -123,6 +124,10 @@ namespace IronyModManager.Views.Controls
         /// </summary>
         private bool syncingScroll;
 
+        private ScrollBar leftDiffHorizontalBar;
+
+        private ScrollBar rightDiffHorizontalBar;
+
         #endregion Fields
 
         #region Constructors
@@ -132,37 +137,10 @@ namespace IronyModManager.Views.Controls
         /// </summary>
         public MergeViewerControlView()
         {
-            bool needsHorizontalScrollbar(IronyModManager.Controls.TextEditor editor)
-            {
-                return editor.ScrollViewer.Extent.Width > editor.ScrollViewer.Viewport.Width;
-            }
-
             logger = DIResolver.Get<ILogger>();
             hotkeyPressedHandler = DIResolver.Get<ConflictSolverViewHotkeyPressedHandler>();
             resourceLoader = DIResolver.Get<IResourceLoader>();
             InitializeComponent();
-            LayoutUpdated += (_, _) =>
-            {
-                if (diffLeft == null || diffRight == null)
-                {
-                    return;
-                }
-
-                var leftNeeds = needsHorizontalScrollbar(diffLeft);
-                var rightNeeds = needsHorizontalScrollbar(diffRight);
-
-                var visibility = leftNeeds || rightNeeds ? ScrollBarVisibility.Visible : ScrollBarVisibility.Auto;
-
-                if (diffLeft.HorizontalScrollBarVisibility != visibility)
-                {
-                    diffLeft.HorizontalScrollBarVisibility = visibility;
-                }
-
-                if (diffRight.HorizontalScrollBarVisibility != visibility)
-                {
-                    diffRight.HorizontalScrollBarVisibility = visibility;
-                }
-            };
         }
 
         #endregion Constructors
@@ -327,6 +305,67 @@ namespace IronyModManager.Views.Controls
                         });
                     }
                 };
+            }
+        }
+
+        private void OnDiffEditorScrollInitialized(object sender, EventArgs e)
+        {
+            var editor = (IronyModManager.Controls.TextEditor)sender;
+            editor.ScrollViewer.TemplateApplied += (_, args) =>
+            {
+                var bar = args.NameScope.Find<ScrollBar>("PART_HorizontalScrollBar") ??
+                    args.NameScope.Find<ScrollBar>("horizontalScrollBar");
+                if (editor.Name == "diffLeft")
+                {
+                    SetDiffHorizontalBar(ref leftDiffHorizontalBar, bar);
+                }
+                else
+                {
+                    SetDiffHorizontalBar(ref rightDiffHorizontalBar, bar);
+                }
+            };
+        }
+
+        private void SetDiffHorizontalBar(ref ScrollBar current, ScrollBar bar)
+        {
+            if (current != null)
+            {
+                current.PropertyChanged -= OnDiffHorizontalBarPropertyChanged;
+                SetDiffScrollBarRowMinHeight(current, 0);
+            }
+
+            current = bar;
+            if (current != null)
+            {
+                current.PropertyChanged += OnDiffHorizontalBarPropertyChanged;
+            }
+
+            UpdateDiffScrollBarRows();
+        }
+
+        private void OnDiffHorizontalBarPropertyChanged(object sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property == Visual.IsVisibleProperty || e.Property == Visual.BoundsProperty)
+            {
+                UpdateDiffScrollBarRows();
+            }
+        }
+
+        private void UpdateDiffScrollBarRows()
+        {
+            // Let visible bars size their own rows. Pad only the hidden bar's row to match its peer.
+            var leftVisible = leftDiffHorizontalBar?.IsVisible == true;
+            var rightVisible = rightDiffHorizontalBar?.IsVisible == true;
+            SetDiffScrollBarRowMinHeight(leftDiffHorizontalBar, !leftVisible && rightVisible ? rightDiffHorizontalBar.DesiredSize.Height : 0);
+            SetDiffScrollBarRowMinHeight(rightDiffHorizontalBar, !rightVisible && leftVisible ? leftDiffHorizontalBar.DesiredSize.Height : 0);
+        }
+
+        private void SetDiffScrollBarRowMinHeight(ScrollBar bar, double height)
+        {
+            if (bar?.GetVisualParent() is Grid grid && Grid.GetRow(bar) < grid.RowDefinitions.Count &&
+                grid.RowDefinitions[Grid.GetRow(bar)] is { Height.IsAuto: true } row && row.MinHeight != height)
+            {
+                row.MinHeight = height;
             }
         }
 
