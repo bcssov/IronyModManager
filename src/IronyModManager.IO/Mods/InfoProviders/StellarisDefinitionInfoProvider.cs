@@ -63,7 +63,7 @@ namespace IronyModManager.IO.Mods.InfoProviders
         [
             "component_sets", "component_templates", "event_chains", "global_ship_designs",
             "scripted_variables", "section_templates", "ship_behaviors", "special_projects", "strategic_resources", "events",
-            "solar_system_initializers", "traits", "start_screen_messages", "governments\\authorities".StandardizeDirectorySeparator()
+            "solar_system_initializers", "start_screen_messages", "governments\\authorities".StandardizeDirectorySeparator()
         ];
 
         /// <summary>
