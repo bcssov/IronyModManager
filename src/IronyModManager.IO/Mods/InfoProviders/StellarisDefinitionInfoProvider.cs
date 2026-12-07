@@ -16,7 +16,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 using IronyModManager.Shared;
 using IronyModManager.Shared.Models;
 using ValueType = IronyModManager.Shared.Models.ValueType;
@@ -45,11 +44,6 @@ namespace IronyModManager.IO.Mods.InfoProviders
         /// The localization synced
         /// </summary>
         private const string LocalizationSynced = "localisation_synced";
-
-        /// <summary>
-        /// The name lists
-        /// </summary>
-        private const string NameLists = "name_lists";
 
         #endregion Fields
 
@@ -145,29 +139,6 @@ namespace IronyModManager.IO.Mods.InfoProviders
         {
             return directory.Equals(expected, StringComparison.OrdinalIgnoreCase) ||
                    directory.StartsWith(expected + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-        }
-
-        /// <summary>
-        /// Gets the encoding.
-        /// </summary>
-        /// <param name="definition">The definition.</param>
-        /// <returns>Encoding.</returns>
-        public override Encoding GetEncoding(IDefinition definition)
-        {
-            EnsureValidType(definition);
-            return definition.ParentDirectory.EndsWith(NameLists, StringComparison.OrdinalIgnoreCase) ? new UTF8Encoding(true) : base.GetEncoding(definition);
-        }
-
-        /// <summary>
-        /// Determines whether [is valid encoding] [the specified path].
-        /// </summary>
-        /// <param name="path">The path.</param>
-        /// <param name="encoding">The encoding.</param>
-        /// <returns><c>true</c> if [is valid encoding] [the specified path]; otherwise, <c>false</c>.</returns>
-        public override bool IsValidEncoding(string path, Shared.EncodingInfo encoding)
-        {
-            var sanitizedPath = path ?? string.Empty;
-            return sanitizedPath.EndsWith(NameLists, StringComparison.OrdinalIgnoreCase) ? HasValidUTF8BOMEncoding(encoding) : base.IsValidEncoding(path, encoding);
         }
 
         /// <summary>

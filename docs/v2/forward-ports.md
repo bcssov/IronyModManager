@@ -7,7 +7,7 @@ The local v2 branch was created from the then-current develop HEAD, **258eaaf72a
 | v1 source | Last reviewed ref | Baseline |
 | --- | --- | --- |
 | develop | 258eaaf72a597f35e9c4a175383c790e3c018bf8 | Divergence commit. History already inherited by v2. |
-| master | 4315aeb52ae1c17e9f921297140abdda96f3c4de | Stable tip at the fork, included in develop. |
+| master | f92030e52d34e0b1e4742d9697f39892ef0db08e | Reviewed through v1.28.116 in Forward-port #001. |
 
 ## Ongoing review
 
@@ -19,5 +19,6 @@ Record coherent changes by issue or related SHAs. Use **Forward-ported**, **Alre
 
 | v1 source / SHA(s) | Issue / area | Disposition | v2 commit or test evidence | Rationale / follow-up |
 | --- | --- | --- | --- | --- |
+| [v1.28.116](https://github.com/bcssov/IronyModManager/releases/tag/v1.28.116) · f92030e52d34e0b1e4742d9697f39892ef0db08e | Forward-port #001 · [#630](https://github.com/bcssov/IronyModManager/issues/630) · Stellaris 4.6 name lists | **Forward-ported** | v2 Release validation passed. Focused IO 50 passed, 0 skipped. Focused Services 185 passed, 1 skipped. Full IO 155 passed, 9 skipped. Full Services 637 passed, 1 skipped. Headless 47 passed, 0 skipped. Zero failures. | Applied the reviewed provider and test changes unchanged. Name lists use standard script encoding rules for validation and patch output. Localization keeps its BOM requirement. [Upstream compatibility reference](https://github.com/DragonKnightOfBreeze/Paradox-Language-Support/issues/456) |
 
 No changes after the divergence baseline have been reviewed in Task 1.
