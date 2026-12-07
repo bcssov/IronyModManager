@@ -1654,6 +1654,37 @@ namespace IronyModManager.Services.Tests
         }
 
         [Fact]
+        public async Task Read_only_discovery_locks_when_a_generated_descriptor_directory_is_missing()
+        {
+            var probe = new Mock<IFileSystemStateProbe>();
+            probe.Setup(p => p.CheckDirectory(It.IsAny<string>())).Returns((string path) => new FileSystemPathCheckResult
+            {
+                Path = path,
+                State = path.EndsWith("irony-mod", StringComparison.Ordinal)
+                    ? FileSystemPathState.Missing : FileSystemPathState.Available
+            });
+            var safety = new GameStateSafetyService(probe.Object, Mock.Of<ILogger>());
+            var reader = new Mock<IReader>(MockBehavior.Strict);
+            var writer = new Mock<IModWriter>(MockBehavior.Strict);
+            var game = new Game
+            {
+                Type = "generated-missing-read-only",
+                UserDirectory = "user",
+                WorkshopDirectory = [],
+                ModDescriptorType = ModDescriptorType.JsonMetadata
+            };
+            var service = GetService(new Mock<IStorageProvider>(), new Mock<IModParser>(), reader, new Mock<IMapper>(),
+                writer, new Mock<IGameService>(), fileSystemStateProbe: probe, gameStateSafetyService: safety);
+
+            var result = await service.RefreshInstalledModsReadOnlyAsync(game);
+
+            result.IsAuthoritative.Should().BeFalse();
+            safety.GetLock(game).Reason.Should().Be(GameStateLockReason.ExpectedSourceMissing);
+            reader.VerifyNoOtherCalls();
+            writer.VerifyNoOtherCalls();
+        }
+
+        [Fact]
         public async Task Missing_configured_custom_source_should_lock_without_scanning()
         {
             var storageProvider = new Mock<IStorageProvider>();

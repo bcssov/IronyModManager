@@ -147,6 +147,10 @@ namespace IronyModManager.Services.Common
         [GameStateSafetyExempt("Owns authoritative discovery and known-good cache state.")]
         Task<InstalledModsResult> RefreshInstalledModsAsync(IGame game);
 
+        /// <summary>Refreshes installed mods without creating a missing generated descriptor directory.</summary>
+        [GameStateSafetyExempt("Shares authoritative discovery and known-good cache handling with the normal refresh.")]
+        Task<InstalledModsResult> RefreshInstalledModsReadOnlyAsync(IGame game);
+
         /// <summary>
         /// Performs an authoritative installed-mod refresh for an explicit filesystem configuration change.
         /// The game remains locked until the coordinating caller installs the result and completes revalidation.

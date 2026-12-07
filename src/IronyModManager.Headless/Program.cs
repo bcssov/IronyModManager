@@ -2,20 +2,16 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
+using IronyModManager.Headless.Ipc;
 using System.Threading.Tasks;
-using Castle.DynamicProxy;
 using IronyModManager.Headless.Migration;
-using IronyModManager.Localization;
-using IronyModManager.Models.Common;
-using IronyModManager.Services.Common;
-using IronyModManager.Shared;
-using IronyModManager.Storage.Common;
 
 namespace IronyModManager.Headless;
 
 internal sealed class Program
 {
-    private const string Usage = "Usage: IronyModManager.Headless [--help | --version | games [--profile-root PATH] [--steam-root PATH] | discover-mods GAME GAME-DATA [--profile-root PATH] [--steam-root PATH] | " + MigrationPreviewCommand.Usage + " | " + ProfileMigrationCommand.Usage + "]";
+    private const string Usage = "Usage: IronyModManager.Headless [--help | --version | games [--profile-root PATH] [--steam-root PATH] | discover-mods GAME GAME-DATA [--profile-root PATH] [--steam-root PATH] | " + MigrationPreviewCommand.Usage + " | " + ProfileMigrationCommand.Usage + " | " + IpcCommand.Usage + "]";
 
     public static async Task<int> Main(string[] args)
     {
@@ -45,29 +41,16 @@ internal sealed class Program
 
             var command = Parse(args);
             var profilePath = Path.Combine(command.ProfileRoot, ProfileMigration.ProfileDirectoryName);
-            using var host = new EngineHost(profilePath, command.SteamRoot);
-
-            var gameService = host.Get<IGameService>();
-            var modService = host.Get<IModService>();
-            var safety = host.Get<IGameStateSafetyService>();
-            host.Get<IStorageProvider>();
-            host.Get<IModPatchCollectionService>();
-            var localization = host.Get<ILocalizationManager>();
-            var games = gameService.Get().ToArray();
-            var hasSafetyInterceptor = modService is IProxyTargetAccessor proxy && proxy.GetInterceptors()
-                .Any(interceptor => interceptor.GetType().FullName == "IronyModManager.Services.GameStateSafetyInterceptor");
-            if (!hasSafetyInterceptor)
+            if (args[0] == "ipc")
             {
-                throw new InvalidOperationException("The game-state safety interceptor was not composed.");
+                return await new IpcCommand().RunAsync(profilePath, command.SteamRoot, command.DiscoveryRoot);
             }
 
-            var engines = new
-            {
-                game = ProxyUtil.GetUnproxiedType(gameService).FullName,
-                mods = ProxyUtil.GetUnproxiedType(modService).FullName,
-                safety = ProxyUtil.GetUnproxiedType(safety).FullName
-            };
-
+            using var host = new EngineHost(profilePath, command.SteamRoot);
+            var operations = new EngineOperations(host);
+            var types = operations.ServiceTypes;
+            var engines = new { game = types.Game, mods = types.Mods, safety = types.Safety };
+            var hasSafetyInterceptor = operations.SafetyInterceptor;
             if (command.Game == null)
             {
                 Console.WriteLine(JsonSerializer.Serialize(new
@@ -75,37 +58,25 @@ internal sealed class Program
                     profilePath,
                     engines,
                     safetyInterceptor = hasSafetyInterceptor,
-                    localizedTitle = localization.GetResource("en", "App.Title"),
-                    games = games.Select(game => new { game.Abrv, game.Name })
+                    localizedTitle = operations.LocalizedTitle,
+                    games = operations.GetGames().Select(game => new { game.Abrv, game.Name })
                 }));
                 return 0;
             }
 
-            var selected = games.SingleOrDefault(game => game.Abrv.Equals(command.Game, StringComparison.OrdinalIgnoreCase))
-                ?? throw new ArgumentException($"Unsupported game '{command.Game}'. Run 'games' for registered IDs.");
-            selected.UserDirectory = command.GameData;
-            selected.CustomModDirectory = string.Empty;
-            selected.WorkshopDirectory = [];
-
-            // Refresh can initialize a generated descriptor directory for some games. This CLI only reads existing inputs.
-            if (selected.ModDescriptorType != ModDescriptorType.DescriptorMod &&
-                !Directory.Exists(Path.Combine(selected.UserDirectory, Shared.Constants.JsonModDirectory)))
-            {
-                throw new ArgumentException("Read-only discovery requires an existing generated descriptor directory.");
-            }
-
-            var result = await modService.RefreshInstalledModsAsync(selected);
+            var result = await operations.DiscoverModsAsync(command.Game, command.DiscoveryRoot, CancellationToken.None,
+                requireExistingGeneratedDirectory: true);
             Console.WriteLine(JsonSerializer.Serialize(new
             {
                 profilePath,
                 engines,
                 safetyInterceptor = hasSafetyInterceptor,
-                game = selected.Abrv,
-                authoritative = result.IsAuthoritative,
-                locked = safety.IsLocked(selected),
+                game = result.Game,
+                authoritative = result.Authoritative,
+                locked = result.Locked,
                 mods = result.Mods.Select(mod => new { mod.Name, mod.DescriptorFile })
             }));
-            return result.IsAuthoritative ? 0 : 1;
+            return result.Authoritative ? 0 : 1;
         }
         catch (Exception ex)
         {
@@ -116,7 +87,7 @@ internal sealed class Program
 
     private static Command Parse(string[] args)
     {
-        if (args[0] != "games" && (args[0] != "discover-mods" || args.Length < 3))
+        if (args[0] is not ("games" or "ipc") && (args[0] != "discover-mods" || args.Length < 3))
         {
             throw new ArgumentException(Usage);
         }
@@ -124,6 +95,7 @@ internal sealed class Program
         var discoversMods = args[0] == "discover-mods";
         var profileRoot = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         string steamRoot = null;
+        var root = discoversMods ? new DiscoveryRoot(args[1], RequireAbsolutePath(args[2])) : null;
         for (var index = discoversMods ? 3 : 1; index < args.Length; index += 2)
         {
             if (index + 1 >= args.Length)
@@ -143,13 +115,17 @@ internal sealed class Program
                         throw new DirectoryNotFoundException(steamRoot);
                     }
                     break;
+                case "--game-data" when args[0] == "ipc" && root == null && index + 2 < args.Length:
+                    root = new DiscoveryRoot(args[index + 1], RequireAbsolutePath(args[index + 2]));
+                    index++;
+                    break;
                 default:
                     throw new ArgumentException(Usage);
             }
         }
 
         return new Command(RequireAbsolutePath(profileRoot), steamRoot, discoversMods ? args[1] : null,
-            discoversMods ? RequireAbsolutePath(args[2]) : null);
+            root);
     }
 
     private static string RequireAbsolutePath(string path)
@@ -162,5 +138,5 @@ internal sealed class Program
         return Path.GetFullPath(path);
     }
 
-    private sealed record Command(string ProfileRoot, string SteamRoot, string Game, string GameData);
+    private sealed record Command(string ProfileRoot, string SteamRoot, string Game, DiscoveryRoot DiscoveryRoot);
 }

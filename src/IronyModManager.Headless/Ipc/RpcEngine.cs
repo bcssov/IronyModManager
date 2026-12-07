@@ -1,0 +1,135 @@
+using System;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace IronyModManager.Headless.Ipc;
+
+internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryRoot discoveryRoot) : IDisposable
+{
+    private static readonly ProtocolVersion Version = new(1, 0);
+    private readonly JsonSerializerOptions parameters = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        AllowDuplicateProperties = false
+    };
+    private EngineHost host;
+    private EngineOperations operations;
+
+    public async Task<object> InvokeAsync(RpcRequest request, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        switch (request.Method)
+        {
+            case "session.initialize":
+                return Initialize(Read<InitializeParameters>(request.Parameters));
+            case "engine.info":
+                RequireInitialized();
+                RequireNoParameters(request.Parameters);
+                return DescribeEngine();
+            case "games.list":
+                RequireInitialized();
+                RequireNoParameters(request.Parameters);
+                return operations.GetGames().Select(game => new GameInfo(game.Abrv, game.Name)).ToArray();
+            case "mods.discover":
+                RequireInitialized();
+                return await DiscoverAsync(Read<DiscoverModsParameters>(request.Parameters), token);
+            case "session.shutdown":
+                // Intake validates shutdown parameters before it stops reading.
+                return null;
+            default:
+                throw new RpcMethodException(new(-32601, "Method not found."));
+        }
+    }
+
+    private InitializeResult Initialize(InitializeParameters request)
+    {
+        if (request.ProtocolVersion == null)
+            throw InvalidParameters();
+        if (request.ProtocolVersion != Version)
+        {
+            throw new RpcMethodException(new(-32010, "Incompatible Irony protocol version.",
+                new { supportedVersions = new[] { Version } }));
+        }
+        if (operations != null)
+            throw new RpcMethodException(new(-32012, "Session is already initialized."));
+
+        var candidate = new EngineHost(profilePath, steamRoot);
+        try
+        {
+            operations = new EngineOperations(candidate);
+            host = candidate;
+        }
+        catch
+        {
+            candidate.Dispose();
+            throw;
+        }
+
+        return new(Version, DescribeEngine(), ["engine.info", "games.list", "mods.discover", "session.shutdown", "$/cancelRequest"],
+            RpcFrames.MaximumPayloadBytes);
+    }
+
+    private async Task<DiscoverModsResult> DiscoverAsync(DiscoverModsParameters request, CancellationToken token)
+    {
+        if (string.IsNullOrWhiteSpace(request.GameId) || request.GameId.Length > 64)
+            throw InvalidParameters();
+
+        try
+        {
+            var result = await operations.DiscoverModsAsync(request.GameId, discoveryRoot, token);
+            return new(result.Game, result.Authoritative, result.Locked,
+                result.Mods.Select(mod => new ModInfo(mod.Name, mod.DescriptorFile)).ToArray());
+        }
+        catch (DiscoveryException exception)
+        {
+            if (exception.Code == "unknownGame")
+                throw new RpcMethodException(new(-32602, "Unknown game ID."));
+            throw new RpcMethodException(new(-32013, "The game data directory is unavailable."));
+        }
+    }
+
+    private EngineInfo DescribeEngine() =>
+        new("IronyModManager.Headless", ThisAssembly.AssemblyInformationalVersion,
+            RuntimeInformation.FrameworkDescription,
+            OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsLinux() ? "linux" : OperatingSystem.IsMacOS() ? "macos" : "other",
+            RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant());
+
+    private T Read<T>(JsonElement value) where T : class
+    {
+        if (value.ValueKind != JsonValueKind.Object)
+            throw InvalidParameters();
+        try
+        {
+            return value.Deserialize<T>(parameters) ?? throw InvalidParameters();
+        }
+        catch (JsonException)
+        {
+            throw InvalidParameters();
+        }
+    }
+
+    private void RequireInitialized()
+    {
+        if (operations == null)
+            throw new RpcMethodException(new(-32011, "Session is not initialized."));
+    }
+
+    internal static bool HasNoParameters(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Undefined ||
+        value.ValueKind == JsonValueKind.Object && !value.EnumerateObject().Any();
+
+    private void RequireNoParameters(JsonElement value)
+    {
+        if (!HasNoParameters(value))
+            throw InvalidParameters();
+    }
+
+    private RpcMethodException InvalidParameters() => new(new(-32602, "Invalid parameters."));
+
+    public void Dispose() => host?.Dispose();
+}

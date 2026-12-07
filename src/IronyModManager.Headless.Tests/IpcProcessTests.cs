@@ -1,0 +1,360 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Xunit;
+
+namespace IronyModManager.Headless.Tests;
+
+public sealed partial class EngineProcessTests
+{
+    [Fact]
+    public async Task Ipc_handshake_negotiates_protocol_and_exposes_only_engine_contract()
+    {
+        await using var ipc = StartIpc();
+        await ipc.SendAsync("""{"jsonrpc":"2.0","id":0,"method":"engine.info"}""");
+        AssertError(await ipc.ReceiveAsync(), -32011, 0);
+        await ipc.SendAsync("""{"jsonrpc":"2.0","id":1,"method":"session.initialize","params":{"protocolVersion":{"major":2,"minor":0}}}""");
+        var incompatible = await ipc.ReceiveAsync();
+        AssertError(incompatible, -32010, 1);
+        Assert.Equal(1, incompatible.GetProperty("error").GetProperty("data").GetProperty("supportedVersions")[0].GetProperty("major").GetInt32());
+        Assert.False(Directory.Exists(Profile));
+        var initialized = await InitializeIpc(ipc);
+        Assert.Equal(1, initialized.GetProperty("protocolVersion").GetProperty("major").GetInt32());
+        Assert.Equal(0, initialized.GetProperty("protocolVersion").GetProperty("minor").GetInt32());
+        Assert.Equal(1024 * 1024, initialized.GetProperty("maximumPayloadBytes").GetInt32());
+        Assert.Contains("mods.discover", initialized.GetProperty("capabilities").EnumerateArray().Select(item => item.GetString()));
+
+        await ipc.SendAsync("""{"jsonrpc":"2.0","id":"info","method":"engine.info","params":{}}""");
+        var response = await ipc.ReceiveAsync();
+        Assert.Equal("info", response.GetProperty("id").GetString());
+        var engine = response.GetProperty("result");
+        Assert.True(JsonElement.DeepEquals(initialized.GetProperty("engine"), engine));
+        Assert.Equal("IronyModManager.Headless", engine.GetProperty("name").GetString());
+        Assert.Contains(".NET", engine.GetProperty("runtime").GetString());
+        await StopIpc(ipc);
+    }
+
+    [Fact]
+    public async Task Ipc_discovers_unicode_mods_and_preserves_a_game_safety_lock()
+    {
+        var data = Directory.CreateDirectory(Path.Combine(root, "game-data")).FullName;
+        var mod = Directory.CreateDirectory(Path.Combine(data, "mod")).FullName;
+        Directory.CreateDirectory(Path.Combine(mod, "fixture"));
+        var descriptor = Path.Combine(mod, "fixture.mod");
+        File.WriteAllText(descriptor, "name=\"Étoile žuta\"\npath=\"mod/fixture\"\n");
+
+        await using var ipc = StartIpc(data);
+        await InitializeIpc(ipc);
+        var request = """{"jsonrpc":"2.0","id":"žuta","method":"mods.discover","params":{"gameId":"stellaris"}}""";
+        Assert.True(Encoding.UTF8.GetByteCount(request) > request.Length);
+        await ipc.SendFragmentedAsync(request);
+        var response = await ipc.ReceiveAsync();
+        Assert.Equal("žuta", response.GetProperty("id").GetString());
+        var result = response.GetProperty("result");
+        Assert.True(result.GetProperty("authoritative").GetBoolean());
+        Assert.False(result.GetProperty("locked").GetBoolean());
+        var found = Assert.Single(result.GetProperty("mods").EnumerateArray());
+        Assert.Equal("Étoile žuta", found.GetProperty("name").GetString());
+        Assert.Equal("mod/fixture.mod", found.GetProperty("descriptorFile").GetString());
+        Assert.False(found.TryGetProperty("fullPath", out _));
+
+        var offline = Path.Combine(data, "mod-offline");
+        Directory.Move(mod, offline);
+        await ipc.SendAsync(request);
+        var unavailable = (await ipc.ReceiveAsync()).GetProperty("result");
+        Assert.False(unavailable.GetProperty("authoritative").GetBoolean());
+        Assert.True(unavailable.GetProperty("locked").GetBoolean());
+        Assert.Equal("Étoile žuta", Assert.Single(unavailable.GetProperty("mods").EnumerateArray()).GetProperty("name").GetString());
+
+        Directory.Move(offline, mod);
+        await ipc.SendAsync(request);
+        var stillLocked = (await ipc.ReceiveAsync()).GetProperty("result");
+        Assert.False(stillLocked.GetProperty("authoritative").GetBoolean());
+        Assert.True(stillLocked.GetProperty("locked").GetBoolean());
+        Assert.Contains("Étoile žuta", File.ReadAllText(descriptor));
+        await StopIpc(ipc);
+    }
+
+    [Fact]
+    public async Task Ipc_missing_generated_descriptor_directory_is_non_authoritative_without_creating_it()
+    {
+        var data = Directory.CreateDirectory(Path.Combine(root, "victoria-data")).FullName;
+        await using var ipc = StartIpc(data, "vic3");
+        await InitializeIpc(ipc);
+        await ipc.SendAsync("""{"jsonrpc":"2.0","id":9,"method":"mods.discover","params":{"gameId":"vic3"}}""");
+        var result = (await ipc.ReceiveAsync()).GetProperty("result");
+        Assert.False(result.GetProperty("authoritative").GetBoolean());
+        Assert.True(result.GetProperty("locked").GetBoolean());
+        Assert.Empty(Directory.GetFileSystemEntries(data));
+        await StopIpc(ipc);
+    }
+
+    [Fact]
+    public async Task Ipc_correlates_pipelined_requests_and_cancels_a_queued_request()
+    {
+        await using var ipc = StartIpc();
+        await ipc.SendAsync(
+            """{"jsonrpc":"2.0","id":1,"method":"session.initialize","params":{"protocolVersion":{"major":1,"minor":0}}}""",
+            """{"jsonrpc":"2.0","id":"cancel-me","method":"games.list"}""",
+            """{"jsonrpc":"2.0","method":"$/cancelRequest","params":{"id":"cancel-me"}}""",
+            """{"jsonrpc":"2.0","id":42,"method":"games.list"}""",
+            """{"jsonrpc":"2.0","id":"42","method":"engine.info"}""",
+            """{"jsonrpc":"2.0","method":"unhandled.notification"}""");
+        var replies = new Dictionary<string, JsonElement>();
+        for (var index = 0; index < 4; index++)
+        {
+            var reply = await ipc.ReceiveAsync();
+            replies.Add(reply.GetProperty("id").GetRawText(), reply);
+        }
+
+        Assert.True(replies["1"].TryGetProperty("result", out _));
+        Assert.Equal(-32800, replies["\"cancel-me\""].GetProperty("error").GetProperty("code").GetInt32());
+        Assert.Contains(replies["42"].GetProperty("result").EnumerateArray(),
+            game => string.Equals(game.GetProperty("id").GetString(), "stellaris", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("IronyModManager.Headless", replies["\"42\""].GetProperty("result").GetProperty("name").GetString());
+        await StopIpc(ipc);
+    }
+
+    [Fact]
+    public async Task Ipc_reports_JSON_and_parameter_errors_and_remains_usable()
+    {
+        await using var ipc = StartIpc();
+        await InitializeIpc(ipc);
+        await ipc.SendAsync(
+            "{broken",
+            """{"id":2,"method":"games.list","jsonrpc":"1.0"}""",
+            """{"jsonrpc":"2.0","id":3,"method":"not.a.method"}""",
+            """{"jsonrpc":"2.0","id":4,"method":"mods.discover","params":{"gameId":"stellaris","path":"untrusted"}}""",
+            """{"jsonrpc":"2.0","id":5,"method":"mods.discover","params":{"gameId":[]}}""",
+            """{"jsonrpc":"2.0","id":6,"method":"session.shutdown","params":[] }""",
+            """{"jsonrpc":"2.0","id":7,"method":"mods.discover","params":{"gameId":"unknown"}}""",
+            """{"jsonrpc":"2.0","id":8,"method":"games.list"}""");
+        var errors = new Dictionary<string, int>();
+        var sawGames = false;
+        for (var index = 0; index < 8; index++)
+        {
+            var response = await ipc.ReceiveAsync();
+            if (response.TryGetProperty("error", out var error))
+                errors.Add(response.GetProperty("id").GetRawText() + ":" + error.GetProperty("code").GetInt32(), 1);
+            else
+                sawGames = response.GetProperty("id").GetInt32() == 8 && response.GetProperty("result").GetArrayLength() > 0;
+        }
+        Assert.Equal(new[] { "3:-32601", "4:-32602", "5:-32602", "6:-32602", "7:-32602", "null:-32600", "null:-32700" },
+            errors.Keys.Order(StringComparer.Ordinal));
+        Assert.True(sawGames);
+        await StopIpc(ipc);
+    }
+
+    [Theory]
+    [InlineData("Content-Length: nope\r\n\r\n", -32001, false)]
+    [InlineData("Content-Length: 5\r\nContent-Length: 5\r\n\r\n", -32001, false)]
+    [InlineData("Content-Length: 1048577\r\n\r\n", -32002, false)]
+    [InlineData("Content-Length: 9\r\n\r\n{}", -32001, true)]
+    public async Task Ipc_fatal_framing_errors_close_the_session_and_log_only_to_stderr(string wire, int code, bool closeInput)
+    {
+        await using var ipc = StartIpc();
+        await ipc.SendBytesAsync(Encoding.ASCII.GetBytes(wire));
+        if (closeInput)
+            ipc.CloseInput();
+        AssertError(await ipc.ReceiveAsync(), code, null);
+        Assert.Equal(1, await ipc.WaitForExitAsync());
+        Assert.Contains("IPC framing error", await ipc.Diagnostics);
+        await ipc.AssertOutputClosedAsync();
+        Assert.False(Directory.Exists(Profile));
+    }
+
+    [Fact]
+    public async Task Ipc_invalid_utf8_is_a_parse_error_and_header_size_is_bounded()
+    {
+        await using var ipc = StartIpc();
+        await ipc.SendBytesAsync([.. Encoding.ASCII.GetBytes("Content-Length: 2\r\n\r\n"), 0xC3, 0x28]);
+        AssertError(await ipc.ReceiveAsync(), -32700, null);
+        await ipc.SendBytesAsync(Encoding.ASCII.GetBytes(new string('x', 1024)));
+        AssertError(await ipc.ReceiveAsync(), -32001, null);
+        Assert.Equal(1, await ipc.WaitForExitAsync());
+        await ipc.AssertOutputClosedAsync();
+    }
+
+    [Fact]
+    public async Task Ipc_keeps_engine_failure_diagnostics_out_of_the_response()
+    {
+        using (var cli = ReadSuccessfulResult(await Run("games")))
+            Assert.True(cli.RootElement.GetProperty("safetyInterceptor").GetBoolean());
+        var marker = "sensitive-store-contents";
+        File.WriteAllText(StoreFile, marker);
+
+        await using var ipc = StartIpc();
+        await ipc.SendAsync("""{"jsonrpc":"2.0","id":1,"method":"session.initialize","params":{"protocolVersion":{"major":1,"minor":0}}}""");
+        var response = await ipc.ReceiveAsync();
+        AssertError(response, -32603, 1);
+        Assert.DoesNotContain(marker, response.GetRawText());
+        Assert.False(response.GetProperty("error").TryGetProperty("data", out _));
+
+        await StopIpc(ipc);
+        Assert.Contains("IPC engine operation failed", await ipc.Diagnostics);
+        Assert.Equal(marker, File.ReadAllText(StoreFile));
+    }
+
+    [Fact]
+    public async Task Ipc_EOF_releases_the_profile_without_waiting_for_a_shutdown_request()
+    {
+        await using var ipc = StartIpc();
+        await InitializeIpc(ipc);
+        ipc.CloseInput();
+        Assert.Equal(0, await ipc.WaitForExitAsync());
+        await ipc.AssertOutputClosedAsync();
+        using var cli = ReadSuccessfulResult(await Run("games"));
+        Assert.True(cli.RootElement.GetProperty("safetyInterceptor").GetBoolean());
+    }
+
+    private async Task<JsonElement> InitializeIpc(IpcChild ipc)
+    {
+        await ipc.SendAsync("""{"jsonrpc":"2.0","id":"init","method":"session.initialize","params":{"protocolVersion":{"major":1,"minor":0}}}""");
+        var response = await ipc.ReceiveAsync();
+        Assert.Equal("init", response.GetProperty("id").GetString());
+        return response.GetProperty("result");
+    }
+
+    private async Task StopIpc(IpcChild ipc)
+    {
+        await ipc.SendAsync("""{"jsonrpc":"2.0","id":"bye","method":"session.shutdown"}""");
+        var response = await ipc.ReceiveAsync();
+        Assert.Equal("bye", response.GetProperty("id").GetString());
+        Assert.Equal(JsonValueKind.Null, response.GetProperty("result").ValueKind);
+        // Keep stdin open until the process exits, so EOF cannot be the cause.
+        Assert.Equal(0, await ipc.WaitForExitAsync());
+        await ipc.AssertOutputClosedAsync();
+    }
+
+    private void AssertError(JsonElement response, int code, int? id)
+    {
+        Assert.Equal("2.0", response.GetProperty("jsonrpc").GetString());
+        if (id.HasValue)
+            Assert.Equal(id.Value, response.GetProperty("id").GetInt32());
+        else
+            Assert.Equal(JsonValueKind.Null, response.GetProperty("id").ValueKind);
+        Assert.Equal(code, response.GetProperty("error").GetProperty("code").GetInt32());
+        Assert.False(response.TryGetProperty("result", out _));
+    }
+
+    private IpcChild StartIpc(string data = null, string game = "stellaris")
+    {
+        var steam = Directory.CreateDirectory(Path.Combine(root, "ipc-steam")).FullName;
+        var startInfo = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
+        {
+            WorkingDirectory = root,
+            UseShellExecute = false,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+        string[] args = [Path.Combine(HostDirectory, "IronyModManager.Headless.dll"), "ipc",
+            "--profile-root", root, "--steam-root", steam];
+        foreach (var argument in data == null ? args : [.. args, "--game-data", game, data])
+            startInfo.ArgumentList.Add(argument);
+        return new IpcChild(Process.Start(startInfo)!);
+    }
+
+    private sealed class IpcChild : IAsyncDisposable
+    {
+        private readonly Process process;
+        private readonly Stream input;
+        private readonly Stream output;
+        private readonly CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+
+        public IpcChild(Process process)
+        {
+            this.process = process;
+            input = process.StandardInput.BaseStream;
+            output = process.StandardOutput.BaseStream;
+            Diagnostics = process.StandardError.ReadToEndAsync();
+        }
+
+        public Task<string> Diagnostics { get; }
+
+        public Task SendAsync(params string[] json) => SendBytesAsync(json.SelectMany(Frame).ToArray());
+
+        public async Task SendFragmentedAsync(string json)
+        {
+            var frame = Frame(json);
+            // Split the CR/LF delimiter and one multibyte character.
+            var delimiter = Array.IndexOf(frame, (byte)'\r');
+            var unicode = Array.FindIndex(frame, value => value >= 0x80);
+            var positions = new[] { 1, delimiter + 1, delimiter + 3, unicode + 1, frame.Length };
+            var start = 0;
+            foreach (var end in positions)
+            {
+                await input.WriteAsync(frame.AsMemory(start, end - start), timeout.Token);
+                await input.FlushAsync(timeout.Token);
+                await Task.Delay(8, timeout.Token);
+                start = end;
+            }
+        }
+
+        public async Task SendBytesAsync(byte[] frame)
+        {
+            await input.WriteAsync(frame, timeout.Token);
+            await input.FlushAsync(timeout.Token);
+        }
+
+        public async Task<JsonElement> ReceiveAsync()
+        {
+            var header = new byte[1024];
+            for (var index = 0; index < header.Length; index++)
+            {
+                await output.ReadExactlyAsync(header.AsMemory(index, 1), timeout.Token);
+                if (index >= 3 && header.AsSpan(index - 3, 4).SequenceEqual("\r\n\r\n"u8))
+                {
+                    var line = Encoding.ASCII.GetString(header, 0, index - 3);
+                    Assert.StartsWith("Content-Length: ", line);
+                    var length = int.Parse(line.AsSpan("Content-Length: ".Length), CultureInfo.InvariantCulture);
+                    Assert.InRange(length, 1, 1024 * 1024);
+                    var bytes = new byte[length];
+                    await output.ReadExactlyAsync(bytes, timeout.Token);
+                    using var document = JsonDocument.Parse(bytes);
+                    return document.RootElement.Clone();
+                }
+            }
+
+            throw new InvalidDataException("IPC stdout contained bytes outside a frame.");
+        }
+
+        public void CloseInput() => process.StandardInput.Close();
+
+        public async Task<int> WaitForExitAsync()
+        {
+            await process.WaitForExitAsync(timeout.Token);
+            return process.ExitCode;
+        }
+
+        public async Task AssertOutputClosedAsync()
+        {
+            Assert.Equal(0, await output.ReadAsync(new byte[1], timeout.Token));
+        }
+
+        private byte[] Frame(string json)
+        {
+            var bytes = Encoding.UTF8.GetBytes(json);
+            return [.. Encoding.ASCII.GetBytes($"Content-Length: {bytes.Length}\r\n\r\n"), .. bytes];
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync();
+            }
+            timeout.Dispose();
+            process.Dispose();
+        }
+    }
+}

@@ -540,12 +540,19 @@ namespace IronyModManager.Services
         }
 
         /// <inheritdoc />
+        public virtual Task<InstalledModsResult> RefreshInstalledModsReadOnlyAsync(IGame game)
+        {
+            return RefreshInstalledModsInternalAsync(game, allowDescriptorInitialization: false);
+        }
+
+        /// <inheritdoc />
         public virtual async Task<InstalledModsResult> RevalidateInstalledModsAsync(IGame game, GameStateLockInfo revalidationLock)
         {
             return await RefreshInstalledModsInternalAsync(game, revalidationLock);
         }
 
-        private async Task<InstalledModsResult> RefreshInstalledModsInternalAsync(IGame game, GameStateLockInfo revalidationLock = null)
+        private async Task<InstalledModsResult> RefreshInstalledModsInternalAsync(IGame game, GameStateLockInfo revalidationLock = null,
+            bool allowDescriptorInitialization = true)
         {
             using var mutex = await modReadLock.LockAsync();
             ArgumentNullException.ThrowIfNull(game);
@@ -563,7 +570,7 @@ namespace IronyModManager.Services
                 return new InstalledModsResult { IsAuthoritative = false, Mods = previousRegularMods ?? [] };
             }
 
-            if (!await ValidateDiscoverySourcesAsync(game, revalidationLock))
+            if (!await ValidateDiscoverySourcesAsync(game, revalidationLock, allowDescriptorInitialization))
             {
                 return new InstalledModsResult { IsAuthoritative = false, Mods = previousRegularMods ?? [] };
             }
@@ -686,7 +693,8 @@ namespace IronyModManager.Services
             return result;
         }
 
-        private async Task<bool> ValidateDiscoverySourcesAsync(IGame game, GameStateLockInfo revalidationLock)
+        private async Task<bool> ValidateDiscoverySourcesAsync(IGame game, GameStateLockInfo revalidationLock,
+            bool allowDescriptorInitialization = true)
         {
             var dataDirectory = game.UserDirectory;
             var descriptorDirectory = Path.Combine(dataDirectory,
@@ -708,7 +716,8 @@ namespace IronyModManager.Services
                     continue;
                 }
 
-                if (hasGeneratedDescriptorDirectory && source == descriptorDirectory && result.State == FileSystemPathState.Missing &&
+                if (allowDescriptorInitialization && hasGeneratedDescriptorDirectory && source == descriptorDirectory &&
+                    result.State == FileSystemPathState.Missing &&
                     !sources.Skip(1).Contains(descriptorDirectory, StringComparer.OrdinalIgnoreCase))
                 {
                     initializeDescriptorDirectory = true;
