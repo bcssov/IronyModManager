@@ -23,6 +23,7 @@ using IronyModManager.Models.Common;
 using IronyModManager.Services.Models;
 using IronyModManager.Services.Resolver;
 using IronyModManager.Shared;
+using IronyModManager.Shared.Configuration;
 using IronyModManager.Storage.Common;
 using Newtonsoft.Json;
 
@@ -204,7 +205,8 @@ namespace IronyModManager.Services.Registrations
             if (!string.IsNullOrWhiteSpace(game.LauncherSettingsFileName))
             {
                 var path = Path.Combine(basePath, game.LauncherSettingsFileName);
-                if (!File.Exists(path) && game.GogAppId.HasValue)
+                if (!File.Exists(path) && game.GogAppId.HasValue &&
+                    string.IsNullOrWhiteSpace(DIResolver.Get<IDomainConfiguration>().GetOptions().Steam.InstallLocationOverride))
                 {
                     basePath = GogDirectory.GetGameDirectory(game.GogAppId.GetValueOrDefault());
                     if (!string.IsNullOrWhiteSpace(basePath))

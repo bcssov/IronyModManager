@@ -36,6 +36,8 @@ namespace IronyModManager.DI
         /// <value>The name of the plugin path and.</value>
         public string PluginPathAndName { get; set; }
 
+        public bool DiscoverPlugins { get; set; } = true;
+
         #endregion Properties
     }
 }

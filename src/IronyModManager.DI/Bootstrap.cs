@@ -37,7 +37,7 @@ namespace IronyModManager.DI
         /// </summary>
         public static void PostStartup()
         {
-            var assemblyFinderParams = new AssemblyFinderParams[] { GetAppParams(), GetPluginParams() };
+            var assemblyFinderParams = GetAssemblyFinderParams();
             var assemblies = new List<Assembly>() { };
             foreach (var assemblyFinderParam in assemblyFinderParams)
             {
@@ -120,16 +120,19 @@ namespace IronyModManager.DI
         /// <summary>
         /// Registers the assemblies.
         /// </summary>
+        private static AssemblyFinderParams[] GetAssemblyFinderParams() => DIContainer.DiscoverPlugins
+            ? [GetAppParams(), GetPluginParams()]
+            : [GetAppParams()];
+
         private static void RegisterAssemblies()
         {
-            var appParams = GetAppParams();
-            var pluginParams = GetPluginParams();
+            var assemblyFinderParams = GetAssemblyFinderParams();
 
             AssemblyManager.RegisterHandlers();
 
-            RegisterDIAssemblies(appParams, pluginParams);
-            RegisterAutomapperProfiles(appParams, pluginParams);
-            RegisterMessageBus(appParams, pluginParams);
+            RegisterDIAssemblies(assemblyFinderParams);
+            RegisterAutomapperProfiles(assemblyFinderParams);
+            RegisterMessageBus(assemblyFinderParams);
         }
 
         /// <summary>

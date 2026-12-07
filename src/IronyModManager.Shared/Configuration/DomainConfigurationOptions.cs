@@ -31,6 +31,8 @@ namespace IronyModManager.Shared.Configuration
         /// <value>The storage path.</value>
         public string StoragePath { get; set; }
 
+        public string V2ProfilePath { get; set; }
+
         #endregion Properties
     }
 

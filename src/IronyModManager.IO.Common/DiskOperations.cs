@@ -79,7 +79,13 @@ namespace IronyModManager.IO.Common
         /// <returns>System.String.</returns>
         public static string ResolveStoragePath()
         {
-            var path = DIResolver.Get<IDomainConfiguration>().GetOptions().App.StoragePath;
+            var app = DIResolver.Get<IDomainConfiguration>().GetOptions().App;
+            if (app.V2ProfilePath != null)
+            {
+                return Path.GetFullPath(app.V2ProfilePath);
+            }
+
+            var path = app.StoragePath;
             var segments = path.StandardizeDirectorySeparator().Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
             var expanded = Path.Combine(segments.Select(ResolveEnvironmentVariable).ToArray());
             var resolved = Path.GetFullPath(expanded, AppDomain.CurrentDomain.BaseDirectory).StandardizeDirectorySeparator();

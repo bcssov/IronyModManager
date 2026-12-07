@@ -20,8 +20,10 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Castle.DynamicProxy;
+using IronyModManager.DI;
 using IronyModManager.IO.Common;
 using IronyModManager.Shared;
+using IDomainConfiguration = IronyModManager.Shared.Configuration.IDomainConfiguration;
 using IronyModManager.Storage.Store;
 using Jot.Storage;
 using Newtonsoft.Json;
@@ -54,6 +56,8 @@ namespace IronyModManager.Storage
         /// The storage item
         /// </summary>
         private static StorageItem storageItem;
+
+        private V2JsonStore v2Store;
 
         #endregion Fields
 
@@ -103,6 +107,12 @@ namespace IronyModManager.Storage
         /// <returns>IDictionary&lt;System.String, System.Object&gt;.</returns>
         public IDictionary<string, object> GetData(string id)
         {
+            var profileStore = GetV2Store();
+            if (profileStore != null)
+            {
+                return profileStore.GetData(id);
+            }
+
             static List<StoreItem> readItems(string path)
             {
                 List<StoreItem> items = null;
@@ -150,11 +160,16 @@ namespace IronyModManager.Storage
         /// <param name="values">The values.</param>
         public void SetData(string id, IDictionary<string, object> values)
         {
+            var profileStore = GetV2Store();
+            if (profileStore != null)
+            {
+                profileStore.SetData(id, CreateStoreItems(values));
+                return;
+            }
+
             var filePath = GetFilePath(id);
             var tempFilePath = GetTempPath(filePath);
-            var list = values.Select(kvp => new StoreItem { Name = kvp.Key, Value = kvp.Value, Type = FormatTypeName(kvp.Value) }).ToList();
-            list.Add(new StoreItem { Name = Store.Constants.StoreDateId, Type = Store.Constants.StoreDateId, Value = DateTime.UtcNow });
-            var serialized = JsonConvert.SerializeObject(list, new JsonSerializerSettings { Formatting = Formatting.None, TypeNameHandling = TypeNameHandling.None });
+            var serialized = JsonConvert.SerializeObject(CreateStoreItems(values), new JsonSerializerSettings { Formatting = Formatting.None, TypeNameHandling = TypeNameHandling.None });
 
             var directory = Path.GetDirectoryName(filePath);
             if (!Directory.Exists(directory))
@@ -165,6 +180,19 @@ namespace IronyModManager.Storage
             File.WriteAllText(tempFilePath, serialized);
             File.Copy(tempFilePath, filePath, true);
             File.Delete(tempFilePath);
+        }
+
+        private V2JsonStore GetV2Store()
+        {
+            var profilePath = DIResolver.Get<IDomainConfiguration>().GetOptions().App.V2ProfilePath;
+            return profilePath == null ? null : v2Store ??= new V2JsonStore(profilePath, converters);
+        }
+
+        private static List<StoreItem> CreateStoreItems(IDictionary<string, object> values)
+        {
+            var items = values.Select(pair => new StoreItem { Name = pair.Key, Value = pair.Value, Type = FormatTypeName(pair.Value) }).ToList();
+            items.Add(new StoreItem { Name = Store.Constants.StoreDateId, Type = Store.Constants.StoreDateId, Value = DateTime.UtcNow });
+            return items;
         }
 
         /// <summary>

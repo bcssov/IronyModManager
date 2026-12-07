@@ -1,0 +1,76 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace IronyModManager.Storage.Store;
+
+internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters)
+{
+    private const string Identity = "irony-v2";
+    private const int Schema = 2;
+
+    public IDictionary<string, object> GetData(string id)
+    {
+        var path = GetPath(id);
+        if (!File.Exists(path))
+        {
+            SetData(id, []);
+            return new Dictionary<string, object>();
+        }
+
+        var document = JObject.Parse(File.ReadAllText(path));
+        if (document.Value<string>("identity") != Identity ||
+            document["schema"]?.Type != JTokenType.Integer || document.Value<int>("schema") != Schema ||
+            document["items"] is not JArray items)
+        {
+            throw new InvalidDataException("This is not a supported Irony v2 store.");
+        }
+
+        var serializer = JsonSerializer.Create(new JsonSerializerSettings { Converters = converters });
+        return items.ToObject<List<StoreItem>>(serializer)!
+            .Where(item => item.Type != Constants.StoreDateId)
+            .ToDictionary(item => item.Name, item => item.Value);
+    }
+
+    public void SetData(string id, IReadOnlyList<StoreItem> items)
+    {
+        var path = GetPath(id);
+        var temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
+        var document = new { identity = Identity, schema = Schema, items };
+        try
+        {
+            using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                using var writer = new StreamWriter(stream);
+                writer.Write(JsonConvert.SerializeObject(document, new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.None }));
+                writer.Flush();
+                stream.Flush(flushToDisk: true);
+            }
+
+            File.Move(temporaryPath, path, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporaryPath);
+        }
+    }
+
+    private string GetPath(string id)
+    {
+        if (string.IsNullOrEmpty(id) || id.Any(ch => !char.IsAsciiLetterOrDigit(ch) && ch is not ('.' or '-' or '_')))
+        {
+            throw new ArgumentException("Invalid v2 store identifier.", nameof(id));
+        }
+
+        var path = Path.Combine(profilePath, $"{Identity}-{id}.json");
+        if (new FileInfo(path).LinkTarget != null)
+        {
+            throw new IOException("The v2 store file must not be a link.");
+        }
+
+        return path;
+    }
+}

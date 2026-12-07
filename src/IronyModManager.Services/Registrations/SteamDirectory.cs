@@ -255,6 +255,7 @@ namespace IronyModManager.Services.Registrations
                 if (!string.IsNullOrWhiteSpace(options.Steam.InstallLocationOverride) && Directory.Exists(options.Steam.InstallLocationOverride))
                 {
                     baseSteamLocation = options.Steam.InstallLocationOverride;
+                    return baseSteamLocation;
                 }
 
                 if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
