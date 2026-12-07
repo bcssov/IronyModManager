@@ -4,10 +4,11 @@
 		<title>Irony Mod Manager</title>
 		<language>en</language>
 		<item>
-			<title>1.28.113</title>
+			<title>1.28.115</title>
 			<description>## Current Release Notes
 
-* Resolve #627
+* Fixed Conflict Solver freezing during scrolling (#628)
+* Updated Stellaris traits overwrite rule to LIOS (#629)
 
 ## Release Notes 1.28
 
@@ -52,14 +53,15 @@
 * Improve macOS update experience with manual release-page updates
 * Improve conflict analysis equivalence filtering
 </description>
-			<pubDate>Tue, 01 Dec 2026 23:14:05 +01:00</pubDate>
-			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.113/linux-x64.zip" sparkle:version="1.28.113.20440" sparkle:shortVersionString="1.28.113" length="109354785" sparkle:os="linux" type="application/zip" sparkle:signature="Jfx/Cj/szHk5wrTK0Z/9ipe5gwfBOdaJiPIo5YZZ64zFeAa8R4uggFtijcvqa2xU/wUxG965Amml4mLb1znNBQ=="/>
+			<pubDate>Mon, 07 Dec 2026 00:50:12 +01:00</pubDate>
+			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.115/linux-x64.zip" sparkle:version="1.28.115.17173" sparkle:shortVersionString="1.28.115" length="109354988" sparkle:os="linux" type="application/zip" sparkle:signature="A+lTqZ0zfxTfRJb9HDwWzyOGu6ilvAUlbzcPulPxxmTLvN9bV+VpxKCziZ94KK3RU+xX6g0j4GXQ0GEVbe3qCg=="/>
 		</item>
 		<item>
-			<title>1.28.113</title>
+			<title>1.28.115</title>
 			<description>## Current Release Notes
 
-* Resolve #627
+* Fixed Conflict Solver freezing during scrolling (#628)
+* Updated Stellaris traits overwrite rule to LIOS (#629)
 
 ## Release Notes 1.28
 
@@ -104,14 +106,15 @@
 * Improve macOS update experience with manual release-page updates
 * Improve conflict analysis equivalence filtering
 </description>
-			<pubDate>Tue, 01 Dec 2026 23:14:19 +01:00</pubDate>
-			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.113/osx-x64.zip" sparkle:version="1.28.113.20440" sparkle:shortVersionString="1.28.113" length="96886474" sparkle:os="osx" type="application/zip" sparkle:signature="Ruro/3kqTsILit7Son9At69c+41dvqDRJQn9fezmNNiAfQbRSLl2vWorNYcxS5jlDgumCVWMInTcKoswEyBsDg=="/>
+			<pubDate>Mon, 07 Dec 2026 00:50:26 +01:00</pubDate>
+			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.115/osx-x64.zip" sparkle:version="1.28.115.17173" sparkle:shortVersionString="1.28.115" length="96886725" sparkle:os="osx" type="application/zip" sparkle:signature="VOIGo8ffwFhDxNtWtnuRfCWmaJHxOh5CxlZDugpDzBw5/CYZHx7JtsEkGjPrK4+o3DVtal/o1LRP8GHbI4DwDQ=="/>
 		</item>
 		<item>
-			<title>1.28.113</title>
+			<title>1.28.115</title>
 			<description>## Current Release Notes
 
-* Resolve #627
+* Fixed Conflict Solver freezing during scrolling (#628)
+* Updated Stellaris traits overwrite rule to LIOS (#629)
 
 ## Release Notes 1.28
 
@@ -156,14 +159,15 @@
 * Improve macOS update experience with manual release-page updates
 * Improve conflict analysis equivalence filtering
 </description>
-			<pubDate>Tue, 01 Dec 2026 23:14:27 +01:00</pubDate>
-			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.113/win-x64-setup.zip" sparkle:version="1.28.113.20440" sparkle:shortVersionString="1.28.113" length="78630849" sparkle:os="windows" type="application/zip" sparkle:signature="bjuHdEZWAOJ2v/6uXgzgdnjqfixxf4llKTbNfOBMqVWfk4eQqWQ57KMUQDpM4L7+br1PzfeUO3ueoJMMChfPAw=="/>
+			<pubDate>Mon, 07 Dec 2026 00:50:34 +01:00</pubDate>
+			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.115/win-x64-setup.zip" sparkle:version="1.28.115.17173" sparkle:shortVersionString="1.28.115" length="78640746" sparkle:os="windows" type="application/zip" sparkle:signature="NXrkgCMDiVGgOU+0uZscGYlzMLqTz7wCbV7W36jordoHVm+bp7SLoflvHW+FGo/OQ/mqgfKCuMDzn8ePPpu4BQ=="/>
 		</item>
 		<item>
-			<title>1.28.113</title>
+			<title>1.28.115</title>
 			<description>## Current Release Notes
 
-* Resolve #627
+* Fixed Conflict Solver freezing during scrolling (#628)
+* Updated Stellaris traits overwrite rule to LIOS (#629)
 
 ## Release Notes 1.28
 
@@ -208,8 +212,8 @@
 * Improve macOS update experience with manual release-page updates
 * Improve conflict analysis equivalence filtering
 </description>
-			<pubDate>Tue, 01 Dec 2026 23:14:40 +01:00</pubDate>
-			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.113/win-x64.zip" sparkle:version="1.28.113.20440" sparkle:shortVersionString="1.28.113" length="109930061" sparkle:os="windows" type="application/zip" sparkle:signature="U1pMApEEzbu5rpFQi44i/SIHDTMi6KQbXigFqq8pIYBdyXSsiD9ghzOaDcLtixqhHCT2SgvUPburWrXClmNPAg=="/>
+			<pubDate>Mon, 07 Dec 2026 00:50:47 +01:00</pubDate>
+			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.115/win-x64.zip" sparkle:version="1.28.115.17173" sparkle:shortVersionString="1.28.115" length="109930277" sparkle:os="windows" type="application/zip" sparkle:signature="aNnIeO/aOmlsZ79hfD9JxUpCZm+74uGiiWMoW4RRRcLm2rIGaxaIusrt+3YpjZWr22iVPIT0MSIz4z+CIkm/Ag=="/>
 		</item>
 	</channel>
 </rss>
