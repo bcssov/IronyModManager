@@ -19,6 +19,7 @@ using AwesomeAssertions;
 using IronyModManager.IO.Mods.InfoProviders;
 using IronyModManager.Shared.Models;
 using IronyModManager.Parser.Definitions;
+using UtfUnknown;
 using Xunit;
 using ValueType = IronyModManager.Shared.Models.ValueType;
 
@@ -65,10 +66,10 @@ namespace IronyModManager.IO.Tests
         }
 
         /// <summary>
-        /// Defines the test method Encoding_name_lists_should_be_uft8_bom.
+        /// Defines the test method Name_list_output_should_be_utf8_without_bom.
         /// </summary>
         [Fact]
-        public void Encoding_name_lists_should_be_uft8_bom()
+        public void Name_list_output_should_be_utf8_without_bom()
         {
             var service = GetService();
             var result = service.GetEncoding(new Definition()
@@ -76,7 +77,8 @@ namespace IronyModManager.IO.Tests
                 File = "common\\name_lists\\test.txt",
                 ValueType = ValueType.SpecialVariable
             });
-            result.GetPreamble().Length.Should().Be(3);
+            result.WebName.Should().Be(Encoding.UTF8.WebName);
+            result.GetPreamble().Should().BeEmpty();
         }
 
         /// <summary>
@@ -257,14 +259,19 @@ namespace IronyModManager.IO.Tests
         }
 
         /// <summary>
-        /// Defines the test method IsValidEncoding_should_return_false_to_non_bom_name_list_query.
+        /// Defines the test method IsValidEncoding_should_accept_detected_utf8_name_list_without_bom.
         /// </summary>
         [Fact]
-        public void IsValidEncoding_should_return_false_to_non_bom_name_list_query()
+        public void IsValidEncoding_should_accept_detected_utf8_name_list_without_bom()
         {
             var service = GetService();
-            var result = service.IsValidEncoding("common\\name_lists", new Shared.EncodingInfo() { Encoding = Encoding.UTF8.BodyName, HasBOM = false });
-            result.Should().BeFalse();
+            var bytes = Encoding.UTF8.GetBytes("names = { \"Étoile\" \"Ångström\" \"München\" \"São Paulo\" \"Łódź\" }");
+            var detected = CharsetDetector.DetectFromBytes(bytes).Detected;
+            detected.EncodingName.Should().Be(Encoding.UTF8.WebName);
+            detected.HasBOM.Should().BeFalse();
+
+            var result = service.IsValidEncoding("common\\name_lists", new Shared.EncodingInfo { Encoding = detected.EncodingName, HasBOM = detected.HasBOM });
+            result.Should().BeTrue();
         }
 
         /// <summary>
