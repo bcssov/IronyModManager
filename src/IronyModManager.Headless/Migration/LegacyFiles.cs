@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace IronyModManager.Headless.Migration;
@@ -55,7 +56,9 @@ internal sealed class LegacyFiles
         }
     }
 
-    public JsonDocument ReadJson(string path, bool compressed = false)
+    public JsonDocument ReadJson(string path, bool compressed = false) => ReadJson(path, out _, compressed);
+
+    public JsonDocument ReadJson(string path, out string contentHash, bool compressed = false)
     {
         if (GetUnlinkedAttributes(path).HasFlag(FileAttributes.Directory))
         {
@@ -83,6 +86,7 @@ internal sealed class LegacyFiles
         }
 
         var bytes = data.GetBuffer().AsMemory(0, (int)data.Length);
+        contentHash = Convert.ToHexString(SHA256.HashData(bytes.Span));
         if (bytes.Span.StartsWith("﻿"u8))
         {
             bytes = bytes[3..];

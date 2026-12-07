@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace IronyModManager.Headless.Migration;
 
@@ -10,6 +12,27 @@ internal sealed class MigrationPreviewReader
     private readonly LegacyFiles files = new();
 
     public MigrationPreview Inspect(string source, string requestedSchema, IReadOnlyList<ModRoot> artifactRoots)
+    {
+        var preview = InspectStore(source, requestedSchema);
+        if (preview.Profile == null || artifactRoots.Count == 0)
+        {
+            return preview;
+        }
+
+        var roots = artifactRoots.Select(item => item with { Path = files.ExplicitRoot(item.Path) })
+            .ToLookup(item => item.Game, item => item.Path, StringComparer.OrdinalIgnoreCase);
+        var issues = preview.Issues.ToList();
+        var patchReader = new LegacyPatchReader(files);
+        var collections = preview.Profile.ModCollection.Select((collection, index) =>
+            roots.Contains(collection.Game)
+                ? patchReader.Inspect(collection, roots[collection.Game].Distinct().ToArray(), issues)
+                : preview.Collections[index]).ToArray();
+        var needsReview = issues.Count != 0 || collections.Any(collection => collection.Patch?.Action == MigrationAction.Review ||
+            collection.LoadOrder.Any(mod => mod.DescriptorStatus is ArtifactStatus.Missing or ArtifactStatus.Unreadable));
+        return preview with { Status = needsReview ? PreviewStatus.NeedsReview : preview.Status, Collections = collections, Issues = issues };
+    }
+
+    public MigrationPreview InspectStore(string source, string requestedSchema)
     {
         var root = files.ExplicitRoot(source);
         var issues = new List<PreviewIssue>();
@@ -52,20 +75,20 @@ internal sealed class MigrationPreviewReader
         }
 
         var profile = snapshot.Profile;
-        var roots = artifactRoots.Select(item => item with { Path = files.ExplicitRoot(item.Path) })
-            .ToLookup(item => item.Game, item => item.Path, StringComparer.OrdinalIgnoreCase);
-        var patchReader = new LegacyPatchReader(files);
         var collections = profile.ModCollection.Select(collection =>
-            patchReader.Inspect(collection, roots[collection.Game].Distinct().ToArray(), issues)).ToArray();
+            new CollectionPreview(collection.Name, collection.Game, (collection.Mods ?? []).Select((descriptor, index) =>
+                new ModPreview(index + 1, descriptor, ArtifactStatus.Unchecked)).ToArray(), null)).ToArray();
         if (profile.UnrecognizedEntries.Length > 0)
         {
             issues.Add(new("UnrecognizedEntries", snapshot.Path, "The source contains entries outside the preview contract."));
         }
 
-        var needsReview = issues.Count != 0 || collections.Any(collection => collection.Patch.Action == MigrationAction.Review ||
-            collection.LoadOrder.Any(mod => mod.DescriptorStatus != ArtifactStatus.Present));
-        return new(needsReview ? PreviewStatus.NeedsReview : PreviewStatus.Ready, root, snapshot.Path,
-            stores, profile, collections, Plan(profile), issues);
+        return new(issues.Count > 0 ? PreviewStatus.NeedsReview : PreviewStatus.Ready, root, snapshot.Path,
+            stores, profile, collections, Plan(profile), issues)
+        {
+            SnapshotToken = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(snapshot.Path + "\n" + snapshot.ContentHash))),
+            Fields = new ProfileFieldPolicy().Describe(profile)
+        };
     }
 
     private IReadOnlyList<PlanItem> Plan(LegacyProfile profile)
@@ -79,8 +102,6 @@ internal sealed class MigrationPreviewReader
             plan.Add(new("Preferences and game configuration", MigrationAction.Review, "Review supported settings and revalidate paths and command grants."));
         if (profile.AppState != null || profile.WindowState != null)
             plan.Add(new("Desktop state", MigrationAction.Review, "Retain only preferences with a v2 equivalent."));
-        if (profile.ModCollection.Length > 0)
-            plan.Add(new("Conflict Solver state and generated patches", MigrationAction.Review, "Use each collection’s artifact preview and preserve history independently of caches."));
 
         plan.Add(new("Game index databases, parser StoreCache and search indexes", MigrationAction.Rebuild,
             "Regenerate derived data from v2 inputs."));

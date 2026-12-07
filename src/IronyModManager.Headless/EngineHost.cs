@@ -15,7 +15,7 @@ internal sealed class EngineHost : IDisposable
     private readonly Container container = new();
     private readonly FileStream profileLock;
 
-    public EngineHost(string profilePath, string steamRoot)
+    public EngineHost(string profilePath, string steamRoot, bool runPostStartup = true)
     {
         Directory.CreateDirectory(profilePath);
         var lockPath = Path.Combine(profilePath, "profile.lock");
@@ -37,7 +37,10 @@ internal sealed class EngineHost : IDisposable
             CurrentLocale.SetCurrent(Constants.DefaultAppCulture);
             Bootstrap.Setup(new DIOptions { Container = container });
             DIContainer.Finish();
-            Bootstrap.PostStartup();
+            if (runPostStartup)
+            {
+                Bootstrap.PostStartup();
+            }
         }
         catch
         {

@@ -15,8 +15,7 @@ namespace IronyModManager.Headless;
 
 internal sealed class Program
 {
-    private const string Usage = "Usage: IronyModManager.Headless [--help | --version | games [--profile-root PATH] [--steam-root PATH] | discover-mods GAME GAME-DATA [--profile-root PATH] [--steam-root PATH] | " + MigrationPreviewCommand.Usage + "]";
-    private const string ProfileDirectoryName = "IronyModManager-v2";
+    private const string Usage = "Usage: IronyModManager.Headless [--help | --version | games [--profile-root PATH] [--steam-root PATH] | discover-mods GAME GAME-DATA [--profile-root PATH] [--steam-root PATH] | " + MigrationPreviewCommand.Usage + " | " + ProfileMigrationCommand.Usage + "]";
 
     public static async Task<int> Main(string[] args)
     {
@@ -39,8 +38,13 @@ internal sealed class Program
                 return new MigrationPreviewCommand().Execute(args[1..]);
             }
 
+            if (args[0] == "migrate-profile")
+            {
+                return new ProfileMigrationCommand().Execute(args[1..]);
+            }
+
             var command = Parse(args);
-            var profilePath = Path.Combine(command.ProfileRoot, ProfileDirectoryName);
+            var profilePath = Path.Combine(command.ProfileRoot, ProfileMigration.ProfileDirectoryName);
             using var host = new EngineHost(profilePath, command.SteamRoot);
 
             var gameService = host.Get<IGameService>();

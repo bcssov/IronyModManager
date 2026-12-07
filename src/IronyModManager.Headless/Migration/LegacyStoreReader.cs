@@ -80,7 +80,7 @@ internal sealed class LegacyStoreReader(LegacyFiles files)
         }
         try
         {
-            using var document = files.ReadJson(path);
+            using var document = files.ReadJson(path, out var contentHash);
             var items = new Dictionary<string, (string Type, JsonElement Value)>(StringComparer.Ordinal);
             foreach (var item in document.RootElement.EnumerateArray())
             {
@@ -109,7 +109,7 @@ internal sealed class LegacyStoreReader(LegacyFiles files)
             }
 
             var profile = Project(items);
-            return new Snapshot(path, date, profile);
+            return new Snapshot(path, date, contentHash, profile);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or
             InvalidOperationException or KeyNotFoundException)
@@ -155,6 +155,12 @@ internal sealed class LegacyStoreReader(LegacyFiles files)
             throw new InvalidDataException("A legacy collection has an invalid name, game or mod descriptor.");
         }
 
+        if (collections.Length > 0)
+        {
+            collections = collections.Zip(items["ModCollection"].Value.EnumerateArray(),
+                (collection, value) => collection with { PersistedFields = value.EnumerateObject().Select(field => field.Name).ToArray() }).ToArray();
+        }
+
         var aliases = Read<LegacyAlias[]>("ModAliases", "IEnumerable<IronyModManager.Storage.ModAlias>",
             "IEnumerable<IronyModManager.Storage.Common.IModAlias>") ?? [];
         var games = Read<LegacyGame[]>("GameSettings", "IEnumerable<IronyModManager.Models.GameSettings>",
@@ -170,7 +176,7 @@ internal sealed class LegacyStoreReader(LegacyFiles files)
         if (games.Length > 0)
         {
             games = games.Zip(items["GameSettings"].Value.EnumerateArray(),
-                (game, value) => game with { HasLaunchArguments = HasText(value, "LaunchArguments") }).ToArray();
+                (game, value) => game with { LaunchArguments = ReadText(value, "LaunchArguments"), HasLaunchArguments = HasText(value, "LaunchArguments") }).ToArray();
         }
 
         var appState = Read<LegacyAppState>("AppState", "IronyModManager.Models.AppState");
@@ -185,7 +191,10 @@ internal sealed class LegacyStoreReader(LegacyFiles files)
     }
 
     private bool HasText(JsonElement value, string name) =>
-        value.TryGetProperty(name, out var property) && !string.IsNullOrWhiteSpace(property.GetString());
+        !string.IsNullOrWhiteSpace(ReadText(value, name));
 
-    internal sealed record Snapshot(string Path, DateTimeOffset? Date, LegacyProfile Profile);
+    private string ReadText(JsonElement value, string name) =>
+        value.TryGetProperty(name, out var property) ? property.GetString() : null;
+
+    internal sealed record Snapshot(string Path, DateTimeOffset? Date, string ContentHash, LegacyProfile Profile);
 }

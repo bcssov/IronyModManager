@@ -1,6 +1,6 @@
 # Task 3 legacy migration preview
 
-The engine has an explicit, read-only preview entry point. It runs before normal headless composition, so it opens neither a v2 profile nor the v1 Jot tracker. It produces a plan for review without staging or publishing data. [V2 migration design](architecture-discovery.md#storage-identity-and-the-first-run-migration-wizard)
+The engine has an explicit, read-only preview entry point and a separate application-store migration command. It runs before normal headless composition, so it opens neither a v2 profile nor the v1 Jot tracker. It produces a plan for review without staging or publishing data. [V2 migration design](architecture-discovery.md#storage-identity-and-the-first-run-migration-wizard)
 
 ## Running the preview
 
@@ -8,7 +8,7 @@ The engine has an explicit, read-only preview entry point. It runs before normal
 IronyModManager.Headless migration-preview <absolute-v1-profile> --schema 1.28 --mod-root Stellaris <absolute-v1-mod-directory>
 ```
 
-Pass the directory containing the v1 database files. Omit `--schema` to select the highest supported schema in that directory. Use `--schema unversioned` to select `Database.json` explicitly. The inventory also lists unsupported or future versions for diagnosis. Supply each artifact root explicitly with `--mod-root GAME DIRECTORY`. Use the actual v1 mod or custom mod directory, such as a Stellaris profile’s `mod` directory. For games that store generated JSON descriptors separately, also supply their `irony-mod` directory. Multiple roots can be supplied for a game. The reader reports ambiguous patch locations.
+Pass the directory containing the v1 database files. Omit `--schema` to select the highest supported schema in that directory. Use `--schema unversioned` to select `Database.json` explicitly. The inventory also lists unsupported or future versions for diagnosis. For separate artifact diagnostics, supply each artifact root explicitly with `--mod-root GAME DIRECTORY`. Use the actual v1 mod or custom mod directory, such as a Stellaris profile’s `mod` directory. For games that store generated JSON descriptors separately, also supply their `irony-mod` directory. Multiple roots can be supplied for a game. The reader reports ambiguous patch locations.
 
 The command writes a JSON preview with store candidates, the selected source snapshot, typed profile and collection details, per-collection patch inspection and proposed actions. Exit 0 means the selected snapshot could be read, including previews whose status is `needsReview`. Exit 1 means no supported snapshot was selected, the source was unreadable or the invocation failed. Paths and mod identities in the preview are local user data. Stored launch arguments and external editor commands are omitted.
 
@@ -36,10 +36,48 @@ V1 populates existing model instances when deserializing, so omitted properties 
 
 The preview uses absolute, explicitly supplied roots, validates artifact path components, rejects reparse points along inspected paths, and bounds encoded and decoded snapshots to 64 MiB each. Stored game, launcher and mod paths are displayed as metadata only. Files are opened for reading. Generated entries are inventoried only at the patch directory’s top level. External conflict-history text and mod payloads are left unopened.
 
-Preview a quiescent v1 profile. A read-only scan of multiple directories is not an atomic snapshot, and a writer could change the data after inspection. Future publication must revalidate the selected schema, files, destinations and source fingerprints before writing, and handle link races or path replacement at commit time. Linux and macOS filesystem behavior and real patch/history inventories need additional validation.
+Preview a quiescent v1 profile. A read-only scan of multiple directories is not an atomic snapshot, and a writer could change the data after inspection. Execution revalidates the selected schema, file fingerprint and destination. Concurrent link or directory replacement remains outside the supported operating conditions. Linux and macOS filesystem behavior and real patch/history inventories need additional validation.
 
-A candidate for Task 4 is a recoverable staging and publication contract on disposable fixtures. Agree on the precise fields to transfer, patch destination mapping, how to resolve ambiguous or missing artifacts, and the retry/rollback model. Exercise the staged manifest, source revalidation and failure recovery before any wizard or live-data operation.
+## Executing the application-store migration
+
+```powershell
+IronyModManager.Headless migration-preview <absolute-v1-profile> --schema 1.28
+IronyModManager.Headless migrate-profile <absolute-v1-profile> --schema 1.28 --profile-root <existing-v2-parent> --expect <snapshotToken> --confirm
+```
+
+The preview token binds the selected file path and exact snapshot bytes. Use the same source and schema for execution. The destination is `<existing-v2-parent>/IronyModManager-v2`. The parent must exist and be an unlinked directory. Migration refuses an occupied destination, source/destination overlap or overlap with a game or mod directory recorded in the source. It reads no game or mod directories. Exit 0 means the application store was published. Exit 1 reports a structured rejection or failure with a reason when the command arguments could be parsed. The result includes the selected source and the field dispositions.
+
+The command reopens the source before staging and again before publication. It writes through `IStorageProvider` in a unique sibling directory, with game startup hooks disabled. It creates a fresh v2 container to reopen that directory and compare collections, aliases, game settings and preferences. Only after validation does it publish the staged directory and its flushed `legacy-migration.json` marker through a same-filesystem move. A graceful failure attempts to remove its own stage. Process termination can leave an isolated `.irony-v2-migration-*` directory. A retry ignores it and stages from the confirmed source again. A repeated request after publication refuses the existing profile and preserves its data.
+
+### Field dispositions
+
+| Persisted data | Disposition |
+| --- | --- |
+| Collection name and game, selection, ordered descriptors, name/ID/path metadata, generated merge reference, patch-enabled flag | Migrate. Preserve exact order, including unavailable descriptors and existing references. Missing values use the existing model defaults, including enabled collection patches. |
+| Mod aliases | Migrate game, descriptor and override name. |
+| Per-game configuration | Migrate game key, paths, refresh and close preferences and launch arguments. These are stored as settings. Migration never launches anything and later workflows remain responsible for validating them. |
+| Reusable preferences | Migrate preferred game and locale, Conflict Solver language choices and their explicit-selection flag, and merge naming templates. When the legacy language list is absent, keep the storage provider’s default. |
+| Desktop UI state, window geometry, theme, notification placement, diff colors, onboarding prompt and v1 updater state | Exclude. Presentation and update choices belong to their v2 workflows. |
+| External editor configuration and unrecognized persisted fields | Defer and report explicitly. External editor configuration requires a v2 workflow and reauthorization. |
+
+Conflict Solver patches, state and external history are owned by the collection-specific patch in the game profile. This application-store command neither inspects nor moves them and has no pending-artifact completion state. Existing collection references remain available for the eventual Conflict Solver workflows.
+
+### Recovery limits and next milestone
+
+The commit point is on one filesystem. The snapshot token covers the selected path and file bytes, while revalidation repeats selection so a newly preferred temporary snapshot is detected. Preview and publish remain separate filesystem operations. Close v1 or use a consistent snapshot, and select a parent that other processes will not repoint or modify. Windows fixtures cover process interruption and a destination appearing during staging. Linux/macOS rename behavior and power-loss durability need qualification on the intended filesystems.
+
+The next candidate milestone is a typed first-run orchestration that lets a frontend select a source and destination, display the preview and field dispositions, and confirm the exact token. Qualify error and retry behavior on each supported platform before exposing live profiles. Evaluate existing game-side Conflict Solver persistence independently.
 
 ## Validation
 
 The Windows Release x64 solution build completed with zero warnings and errors. All 28 headless process tests passed, including a pass over the anonymized corpus and cases with uncertain main/temp recovery order. Earlier in Task 3, 28 storage regression tests passed and the framework-dependent distribution retained 104 library entries with no desktop presentation dependencies. The rebuilt CLI previewed all 29 original snapshots, including 21 without a recovery timestamp. Collection names, exact descriptor order and alias counts matched the sources. SHA-256 checks confirmed all 29 original files were unchanged.
+
+Task 4 passed the Windows Release x64 solution build with no warnings or errors, 35 headless process tests and 28 storage regression tests. Each supported fixture was migrated into its own disposable profile, validated through the v2 storage provider, and opened through normal headless startup. Tests checked names and game identities, exact load orders, selection and patch settings, mod source IDs, game configuration and reusable preferences. The corpus source hashes were unchanged. A separate populated fixture covered aliases and disabled patches.
+
+| Source format | Migrated and reopened |
+| --- | ---: |
+| Unversioned v1 | 1 of 1 |
+| v1.1–v1.20 | 20 of 20 |
+| v1.21–v1.28 | 8 of 8 |
+
+Additional process tests exercised main/temp recovery, missing and corrupt data, unsupported schema, stale confirmation tokens, source mutation during staging, unsafe paths, terminated staging, a destination created during staging, safe retry and refusal to overwrite a published profile.

@@ -166,7 +166,8 @@ public sealed partial class EngineProcessTests : IDisposable
         return await RunCommand(hostDirectory, [.. args, "--profile-root", root, "--steam-root", steam]);
     }
 
-    private async Task<ProcessResult> RunCommand(string hostDirectory, IReadOnlyList<string> args)
+    private async Task<ProcessResult> RunCommand(string hostDirectory, IReadOnlyList<string> args,
+        Func<Process, CancellationToken, Task> whileRunning = null)
     {
         var startInfo = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
         {
@@ -188,6 +189,10 @@ public sealed partial class EngineProcessTests : IDisposable
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         try
         {
+            if (whileRunning != null)
+            {
+                await whileRunning(process, timeout.Token);
+            }
             await process.WaitForExitAsync(timeout.Token);
             return new ProcessResult(process.ExitCode, await output, await error);
         }
