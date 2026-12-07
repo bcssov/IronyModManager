@@ -23,6 +23,7 @@ using AwesomeAssertions;
 using IronyModManager.IO.Common.FileSystem;
 using IronyModManager.IO.Common.Mods;
 using IronyModManager.IO.Common.Readers;
+using IronyModManager.IO.Mods.InfoProviders;
 using IronyModManager.IO.Mods.Models;
 using IronyModManager.Models;
 using IronyModManager.Models.Common;
@@ -227,9 +228,9 @@ namespace IronyModManager.Services.Tests
         /// <param name="reader">The reader.</param>
         /// <param name="parserManager">The parser manager.</param>
         /// <param name="modParser">The mod parser.</param>
-        private static void SetupMockCase(Mock<IReader> reader, Mock<IParserManager> parserManager, Mock<IModParser> modParser)
+        private static void SetupMockCase(Mock<IReader> reader, Mock<IParserManager> parserManager, Mock<IModParser> modParser, IEnumerable<IFileInfo> fileInfos = null)
         {
-            var fileInfos = new List<IFileInfo>
+            fileInfos ??= new List<IFileInfo>
             {
                 new FileInfo { Content = new List<string> { "1" }, FileName = "fake1.txt", IsBinary = false }, new FileInfo { Content = new List<string> { "2" }, FileName = "fake2.txt", IsBinary = false }
             };
@@ -308,6 +309,32 @@ namespace IronyModManager.Services.Tests
             reader.Verify(p => p.GetTotalSize(It.IsAny<string>(), It.IsAny<string[]>()), Times.Never);
             reader.Verify(p => p.Read(It.IsAny<string>(), It.IsAny<IEnumerable<string>>(), It.IsAny<bool>()),
                 Times.Never);
+        }
+
+        [Theory]
+        [InlineData("common/name_lists/test.txt", false, false)]
+        [InlineData("localisation/test_l_english.yml", false, true)]
+        [InlineData("localisation/test_l_english.yml", true, false)]
+        [InlineData("events/test.txt", false, false)]
+        public async Task Should_classify_Stellaris_mod_file_encoding(string file, bool hasBom, bool isInvalid)
+        {
+            DISetup.SetupContainer();
+            var parserManager = new Mock<IParserManager>();
+            var reader = new Mock<IReader>();
+            var modParser = new Mock<IModParser>();
+            file = file.StandardizeDirectorySeparator();
+            SetupMockCase(reader, parserManager, modParser,
+                [new FileInfo { FileName = file, Content = ["test"], Encoding = new EncodingInfo { Encoding = "utf-8", HasBOM = hasBom } }]);
+            var service = GetService(new Mock<IStorageProvider>(), modParser, parserManager, reader, new Mock<IMapper>(),
+                new Mock<IModWriter>(), new Mock<IGameService>(), new Mock<IModPatchExporter>(), [new StellarisDefinitionInfoProvider()]);
+            var game = new Game { Type = "Stellaris", UserDirectory = "fake", GameFolders = [] };
+            var mod = new Mod { FileName = Assembly.GetExecutingAssembly().Location, Name = "fake" };
+
+            var result = await service.GetModObjectsAsync(game, [mod], string.Empty, PatchStateMode.Advanced, null);
+
+            var definition = (await result.GetAllAsync()).Should().ContainSingle().Which;
+            definition.File.Should().Be(file);
+            (definition.ValueType == ValueType.Invalid).Should().Be(isInvalid);
         }
 
         /// <summary>
