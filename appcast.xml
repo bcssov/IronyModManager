@@ -4,8 +4,12 @@
 		<title>Irony Mod Manager</title>
 		<language>en</language>
 		<item>
-			<title>1.28.115</title>
+			<title>1.28.116</title>
 			<description>## Current Release Notes
+
+* Updated Stellaris name list file encoding requirements to UTF-8 without BOM for compatibility with Stellaris 4.6. (#630)
+
+## 1.28.115 Release Notes
 
 * Fixed Conflict Solver freezing during scrolling (#628)
 * Updated Stellaris traits overwrite rule to LIOS (#629)
@@ -53,12 +57,16 @@
 * Improve macOS update experience with manual release-page updates
 * Improve conflict analysis equivalence filtering
 </description>
-			<pubDate>Mon, 07 Dec 2026 00:50:12 +01:00</pubDate>
-			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.115/linux-x64.zip" sparkle:version="1.28.115.17173" sparkle:shortVersionString="1.28.115" length="109354988" sparkle:os="linux" type="application/zip" sparkle:signature="A+lTqZ0zfxTfRJb9HDwWzyOGu6ilvAUlbzcPulPxxmTLvN9bV+VpxKCziZ94KK3RU+xX6g0j4GXQ0GEVbe3qCg=="/>
+			<pubDate>Mon, 07 Dec 2026 14:41:32 +01:00</pubDate>
+			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.116/linux-x64.zip" sparkle:version="1.28.116.63776" sparkle:shortVersionString="1.28.116" length="109354874" sparkle:os="linux" type="application/zip" sparkle:signature="L1anXYMQaiFIFKr+KcQFGblvkX3b3rDDcep2FMbCc+24oYSui7HWHzsr9yysjgbSZgmizRsot6FoWAjvQOTmCg=="/>
 		</item>
 		<item>
-			<title>1.28.115</title>
+			<title>1.28.116</title>
 			<description>## Current Release Notes
+
+* Updated Stellaris name list file encoding requirements to UTF-8 without BOM for compatibility with Stellaris 4.6. (#630)
+
+## 1.28.115 Release Notes
 
 * Fixed Conflict Solver freezing during scrolling (#628)
 * Updated Stellaris traits overwrite rule to LIOS (#629)
@@ -106,12 +114,16 @@
 * Improve macOS update experience with manual release-page updates
 * Improve conflict analysis equivalence filtering
 </description>
-			<pubDate>Mon, 07 Dec 2026 00:50:26 +01:00</pubDate>
-			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.115/osx-x64.zip" sparkle:version="1.28.115.17173" sparkle:shortVersionString="1.28.115" length="96886725" sparkle:os="osx" type="application/zip" sparkle:signature="VOIGo8ffwFhDxNtWtnuRfCWmaJHxOh5CxlZDugpDzBw5/CYZHx7JtsEkGjPrK4+o3DVtal/o1LRP8GHbI4DwDQ=="/>
+			<pubDate>Mon, 07 Dec 2026 14:41:46 +01:00</pubDate>
+			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.116/osx-x64.zip" sparkle:version="1.28.116.63776" sparkle:shortVersionString="1.28.116" length="96886666" sparkle:os="osx" type="application/zip" sparkle:signature="H3UJluXTzhA7L/sPMXaT+sUh34BR+MjYWzkj8kSY6mQrIzBVsN9VIP0tVWEB5I2LlHWbHy4bSFP0ORzPzPqzAA=="/>
 		</item>
 		<item>
-			<title>1.28.115</title>
+			<title>1.28.116</title>
 			<description>## Current Release Notes
+
+* Updated Stellaris name list file encoding requirements to UTF-8 without BOM for compatibility with Stellaris 4.6. (#630)
+
+## 1.28.115 Release Notes
 
 * Fixed Conflict Solver freezing during scrolling (#628)
 * Updated Stellaris traits overwrite rule to LIOS (#629)
@@ -159,12 +171,16 @@
 * Improve macOS update experience with manual release-page updates
 * Improve conflict analysis equivalence filtering
 </description>
-			<pubDate>Mon, 07 Dec 2026 00:50:34 +01:00</pubDate>
-			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.115/win-x64-setup.zip" sparkle:version="1.28.115.17173" sparkle:shortVersionString="1.28.115" length="78640746" sparkle:os="windows" type="application/zip" sparkle:signature="NXrkgCMDiVGgOU+0uZscGYlzMLqTz7wCbV7W36jordoHVm+bp7SLoflvHW+FGo/OQ/mqgfKCuMDzn8ePPpu4BQ=="/>
+			<pubDate>Mon, 07 Dec 2026 14:41:53 +01:00</pubDate>
+			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.116/win-x64-setup.zip" sparkle:version="1.28.116.63776" sparkle:shortVersionString="1.28.116" length="78638988" sparkle:os="windows" type="application/zip" sparkle:signature="xQb/bk2d49EI16fnW+lhT+4qJ3ZvCWifbN5iuhuk69r1ZgkU3RwdpZYE4vhfXoWgNIsjzivz9j6C4BNkL68WBQ=="/>
 		</item>
 		<item>
-			<title>1.28.115</title>
+			<title>1.28.116</title>
 			<description>## Current Release Notes
+
+* Updated Stellaris name list file encoding requirements to UTF-8 without BOM for compatibility with Stellaris 4.6. (#630)
+
+## 1.28.115 Release Notes
 
 * Fixed Conflict Solver freezing during scrolling (#628)
 * Updated Stellaris traits overwrite rule to LIOS (#629)
@@ -212,8 +228,8 @@
 * Improve macOS update experience with manual release-page updates
 * Improve conflict analysis equivalence filtering
 </description>
-			<pubDate>Mon, 07 Dec 2026 00:50:47 +01:00</pubDate>
-			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.115/win-x64.zip" sparkle:version="1.28.115.17173" sparkle:shortVersionString="1.28.115" length="109930277" sparkle:os="windows" type="application/zip" sparkle:signature="aNnIeO/aOmlsZ79hfD9JxUpCZm+74uGiiWMoW4RRRcLm2rIGaxaIusrt+3YpjZWr22iVPIT0MSIz4z+CIkm/Ag=="/>
+			<pubDate>Mon, 07 Dec 2026 14:42:06 +01:00</pubDate>
+			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.116/win-x64.zip" sparkle:version="1.28.116.63776" sparkle:shortVersionString="1.28.116" length="109930206" sparkle:os="windows" type="application/zip" sparkle:signature="JD4+EAsypEeTjpGEamMmdyJIDRLcujj3FWAPNak05XmiYupC4GnVDmqPDg4NmgZV+rbo6ywHVPIYZSbOZe+sCQ=="/>
 		</item>
 	</channel>
 </rss>
