@@ -363,3 +363,7 @@ The engine discovers official module candidates in the top level of the applicat
 Forward-ports may carry fixes to official module composition. Exclude external plugin discovery, loading, registration, configuration, packaging and signing from mixed v1 changes. See [the forward-port guidance](forward-ports.md).
 
 The Windows headless process tests verified that an old Plugins subdirectory is ignored and that unsigned or foreign-identity candidates in the application directory still fail validation. A fresh framework-dependent distribution retained the official identity resource, omitted the retired trust resource and discovered a fixture Stellaris mod through the real services with safety interception active.
+
+## 16. Task 3 legacy migration preview
+
+Task 3 implements explicit read-only source selection and inspection, main/temp recovery, and a typed preview. The same reader supports unversioned v1 and v1.1–v1.28. Recovery timestamps are optional and used to order main and temporary snapshots. See [the migration preview boundary and validation](legacy-migration.md).

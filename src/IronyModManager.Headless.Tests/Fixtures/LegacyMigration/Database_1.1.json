@@ -1,0 +1,7 @@
+[
+  {"Type":"IronyModManager.Models.AppState","Name":"AppState","Value":{"CollectionJumpOnPositionChange":false,"CollectionModsSearchTerm":null,"CollectionModsSelectedMod":null,"CollectionModsSortColumn":"fixture-1","InstalledModsSearchTerm":"","InstalledModsSortColumn":"fixture-1","InstalledModsSortMode":1}},
+  {"Type":"IEnumerable<IronyModManager.Models.GameSettings>","Name":"GameSettings","Value":[]},
+  {"Type":"IEnumerable<IronyModManager.Models.Common.IModCollection>","Name":"ModCollection","Value":[{"Game":"Stellaris","IsSelected":true,"Mods":["mod/fixture_1.mod","mod/fixture_2.mod","mod/ugc_900000001.mod","mod/fixture_3.mod","mod/ugc_900000002.mod"],"Name":"Fixture Collection 1"}]},
+  {"Type":"IronyModManager.Models.Preferences","Name":"Preferences","Value":{"Game":"Stellaris","Locale":"en","Theme":"Dark"}},
+  {"Type":"IronyModManager.Models.WindowState","Name":"WindowState","Value":{"Height":800,"IsMaximized":false,"LocationX":0,"LocationY":0,"Width":800}}
+]

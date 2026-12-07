@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Castle.DynamicProxy;
+using IronyModManager.Headless.Migration;
 using IronyModManager.Localization;
 using IronyModManager.Models.Common;
 using IronyModManager.Services.Common;
@@ -14,7 +15,7 @@ namespace IronyModManager.Headless;
 
 internal sealed class Program
 {
-    private const string Usage = "Usage: IronyModManager.Headless [--help | --version | games [--profile-root PATH] [--steam-root PATH] | discover-mods GAME GAME-DATA [--profile-root PATH] [--steam-root PATH]]";
+    private const string Usage = "Usage: IronyModManager.Headless [--help | --version | games [--profile-root PATH] [--steam-root PATH] | discover-mods GAME GAME-DATA [--profile-root PATH] [--steam-root PATH] | " + MigrationPreviewCommand.Usage + "]";
     private const string ProfileDirectoryName = "IronyModManager-v2";
 
     public static async Task<int> Main(string[] args)
@@ -33,6 +34,11 @@ internal sealed class Program
 
         try
         {
+            if (args[0] == "migration-preview")
+            {
+                return new MigrationPreviewCommand().Execute(args[1..]);
+            }
+
             var command = Parse(args);
             var profilePath = Path.Combine(command.ProfileRoot, ProfileDirectoryName);
             using var host = new EngineHost(profilePath, command.SteamRoot);

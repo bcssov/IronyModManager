@@ -1,0 +1,6 @@
+[
+  {"Type":"IronyModManager.Models.AppState","Name":"AppState","Value":{"CollectionModsSearchTerm":null,"CollectionModsSelectedMod":null,"CollectionModsSortColumn":"fixture-1","InstalledModsSearchTerm":"","InstalledModsSortColumn":"fixture-1","InstalledModsSortMode":1}},
+  {"Type":"IEnumerable<IronyModManager.Models.Common.IModCollection>","Name":"ModCollection","Value":[{"Game":"Stellaris","IsSelected":true,"Mods":[],"Name":"Fixture Collection 1"}]},
+  {"Type":"IronyModManager.Models.Preferences","Name":"Preferences","Value":{"Game":"Stellaris","Locale":null,"Theme":"Dark"}},
+  {"Type":"IronyModManager.Models.WindowState","Name":"WindowState","Value":{"Height":800,"IsMaximized":false,"LocationX":0,"LocationY":0,"Width":800}}
+]

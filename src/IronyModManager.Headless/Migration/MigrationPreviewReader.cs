@@ -1,0 +1,91 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+namespace IronyModManager.Headless.Migration;
+
+internal sealed class MigrationPreviewReader
+{
+    private readonly LegacyFiles files = new();
+
+    public MigrationPreview Inspect(string source, string requestedSchema, IReadOnlyList<ModRoot> artifactRoots)
+    {
+        var root = files.ExplicitRoot(source);
+        var issues = new List<PreviewIssue>();
+        IReadOnlyList<StoreCandidate> stores = [];
+        var sourceStatus = files.Probe(root, directory: true);
+        if (sourceStatus == ArtifactStatus.Missing)
+        {
+            issues.Add(new("MissingSource", root, "The selected v1 profile directory does not exist."));
+            return new(PreviewStatus.NoSupportedStore, root, null, stores, null, [], [], issues);
+        }
+
+        var reader = new LegacyStoreReader(files);
+        try
+        {
+            if (sourceStatus != ArtifactStatus.Present)
+            {
+                throw new IOException("The source directory is not readable.");
+            }
+            stores = reader.Discover(root);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            issues.Add(new("UnreadableSource", root, "The selected v1 profile directory could not be inspected."));
+            return new(PreviewStatus.Unreadable, root, null, stores, null, [], [], issues);
+        }
+
+        var selected = requestedSchema == null
+            ? stores.FirstOrDefault(store => store.Supported)
+            : stores.FirstOrDefault(store => store.Schema == requestedSchema);
+        if (selected is not { Supported: true })
+        {
+            issues.Add(new("NoSupportedStore", root, "No selected store is within the supported v1 preview range (unversioned or v1.1–v1.28)."));
+            return new(PreviewStatus.NoSupportedStore, root, null, stores, null, [], [], issues);
+        }
+
+        var snapshot = reader.Read(selected, issues);
+        if (snapshot == null)
+        {
+            return new(PreviewStatus.Unreadable, root, null, stores, null, [], [], issues);
+        }
+
+        var profile = snapshot.Profile;
+        var roots = artifactRoots.Select(item => item with { Path = files.ExplicitRoot(item.Path) })
+            .ToLookup(item => item.Game, item => item.Path, StringComparer.OrdinalIgnoreCase);
+        var patchReader = new LegacyPatchReader(files);
+        var collections = profile.ModCollection.Select(collection =>
+            patchReader.Inspect(collection, roots[collection.Game].Distinct().ToArray(), issues)).ToArray();
+        if (profile.UnrecognizedEntries.Length > 0)
+        {
+            issues.Add(new("UnrecognizedEntries", snapshot.Path, "The source contains entries outside the preview contract."));
+        }
+
+        var needsReview = issues.Count != 0 || collections.Any(collection => collection.Patch.Action == MigrationAction.Review ||
+            collection.LoadOrder.Any(mod => mod.DescriptorStatus != ArtifactStatus.Present));
+        return new(needsReview ? PreviewStatus.NeedsReview : PreviewStatus.Ready, root, snapshot.Path,
+            stores, profile, collections, Plan(profile), issues);
+    }
+
+    private IReadOnlyList<PlanItem> Plan(LegacyProfile profile)
+    {
+        var plan = new List<PlanItem>();
+        if (profile.StoredFields.ContainsKey("ModCollection"))
+            plan.Add(new("Collections and load orders", MigrationAction.Copy, "Preserve stored order and entries whose descriptors are missing or unchecked."));
+        if (profile.StoredFields.ContainsKey("ModAliases"))
+            plan.Add(new("Mod aliases", MigrationAction.Copy, "Transfer alias text with its game and descriptor reference."));
+        if (profile.Preferences != null || profile.GameSettings.Length > 0)
+            plan.Add(new("Preferences and game configuration", MigrationAction.Review, "Review supported settings and revalidate paths and command grants."));
+        if (profile.AppState != null || profile.WindowState != null)
+            plan.Add(new("Desktop state", MigrationAction.Review, "Retain only preferences with a v2 equivalent."));
+        if (profile.ModCollection.Length > 0)
+            plan.Add(new("Conflict Solver state and generated patches", MigrationAction.Review, "Use each collection’s artifact preview and preserve history independently of caches."));
+
+        plan.Add(new("Game index databases, parser StoreCache and search indexes", MigrationAction.Rebuild,
+            "Regenerate derived data from v2 inputs."));
+        plan.Add(new("Installed mods, launcher databases, logs and locks", MigrationAction.Skip,
+            "Keep these resources outside profile migration."));
+        return plan;
+    }
+}

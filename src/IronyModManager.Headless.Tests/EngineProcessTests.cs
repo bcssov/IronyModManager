@@ -10,7 +10,7 @@ using Xunit;
 
 namespace IronyModManager.Headless.Tests;
 
-public sealed class EngineProcessTests : IDisposable
+public sealed partial class EngineProcessTests : IDisposable
 {
     private readonly string root = Directory.CreateTempSubdirectory("irony-v2-test-").FullName;
 
@@ -163,6 +163,11 @@ public sealed class EngineProcessTests : IDisposable
     private async Task<ProcessResult> RunFrom(string hostDirectory, IReadOnlyList<string> args)
     {
         var steam = Directory.CreateDirectory(Path.Combine(root, "steam")).FullName;
+        return await RunCommand(hostDirectory, [.. args, "--profile-root", root, "--steam-root", steam]);
+    }
+
+    private async Task<ProcessResult> RunCommand(string hostDirectory, IReadOnlyList<string> args)
+    {
         var startInfo = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
         {
             WorkingDirectory = root,
@@ -172,7 +177,7 @@ public sealed class EngineProcessTests : IDisposable
             CreateNoWindow = true
         };
         startInfo.ArgumentList.Add(Path.Combine(hostDirectory, "IronyModManager.Headless.dll"));
-        foreach (var arg in args.Concat(["--profile-root", root, "--steam-root", steam]))
+        foreach (var arg in args)
         {
             startInfo.ArgumentList.Add(arg);
         }

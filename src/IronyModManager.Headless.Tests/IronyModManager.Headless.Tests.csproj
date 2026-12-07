@@ -23,4 +23,7 @@
           DestinationFiles="@(HeadlessTestHostFiles->'$(TargetDir)headless/%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
   </Target>
+  <ItemGroup>
+    <None Update="Fixtures/LegacyMigration/*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
