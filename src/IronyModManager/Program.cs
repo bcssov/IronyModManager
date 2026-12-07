@@ -285,7 +285,7 @@ namespace IronyModManager
         private static void InitDI()
         {
             Bootstrap.Setup(
-                new DIOptions { Container = new SimpleInjector.Container(), PluginPathAndName = Shared.Constants.PluginsPathAndName });
+                new DIOptions { Container = new SimpleInjector.Container() });
         }
 
         /// <summary>

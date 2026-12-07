@@ -99,14 +99,7 @@ public sealed class EngineProcessTests : IDisposable
     [InlineData(true, "application execution has been stopped due to security reasons")]
     public async Task Rejects_a_candidate_without_the_trusted_module_identity(bool hasForeignSignature, string expectedError)
     {
-        var copy = Directory.CreateDirectory(Path.Combine(root, "host-copy")).FullName;
-        foreach (var file in Directory.EnumerateFiles(HostDirectory, "*", SearchOption.AllDirectories))
-        {
-            var destination = Path.Combine(copy, Path.GetRelativePath(HostDirectory, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            File.Copy(file, destination);
-        }
-
+        var copy = CopyHost();
         var untrusted = hasForeignSignature
             ? Path.Combine(HostDirectory, "Newtonsoft.Json.dll")
             : typeof(EngineProcessTests).Assembly.Location;
@@ -128,6 +121,30 @@ public sealed class EngineProcessTests : IDisposable
         var binaries = Directory.EnumerateFiles(HostDirectory, "*.dll", SearchOption.AllDirectories)
             .Select(Path.GetFileNameWithoutExtension);
         Assert.DoesNotContain(binaries, IsDesktopDependency);
+    }
+
+    [Fact]
+    public async Task Legacy_plugin_directory_is_not_part_of_module_discovery()
+    {
+        var copy = CopyHost();
+        var legacyDirectory = Directory.CreateDirectory(Path.Combine(copy, "Plugins", "external"));
+        File.WriteAllText(Path.Combine(legacyDirectory.FullName, "IronyModManager.External.dll"), "not an assembly");
+
+        using var result = ReadSuccessfulResult(await RunFrom(copy, ["games"]));
+        Assert.Contains(result.RootElement.GetProperty("games").EnumerateArray(),
+            game => string.Equals(game.GetProperty("Abrv").GetString(), "stellaris", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private string CopyHost()
+    {
+        var copy = Directory.CreateDirectory(Path.Combine(root, "host-copy")).FullName;
+        foreach (var file in Directory.EnumerateFiles(HostDirectory, "*", SearchOption.AllDirectories))
+        {
+            var destination = Path.Combine(copy, Path.GetRelativePath(HostDirectory, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            File.Copy(file, destination);
+        }
+        return copy;
     }
 
     private bool IsDesktopDependency(string name) =>

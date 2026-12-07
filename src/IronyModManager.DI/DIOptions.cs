@@ -30,14 +30,6 @@ namespace IronyModManager.DI
         /// <value>The container.</value>
         public Container Container { get; set; }
 
-        /// <summary>
-        /// Gets or sets the name of the plugin path and.
-        /// </summary>
-        /// <value>The name of the plugin path and.</value>
-        public string PluginPathAndName { get; set; }
-
-        public bool DiscoverPlugins { get; set; } = true;
-
         #endregion Properties
     }
 }

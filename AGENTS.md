@@ -74,7 +74,7 @@ Missing direct project references are therefore not evidence of broken architect
 
 Build the full solution when validating composition. Building only the application project can leave implementation outputs missing or stale before the dependency-copy step. When changing target frameworks, output paths, packaging, or build tooling, verify the copied DLL set, runtime discovery, dependency ordering, DI registration, initialization, and both development and packaged layouts.
 
-The loader also supports dependency resolution through plugins and in-memory paths beyond the ordinary packaged application flow. Code is not dead merely because the common deployment path does not exercise every loader capability.
+Official module dependencies continue to use the existing managed and native resolution paths for the shipped layout.
 
 ### Repository-owned build and maintenance scripts
 
@@ -246,11 +246,9 @@ A .NET runtime upgrade does not imply an Avalonia upgrade. Keep runtime migratio
 
 ## Runtime assembly identity and trust
 
-Irony dynamically discovers runtime module assemblies. The plugin model was deliberately designed to be powerful: plugins can participate in plugin assembly discovery and DI registration, replace or add application components, declare dependency order, provide localization, run post-startup behavior, and consume exposed application integration points. That power is why identity validation was designed alongside dynamic composition rather than added as incidental signing machinery.
+Irony v2 supports only official Irony modules and their bundled dependencies. The v1 external plugin infrastructure is permanently retired on this development line. When forward-porting v1 changes, exclude external plugin discovery, loading, registration and compatibility. Preserve internal modular composition.
 
-Historically, authorization to receive plugin-signing capability followed maintainer vetting and approval. The runtime identity gate then enforces possession of the accepted signing identity; it does not independently reproduce or prove that the maintainer approval process occurred. Do not provision, broaden, or alter that trust without explicit maintainer direction.
-
-Strong-name/public-key metadata participates in Irony's own application-level identity policy for candidate module assemblies. This is not a claim that CLR strong names are a general security sandbox. It is an Irony composition invariant: dynamically discovered candidate module assemblies must match the trusted identity expected for their discovery path. An unexpected identity is a security failure and stops execution before the assembly can proceed through module metadata discovery, dependency ordering, DI/runtime registration, and initialization.
+Strong-name/public-key metadata participates in Irony's own application-level identity policy for candidate module assemblies. This is not a claim that CLR strong names are a general security sandbox. It is an Irony composition invariant: dynamically discovered candidate module assemblies must match the embedded official Irony module identity. An unexpected identity is a security failure and stops execution before the assembly can proceed through module metadata discovery, dependency ordering, DI/runtime registration, and initialization.
 
 The current finder must load or obtain an `Assembly` object before it can read and validate that identity. Do not inaccurately describe this policy as validation before CLR loading or before an assembly exists in memory. The security boundary is the application composition/execution path after discovery/loading and before the candidate is accepted for composition.
 
@@ -258,12 +256,9 @@ Do not remove, bypass, weaken, or casually refactor:
 
 - public-key/strong-name validation for dynamically discovered module assemblies;
 - the trusted embedded identity material used by that validation;
-- signing configuration for official Irony assemblies;
-- identity checks associated with plugins or dynamic composition.
+- signing configuration for official Irony assemblies.
 
 Generic guidance that strong names are not a modern sandbox is not sufficient reason to remove Irony's application-level identity gate. Validate the complete discovery-to-composition call chain before changing it.
-
-The public plugin ecosystem did not grow enough to justify a more elaborate trust service, so public Irony retained its local identity mechanism. The public repository's current behavior is authoritative. Do not infer, reconstruct, document in detail, or imitate unavailable proprietary validation systems.
 
 ## Update authenticity and release secrets
 

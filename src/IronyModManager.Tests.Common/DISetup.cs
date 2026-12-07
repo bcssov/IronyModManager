@@ -42,12 +42,7 @@ namespace IronyModManager.Tests.Common
         public static void SetupContainer()
         {
             Container = new Container();
-            Bootstrap.Setup(
-                new DIOptions()
-                {
-                    Container = Container,
-                    PluginPathAndName = Constants.PluginsPathAndName
-                });
+            Bootstrap.Setup(new DIOptions { Container = Container });
             // Production safety services retain their logger for the process lifetime.
             Container.Register<ILogger, Logger>(Lifestyle.Singleton);
         }

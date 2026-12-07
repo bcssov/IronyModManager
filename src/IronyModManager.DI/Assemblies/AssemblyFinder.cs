@@ -38,15 +38,15 @@ namespace IronyModManager.DI.Assemblies
         #region Methods
 
         /// <summary>
-        /// Finds the specified finder parameters.
+        /// Finds and validates the official modules in the application directory.
         /// </summary>
-        /// <param name="finderParams">The finder parameters.</param>
         /// <returns>IEnumerable&lt;Assembly&gt;.</returns>
-        public static IEnumerable<Assembly> Find(AssemblyFinderParams finderParams)
+        public static List<Assembly> Find()
         {
-            var assemblies = FindAndLoadAssemblies(finderParams);
+            var path = AppDomain.CurrentDomain.BaseDirectory;
+            var assemblies = FindAndLoadAssemblies(path);
 
-            ValidateAssemblies(assemblies, finderParams);
+            ValidateAssemblies(assemblies, path);
 
             var infos = new List<ModuleInfo>();
             foreach (var item in assemblies)
@@ -56,20 +56,20 @@ namespace IronyModManager.DI.Assemblies
 
             var sorted = SortDependencies(infos);
 
-            return sorted.Select(p => p.Assembly);
+            return sorted.Select(p => p.Assembly).ToList();
         }
 
         /// <summary>
         /// Finds the and load assemblies.
         /// </summary>
-        /// <param name="finderParams">The finder parameters.</param>
+        /// <param name="path">The application directory.</param>
         /// <returns>List&lt;Assembly&gt;.</returns>
-        private static List<Assembly> FindAndLoadAssemblies(AssemblyFinderParams finderParams)
+        private static List<Assembly> FindAndLoadAssemblies(string path)
         {
-            if (Directory.Exists(finderParams.Path))
+            if (Directory.Exists(path))
             {
-                var files = new DirectoryInfo(finderParams.Path).GetFiles($"*{Constants.DllExtension}", finderParams.SearchOption)
-                .Where(p => p.Name.Contains(finderParams.AssemblyPatternMatch, StringComparison.OrdinalIgnoreCase) && !ExcludedAssemblies.Any(a => p.Name.Contains(a, StringComparison.OrdinalIgnoreCase))).OrderBy(p => p.Name).ToList();
+                var files = new DirectoryInfo(path).GetFiles($"*{Constants.DllExtension}", SearchOption.TopDirectoryOnly)
+                .Where(p => p.Name.Contains(nameof(IronyModManager), StringComparison.OrdinalIgnoreCase) && !ExcludedAssemblies.Any(a => p.Name.Contains(a, StringComparison.OrdinalIgnoreCase))).OrderBy(p => p.Name).ToList();
 
                 var assemblies = new List<Assembly>();
 
@@ -107,8 +107,8 @@ namespace IronyModManager.DI.Assemblies
         /// <returns>IronyModManager.DI.Assemblies.AssemblyFinder.ModuleInfo.</returns>
         private static ModuleInfo GetModuleInfo(Assembly assembly)
         {
-            var addin = assembly.GetTypes().First(p => typeof(IAddin).IsAssignableFrom(p) && !p.IsAbstract);
-            var instance = Activator.CreateInstance(addin) as IAddin;
+            var module = assembly.GetTypes().First(p => typeof(IModule).IsAssignableFrom(p) && !p.IsAbstract);
+            var instance = Activator.CreateInstance(module) as IModule;
             return new ModuleInfo()
             {
                 Assembly = assembly,
@@ -157,12 +157,12 @@ namespace IronyModManager.DI.Assemblies
         /// Validates the assemblies.
         /// </summary>
         /// <param name="assemblies">The assemblies.</param>
-        /// <param name="finderParams">The finder parameters.</param>
-        /// <exception cref="System.InvalidOperationException">Assembly {assembly.FullName} does not belong to {finderParams.Path}, application execution has been stopped due to security reasons.</exception>
-        private static void ValidateAssemblies(IEnumerable<Assembly> assemblies, AssemblyFinderParams finderParams)
+        /// <exception cref="System.InvalidOperationException">Assembly {assembly.FullName} does not belong to {path}, application execution has been stopped due to security reasons.</exception>
+        /// <param name="path">The application directory.</param>
+        private static void ValidateAssemblies(IEnumerable<Assembly> assemblies, string path)
         {
             var thisAssembly = Assembly.GetExecutingAssembly();
-            var thisAssemblyKey = Shared.ResourceReader.GetEmbeddedResource(finderParams.EmbededResourceKey, thisAssembly);
+            var thisAssemblyKey = Shared.ResourceReader.GetEmbeddedResource(Constants.MainKey, thisAssembly);
             var thisStrongName = Readers.ResourceReader.GetStrongName(thisAssemblyKey, thisAssembly);
 
             foreach (var assembly in assemblies)
@@ -171,7 +171,7 @@ namespace IronyModManager.DI.Assemblies
                 var strongName = Readers.ResourceReader.GetStrongName(key, assembly);
                 if (!strongName.PublicKey.Equals(thisStrongName.PublicKey))
                 {
-                    throw new InvalidOperationException($"Assembly {assembly.FullName} does not belong to {finderParams.Path}, application execution has been stopped due to security reasons.");
+                    throw new InvalidOperationException($"Assembly {assembly.FullName} does not belong to {path}, application execution has been stopped due to security reasons.");
                 }
             }
         }

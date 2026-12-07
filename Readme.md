@@ -73,18 +73,11 @@ Open the *Visual Studio Developer Command Prompt* and run:
 
 ```bat
 sn -k Irony-Main.snk
-sn -k Irony-Plugin.snk
 
 sn -p Irony-Main.snk Irony-Main-Public.snk
-sn -p Irony-Plugin.snk Irony-Plugin-Public.snk
 ```
 
-Copy:
-
-- `Irony-Main-Public.snk`  
-- `Irony-Plugin-Public.snk`  
-
-into:
+Copy `Irony-Main-Public.snk` into:
 
 ```text
 .\src\IronyModManager.DI

@@ -32,14 +32,6 @@ namespace IronyModManager.DI
         internal static Container Container { get; private set; }
 
         /// <summary>
-        /// Gets the name of the plugin path and.
-        /// </summary>
-        /// <value>The name of the plugin path and.</value>
-        internal static string PluginPathAndName { get; private set; }
-
-        internal static bool DiscoverPlugins { get; private set; }
-
-        /// <summary>
         /// Gets the suppression type queues.
         /// </summary>
         /// <value>The suppression type queues.</value>
@@ -81,8 +73,6 @@ namespace IronyModManager.DI
         internal static void Init(DIOptions opts)
         {
             Container = opts.Container;
-            PluginPathAndName = opts.PluginPathAndName;
-            DiscoverPlugins = opts.DiscoverPlugins;
         }
 
         /// <summary>

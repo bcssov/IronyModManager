@@ -11,11 +11,6 @@
 // </copyright>
 // <summary></summary>
 // ***********************************************************************
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Reflection;
 using IronyModManager.DI.Assemblies;
 using IronyModManager.DI.Extensions;
 using IronyModManager.DI.Mappers;
@@ -37,17 +32,11 @@ namespace IronyModManager.DI
         /// </summary>
         public static void PostStartup()
         {
-            var assemblyFinderParams = GetAssemblyFinderParams();
-            var assemblies = new List<Assembly>() { };
-            foreach (var assemblyFinderParam in assemblyFinderParams)
-            {
-                assemblies.AddRange(AssemblyFinder.Find(assemblyFinderParam));
-            }
-            PostStartupFinder.FindAndExecute(assemblies);
+            PostStartupFinder.FindAndExecute(AssemblyFinder.Find());
         }
 
         /// <summary>
-        /// Initializes the specified plugins path and name.
+        /// Configures the container and registers official modules.
         /// </summary>
         /// <param name="opts">The opts.</param>
         public static void Setup(DIOptions opts)
@@ -84,102 +73,20 @@ namespace IronyModManager.DI
         }
 
         /// <summary>
-        /// Gets the application parameters.
+        /// Registers the validated modules, mapper profiles and message handlers.
         /// </summary>
-        /// <returns>AssemblyFinderParams.</returns>
-        private static AssemblyFinderParams GetAppParams()
-        {
-            var appPath = AppDomain.CurrentDomain.BaseDirectory;
-            var appParams = new AssemblyFinderParams()
-            {
-                EmbededResourceKey = Constants.MainKey,
-                Path = appPath,
-                AssemblyPatternMatch = nameof(IronyModManager),
-                SearchOption = SearchOption.TopDirectoryOnly
-            };
-            return appParams;
-        }
-
-        /// <summary>
-        /// Gets the plugin parameters.
-        /// </summary>
-        /// <returns>AssemblyFinderParams.</returns>
-        private static AssemblyFinderParams GetPluginParams()
-        {
-            var pluginsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, DIContainer.PluginPathAndName);
-            var pluginParams = new AssemblyFinderParams()
-            {
-                EmbededResourceKey = Constants.PluginKey,
-                Path = pluginsPath,
-                AssemblyPatternMatch = nameof(IronyModManager),
-                SearchOption = SearchOption.AllDirectories,
-            };
-            return pluginParams;
-        }
-
-        /// <summary>
-        /// Registers the assemblies.
-        /// </summary>
-        private static AssemblyFinderParams[] GetAssemblyFinderParams() => DIContainer.DiscoverPlugins
-            ? [GetAppParams(), GetPluginParams()]
-            : [GetAppParams()];
-
         private static void RegisterAssemblies()
         {
-            var assemblyFinderParams = GetAssemblyFinderParams();
-
             AssemblyManager.RegisterHandlers();
+            var assemblies = AssemblyFinder.Find();
 
-            RegisterDIAssemblies(assemblyFinderParams);
-            RegisterAutomapperProfiles(assemblyFinderParams);
-            RegisterMessageBus(assemblyFinderParams);
-        }
-
-        /// <summary>
-        /// Registers the automapper profiles.
-        /// </summary>
-        /// <param name="assemblyFinderParams">The assembly finder parameters.</param>
-        private static void RegisterAutomapperProfiles(params AssemblyFinderParams[] assemblyFinderParams)
-        {
-            var assemblies = new List<Assembly>() { };
-            foreach (var assemblyFinderParam in assemblyFinderParams)
-            {
-                assemblies.AddRange(AssemblyFinder.Find(assemblyFinderParam));
-            }
+            var container = DIContainer.Container;
+            container.RegisterPackages(assemblies);
 
             var config = MapperFinder.Find(assemblies);
-            var container = DIContainer.Container;
-
             container.RegisterInstance(config);
             container.Register(() => config.CreateMapper(container.GetInstance));
-        }
 
-        /// <summary>
-        /// Registers the di assemblies.
-        /// </summary>
-        /// <param name="assemblyFinderParams">The assembly finder parameters.</param>
-        private static void RegisterDIAssemblies(params AssemblyFinderParams[] assemblyFinderParams)
-        {
-            var assemblies = new List<Assembly>() { };
-            foreach (var assemblyFinderParam in assemblyFinderParams)
-            {
-                assemblies.AddRange(AssemblyFinder.Find(assemblyFinderParam));
-            }
-
-            DIContainer.Container.RegisterPackages(assemblies);
-        }
-
-        /// <summary>
-        /// Registers the message bus.
-        /// </summary>
-        /// <param name="assemblyFinderParams">The assembly finder parameters.</param>
-        private static void RegisterMessageBus(params AssemblyFinderParams[] assemblyFinderParams)
-        {
-            var assemblies = new List<Assembly>() { };
-            foreach (var assemblyFinderParam in assemblyFinderParams)
-            {
-                assemblies.AddRange(AssemblyFinder.Find(assemblyFinderParam));
-            }
             MessageBusRegistration.Register(assemblies);
         }
 

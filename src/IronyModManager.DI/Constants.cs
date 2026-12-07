@@ -33,11 +33,6 @@ namespace IronyModManager.DI
         /// </summary>
         public const string MainKey = "Irony-Main-Public.snk";
 
-        /// <summary>
-        /// The plugin key
-        /// </summary>
-        public const string PluginKey = "Irony-Plugin-Public.snk";
-
         #endregion Fields
     }
 }

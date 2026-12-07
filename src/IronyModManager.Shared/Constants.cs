@@ -105,11 +105,6 @@ namespace IronyModManager.Shared
         public const string ModNamePrefixOverride = "mod_name_prefix.txt";
 
         /// <summary>
-        /// The plugins path and name
-        /// </summary>
-        public const string PluginsPathAndName = "Plugins";
-
-        /// <summary>
         /// The proxy namespace
         /// </summary>
         public const string ProxyNamespace = "Castle.Proxies";

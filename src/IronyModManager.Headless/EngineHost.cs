@@ -35,7 +35,7 @@ internal sealed class EngineHost : IDisposable
             container.Collection.Register<ILocalizationResourceProvider>(typeof(EngineLocalizationResources));
 
             CurrentLocale.SetCurrent(Constants.DefaultAppCulture);
-            Bootstrap.Setup(new DIOptions { Container = container, DiscoverPlugins = false });
+            Bootstrap.Setup(new DIOptions { Container = container });
             DIContainer.Finish();
             Bootstrap.PostStartup();
         }

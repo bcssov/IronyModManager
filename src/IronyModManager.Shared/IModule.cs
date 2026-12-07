@@ -18,10 +18,23 @@ namespace IronyModManager.Shared
 {
     /// <summary>
     /// Interface IModule
-    /// Implements the <see cref="IronyModManager.Shared.IAddin" />
     /// </summary>
-    /// <seealso cref="IronyModManager.Shared.IAddin" />
-    public interface IModule : IAddin
+    public interface IModule
     {
+        #region Properties
+
+        /// <summary>
+        /// Gets the dependencies.
+        /// </summary>
+        /// <value>The dependencies.</value>
+        IEnumerable<string> Dependencies { get; }
+
+        /// <summary>
+        /// Gets the name.
+        /// </summary>
+        /// <value>The name.</value>
+        string Name { get; }
+
+        #endregion Properties
     }
 }
