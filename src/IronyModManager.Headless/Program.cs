@@ -1,3 +1,4 @@
+using IronyModManager.Application;
 using System;
 using System.IO;
 using System.Linq;
@@ -59,12 +60,12 @@ internal sealed class Program
                     engines,
                     safetyInterceptor = hasSafetyInterceptor,
                     localizedTitle = operations.LocalizedTitle,
-                    games = operations.GetGames().Select(game => new { game.Abrv, game.Name })
+                    games = operations.Workspace.GetGames().Select(game => new { game.Abrv, game.Name })
                 }));
                 return 0;
             }
 
-            var result = await operations.DiscoverModsAsync(command.Game, command.DiscoveryRoot, CancellationToken.None,
+            var result = await operations.Workspace.DiscoverModsAsync(command.Game, command.DiscoveryRoot, CancellationToken.None,
                 requireExistingGeneratedDirectory: true);
             Console.WriteLine(JsonSerializer.Serialize(new
             {

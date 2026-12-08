@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Nerdbank.GitVersioning" Version="3.10.94" PrivateAssets="all" />
+    <ProjectReference Include="../IronyModManager.Application/IronyModManager.Application.csproj" />
     <ProjectReference Include="../IronyModManager.DI/IronyModManager.DI.csproj" />
     <ProjectReference Include="../IronyModManager.Localization/IronyModManager.Localization.csproj" />
     <ProjectReference Include="../IronyModManager.Models.Common/IronyModManager.Models.Common.csproj" />

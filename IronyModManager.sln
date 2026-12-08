@@ -74,6 +74,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IronyModManager.Headless", 
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IronyModManager.Headless.Tests", "src\IronyModManager.Headless.Tests\IronyModManager.Headless.Tests.csproj", "{75198603-A81C-4D06-AB54-E913589955E0}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IronyModManager.Application", "src\IronyModManager.Application\IronyModManager.Application.csproj", "{8D49BA98-B6EC-4031-B3F2-30A55B8EAD16}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IronyModManager.Application.Tests", "src\IronyModManager.Application.Tests\IronyModManager.Application.Tests.csproj", "{064B6E9F-ED74-4FBC-9910-75DDC3BA6011}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -247,6 +251,18 @@ Global
 		{75198603-A81C-4D06-AB54-E913589955E0}.Functional_Test|x64.Build.0 = Debug|Any CPU
 		{75198603-A81C-4D06-AB54-E913589955E0}.Release|x64.ActiveCfg = Release|Any CPU
 		{75198603-A81C-4D06-AB54-E913589955E0}.Release|x64.Build.0 = Release|Any CPU
+		{8D49BA98-B6EC-4031-B3F2-30A55B8EAD16}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{8D49BA98-B6EC-4031-B3F2-30A55B8EAD16}.Debug|x64.Build.0 = Debug|Any CPU
+		{8D49BA98-B6EC-4031-B3F2-30A55B8EAD16}.Functional_Test|x64.ActiveCfg = Debug|Any CPU
+		{8D49BA98-B6EC-4031-B3F2-30A55B8EAD16}.Functional_Test|x64.Build.0 = Debug|Any CPU
+		{8D49BA98-B6EC-4031-B3F2-30A55B8EAD16}.Release|x64.ActiveCfg = Release|Any CPU
+		{8D49BA98-B6EC-4031-B3F2-30A55B8EAD16}.Release|x64.Build.0 = Release|Any CPU
+		{064B6E9F-ED74-4FBC-9910-75DDC3BA6011}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{064B6E9F-ED74-4FBC-9910-75DDC3BA6011}.Debug|x64.Build.0 = Debug|Any CPU
+		{064B6E9F-ED74-4FBC-9910-75DDC3BA6011}.Functional_Test|x64.ActiveCfg = Debug|Any CPU
+		{064B6E9F-ED74-4FBC-9910-75DDC3BA6011}.Functional_Test|x64.Build.0 = Debug|Any CPU
+		{064B6E9F-ED74-4FBC-9910-75DDC3BA6011}.Release|x64.ActiveCfg = Release|Any CPU
+		{064B6E9F-ED74-4FBC-9910-75DDC3BA6011}.Release|x64.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

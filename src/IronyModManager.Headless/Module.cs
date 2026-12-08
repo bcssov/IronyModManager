@@ -9,6 +9,7 @@ public sealed class Module : IModule
 
     public IEnumerable<string> Dependencies =>
     [
+        typeof(Application.Module).Namespace,
         typeof(DI.Module).Namespace,
         typeof(Localization.Module).Namespace,
         typeof(Models.Common.Module).Namespace,

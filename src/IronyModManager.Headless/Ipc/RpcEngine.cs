@@ -1,3 +1,4 @@
+using IronyModManager.Application;
 using System;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -34,7 +35,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
             case "games.list":
                 RequireInitialized();
                 RequireNoParameters(request.Parameters);
-                return operations.GetGames().Select(game => new GameInfo(game.Abrv, game.Name)).ToArray();
+                return operations.Workspace.GetGames().Select(game => new GameInfo(game.Abrv, game.Name)).ToArray();
             case "mods.discover":
                 RequireInitialized();
                 return await DiscoverAsync(Read<DiscoverModsParameters>(request.Parameters), token);
@@ -81,7 +82,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
 
         try
         {
-            var result = await operations.DiscoverModsAsync(request.GameId, discoveryRoot, token);
+            var result = await operations.Workspace.DiscoverModsAsync(request.GameId, discoveryRoot, token);
             return new(result.Game, result.Authoritative, result.Locked,
                 result.Mods.Select(mod => new ModInfo(mod.Name, mod.DescriptorFile)).ToArray());
         }

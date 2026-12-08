@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>../../keys/Irony-Main.snk</AssemblyOriginatorKeyFile>
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Nerdbank.GitVersioning" Version="3.10.94" PrivateAssets="all" />
+    <ProjectReference Include="../IronyModManager.DI/IronyModManager.DI.csproj" />
+    <ProjectReference Include="../IronyModManager.Localization/IronyModManager.Localization.csproj" />
+    <ProjectReference Include="../IronyModManager.Models.Common/IronyModManager.Models.Common.csproj" />
+    <ProjectReference Include="../IronyModManager.Services.Common/IronyModManager.Services.Common.csproj" />
+    <ProjectReference Include="../IronyModManager.Shared/IronyModManager.Shared.csproj" />
+  </ItemGroup>
+</Project>
