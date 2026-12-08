@@ -52,6 +52,18 @@ public sealed class ApplicationPreferences(IPreferencesService preferences, Appl
         return new(LocaleTransition.Changed, GetLocale());
     }
 
+    // Applies validated choices to the detached preferences of an unpublished profile.
+    public bool ConfigureOnboarding(IronyModManager.Models.Common.IPreferences draft, string locale, string appearance)
+    {
+        var selected = catalog.FindLocale(locale);
+        if (selected == null || appearance is not ("light" or "dark" or "system"))
+            return false;
+
+        draft.Locale = selected;
+        draft.Appearance = appearance;
+        return true;
+    }
+
     public AppearancePreference? GetAppearance() => preferences.Get().Appearance switch
     {
         "light" => AppearancePreference.Light,

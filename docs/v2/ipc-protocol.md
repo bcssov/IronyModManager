@@ -106,3 +106,5 @@ Long-running workflows should extend the explicit contract with scoped operation
 ## Validation
 
 Windows Release x64 validation exercised the real child process over inherited pipes with disposable profiles and game directories. The full headless suite passed 47 tests, and the services suite passed 633 with one intentionally skipped. A framework-dependent package exchanged real handshake, game-list and shutdown frames and retained 104 library entries with no desktop presentation dependencies. Linux and macOS process behavior remains unverified.
+
+Task 12 adds pre-initialization inspection and completion and an optional initialized appearance query. The [first-run contract](first-run-onboarding.md#transport) defines their ordering, types and errors. The ordinary initialization handshake still opens an existing profile or its caller-selected destination.

@@ -170,6 +170,8 @@ Irony's localization architecture is stable and intentional:
 4. Attributed virtual properties expose localized values to the UI.
 5. Castle proxy/interception behavior resolves values and performs runtime locale refresh.
 
+When changing the canonical English catalog, manually translate every new key in the six other locale files and preserve placeholders and translator-protected data. English fallback is for runtime safety.
+
 Do not hand-edit generated localization files. Key additions, removals, and renames originate in `en.json` and flow through the existing generator. Do not replace this architecture with ad-hoc string-key lookup or generic framework localization during unrelated work.
 
 ## Testing strategy

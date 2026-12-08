@@ -18,7 +18,7 @@ internal sealed class ProfileMigration
     private readonly LegacyFiles files = new();
     private readonly MigrationPreviewReader reader = new();
 
-    public MigrationResult Execute(MigrationRequest request)
+    public MigrationResult Execute(MigrationRequest request, Personalization choices = null, string protectedSource = null)
     {
         MigrationPreview preview = null;
         string destination = null;
@@ -27,15 +27,17 @@ internal sealed class ProfileMigration
         var phase = "InvalidSelection";
         try
         {
-            if (!request.Confirmed || string.IsNullOrEmpty(request.ExpectedToken))
+            var fresh = request.Source == null && choices != null;
+            if (!request.Confirmed || (!fresh && string.IsNullOrEmpty(request.ExpectedToken)))
             {
                 return Result(MigrationStatus.Rejected, "ConfirmationRequired", "Confirm the source snapshot and destination before migration.");
             }
 
-            var source = files.ExplicitRoot(request.Source);
+            var sourcePath = fresh ? protectedSource : request.Source;
+            var source = sourcePath == null ? null : files.ExplicitRoot(sourcePath);
             parent = files.ExplicitRoot(request.DestinationParent);
             destination = files.Child(parent, ProfileDirectoryName);
-            if (IsWithin(source, destination) || IsWithin(destination, source) ||
+            if ((source != null && (IsWithin(source, destination) || IsWithin(destination, source))) ||
                 files.Probe(parent, directory: true) != ArtifactStatus.Present)
             {
                 return Result(MigrationStatus.Rejected, "UnsafeDestination",
@@ -47,20 +49,23 @@ internal sealed class ProfileMigration
                 return Result(MigrationStatus.Rejected, "DestinationExists", "The v2 profile destination is already occupied or inaccessible.");
             }
 
-            preview = reader.InspectStore(source, request.Schema);
-            if (preview.Profile == null)
+            if (!fresh)
             {
-                return Result(MigrationStatus.Rejected, "InvalidSource", "The selected source has no readable legacy snapshot.");
-            }
-            if (!string.Equals(preview.SnapshotToken, request.ExpectedToken, StringComparison.OrdinalIgnoreCase))
-            {
-                return Result(MigrationStatus.Rejected, "SourceChanged", "The selected legacy snapshot changed. Run the preview again.");
-            }
+                preview = reader.InspectStore(source, request.Schema);
+                if (preview.Profile == null)
+                {
+                    return Result(MigrationStatus.Rejected, "InvalidSource", "The selected source has no readable legacy snapshot.");
+                }
+                if (!string.Equals(preview.SnapshotToken, request.ExpectedToken, StringComparison.OrdinalIgnoreCase))
+                {
+                    return Result(MigrationStatus.Rejected, "SourceChanged", "The selected legacy snapshot changed. Run the preview again.");
+                }
 
-            if (OverlapsGameDirectory(destination, preview.Profile))
-            {
-                return Result(MigrationStatus.Rejected, "UnsafeDestination",
-                    "The v2 profile destination overlaps a configured game or mod directory.");
+                if (OverlapsGameDirectory(destination, preview.Profile))
+                {
+                    return Result(MigrationStatus.Rejected, "UnsafeDestination",
+                        "The v2 profile destination overlaps a configured game or mod directory.");
+                }
             }
 
             phase = "StagingFailed";
@@ -71,14 +76,20 @@ internal sealed class ProfileMigration
             }
             Directory.CreateDirectory(candidate);
             staging = candidate;
-            new StagedProfileStore().WriteAndValidate(staging, preview.Profile, preview.MappedPreferences);
-
-            WriteMarker(staging, preview);
-
-            var validatedSource = reader.InspectStore(source, request.Schema);
-            if (validatedSource.SnapshotToken != preview.SnapshotToken)
+            new StagedProfileStore().WriteAndValidate(staging, preview?.Profile, preview?.MappedPreferences, choices);
+            if (choices != null)
             {
-                return Result(MigrationStatus.Rejected, "SourceChanged", "The selected legacy snapshot changed during staging.");
+                WriteMarker(staging, "onboarding.json", new { format = 1, mode = fresh ? "fresh" : "migrated" });
+            }
+
+            if (!fresh)
+            {
+                WriteMigrationMarker(staging, preview);
+                var validatedSource = reader.InspectStore(source, request.Schema);
+                if (validatedSource.SnapshotToken != preview.SnapshotToken)
+                {
+                    return Result(MigrationStatus.Rejected, "SourceChanged", "The selected legacy snapshot changed during staging.");
+                }
             }
 
             phase = "PublicationFailed";
@@ -89,7 +100,7 @@ internal sealed class ProfileMigration
             }
             Directory.Move(staging, destination);
             staging = null;
-            return Result(MigrationStatus.Completed, null, "The v2 application store was migrated.");
+            return Result(MigrationStatus.Completed, null, fresh ? "The v2 profile was created." : "The v2 application store was migrated.");
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or
             ArgumentException or InvalidOperationException or JsonException)
@@ -141,16 +152,21 @@ internal sealed class ProfileMigration
             !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
     }
 
-    private void WriteMarker(string staging, MigrationPreview preview)
+    private void WriteMigrationMarker(string staging, MigrationPreview preview)
     {
-        using var file = new FileStream(files.Child(staging, "legacy-migration.json"), FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        JsonSerializer.Serialize(file, new
+        WriteMarker(staging, "legacy-migration.json", new
         {
             format = 1,
             scope = "application-store",
             snapshotToken = preview.SnapshotToken,
             sourceSnapshot = Path.GetFileName(preview.SelectedStore)
         });
+    }
+
+    private void WriteMarker(string staging, string name, object value)
+    {
+        using var file = new FileStream(files.Child(staging, name), FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        JsonSerializer.Serialize(file, value);
         file.Flush(flushToDisk: true);
     }
 }

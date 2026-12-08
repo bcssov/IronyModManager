@@ -7,6 +7,9 @@ namespace IronyModManager.Headless.Ipc;
 
 internal sealed record ProtocolVersion([property: JsonRequired] int Major, [property: JsonRequired] int Minor);
 internal sealed record InitializeParameters([property: JsonRequired] ProtocolVersion ProtocolVersion);
+internal sealed record CompleteOnboardingParameters([property: JsonRequired] string Mode,
+    string Token, [property: JsonRequired] string CatalogRevision, [property: JsonRequired] string Locale,
+    [property: JsonRequired] string Appearance);
 internal sealed record EngineInfo(string Name, string Version, string Runtime, string Platform, string Architecture);
 internal sealed record InitializeResult(ProtocolVersion ProtocolVersion, EngineInfo Engine, string[] Capabilities, int MaximumPayloadBytes);
 internal sealed record LocaleInfo(string Locale, string[] SupportedLocales, string CatalogRevision, string UiCulture);

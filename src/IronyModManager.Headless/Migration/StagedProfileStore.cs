@@ -2,21 +2,24 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using IronyModManager.Application;
 using IronyModManager.Models.Common;
 using IronyModManager.Storage.Common;
 
 namespace IronyModManager.Headless.Migration;
 
+internal sealed record Personalization(string Locale, string Appearance);
+
 internal sealed class StagedProfileStore
 {
-    public void WriteAndValidate(string stagingPath, LegacyProfile profile, MappedPreferences mapped)
+    public void WriteAndValidate(string stagingPath, LegacyProfile profile, MappedPreferences mapped, Personalization choices = null)
     {
         string expected;
         using (var host = new EngineHost(stagingPath, null, runPostStartup: false))
         {
             var storage = host.Get<IStorageProvider>();
-            var collections = profile.ModCollection.Select(collection => CreateCollection(host, collection)).ToArray();
-            var aliases = profile.ModAliases.Select(alias =>
+            var collections = (profile?.ModCollection ?? []).Select(collection => CreateCollection(host, collection)).ToArray();
+            var aliases = (profile?.ModAliases ?? []).Select(alias =>
             {
                 var model = host.Get<IModAlias>();
                 model.Game = alias.Game;
@@ -24,7 +27,7 @@ internal sealed class StagedProfileStore
                 model.NameOverride = alias.NameOverride;
                 return model;
             }).ToArray();
-            var games = profile.GameSettings.Select(game =>
+            var games = (profile?.GameSettings ?? []).Select(game =>
             {
                 var model = host.Get<IGameSettings>();
                 model.Type = game.Type;
@@ -38,7 +41,7 @@ internal sealed class StagedProfileStore
             }).ToArray();
 
             var preferences = storage.GetPreferences();
-            if (profile.Preferences is { } source)
+            if (profile?.Preferences is { } source)
             {
                 preferences.Game = source.Game;
                 preferences.Locale = mapped.Locale;
@@ -51,6 +54,9 @@ internal sealed class StagedProfileStore
                 preferences.MergedCollectionNameTemplate = source.MergedCollectionNameTemplate;
                 preferences.MergeCollectionModNameTemplate = source.MergeCollectionModNameTemplate;
             }
+
+            if (choices != null && !host.Get<ApplicationPreferences>().ConfigureOnboarding(preferences, choices.Locale, choices.Appearance))
+                throw new InvalidDataException("The selected application preferences are unsupported.");
 
             expected = SerializeProfile(collections, aliases, games, preferences);
             if (!storage.SetModCollections(collections) || !storage.SetModAliases(aliases) ||

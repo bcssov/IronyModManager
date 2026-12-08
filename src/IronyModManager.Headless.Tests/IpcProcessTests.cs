@@ -295,7 +295,7 @@ public sealed partial class EngineProcessTests
         Assert.False(response.TryGetProperty("result", out _));
     }
 
-    private IpcChild StartIpc(string data = null, string game = "stellaris", string profileParent = null)
+    private IpcChild StartIpc(string data = null, string game = "stellaris", string profileParent = null, string legacyRoot = null)
     {
         var steam = Directory.CreateDirectory(Path.Combine(root, "ipc-steam")).FullName;
         var startInfo = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
@@ -311,6 +311,7 @@ public sealed partial class EngineProcessTests
             "--profile-root", profileParent ?? root, "--steam-root", steam];
         foreach (var argument in data == null ? args : [.. args, "--game-data", game, data])
             startInfo.ArgumentList.Add(argument);
+        startInfo.Environment["IRONY_LEGACY_PROFILE_ROOT"] = legacyRoot ?? Path.Combine(root, "no-legacy-profile");
         return new IpcChild(Process.Start(startInfo)!);
     }
 

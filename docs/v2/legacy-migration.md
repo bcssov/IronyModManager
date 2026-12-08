@@ -86,3 +86,5 @@ Task 4 passed the Windows Release x64 solution build with no warnings or errors,
 | v1.21–v1.28 | 8 of 8 |
 
 Additional process tests exercised main/temp recovery, missing and corrupt data, unsupported schema, stale confirmation tokens, source mutation during staging, unsafe paths, terminated staging, a destination created during staging, safe retry and refusal to overwrite a published profile.
+
+[Task 12 onboarding](first-run-onboarding.md#publication-and-completion) uses the same preview token, staging validation and publication. Onboarding choices are included in the staged profile before validation. Only onboarded profiles get the separate onboarding marker. Direct CLI migration retains the earlier behavior.

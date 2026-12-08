@@ -1037,5 +1037,39 @@ namespace IronyModManager.Shared
             public const string LocaleSaveFailed = Prefix + "LocaleSaveFailed";
             public const string LocaleUnavailable = Prefix + "LocaleUnavailable";
         }
+        public static class Onboarding
+        {
+            public const string Prefix = "Onboarding.";
+            public const string Welcome = Prefix + "Welcome";
+            public const string FreshIntro = Prefix + "FreshIntro";
+            public const string LegacyIntro = Prefix + "LegacyIntro";
+            public const string Unavailable = Prefix + "Unavailable";
+            public const string Summary = Prefix + "Summary";
+            public const string Collections = Prefix + "Collections";
+            public const string Entries = Prefix + "Entries";
+            public const string Games = Prefix + "Games";
+            public const string Aliases = Prefix + "Aliases";
+            public const string Fields = Prefix + "Fields";
+            public const string Original = Prefix + "Original";
+            public const string Review = Prefix + "Review";
+            public const string LegacyChoice = Prefix + "LegacyChoice";
+            public const string FreshChoice = Prefix + "FreshChoice";
+            public const string Personalize = Prefix + "Personalize";
+            public const string Language = Prefix + "Language";
+            public const string Appearance = Prefix + "Appearance";
+            public const string Light = Prefix + "Light";
+            public const string Dark = Prefix + "Dark";
+            public const string System = Prefix + "System";
+            public const string ChooseAppearance = Prefix + "ChooseAppearance";
+            public const string Back = Prefix + "Back";
+            public const string Finish = Prefix + "Finish";
+            public const string Working = Prefix + "Working";
+            public const string Failure = Prefix + "Failure";
+            public const string Changed = Prefix + "Changed";
+            public const string LanguageMissing = Prefix + "LanguageMissing";
+            public const string LanguageUnsupported = Prefix + "LanguageUnsupported";
+            public const string AppearanceMissing = Prefix + "AppearanceMissing";
+            public const string AppearanceUnsupported = Prefix + "AppearanceUnsupported";
+        }
     }
 }

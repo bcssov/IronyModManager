@@ -1,4 +1,5 @@
 using IronyModManager.Application;
+using IronyModManager.Headless.Migration;
 using System;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -18,6 +19,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         AllowDuplicateProperties = false
     };
+    private OnboardingProfile onboarding;
     private EngineHost host;
     private EngineOperations operations;
 
@@ -27,6 +29,20 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
         host?.Preferences.ApplyThreadCulture();
         switch (request.Method)
         {
+            case "onboarding.inspect":
+                RequireNoParameters(request.Parameters);
+                onboarding ??= new OnboardingProfile(profilePath);
+                return onboarding.Inspect();
+            case "onboarding.complete":
+                if (operations != null || onboarding == null)
+                    throw new RpcMethodException(new(-32012, "Onboarding must be inspected before opening the profile."));
+                var choices = Read<CompleteOnboardingParameters>(request.Parameters);
+                return new { code = onboarding.Complete(choices.Mode, choices.Token, choices.CatalogRevision,
+                    new(choices.Locale, choices.Appearance)) };
+            case "preferences.appearance.get":
+                RequireInitialized();
+                RequireNoParameters(request.Parameters);
+                return new { appearance = host.Preferences.GetAppearance()?.ToString().ToLowerInvariant() };
             case "session.initialize":
                 return Initialize(Read<InitializeParameters>(request.Parameters));
             case "engine.info":
@@ -79,7 +95,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
             throw;
         }
 
-        return new(Version, DescribeEngine(), ["engine.info", "games.list", "mods.discover", "preferences.locale.get", "preferences.locale.set", "session.shutdown", "$/cancelRequest"],
+        return new(Version, DescribeEngine(), ["engine.info", "games.list", "mods.discover", "preferences.locale.get", "preferences.locale.set", "preferences.appearance.get", "session.shutdown", "$/cancelRequest"],
             RpcFrames.MaximumPayloadBytes);
     }
 
