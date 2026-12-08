@@ -39,6 +39,17 @@ Version components and `maximumPayloadBytes` are integers. `authoritative` and `
 
 `mods.discover` uses the same game and mod services and safety state as the CLI. `authoritative: false` is a valid result. It can contain the last known cached mods when discovery fails or the safety lock is active. Restoring a missing input does not implicitly release a game safety lock. For games that use generated descriptors, a missing descriptor directory produces a non-authoritative result and a safety lock. The mod service leaves the directory absent.
 
+### Application locale
+
+Optional capabilities `preferences.locale.get` and `preferences.locale.set` are advertised by Task 11 engines under protocol 1.0. Existing methods and capabilities retain their behavior. The frontend keeps English available before negotiation and keeps the original discovery features usable with older engines.
+
+| Method | Parameters | Result |
+| --- | --- | --- |
+| `preferences.locale.get` | None | `{ locale, supportedLocales, catalogRevision, uiCulture }` |
+| `preferences.locale.set` | `{ locale, catalogRevision }` | Same snapshot after an accepted save and culture change, or for an unchanged selection. |
+
+The revision is the exact bundled catalog fingerprint. Set rejects unsupported input with `-32602`, rejected preference persistence with `-32014`, and a mismatched catalog revision with `-32015`. An accepted change is persisted before applying the runtime locale. Calls use the same request dispatch and cancellation path. React refreshes its mounted labels from its local catalog and the accepted locale snapshot. No per-label calls or unsolicited locale notifications are used. See [Task 11 localization](localization-infrastructure.md).
+
 ### Wire examples
 
 The examples show the header and body on separate lines. The wire uses CRLF in the header.

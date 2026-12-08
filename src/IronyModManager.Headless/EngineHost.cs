@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using IronyModManager.Application;
 using IronyModManager.DI;
 using IronyModManager.Localization;
 using IronyModManager.Localization.ResourceProviders;
@@ -39,6 +40,8 @@ internal sealed class EngineHost : IDisposable
             DIContainer.Finish();
             if (runPostStartup)
             {
+                Preferences = Get<ApplicationPreferences>();
+                Preferences.RestoreLocale();
                 Bootstrap.PostStartup();
             }
         }
@@ -48,6 +51,8 @@ internal sealed class EngineHost : IDisposable
             throw;
         }
     }
+
+    public ApplicationPreferences Preferences { get; }
 
     public T Get<T>() where T : class => container.GetInstance<T>();
 

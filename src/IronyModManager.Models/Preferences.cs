@@ -141,6 +141,9 @@ namespace IronyModManager.Models
         /// <value>The theme.</value>
         public virtual string Theme { get; set; }
 
+        /// <inheritdoc />
+        public virtual string Appearance { get; set; }
+
         #endregion Properties
     }
 }

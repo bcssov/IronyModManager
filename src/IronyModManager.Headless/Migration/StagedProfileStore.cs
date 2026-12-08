@@ -9,7 +9,7 @@ namespace IronyModManager.Headless.Migration;
 
 internal sealed class StagedProfileStore
 {
-    public void WriteAndValidate(string stagingPath, LegacyProfile profile)
+    public void WriteAndValidate(string stagingPath, LegacyProfile profile, MappedPreferences mapped)
     {
         string expected;
         using (var host = new EngineHost(stagingPath, null, runPostStartup: false))
@@ -41,7 +41,8 @@ internal sealed class StagedProfileStore
             if (profile.Preferences is { } source)
             {
                 preferences.Game = source.Game;
-                preferences.Locale = source.Locale;
+                preferences.Locale = mapped.Locale;
+                preferences.Appearance = mapped.Appearance;
                 if (source.ConflictSolverLanguages != null)
                 {
                     preferences.ConflictSolverLanguages = source.ConflictSolverLanguages.ToList();

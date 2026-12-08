@@ -77,7 +77,7 @@ namespace LocalizationResourceGenerator
         /// <summary>
         /// Defines the entry point of the application.
         /// </summary>
-        private static void Main()
+        private static int Main(string[] args)
         {
             short indent = 1;
             var sb = new StringBuilder();
@@ -92,10 +92,18 @@ namespace LocalizationResourceGenerator
             sb.AppendLine(FormatIndentation(indent, "public static class LocalizationResources"));
             sb.AppendLine(FormatIndentation(indent, "{"));
 
-            var exePath = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-            Directory.SetCurrentDirectory(exePath);
-
-            var obj = JObject.Parse(File.ReadAllText(LocalizationResourcePath));
+            if (args.Length != 0 && (args.Length != 3 || args[0] is not ("--generate" or "--check")))
+            {
+                Console.Error.WriteLine("Usage: LocalizationResourceGenerator [--generate|--check CATALOG OUTPUT]");
+                return 1;
+            }
+            if (args.Length == 0)
+            {
+                Directory.SetCurrentDirectory(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location));
+            }
+            var input = args.Length == 0 ? LocalizationResourcePath : args[1];
+            var output = args.Length == 0 ? LocalizationResourceOutPath : args[2];
+            var obj = JObject.Parse(File.ReadAllText(input));
 
             static void ParseLocalization(StringBuilder sb, short indent, JProperty property, List<string> prefixes, short prevIndent)
             {
@@ -136,7 +144,16 @@ namespace LocalizationResourceGenerator
             }
             sb.AppendLine(FormatIndentation(indent, "}"));
             sb.AppendLine("}");
-            File.WriteAllText(LocalizationResourceOutPath, sb.ToString());
+            var generated = sb.ToString().ReplaceLineEndings("\r\n");
+            if (args.Length != 0 && args[0] == "--check")
+            {
+                if (File.Exists(output) && File.ReadAllText(output).ReplaceLineEndings("\r\n") == generated)
+                    return 0;
+                Console.Error.WriteLine("Generated C# localization keys are stale.");
+                return 1;
+            }
+            File.WriteAllText(output, generated);
+            return 0;
         }
 
         #endregion Methods

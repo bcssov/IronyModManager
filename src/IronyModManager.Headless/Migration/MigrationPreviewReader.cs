@@ -1,4 +1,5 @@
 using System;
+using IronyModManager.Application;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -10,6 +11,7 @@ namespace IronyModManager.Headless.Migration;
 internal sealed class MigrationPreviewReader
 {
     private readonly LegacyFiles files = new();
+    private readonly ProfilePreferenceMapper preferences = new(new ApplicationCatalog(new EngineLocalizationResources()));
 
     public MigrationPreview Inspect(string source, string requestedSchema, IReadOnlyList<ModRoot> artifactRoots)
     {
@@ -75,6 +77,7 @@ internal sealed class MigrationPreviewReader
         }
 
         var profile = snapshot.Profile;
+        var mappedPreferences = preferences.Map(profile.Preferences);
         var collections = profile.ModCollection.Select(collection =>
             new CollectionPreview(collection.Name, collection.Game, (collection.Mods ?? []).Select((descriptor, index) =>
                 new ModPreview(index + 1, descriptor, ArtifactStatus.Unchecked)).ToArray(), null)).ToArray();
@@ -87,7 +90,8 @@ internal sealed class MigrationPreviewReader
             stores, profile, collections, Plan(profile), issues)
         {
             SnapshotToken = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(snapshot.Path + "\n" + snapshot.ContentHash))),
-            Fields = new ProfileFieldPolicy().Describe(profile)
+            MappedPreferences = mappedPreferences,
+            Fields = new ProfileFieldPolicy().Describe(profile, mappedPreferences)
         };
     }
 

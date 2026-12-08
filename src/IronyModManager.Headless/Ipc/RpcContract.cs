@@ -9,6 +9,8 @@ internal sealed record ProtocolVersion([property: JsonRequired] int Major, [prop
 internal sealed record InitializeParameters([property: JsonRequired] ProtocolVersion ProtocolVersion);
 internal sealed record EngineInfo(string Name, string Version, string Runtime, string Platform, string Architecture);
 internal sealed record InitializeResult(ProtocolVersion ProtocolVersion, EngineInfo Engine, string[] Capabilities, int MaximumPayloadBytes);
+internal sealed record LocaleInfo(string Locale, string[] SupportedLocales, string CatalogRevision, string UiCulture);
+internal sealed record SetLocaleParameters([property: JsonRequired] string Locale, [property: JsonRequired] string CatalogRevision);
 internal sealed record GameInfo(string Id, string Name);
 internal sealed record DiscoverModsParameters([property: JsonRequired] string GameId);
 internal sealed record ModInfo(string Name, string DescriptorFile);

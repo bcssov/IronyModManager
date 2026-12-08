@@ -71,7 +71,7 @@ internal sealed class ProfileMigration
             }
             Directory.CreateDirectory(candidate);
             staging = candidate;
-            new StagedProfileStore().WriteAndValidate(staging, preview.Profile);
+            new StagedProfileStore().WriteAndValidate(staging, preview.Profile, preview.MappedPreferences);
 
             WriteMarker(staging, preview);
 

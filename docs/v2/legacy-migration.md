@@ -22,6 +22,8 @@ V1 populates existing model instances when deserializing, so omitted properties 
 
 ## Data and artifact handling
 
+Task 11 adds `mappedPreferences` to an eligible preview, with `locale`, `localeStatus`, `appearance` and `appearanceStatus`. Each status is `mapped`, `missing`, or `unsupported`. The original profile data in the preview remains available for review. Both preview and execution use the same normalized mapping on the selected, revalidated snapshot.
+
 | Source data | Preview and proposed action |
 | --- | --- |
 | Collections and load orders | Keep the exact stored descriptor order and separate name, ID, and path metadata. Preserve missing and unchecked entries. Descriptor presence is checked against supplied roots and does not establish that the mod is usable. |
@@ -57,10 +59,13 @@ The command reopens the source before staging and again before publication. It w
 | Mod aliases | Migrate game, descriptor and override name. |
 | Per-game configuration | Migrate game key, paths, refresh and close preferences and launch arguments. These are stored as settings. Migration never launches anything and later workflows remain responsible for validating them. |
 | Reusable preferences | Migrate preferred game and locale, Conflict Solver language choices and their explicit-selection flag, and merge naming templates. When the legacy language list is absent, keep the storage provider’s default. |
-| Desktop UI state, window geometry, theme, notification placement, diff colors, onboarding prompt and v1 updater state | Exclude. Presentation and update choices belong to their v2 workflows. |
+| Legacy theme appearance intent | Task 11 supersedes the earlier exclusion. Map `Light`, `FluentLight` and `MaterialLight` to `light`, and `Dark`, `FluentDark` and `MaterialDark` to `dark`. Missing or unsupported identifiers leave Appearance unset. V2 can also persist `system` by explicit choice. |
+| Desktop UI state, window geometry, raw theme identifiers, notification placement, diff colors, onboarding prompt and v1 updater state | Exclude. V2 retains appearance intent through the semantic mapping above. |
 | External editor configuration and unrecognized persisted fields | Defer and report explicitly. External editor configuration requires a v2 workflow and reauthorization. |
 
 Conflict Solver patches, state and external history are owned by the collection-specific patch in the game profile. This application-store command neither inspects nor moves them and has no pending-artifact completion state. Existing collection references remain available for the eventual Conflict Solver workflows.
+
+Supported legacy locale IDs are restored without using the OS locale. A region-qualified locale may map to the matching bundled ISO language. Unsupported or absent locale remains unset on disk and starts in English. Conflict Solver game languages are preserved independently. Mapped preferences are included in staged store validation. Existing v2 profiles can lack Appearance and are never force-migrated. See [Task 11](localization-infrastructure.md#legacy-migration-and-appearance).
 
 ### Recovery limits and next milestone
 

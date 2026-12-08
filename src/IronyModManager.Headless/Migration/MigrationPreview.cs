@@ -12,6 +12,7 @@ internal sealed record MigrationPreview(
     LegacyProfile Profile, IReadOnlyList<CollectionPreview> Collections, IReadOnlyList<PlanItem> Actions,
     IReadOnlyList<PreviewIssue> Issues)
 {
+    public MappedPreferences MappedPreferences { get; init; }
     public string SnapshotToken { get; init; }
     public IReadOnlyList<FieldDisposition> Fields { get; init; } = [];
 }

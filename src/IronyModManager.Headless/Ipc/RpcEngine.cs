@@ -24,6 +24,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
     public async Task<object> InvokeAsync(RpcRequest request, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        host?.Preferences.ApplyThreadCulture();
         switch (request.Method)
         {
             case "session.initialize":
@@ -39,6 +40,13 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
             case "mods.discover":
                 RequireInitialized();
                 return await DiscoverAsync(Read<DiscoverModsParameters>(request.Parameters), token);
+            case "preferences.locale.get":
+                RequireInitialized();
+                RequireNoParameters(request.Parameters);
+                return DescribeLocale(host.Preferences.GetLocale());
+            case "preferences.locale.set":
+                RequireInitialized();
+                return SetLocale(Read<SetLocaleParameters>(request.Parameters));
             case "session.shutdown":
                 // Intake validates shutdown parameters before it stops reading.
                 return null;
@@ -71,7 +79,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
             throw;
         }
 
-        return new(Version, DescribeEngine(), ["engine.info", "games.list", "mods.discover", "session.shutdown", "$/cancelRequest"],
+        return new(Version, DescribeEngine(), ["engine.info", "games.list", "mods.discover", "preferences.locale.get", "preferences.locale.set", "session.shutdown", "$/cancelRequest"],
             RpcFrames.MaximumPayloadBytes);
     }
 
@@ -93,6 +101,24 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
             throw new RpcMethodException(new(-32013, "The game data directory is unavailable."));
         }
     }
+
+    private LocaleInfo SetLocale(SetLocaleParameters request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Locale) || request.Locale.Length > 35)
+            throw InvalidParameters();
+        if (!string.Equals(request.CatalogRevision, host.Preferences.GetLocale().CatalogRevision, StringComparison.Ordinal))
+            throw new RpcMethodException(new(-32015, "The application localization catalogs are incompatible."));
+        var result = host.Preferences.SetLocale(request.Locale);
+        return result.Status switch
+        {
+            LocaleTransition.Unsupported => throw new RpcMethodException(new(-32602, "Unsupported application locale.")),
+            LocaleTransition.PersistenceFailed => throw new RpcMethodException(new(-32014, "The application language could not be saved.")),
+            _ => DescribeLocale(result.State)
+        };
+    }
+
+    private LocaleInfo DescribeLocale(LocaleSnapshot state) =>
+        new(state.Locale, state.SupportedLocales, state.CatalogRevision, System.Globalization.CultureInfo.CurrentUICulture.Name);
 
     private EngineInfo DescribeEngine() =>
         new("IronyModManager.Headless", ThisAssembly.AssemblyInformationalVersion,

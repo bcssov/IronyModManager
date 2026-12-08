@@ -336,11 +336,52 @@ public sealed partial class EngineProcessTests
         }
     }
 
+    [Theory]
+    [InlineData("Light", "de-DE", "light", "de", "mapped", "mapped")]
+    [InlineData("FluentLight", "en", "light", "en", "mapped", "mapped")]
+    [InlineData("MaterialLight", "zh-CN", "light", "zh", "mapped", "mapped")]
+    [InlineData("Dark", "fr", "dark", "fr", "mapped", "mapped")]
+    [InlineData("FluentDark", "hr", "dark", "hr", "mapped", "mapped")]
+    [InlineData("MaterialDark", "ru", "dark", "ru", "mapped", "mapped")]
+    [InlineData("Retired Theme", "ja-JP", null, null, "unsupported", "unsupported")]
+    [InlineData(null, null, null, null, "missing", "missing")]
+    public async Task Preview_and_execution_map_appearance_and_application_locale_consistently(
+        string theme, string locale, string appearance, string mappedLocale, string appearanceStatus, string localeStatus)
+    {
+        var source = NewDirectory("preferences-source");
+        var destination = NewDirectory("preferences-destination");
+        var path = Path.Combine(source, "Database_1.28.json");
+        WriteExecutionFixture(path, "Preferences", "2026-01-01T00:00:00Z", theme: theme, locale: locale);
+        var original = HashFile(path);
+
+        using var preview = ReadSuccessfulResult(await RunCommand(HostDirectory, ["migration-preview", source, "--schema", "1.28"]));
+        var projected = preview.RootElement.GetProperty("mappedPreferences");
+        Assert.Equal(appearance, OptionalString(projected, "appearance"));
+        Assert.Equal(appearanceStatus, projected.GetProperty("appearanceStatus").GetString());
+        Assert.Equal(mappedLocale, OptionalString(projected, "locale"));
+        Assert.Equal(localeStatus, projected.GetProperty("localeStatus").GetString());
+        var token = preview.RootElement.GetProperty("snapshotToken").GetString();
+        using var result = ReadSuccessfulResult(await Migrate(source, destination, "1.28", token));
+        await OpenPublishedProfile(destination);
+        using var output = ReadPublishedStore(Path.Combine(destination, "IronyModManager-v2"));
+        var preferences = ItemsByName(output.RootElement.GetProperty("items"))["Preferences"];
+        Assert.Equal(mappedLocale, OptionalString(preferences, "Locale"));
+        Assert.Equal(appearance, OptionalString(preferences, "Appearance"));
+        Assert.Null(OptionalString(preferences, "Theme"));
+        Assert.Equal(["l_french"], Strings(preferences, "ConflictSolverLanguages"));
+        Assert.True(preferences.GetProperty("ConflictSolverLanguagesSet").GetBoolean());
+        Assert.Equal(original, HashFile(path));
+        await using var ipc = StartIpc(profileParent: destination);
+        await InitializeIpc(ipc);
+        Assert.Equal(mappedLocale ?? "en", (await ReadIpcLocale(ipc)).GetProperty("locale").GetString());
+        await StopIpc(ipc);
+    }
+
     private bool? OptionalBoolean(JsonElement item, string key) =>
         item.ValueKind == JsonValueKind.Object && item.TryGetProperty(key, out var value) &&
         value.ValueKind != JsonValueKind.Null ? value.GetBoolean() : null;
 
-    private void WriteExecutionFixture(string path, string name, string date, string gameProfile = null)
+    private void WriteExecutionFixture(string path, string name, string date, string gameProfile = null, string theme = "Retired Theme", string locale = "en")
     {
         var items = new[]
         {
@@ -352,7 +393,7 @@ public sealed partial class EngineProcessTests
             new { Type = "IEnumerable<IronyModManager.Models.GameSettings>", Name = "GameSettings",
                 Value = (object)new[] { new { Type = "Stellaris", UserDirectory = gameProfile, LaunchArguments = "-example" } } },
             new { Type = "IronyModManager.Models.Preferences", Name = "Preferences",
-                Value = (object)new { Locale = "en", Theme = "Retired Theme", ExternalEditorParameters = "deferred" } },
+                Value = (object)new { Locale = locale, Theme = theme, ConflictSolverLanguages = new[] { "l_french" }, ConflictSolverLanguagesSet = true, ExternalEditorParameters = "deferred" } },
             new { Type = "InternalStorageDateId", Name = "InternalStorageDateId", Value = (object)date }
         };
         File.WriteAllText(path, JsonSerializer.Serialize(items));

@@ -18,6 +18,8 @@ Electron → existing JSON-RPC → Headless → Application → service contract
 
 The application package registers the concrete workspace through Simple Injector, with the established default lifestyle. Its lifetime in the current host is one resolved instance per `EngineOperations`. The headless host resolves it after setting configuration and culture, validating/composing packages and running post-startup registrations. It adds no disposable resources. The host still disposes its container and profile lock. The workspace's synchronous lock serializes selection and workspace reads within that instance. RPC still dispatches accepted requests through one FIFO worker. Any future direct consumer should hold one workspace per profile and coordinate writes at the host boundary. [Application package](../../src/IronyModManager.Application/DIPackage.cs) · [Headless startup](../../src/IronyModManager.Headless/EngineHost.cs) · [Host composition probes](../../src/IronyModManager.Headless/EngineOperations.cs)
 
+Task 11 implements a separate [application preference workflow](localization-infrastructure.md#runtime-authority-and-failure-behavior) above the same preference service and adds optional locale RPC capabilities. The Task 10 workspace and its game discovery wire behavior remain unchanged.
+
 ## First stateful workflow
 
 | State | Owner and behavior |

@@ -14,13 +14,13 @@ internal sealed class ProfileFieldPolicy
         ["ModAliases"] = ["Game", "DescriptorFile", "NameOverride"],
         ["GameSettings"] = ["Type", "UserDirectory", "CustomModDirectory", "ExecutableLocation", "LaunchArguments",
             "RefreshDescriptors", "CloseAppAfterGameLaunch"],
-        ["Preferences"] = ["Game", "Locale", "ConflictSolverLanguages", "ConflictSolverLanguagesSet",
+        ["Preferences"] = ["Game", "ConflictSolverLanguages", "ConflictSolverLanguagesSet",
             "MergedCollectionNameTemplate", "MergeCollectionModNameTemplate"]
     };
 
     private readonly HashSet<string> excludedPreferences =
     [
-        "Theme", "NotificationPosition", "ConflictSolverDeletedLineColor", "ConflictSolverImaginaryLineColor",
+        "NotificationPosition", "ConflictSolverDeletedLineColor", "ConflictSolverImaginaryLineColor",
         "ConflictSolverInsertedLineColor", "ConflictSolverModifiedLineColor", "ConflictSolverPromptShown",
         "AutoUpdates", "CheckForPrerelease", "LastSkippedVersion"
     ];
@@ -34,16 +34,23 @@ internal sealed class ProfileFieldPolicy
 
     private readonly HashSet<string> excludedWindowState = ["Width", "Height", "LocationX", "LocationY", "IsMaximized"];
 
-    public IReadOnlyList<FieldDisposition> Describe(LegacyProfile profile)
+    public IReadOnlyList<FieldDisposition> Describe(LegacyProfile profile, MappedPreferences preferences)
     {
-        var fields = profile.StoredFields.SelectMany(entry => entry.Value.Select(field => Classify(entry.Key, field))).ToList();
+        var fields = profile.StoredFields.SelectMany(entry => entry.Value.Select(field => Classify(entry.Key, field, preferences))).ToList();
         fields.AddRange(profile.UnrecognizedEntries.Select(entry =>
             new FieldDisposition(entry, null, FieldAction.Defer, "Review this unrecognized store entry before mapping it.")));
         return fields;
     }
 
-    private FieldDisposition Classify(string entry, string field)
+    private FieldDisposition Classify(string entry, string field, MappedPreferences preferences)
     {
+        if (entry == "Preferences" && field is "Locale" or "Theme")
+        {
+            var mapped = field == "Locale" ? preferences.Locale : preferences.Appearance;
+            return mapped != null
+                ? new(entry, field, FieldAction.Migrate, field == "Theme" ? "Map to the v2 appearance preference." : "Retain the supported application locale.")
+                : new(entry, field, FieldAction.Exclude, "No supported preference was established by this legacy value.");
+        }
         if (migrated.TryGetValue(entry, out var fields) && fields.Contains(field))
         {
             return new(entry, field, FieldAction.Migrate, "Retain the persisted application value or reference.");

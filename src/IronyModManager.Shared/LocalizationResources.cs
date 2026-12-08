@@ -1002,5 +1002,40 @@ namespace IronyModManager.Shared
             public const string OrStatementSeparator = Prefix + "OrStatementSeparator";
             public const string Negate = Prefix + "Negate";
         }
+        public static class Desktop
+        {
+            public const string Prefix = "Desktop.";
+            public const string DevelopmentBuild = Prefix + "DevelopmentBuild";
+            public const string VersionedBuild = Prefix + "VersionedBuild";
+            public const string Engine = Prefix + "Engine";
+            public const string Unavailable = Prefix + "Unavailable";
+            public const string Connecting = Prefix + "Connecting";
+            public const string Connected = Prefix + "Connected";
+            public const string Incompatible = Prefix + "Incompatible";
+            public const string Disconnected = Prefix + "Disconnected";
+            public const string StartupFailed = Prefix + "StartupFailed";
+            public const string LoadingStatus = Prefix + "LoadingStatus";
+            public const string BridgeFailed = Prefix + "BridgeFailed";
+            public const string Version = Prefix + "Version";
+            public const string Runtime = Prefix + "Runtime";
+            public const string Protocol = Prefix + "Protocol";
+            public const string Retry = Prefix + "Retry";
+            public const string InstalledMods = Prefix + "InstalledMods";
+            public const string NoGames = Prefix + "NoGames";
+            public const string DiscoverMods = Prefix + "DiscoverMods";
+            public const string Discovering = Prefix + "Discovering";
+            public const string DiscoveryFailed = Prefix + "DiscoveryFailed";
+            public const string Discovery = Prefix + "Discovery";
+            public const string Authoritative = Prefix + "Authoritative";
+            public const string NonAuthoritative = Prefix + "NonAuthoritative";
+            public const string SafetyLock = Prefix + "SafetyLock";
+            public const string Locked = Prefix + "Locked";
+            public const string Unlocked = Prefix + "Unlocked";
+            public const string CachedMods = Prefix + "CachedMods";
+            public const string NoMods = Prefix + "NoMods";
+            public const string NoCachedMods = Prefix + "NoCachedMods";
+            public const string LocaleSaveFailed = Prefix + "LocaleSaveFailed";
+            public const string LocaleUnavailable = Prefix + "LocaleUnavailable";
+        }
     }
 }

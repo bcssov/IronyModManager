@@ -141,6 +141,9 @@ namespace IronyModManager.Models.Common
         /// <value>The theme.</value>
         string Theme { get; set; }
 
+        /// <summary>Gets or sets the v2 appearance preference, independent of the legacy theme.</summary>
+        string Appearance { get; set; }
+
         #endregion Properties
     }
 }

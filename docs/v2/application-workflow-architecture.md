@@ -37,6 +37,8 @@ Existing services should stay unchanged where their contracts can express the us
 
 ### Localization and theme ownership
 
+**Task 11 implementation and supersession.** [The locale workflow and semantic appearance mapping](localization-infrastructure.md) implement the approved catalog, runtime preference and migration decisions. The following Task 9 text records the earlier design. In particular, Task 11 maps legacy light/dark intent and implements optional locale RPC capabilities. The earlier exclusion of raw Avalonia theme IDs still applies.
+
 **Confirmed baseline.** The current headless host registers the JSON resource provider and sets the default application culture at startup. The present IPC contract exposes no locale-switch operation. The v1 mapping traces the generated C# keys, the DI/Castle registrations and both the proxy property event and XAML indexer event paths. The accepted store migration already preserves the app locale and Conflict Solver game-language choices, and excludes legacy desktop theme preferences. [EngineHost.cs · L37](https://github.com/bcssov/IronyModManager/blob/21c91733f73a77befd2a583f7a097d819f484f2a/src/IronyModManager.Headless/EngineHost.cs#L37) [EngineLocalizationResources.cs](https://github.com/bcssov/IronyModManager/blob/21c91733f73a77befd2a583f7a097d819f484f2a/src/IronyModManager.Headless/EngineLocalizationResources.cs) [Localization mapping](presentation-layer-mapping.md#application-localization-and-attributed-events) · [Migration field policy](legacy-migration.md#field-dispositions)
 
 **Proposed localization boundary.**

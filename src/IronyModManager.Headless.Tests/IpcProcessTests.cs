@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
@@ -214,6 +215,56 @@ public sealed partial class EngineProcessTests
         Assert.True(cli.RootElement.GetProperty("safetyInterceptor").GetBoolean());
     }
 
+    [Fact]
+    public async Task Ipc_selects_locale_after_validation_and_restores_it_after_shutdown()
+    {
+        await using (var ipc = StartIpc())
+        {
+            var initialized = await InitializeIpc(ipc);
+            Assert.Contains("preferences.locale.set", initialized.GetProperty("capabilities").EnumerateArray().Select(value => value.GetString()));
+            var original = await ReadIpcLocale(ipc);
+            Assert.Equal("en", original.GetProperty("locale").GetString());
+            var revision = original.GetProperty("catalogRevision").GetString();
+            Assert.Equal(64, revision.Length);
+            Assert.Equal(7, original.GetProperty("supportedLocales").GetArrayLength());
+            await ipc.SendAsync(CreateLocaleRequest(31, "de", "obsolete"));
+            AssertError(await ipc.ReceiveAsync(), -32015, 31);
+            await ipc.SendAsync(CreateLocaleRequest(32, "ja", revision));
+            AssertError(await ipc.ReceiveAsync(), -32602, 32);
+            Assert.Equal("en", (await ReadIpcLocale(ipc)).GetProperty("locale").GetString());
+
+            await ipc.SendAsync(CreateLocaleRequest(33, "de", revision));
+            var changed = (await ipc.ReceiveAsync()).GetProperty("result");
+            Assert.Equal("de", changed.GetProperty("locale").GetString());
+            Assert.Equal("de", changed.GetProperty("uiCulture").GetString());
+            await ipc.SendAsync("""{"jsonrpc":"2.0","id":34,"method":"games.list"}""");
+            var games = (await ipc.ReceiveAsync()).GetProperty("result");
+            Assert.Contains(games.EnumerateArray(), game => string.Equals(game.GetProperty("id").GetString(), "stellaris", StringComparison.OrdinalIgnoreCase));
+            Assert.Equal("de", (await ReadIpcLocale(ipc)).GetProperty("uiCulture").GetString());
+            await StopIpc(ipc);
+        }
+
+        var olderStore = JsonNode.Parse(File.ReadAllText(StoreFile)).AsObject();
+        var olderPreferences = olderStore["items"].AsArray().Single(item => (string)item["Name"] == "Preferences")["Value"].AsObject();
+        olderPreferences.Remove("Appearance");
+        File.WriteAllText(StoreFile, olderStore.ToJsonString());
+        await using var reopened = StartIpc();
+        await InitializeIpc(reopened);
+        var restored = await ReadIpcLocale(reopened);
+        Assert.Equal("de", restored.GetProperty("locale").GetString());
+        Assert.Equal("de", restored.GetProperty("uiCulture").GetString());
+        await StopIpc(reopened);
+    }
+
+    private async Task<JsonElement> ReadIpcLocale(IpcChild ipc)
+    {
+        await ipc.SendAsync("""{"jsonrpc":"2.0","id":30,"method":"preferences.locale.get"}""");
+        return (await ipc.ReceiveAsync()).GetProperty("result");
+    }
+
+    private string CreateLocaleRequest(int id, string locale, string catalogRevision) =>
+        JsonSerializer.Serialize(new { jsonrpc = "2.0", id, method = "preferences.locale.set", @params = new { locale, catalogRevision } });
+
     private async Task<JsonElement> InitializeIpc(IpcChild ipc)
     {
         await ipc.SendAsync("""{"jsonrpc":"2.0","id":"init","method":"session.initialize","params":{"protocolVersion":{"major":1,"minor":0}}}""");
@@ -244,7 +295,7 @@ public sealed partial class EngineProcessTests
         Assert.False(response.TryGetProperty("result", out _));
     }
 
-    private IpcChild StartIpc(string data = null, string game = "stellaris")
+    private IpcChild StartIpc(string data = null, string game = "stellaris", string profileParent = null)
     {
         var steam = Directory.CreateDirectory(Path.Combine(root, "ipc-steam")).FullName;
         var startInfo = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
@@ -257,7 +308,7 @@ public sealed partial class EngineProcessTests
             CreateNoWindow = true
         };
         string[] args = [Path.Combine(HostDirectory, "IronyModManager.Headless.dll"), "ipc",
-            "--profile-root", root, "--steam-root", steam];
+            "--profile-root", profileParent ?? root, "--steam-root", steam];
         foreach (var argument in data == null ? args : [.. args, "--game-data", game, data])
             startInfo.ArgumentList.Add(argument);
         return new IpcChild(Process.Start(startInfo)!);

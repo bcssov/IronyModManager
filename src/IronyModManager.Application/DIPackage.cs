@@ -8,5 +8,7 @@ public sealed class DIPackage : IPackage
     public void RegisterServices(Container container)
     {
         container.Register<GameWorkspace>();
+        container.Register<ApplicationCatalog>();
+        container.Register<ApplicationPreferences>();
     }
 }
