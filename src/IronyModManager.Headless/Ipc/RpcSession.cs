@@ -17,6 +17,7 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
     // Intake enforces the limit across queued and running requests.
     private readonly Channel<PendingRequest> queue = Channel.CreateUnbounded<PendingRequest>(
         new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
+    private readonly EngineLogger logger = new();
     private volatile bool disconnected;
 
     public async Task<int> RunAsync()
@@ -57,7 +58,7 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
         catch (RpcFrameException exception)
         {
             disconnected = true;
-            Console.Error.WriteLine("IPC framing error: " + exception.Message);
+            logger.Error(exception, "IPC framing error: " + exception.Message);
             await frames.WriteAsync(new RpcFailure(null, new(exception.Oversized ? -32002 : -32001, exception.Message)), final: true);
             return 1;
         }
@@ -157,7 +158,7 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
             }
             catch (Exception exception)
             {
-                Console.Error.WriteLine("IPC engine operation failed: " + exception.GetType().Name);
+                logger.Error(exception, "IPC engine operation failed: " + exception.GetType().Name);
                 error = new(-32603, "Internal error.");
             }
 

@@ -7,6 +7,7 @@
     <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="NLog" Version="6.2.2" />
     <PackageReference Include="Nerdbank.GitVersioning" Version="3.10.94" PrivateAssets="all" />
     <ProjectReference Include="../IronyModManager.Application/IronyModManager.Application.csproj" />
     <ProjectReference Include="../IronyModManager.DI/IronyModManager.DI.csproj" />
@@ -23,6 +24,7 @@
     <ProjectReference Include="../IronyModManager.Storage/IronyModManager.Storage.csproj" Aliases="RuntimeModule" />
   </ItemGroup>
   <ItemGroup>
+    <None Update="nlog.config" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../IronyModManager/Localization/*.json" Link="Localization/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

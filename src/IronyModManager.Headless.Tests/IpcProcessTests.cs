@@ -200,6 +200,7 @@ public sealed partial class EngineProcessTests
 
         await StopIpc(ipc);
         Assert.Contains("IPC engine operation failed", await ipc.Diagnostics);
+        Assert.Contains("IPC engine operation failed", ReadLog("Error"));
         Assert.Equal(marker, File.ReadAllText(StoreFile));
     }
 
@@ -311,6 +312,7 @@ public sealed partial class EngineProcessTests
             "--profile-root", profileParent ?? root, "--steam-root", steam];
         foreach (var argument in data == null ? args : [.. args, "--game-data", game, data])
             startInfo.ArgumentList.Add(argument);
+        startInfo.Environment["IRONY_ENGINE_DIAGNOSTICS_ROOT"] = DiagnosticsRoot;
         startInfo.Environment["IRONY_LEGACY_PROFILE_ROOT"] = legacyRoot ?? Path.Combine(root, "no-legacy-profile");
         return new IpcChild(Process.Start(startInfo)!);
     }

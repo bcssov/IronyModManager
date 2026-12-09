@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Xml.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
@@ -13,6 +14,10 @@ namespace IronyModManager.Headless.Tests;
 public sealed partial class EngineProcessTests : IDisposable
 {
     private readonly string root = Directory.CreateTempSubdirectory("irony-v2-test-").FullName;
+
+    private string DiagnosticsRoot => Path.Combine(root, "diagnostics");
+
+    private string Logs => Path.Combine(DiagnosticsRoot, "IronyModManager-v2-Logs");
 
     private string Profile => Path.Combine(root, "IronyModManager-v2");
 
@@ -108,6 +113,7 @@ public sealed partial class EngineProcessTests : IDisposable
         Assert.NotEqual(0, run.ExitCode);
         Assert.Contains(expectedError, run.Error);
         Assert.Contains("ValidateAssemblies", run.Error);
+        Assert.Contains("ValidateAssemblies", ReadLog("Fatal"));
         Assert.Empty(Directory.GetFiles(Profile, "irony-v2-*.json"));
     }
 
@@ -133,6 +139,103 @@ public sealed partial class EngineProcessTests : IDisposable
         using var result = ReadSuccessfulResult(await RunFrom(copy, ["games"]));
         Assert.Contains(result.RootElement.GetProperty("games").EnumerateArray(),
             game => string.Equals(game.GetProperty("Abrv").GetString(), "stellaris", StringComparison.OrdinalIgnoreCase));
+    }
+
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Missing_or_invalid_NLog_config_keeps_CLI_output_and_stderr_diagnostics(bool invalid)
+    {
+        var copy = CopyHost();
+        var config = Path.Combine(copy, "nlog.config");
+        if (invalid)
+        {
+            File.WriteAllText(config, "<nlog");
+        }
+        else
+        {
+            File.Delete(config);
+        }
+
+        using var games = ReadSuccessfulResult(await RunFrom(copy, ["games"]));
+        Assert.True(games.RootElement.GetProperty("safetyInterceptor").GetBoolean());
+        var failed = await RunCommand(copy, ["invalid-command"]);
+        Assert.Equal(1, failed.ExitCode);
+        Assert.Empty(failed.Output);
+        Assert.Contains("Using stderr only", failed.Error);
+        Assert.Contains("ArgumentException", failed.Error);
+        Assert.False(Directory.Exists(Logs));
+    }
+
+    [Fact]
+    public async Task Unavailable_log_directory_preserves_CLI_failure_contract()
+    {
+        File.WriteAllText(DiagnosticsRoot, "not a directory");
+        var failure = await RunCommand(HostDirectory, ["invalid-command"]);
+        Assert.Equal(1, failure.ExitCode);
+        Assert.Empty(failure.Output);
+        Assert.Contains("ArgumentException", failure.Error);
+        Assert.Equal("not a directory", File.ReadAllText(DiagnosticsRoot));
+        Assert.False(Directory.Exists(Profile));
+    }
+
+    [Fact]
+    public async Task Packaged_NLog_target_writes_dated_logs_from_concurrent_engine_processes()
+    {
+        var config = XDocument.Load(Path.Combine(HostDirectory, "nlog.config"));
+        var file = Assert.Single(config.Descendants(), element => (string)element.Attribute("name") == "engineFile");
+        Assert.Equal("10", (string)file.Attribute("maxArchiveDays"));
+        Assert.Equal("false", (string)file.Attribute("keepFileOpen"));
+        Assert.Contains("${date:format=yyyy-MM-dd}_${level}.log", (string)file.Attribute("fileName"));
+        Assert.All(config.Descendants().Where(element => element.Name.LocalName == "logger"),
+            rule => Assert.Equal("Error", (string)rule.Attribute("minLevel")));
+
+        var oldDate = DateTime.Now.AddDays(-14);
+        var expiredLog = Path.Combine(Directory.CreateDirectory(Logs).FullName, $"{oldDate:yyyy-MM-dd}_Fatal.log");
+        if (OperatingSystem.IsWindows())
+        {
+            File.WriteAllText(expiredLog, "Expired diagnostic fixture");
+            File.SetCreationTime(expiredLog, oldDate);
+            File.SetLastWriteTime(expiredLog, oldDate);
+        }
+
+        var runs = await Task.WhenAll(RunCommand(HostDirectory, ["games", "--profile-root", "first-relative-path"]),
+            RunCommand(HostDirectory, ["games", "--profile-root", "second-relative-path"]));
+        Assert.All(runs, run =>
+        {
+            Assert.Equal(1, run.ExitCode);
+            Assert.Empty(run.Output);
+#if DEBUG
+            Assert.Contains("Engine logging initialized.", run.Error);
+#else
+            Assert.DoesNotContain("Engine logging initialized.", run.Error);
+#endif
+        });
+#if DEBUG
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.True(File.Exists(expiredLog));
+        }
+#else
+        Assert.False(File.Exists(expiredLog));
+#endif
+        var log = ReadLog("Fatal");
+        Assert.Contains("first-relative-path", log);
+        Assert.Contains("second-relative-path", log);
+        Assert.Contains("System.ArgumentException", log);
+        Assert.Contains("Version:", log);
+        Assert.Contains("Runtime Identifier:", log);
+        Assert.DoesNotContain("Engine logging initialized.", log);
+        Assert.Matches(@"(?m)^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", log);
+        Assert.False(Directory.Exists(Profile));
+    }
+
+    private string ReadLog(string level)
+    {
+        var files = Directory.GetFiles(Logs, $"????-??-??_{level}.log");
+        Assert.NotEmpty(files);
+        return string.Join(Environment.NewLine, files.Select(File.ReadAllText));
     }
 
     private string CopyHost()
@@ -183,6 +286,7 @@ public sealed partial class EngineProcessTests : IDisposable
             startInfo.ArgumentList.Add(arg);
         }
 
+        startInfo.Environment["IRONY_ENGINE_DIAGNOSTICS_ROOT"] = DiagnosticsRoot;
         using var process = Process.Start(startInfo)!;
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();

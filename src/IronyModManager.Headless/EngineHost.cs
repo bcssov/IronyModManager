@@ -32,8 +32,9 @@ internal sealed class EngineHost : IDisposable
             container.RegisterInstance<IDomainConfiguration>(new EngineConfiguration(profilePath, steamRoot));
             container.Register<ILogger, EngineLogger>(Lifestyle.Singleton);
             container.Register<ICache, Cache>(Lifestyle.Singleton);
-            container.Register<IDefaultLocalizationResourceProvider, EngineLocalizationResources>(Lifestyle.Singleton);
-            container.Collection.Register<ILocalizationResourceProvider>(typeof(EngineLocalizationResources));
+            var localizationResources = new EngineLocalizationResources();
+            container.RegisterInstance<IDefaultLocalizationResourceProvider>(localizationResources);
+            container.Collection.Register<ILocalizationResourceProvider>(new[] { localizationResources });
 
             CurrentLocale.SetCurrent(Constants.DefaultAppCulture);
             Bootstrap.Setup(new DIOptions { Container = container });

@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Xunit;
@@ -91,6 +92,30 @@ public sealed partial class EngineProcessTests
         Assert.False(Directory.Exists(Profile));
         Assert.Equal(sourceHash, HashFile(file));
         await StopIpc(ipc);
+    }
+
+    [Fact]
+    public async Task Preinitialization_logging_is_outside_legacy_and_v2_profiles()
+    {
+        var legacy = Directory.CreateDirectory(Path.Combine(root, "legacy-logging")).FullName;
+        var file = Path.Combine(legacy, "Database_1.28.json");
+        WriteExecutionFixture(file, "Original", "2026-01-01T00:00:00Z");
+        var originalHash = HashFile(file);
+        var gameData = Directory.CreateDirectory(Path.Combine(root, "logging-game")).FullName;
+        await using var ipc = StartIpc(gameData, profileParent: legacy, legacyRoot: legacy);
+        var plan = await InspectOnboarding(ipc);
+        Assert.Equal("legacy", plan.GetProperty("kind").GetString());
+        Assert.Equal("UnsafeDestination", await CompleteOnboarding(ipc, plan, "fresh", null, "en", "system"));
+
+        await ipc.SendBytesAsync(Encoding.ASCII.GetBytes(new string('x', 1024)));
+        AssertError(await ipc.ReceiveAsync(), -32001, null);
+        Assert.Equal(1, await ipc.WaitForExitAsync());
+        await ipc.AssertOutputClosedAsync();
+        Assert.Contains("IPC framing error", ReadLog("Error"));
+        Assert.Equal(file, Assert.Single(Directory.GetFileSystemEntries(legacy)));
+        Assert.Equal(originalHash, HashFile(file));
+        Assert.False(Directory.Exists(Profile));
+        Assert.Empty(Directory.GetFileSystemEntries(gameData));
     }
 
     private async Task<JsonElement> InspectOnboarding(IpcChild ipc)

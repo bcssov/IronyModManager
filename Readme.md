@@ -30,6 +30,8 @@ The Wiki covers:
 
 ---
 
+For the v2 Headless host, see the [engine logging guide](docs/v2/engine-logging.md) for diagnostic locations and IPC behavior.
+
 ## Building Irony Mod Manager (Windows)
 
 All instructions below are for **Windows** and **Visual Studio 2026**.

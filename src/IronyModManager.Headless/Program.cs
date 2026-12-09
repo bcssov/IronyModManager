@@ -28,6 +28,14 @@ internal sealed class Program
             return 0;
         }
 
+        var ipc = args[0] == "ipc";
+        using var protocolOutput = ipc ? Console.OpenStandardOutput() : null;
+        if (ipc)
+        {
+            Console.SetOut(Console.Error);
+        }
+        using var logging = new EngineLogging(ipc);
+
         try
         {
             if (args[0] == "migration-preview")
@@ -42,9 +50,9 @@ internal sealed class Program
 
             var command = Parse(args);
             var profilePath = Path.Combine(command.ProfileRoot, ProfileMigration.ProfileDirectoryName);
-            if (args[0] == "ipc")
+            if (ipc)
             {
-                return await new IpcCommand().RunAsync(profilePath, command.SteamRoot, command.DiscoveryRoot);
+                return await new IpcCommand().RunAsync(protocolOutput, profilePath, command.SteamRoot, command.DiscoveryRoot);
             }
 
             using var host = new EngineHost(profilePath, command.SteamRoot);
@@ -81,7 +89,7 @@ internal sealed class Program
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine(ex);
+            new EngineLogger().Fatal(ex, ipc ? "IPC engine startup or shutdown failed: " + ex.GetType().Name : ex.Message);
             return 1;
         }
     }

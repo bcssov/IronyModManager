@@ -1,24 +1,27 @@
 using System;
 using IronyModManager.Shared;
+using NLog;
+using ILogger = IronyModManager.Shared.ILogger;
 
 namespace IronyModManager.Headless;
 
 internal sealed class EngineLogger : ILogger
 {
+    private readonly Logger log = LogManager.GetLogger("IronyModManager.Engine");
     private string fatalMessage = string.Empty;
 
     public void Error(Exception ex, string message = Constants.EmptyParam) =>
-        Console.Error.WriteLine($"{message} {ex}".TrimStart());
+        log.Error(ex, string.IsNullOrWhiteSpace(message) ? ex.GetType().Name : message);
 
     public void Fatal(Exception ex, string message = Constants.EmptyParam)
     {
         fatalMessage = ex.Message;
-        Error(ex, message);
+        log.Fatal(ex, string.IsNullOrWhiteSpace(message) ? ex.GetType().Name : message);
     }
 
     public string GetLastFatalExceptionMessage() => fatalMessage;
 
-    public void Info(string message) => Console.Error.WriteLine(message);
+    public void Info(string message) => log.Info(message);
 
-    public void Trace(string message) => System.Diagnostics.Trace.WriteLine(message);
+    public void Trace(string message) => log.Trace(message);
 }

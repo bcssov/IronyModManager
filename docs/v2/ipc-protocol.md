@@ -12,7 +12,7 @@ IronyModManager.Headless ipc --profile-root <absolute-v2-profile-parent>
 
 `--profile-root` follows the standalone CLI and defaults to local application data. The profile is `IronyModManager-v2` beneath that parent. `--steam-root PATH` supplies an existing Steam root. For a disposable run, `--game-data GAME PATH` binds one game to an explicit profile directory and omits the workshop and custom roots for that game. The override is a launch option for the trusted process owner. RPC calls supply a game ID and use the engine's configured locations.
 
-Stdout contains only frames. The engine captures the binary stdout stream and redirects ordinary `Console.Out` text to stderr before composition. Existing standalone CLI commands retain their output and exit-code conventions.
+Stdout contains only frames. The engine captures the binary stdout stream and redirects ordinary `Console.Out` text to stderr before composition. Existing standalone CLI commands retain their output and exit-code conventions. Headless NLog uses separate persistent files and stderr. See [engine logging](engine-logging.md) for locations, startup behavior and fallback.
 
 ## Frame and envelope
 
