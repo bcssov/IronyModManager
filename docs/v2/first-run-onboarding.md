@@ -8,6 +8,12 @@ Windows detection uses the v1 roaming app-data layout `Mario/IronyModManager`. L
 
 An unreadable or unsupported legacy store is surfaced as an explicit choice to start fresh or close Irony to inspect the source. A valid snapshot uses the existing store inventory, recovery selection, tokens and preference mapper. The preview projects collection, load-order entry, game configuration and alias counts, supported appearance and language mappings and a review flag. It excludes raw profile paths, legacy theme identifiers and artifact data.
 
+## Identity failures
+
+A selected legacy snapshot with a missing essential key produces an `unavailableLegacy` plan with `invalidIdentity` and no token. The desktop identifies the field and row, withholds import and keeps the separate explicit fresh-start choice. If the source becomes invalid after review, completion rejects the stale request and the desktop inspects again.
+
+For an existing directory, `existing` indicates routing only. The locked open during `session.initialize` can return `-32016` even for a previously completed migration. The desktop uses its bundled translations to explain [separate-root recovery](legacy-migration.md#recovering-an-affected-profile) before the workspace loads. No profile locale is assumed usable. Neither this diagnostic nor the markers classify incomplete or competing destinations (#78). Version and capability preflight remains #80.
+
 ## Publication and completion
 
 The main process forwards a named completion operation after the user confirms the preview and chooses an appearance. Fresh setup and import share the existing isolated sibling staging and publication procedure. The configured destination parent must already exist and be unlinked. Migration verifies the preview token before staging and rechecks the source immediately before publication. The selected locale and appearance are applied to the detached preferences before persistence, compared with the reopened staged store, and published together with the other data by the existing directory move. A second writer cannot overwrite an occupied destination.
@@ -31,7 +37,7 @@ The additions are optional within protocol 1.0:
 | Method | When | Contract |
 | --- | --- | --- |
 | `onboarding.inspect` | Before opening the profile | Returns an existing, fresh, legacy, unavailableLegacy or blocked plan, supported locales and the catalog revision. A legacy plan includes the snapshot token and summarized preview. |
-| `onboarding.complete` | After inspection and before opening the profile | Takes mode, token for migration, catalogRevision, locale and appearance. Returns a bounded result code such as Completed, SourceChanged, DestinationExists or StagingFailed. |
+| `onboarding.complete` | After inspection and before opening the profile | Takes mode, token for migration, catalogRevision, locale and appearance. Returns a bounded result code such as Completed, SourceChanged, InvalidIdentity, DestinationExists or StagingFailed. |
 | `preferences.appearance.get` | After initialization when advertised | Returns the stored appearance as light, dark, system or null. |
 
 Request framing, process ownership and serialized execution remain as documented in [IPC protocol](ipc-protocol.md). Existing migration CLI commands and the old normal initialization handshake are unchanged. Only the Electron onboarding path requests first-run discovery.

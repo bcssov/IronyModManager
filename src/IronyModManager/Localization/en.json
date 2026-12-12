@@ -790,6 +790,8 @@
   "Onboarding": {
     "Welcome": "Set up Irony Mod Manager",
     "FreshIntro": "Choose your language and appearance to get started.",
+    "InvalidIdentity": "Cannot import the v1 profile. Row {Row} is missing {Field}. Close Irony and retry with a valid v1 backup or a corrected copy.",
+    "RecoveryRequired": "Cannot open this profile. Row {Row} is missing {Field}. Keep the original. Close Irony and use a separate profile folder to restore a valid backup or import a corrected v1 copy.",
     "LegacyIntro": "Review your Irony v1 profile before bringing it into v2.",
     "Unavailable": "Irony found a v1 profile it could not read. You can start fresh or close Irony to check the source.",
     "Summary": "Import preview",

@@ -20,6 +20,33 @@ The owner’s archive contained 29 readable JSON store envelopes from unversione
 
 V1 populates existing model instances when deserializing, so omitted properties can retain model defaults. The preview follows those additive semantics for known keys and defaults such as enabled collection patches and the new diff viewer. It binds only to known preview types and treats stored CLR names as compatibility metadata. Unknown top-level entries are reported, added object fields are tolerated, and unreadable recognized entries prevent use of that snapshot. Eligibility is based on the recognized v1 envelope and supported file naming range. Recovery metadata affects candidate selection independently of payload compatibility.
 
+## Essential identities
+
+Snapshot selection evaluates the envelope, recognized types and recovery dates first. The selected projection must then pass one Headless rule set before it can receive a review token. A missing, null, empty or whitespace-only lookup key rejects the entire import, including a null record. The first problem names the field and the one-based row within that entry.
+
+| Entry | Required when a row exists | Preserved flexibility |
+| --- | --- | --- |
+| `GameSettings` | `Type` | No registration or installation check. A missing settings list is valid. |
+| `ModAliases` | `Game` and `DescriptorFile` | `NameOverride` is separate from the lookup key. |
+| `ModCollection` | `Game`, `Name` and each descriptor in `Mods` | An empty collection, unavailable mod, absent optional parallel metadata or null source-ID slot remains legal. |
+
+Unknown nonblank identities retain their spelling. Optional preferences such as the active game do not establish row identity. Validation neither probes game paths nor tries to infer an identity from another row. Existing field dispositions still govern migration of non-identity fields.
+
+A semantic failure produces an unreadable CLI preview with an `InvalidIdentity` issue, no profile and no token. A structurally readable preferred snapshot with invalid identities blocks import even if an older snapshot exists. The existing recovery rules still apply to structurally unreadable snapshots. A confirmed migration encountering this failure on initial inspection returns `InvalidIdentity` before staging. A source change during staging invalidates the token and returns `SourceChanged`. There is no implicit partial import.
+
+The engine applies the same checks to the loaded database while holding the profile lock, including the independent staged reopen. The staged comparison also verifies fidelity of the persisted projection. This covers essential lookup keys without running the live workspace or making an assertion about every future workflow.
+
+## Recovering an affected profile
+
+On an existing profile, `session.initialize` reports `-32016` before game startup if an essential identity is invalid. The engine releases the lock and leaves the store in place. Retry on the unchanged profile repeats the diagnostic. This also applies to profiles without onboarding markers.
+
+1. Close Irony and any writer. Keep the affected directory and the original v1 source intact. Back them up separately. Record the field and row from the diagnostic.
+2. Choose a new, empty, unlinked parent outside all source, game and original profile directories. Use its absolute path for `IRONY_ENGINE_PROFILE_ROOT` in the desktop launch environment, or for `--profile-root` with Headless.
+3. For a known-good v2 backup, copy its complete `IronyModManager-v2` directory into this empty parent while offline. For v1 recovery, leave the parent empty and set `IRONY_LEGACY_PROFILE_ROOT` to a separate, valid backup or corrected export. Review and explicitly confirm the import. Never copy individual store entries between profiles.
+4. Verify startup, the game list and selected settings again after restarting with the same configuration. Keep the original until all required state has been accounted for. A v1 reimport cannot recover later v2-only changes. Without a usable backup, retain the original and request assisted recovery. Starting fresh creates an independent empty profile.
+
+The current desktop uses trusted launch configuration. No in-place repair, automatic reset, record deletion or merge occurs. Destination classification and collision handoff remain #78. Compatibility qualification before publication remains #80. See the [Task 17 evidence](task-17-validation.md).
+
 ## Data and artifact handling
 
 Task 11 adds `mappedPreferences` to an eligible preview, with `locale`, `localeStatus`, `appearance` and `appearanceStatus`. Each status is `mapped`, `missing`, or `unsupported`. The original profile data in the preview remains available for review. Both preview and execution use the same normalized mapping on the selected, revalidated snapshot.
@@ -71,7 +98,7 @@ Supported legacy locale IDs are restored without using the OS locale. A region-q
 
 The commit point is on one filesystem. The snapshot token covers the selected path and file bytes, while revalidation repeats selection so a newly preferred temporary snapshot is detected. Preview and publish remain separate filesystem operations. Close v1 or use a consistent snapshot, and select a parent that other processes will not repoint or modify. Windows fixtures cover process interruption and a destination appearing during staging. Linux/macOS rename behavior and power-loss durability need qualification on the intended filesystems.
 
-The next candidate milestone is a typed first-run orchestration that lets a frontend select a source and destination, display the preview and field dispositions, and confirm the exact token. Qualify error and retry behavior on each supported platform before exposing live profiles. Evaluate existing game-side Conflict Solver persistence independently.
+[First-run onboarding](first-run-onboarding.md) now supports a configured source and destination with explicit confirmation. Qualify error and retry behavior on each supported platform before exposing live profiles. Evaluate existing game-side Conflict Solver persistence independently.
 
 ## Validation
 

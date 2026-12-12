@@ -75,6 +75,8 @@ The client can then send discovery and shutdown requests.
 
 ## Errors and concurrency
 
+Before initialization, an invalid legacy identity appears in `onboarding.inspect` as `kind: "unavailableLegacy"`, a null token and `invalidIdentity` (for example `{"field":"GameSettings.Type","row":1}`). A migration attempt with an old token against this source returns result code `InvalidIdentity`. Inspect again before retrying. An existing profile is checked separately during locked initialization.
+
 Error responses contain `jsonrpc`, `id`, and `error` with numeric `code`, string `message`, and optional `data`. Decode by code. Engine exceptions map to a generic internal error. Local diagnostics can report the exception type on stderr. Request bodies, configuration paths and stack traces are not returned in error data.
 
 | Code | Meaning |
@@ -91,6 +93,7 @@ Error responses contain `jsonrpc`, `id`, and `error` with numeric `code`, string
 | `-32011` | Initialization required. |
 | `-32012` | Session already initialized. |
 | `-32013` | A game directory required for read-only discovery is unavailable. |
+| `-32016` | Profile recovery required during initialization. `data` contains only `field` and one-based `row`. The host releases its lock and the session stays uninitialized. See [recovery](legacy-migration.md#recovering-an-affected-profile). |
 | `-32800` | Request cancelled. |
 
 At most **16 requests** may be outstanding, including the active call. The reader accepts frames and cancellation notifications while one worker executes accepted requests in FIFO order. Only that worker invokes engine services. Responses must be matched by ID because intake errors may be written ahead of worker responses. Writes hold one frame lock. The authoritative C# engine owns the state, caches and safety locks within the session.

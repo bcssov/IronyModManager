@@ -2,11 +2,13 @@ using System;
 using System.IO;
 using IronyModManager.Application;
 using IronyModManager.DI;
+using IronyModManager.Headless.Migration;
 using IronyModManager.Localization;
 using IronyModManager.Localization.ResourceProviders;
 using IronyModManager.Shared;
 using IronyModManager.Shared.Cache;
 using IronyModManager.Shared.Configuration;
+using IronyModManager.Storage.Common;
 using SimpleInjector;
 
 namespace IronyModManager.Headless;
@@ -39,6 +41,12 @@ internal sealed class EngineHost : IDisposable
             CurrentLocale.SetCurrent(Constants.DefaultAppCulture);
             Bootstrap.Setup(new DIOptions { Container = container });
             DIContainer.Finish();
+            // Check the loaded graph under the profile lock, including the staged
+            // reopen. Do not start game discovery or copy the profile to validate it.
+            var problem = new ProfileIdentityValidator().Check(Get<IDatabase>());
+            if (problem != null)
+                throw new ProfileIdentityException(problem);
+
             if (runPostStartup)
             {
                 Preferences = Get<ApplicationPreferences>();

@@ -1042,6 +1042,8 @@ namespace IronyModManager.Shared
             public const string Prefix = "Onboarding.";
             public const string Welcome = Prefix + "Welcome";
             public const string FreshIntro = Prefix + "FreshIntro";
+            public const string InvalidIdentity = Prefix + "InvalidIdentity";
+            public const string RecoveryRequired = Prefix + "RecoveryRequired";
             public const string LegacyIntro = Prefix + "LegacyIntro";
             public const string Unavailable = Prefix + "Unavailable";
             public const string Summary = Prefix + "Summary";

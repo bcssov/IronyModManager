@@ -790,6 +790,8 @@
   "Onboarding": {
     "Welcome": "Postavite Irony Mod Manager",
     "FreshIntro": "Za početak odaberite jezik i izgled.",
+    "InvalidIdentity": "Uvoz profila v1 nije moguć. U retku {Row} nedostaje {Field}. Zatvorite Irony i pokušajte ponovno s valjanom sigurnosnom kopijom profila v1 ili ispravljenom kopijom.",
+    "RecoveryRequired": "Otvaranje profila nije moguće. U retku {Row} nedostaje {Field}. Sačuvajte izvornik. Zatvorite Irony i u zasebnoj mapi profila vratite valjanu sigurnosnu kopiju ili uvezite ispravljenu kopiju profila v1.",
     "LegacyIntro": "Pregledajte profil iz Ironyja v1 prije uvoza u v2.",
     "Unavailable": "Irony je pronašao profil iz v1 koji ne može pročitati. Možete krenuti ispočetka ili zatvoriti Irony i provjeriti izvor.",
     "Summary": "Pregled uvoza",

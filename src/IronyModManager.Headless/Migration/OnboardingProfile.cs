@@ -7,7 +7,7 @@ namespace IronyModManager.Headless.Migration;
 
 internal sealed record OnboardingPlan(string Kind, string CatalogRevision, string[] Locales,
     string Token = null, int Collections = 0, int Mods = 0, int Games = 0, int Aliases = 0,
-    MappedPreferences Preferences = null, bool Review = false);
+    MappedPreferences Preferences = null, bool Review = false, IdentityProblem InvalidIdentity = null);
 
 internal sealed class OnboardingProfile(string destination)
 {
@@ -26,6 +26,8 @@ internal sealed class OnboardingProfile(string destination)
             return info with { Kind = "fresh" };
 
         var preview = new MigrationPreviewReader().InspectStore(source, null);
+        if (preview.InvalidIdentity != null)
+            return info with { Kind = "unavailableLegacy", InvalidIdentity = preview.InvalidIdentity };
         if (preview.Profile == null)
             return info with { Kind = preview.Stores.Count == 0 && preview.Status == PreviewStatus.NoSupportedStore ? "fresh" : "unavailableLegacy" };
 

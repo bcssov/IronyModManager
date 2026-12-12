@@ -789,6 +789,8 @@
   "Onboarding": {
     "Welcome": "设置 Irony Mod Manager",
     "FreshIntro": "请选择语言和外观以开始使用。",
+    "InvalidIdentity": "无法导入 v1 配置文件。第 {Row} 行缺少 {Field}。请关闭 Irony，然后使用有效的 v1 备份或修正后的副本重试。",
+    "RecoveryRequired": "无法打开此配置文件。第 {Row} 行缺少 {Field}。请保留原件，关闭 Irony，然后在单独的配置文件夹中恢复有效备份或导入修正后的 v1 副本。",
     "LegacyIntro": "将 Irony v1 配置导入 v2 前，请先检查内容。",
     "Unavailable": "Irony 找到了无法读取的 v1 配置。你可以从空白配置开始，或关闭 Irony 后检查源文件。",
     "Summary": "导入预览",

@@ -52,6 +52,10 @@ internal sealed class ProfileMigration
             if (!fresh)
             {
                 preview = reader.InspectStore(source, request.Schema);
+                if (preview.InvalidIdentity != null)
+                {
+                    return Result(MigrationStatus.Rejected, "InvalidIdentity", preview.InvalidIdentity.DescribeLegacy());
+                }
                 if (preview.Profile == null)
                 {
                     return Result(MigrationStatus.Rejected, "InvalidSource", "The selected source has no readable legacy snapshot.");

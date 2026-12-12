@@ -77,6 +77,18 @@ internal sealed class MigrationPreviewReader
         }
 
         var profile = snapshot.Profile;
+        // Select the recovery snapshot first. A semantic error in the preferred
+        // snapshot must never silently select an older readable file.
+        var problem = new ProfileIdentityValidator().Check(profile);
+        if (problem != null)
+        {
+            issues.Add(new("InvalidIdentity", snapshot.Path, problem.DescribeLegacy()));
+            return new(PreviewStatus.Unreadable, root, snapshot.Path, stores, null, [], [], issues)
+            {
+                InvalidIdentity = problem
+            };
+        }
+
         var mappedPreferences = preferences.Map(profile.Preferences);
         var collections = profile.ModCollection.Select(collection =>
             new CollectionPreview(collection.Name, collection.Game, (collection.Mods ?? []).Select((descriptor, index) =>

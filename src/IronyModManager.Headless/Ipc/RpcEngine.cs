@@ -83,7 +83,15 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
         if (operations != null)
             throw new RpcMethodException(new(-32012, "Session is already initialized."));
 
-        var candidate = new EngineHost(profilePath, steamRoot);
+        EngineHost candidate;
+        try
+        {
+            candidate = new EngineHost(profilePath, steamRoot);
+        }
+        catch (ProfileIdentityException exception)
+        {
+            throw new RpcMethodException(new(-32016, exception.Message, exception.Problem));
+        }
         try
         {
             operations = new EngineOperations(candidate);

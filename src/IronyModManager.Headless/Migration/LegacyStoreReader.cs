@@ -140,7 +140,8 @@ internal sealed class LegacyStoreReader(LegacyFiles files)
             fields.Add(name, item.Value.ValueKind switch
             {
                 JsonValueKind.Object => item.Value.EnumerateObject().Select(field => field.Name).ToArray(),
-                JsonValueKind.Array => item.Value.EnumerateArray().SelectMany(row => row.EnumerateObject())
+                JsonValueKind.Array => item.Value.EnumerateArray().Where(row => row.ValueKind != JsonValueKind.Null)
+                    .SelectMany(row => row.EnumerateObject())
                     .Select(field => field.Name).Distinct(StringComparer.Ordinal).ToArray(),
                 _ => []
             });
@@ -149,16 +150,10 @@ internal sealed class LegacyStoreReader(LegacyFiles files)
 
         var collections = Read<LegacyCollection[]>("ModCollection",
             "IEnumerable<IronyModManager.Models.ModCollection>", "IEnumerable<IronyModManager.Models.Common.IModCollection>") ?? [];
-        if (collections.Any(row => row == null || string.IsNullOrWhiteSpace(row.Name) || string.IsNullOrWhiteSpace(row.Game) ||
-            (row.Mods?.Any(string.IsNullOrWhiteSpace) ?? false)))
-        {
-            throw new InvalidDataException("A legacy collection has an invalid name, game or mod descriptor.");
-        }
-
         if (collections.Length > 0)
         {
             collections = collections.Zip(items["ModCollection"].Value.EnumerateArray(),
-                (collection, value) => collection with { PersistedFields = value.EnumerateObject().Select(field => field.Name).ToArray() }).ToArray();
+                (collection, value) => collection == null ? null : collection with { PersistedFields = value.EnumerateObject().Select(field => field.Name).ToArray() }).ToArray();
         }
 
         var aliases = Read<LegacyAlias[]>("ModAliases", "IEnumerable<IronyModManager.Storage.ModAlias>",
@@ -176,7 +171,7 @@ internal sealed class LegacyStoreReader(LegacyFiles files)
         if (games.Length > 0)
         {
             games = games.Zip(items["GameSettings"].Value.EnumerateArray(),
-                (game, value) => game with { LaunchArguments = ReadText(value, "LaunchArguments"), HasLaunchArguments = HasText(value, "LaunchArguments") }).ToArray();
+                (game, value) => game == null ? null : game with { LaunchArguments = ReadText(value, "LaunchArguments"), HasLaunchArguments = HasText(value, "LaunchArguments") }).ToArray();
         }
 
         var appState = Read<LegacyAppState>("AppState", "IronyModManager.Models.AppState");

@@ -790,6 +790,8 @@
   "Onboarding": {
     "Welcome": "Configurer Irony Mod Manager",
     "FreshIntro": "Choisissez la langue et l’apparence pour commencer.",
+    "InvalidIdentity": "Impossible d’importer le profil v1. Le champ {Field} manque à la ligne {Row}. Fermez Irony et réessayez avec une sauvegarde v1 valide ou une copie corrigée.",
+    "RecoveryRequired": "Impossible d’ouvrir le profil. Le champ {Field} manque à la ligne {Row}. Conservez l’original. Fermez Irony et utilisez un autre dossier de profil pour restaurer une sauvegarde valide ou importer une copie v1 corrigée.",
     "LegacyIntro": "Vérifiez votre profil Irony v1 avant de l’importer dans v2.",
     "Unavailable": "Irony a trouvé un profil v1 illisible. Vous pouvez repartir de zéro ou fermer Irony pour vérifier la source.",
     "Summary": "Aperçu de l’importation",
