@@ -18,6 +18,10 @@ internal sealed record SetLocaleParameters([property: JsonRequired] string Local
 internal sealed record GameInfo(string Id, string Name);
 internal sealed record WorkspaceParameters([property: JsonRequired] string GameId, [property: JsonRequired] bool Refresh);
 
+internal sealed record PageParameters([property: JsonRequired] Guid WorkspaceId, [property: JsonRequired] long Revision,
+    [property: JsonRequired] string GameId, [property: JsonRequired] string Search, [property: JsonRequired] string Sort,
+    [property: JsonRequired] bool Descending, [property: JsonRequired] int Offset, [property: JsonRequired] int Limit);
+
 internal sealed record DiscoverModsParameters([property: JsonRequired] string GameId);
 internal sealed record ModInfo(string Name, string DescriptorFile);
 internal sealed record DiscoverModsResult(string GameId, bool Authoritative, bool Locked, ModInfo[] Mods);

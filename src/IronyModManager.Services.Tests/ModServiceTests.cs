@@ -1464,6 +1464,14 @@ namespace IronyModManager.Services.Tests
             var filtered = service.FilterMods(mods, "frontier -deprecated").ToList();
 
             filtered.Should().Equal(canonical, aliasOnly);
+            service.FilterInstalledMods(mods, "frontier -deprecated", m => m.AchievementStatus).Should().Equal(filtered);
+            var inspected = new Game { ChecksumFolders = ["common/"] };
+            reader.Setup(r => r.GetFiles("fixture")).Returns(["COMMON/script.txt"]);
+            canonical.IsValid = true;
+            canonical.FullPath = "fixture";
+            service.InspectAchievements(inspected, canonical).Should().Be(AchievementStatus.NotCompatible);
+            canonical.AchievementStatus.Should().Be(AchievementStatus.NotEvaluated);
+            gameService.Verify(s => s.GetSelected(), Times.Never);
             service.FindMod(mods, "frontier -deprecated", false).Should().BeSameAs(canonical);
             service.FindMod(mods, "frontier -deprecated", false, 1).Should().BeSameAs(aliasOnly);
         }

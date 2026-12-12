@@ -231,15 +231,7 @@ namespace IronyModManager.Services
 
                     foreach (var item in filtered)
                     {
-                        if (item.Files.Any())
-                        {
-                            var isAchievementCompatible = !item.Files.Any(p => game.ChecksumFolders.Any(s => p.StartsWith(s, StringComparison.OrdinalIgnoreCase)));
-                            item.AchievementStatus = isAchievementCompatible ? AchievementStatus.Compatible : AchievementStatus.NotCompatible;
-                        }
-                        else
-                        {
-                            item.AchievementStatus = AchievementStatus.AttemptedEvaluation;
-                        }
+                        item.AchievementStatus = EvaluateFiles(game, item.Files);
                     }
 
                     return true;
@@ -330,6 +322,48 @@ namespace IronyModManager.Services
                 return null;
             }
 
+            var parameters = CleanSearchResult(searchParser.Parse(languageService.GetSelected().Abrv, text));
+            return Filter(collection, parameters, mod => mod.AchievementStatus);
+        }
+
+        // Inspect only the requested game. Do not retain complete file lists in the discovery cache.
+        public virtual AchievementStatus InspectAchievements(IGame game, IMod mod)
+        {
+            if (mod.IsVirtual || !mod.IsValid || game.ChecksumFolders == null)
+                return AchievementStatus.NotEvaluated;
+
+            try
+            {
+                return EvaluateFiles(game, Reader.GetFiles(mod.FullPath) ?? []);
+            }
+            catch (Exception ex)
+            {
+                logger.Error(ex);
+                return AchievementStatus.AttemptedEvaluation;
+            }
+        }
+
+        private AchievementStatus EvaluateFiles(IGame game, IEnumerable<string> files)
+        {
+            var any = false;
+            foreach (var file in files)
+            {
+                any = true;
+                if (game.ChecksumFolders.Any(folder => file.StartsWith(folder, StringComparison.OrdinalIgnoreCase)))
+                    return AchievementStatus.NotCompatible;
+            }
+            return any ? AchievementStatus.Compatible : AchievementStatus.AttemptedEvaluation;
+        }
+
+        public virtual IEnumerable<IMod> FilterInstalledMods(IEnumerable<IMod> collection, string text, Func<IMod, AchievementStatus> achievement)
+        {
+            var parameters = CleanSearchResult(searchParser.Parse(languageService.GetSelected().Abrv, text));
+            // No collection membership has been supplied by this workflow.
+            return parameters.IsSelected.Result.HasValue ? null : Filter(collection, parameters, achievement);
+        }
+
+        private IEnumerable<IMod> Filter(IEnumerable<IMod> collection, ParsedSearchResult parameters, Func<IMod, AchievementStatus> achievement)
+        {
             static bool matches(string value, IReadOnlyList<string> pos, IReadOnlyList<string> neg)
             {
                 var posOk = pos.Count == 0
@@ -339,8 +373,6 @@ namespace IronyModManager.Services
                             || neg.All(t => !value.Contains(t, StringComparison.OrdinalIgnoreCase));
                 return posOk && negOk;
             }
-
-            var parameters = CleanSearchResult(searchParser.Parse(languageService.GetSelected().Abrv, text));
 
             var hasName = parameters.Name.Any();
             var namePos = parameters.Name.Where(t => !t.Negate).Select(t => t.Text).ToList();
@@ -364,7 +396,7 @@ namespace IronyModManager.Services
                     : collection)
                 .ConditionalFilter(parameters.AchievementCompatible.Result.HasValue, q => q.Where(p =>
                 {
-                    var result = p.AchievementStatus == (parameters.AchievementCompatible.Result.GetValueOrDefault() ? AchievementStatus.Compatible : AchievementStatus.NotCompatible);
+                    var result = achievement(p) == (parameters.AchievementCompatible.Result.GetValueOrDefault() ? AchievementStatus.Compatible : AchievementStatus.NotCompatible);
                     return !parameters.AchievementCompatible.Negate ? result : !result;
                 }))
                 .ConditionalFilter(parameters.IsSelected.Result.HasValue, q =>

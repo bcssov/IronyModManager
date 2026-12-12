@@ -68,6 +68,7 @@ public sealed partial class GameWorkspace(IGameService games, IModService mods, 
 
             // The service mutates the supplied models before saving. Always observe the
             // actual preference through the service instead of publishing those models.
+            InvalidateInstalled();
             var saved = games.SetSelected(available, requested);
             active = games.GetSelected();
             return new(saved && active?.Type == requested.Type
@@ -93,6 +94,7 @@ public sealed partial class GameWorkspace(IGameService games, IModService mods, 
         }
 
         cancellationToken.ThrowIfCancellationRequested();
+        InvalidateInstalled();
         var result = await mods.RefreshInstalledModsReadOnlyAsync(selected);
         cancellationToken.ThrowIfCancellationRequested();
         return new(selected.Abrv, result.IsAuthoritative, safety.IsLocked(selected), result.Mods.ToArray());

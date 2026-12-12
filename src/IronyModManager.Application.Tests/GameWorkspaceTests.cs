@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using IronyModManager.Models;
@@ -190,6 +191,97 @@ public sealed class GameWorkspaceTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => workspace.InspectAsync("hoi4", true, null, cancel.Token));
         mods.Verify(m => m.RefreshInstalledModsReadOnlyAsync(hoi4), Times.Exactly(2));
         VerifyNoSelection();
+    }
+
+    [Fact]
+    public async Task Installed_pages_bind_identity_order_and_authority_to_one_scan()
+    {
+        games.Setup(g => g.GetWorkspaceGames()).Returns(new GameCatalog(null, [new(hoi4, false, false)]));
+        mods.Setup(m => m.InspectSources(hoi4)).Returns(new DiscoverySources("available", "available", "available", "available"));
+        var rows = Enumerable.Range(0, 551).Select(i => (IMod)new Mod
+        {
+            Name = "Duplicate", DescriptorFile = $"mod/{i:D4}.mod", Source = (ModSource)(i % 3),
+            RemoteId = 42, Version = i == 0 ? "" : i % 2 == 0 ? "2.0" : "10.0", IsValid = true
+        }).Reverse().ToArray();
+        rows[0].NameOverride = "Alias";
+        mods.Setup(m => m.RefreshInstalledModsReadOnlyAsync(hoi4)).ReturnsAsync(new InstalledModsResult { Mods = rows, IsAuthoritative = true });
+        var workspace = CreateWorkspace();
+        var scan = await workspace.InspectAsync("hoi4", true, null, default);
+        var q = new InstalledQuery(scan.WorkspaceId, scan.Revision, "hoi4", "", "name", false, 0, 80);
+        InstalledPage Page(InstalledQuery query) => workspace.BrowseInstalled(query, default);
+        var all = Enumerable.Range(0, 7).SelectMany(i => Page(q with { Offset = i * 80 }).Rows).ToArray();
+        Assert.Equal(551, all.Length);
+        Assert.Equal(551, all.Select(r => r.Id).Distinct().Count());
+        Assert.Equal("mod/0000.mod", all[0].Descriptor);
+        Assert.Equal("Alias", all[^1].Alias);
+        Assert.Null(all[0].Version);
+        Assert.Equal(3, all.Select(r => r.Source).Distinct().Count());
+        var sorted = Page(q with { Sort = "version", Descending = true });
+        Assert.All(sorted.Rows, r => Assert.Equal("10.0", r.Version));
+        Assert.Equal(all[1].Id, sorted.Rows[0].Id);
+        await workspace.InspectAsync("hoi4", false, null, default);
+        Assert.Equal(551, Page(q).Total);
+        foreach (var bad in new[] { q with { Offset = 551 }, q with { Limit = 81 }, q with { Search = new string('x', 257) },
+                     q with { Sort = "selected" }, q with { Offset = -1 }, q with { GameId = "other" }, q with { WorkspaceId = Guid.NewGuid() } })
+            Assert.Throws<DiscoveryException>(() => Page(bad));
+        Assert.ThrowsAny<OperationCanceledException>(() => workspace.BrowseInstalled(q, new CancellationToken(true)));
+
+        rows[0].DescriptorFile = rows[0].DescriptorFile.ToUpperInvariant();
+        rows[1].DescriptorFile = "MOD/0000.mod";
+        mods.Setup(m => m.RefreshInstalledModsReadOnlyAsync(hoi4)).ReturnsAsync(new InstalledModsResult { Mods = rows, FromCache = true });
+        var next = await workspace.InspectAsync("hoi4", true, null, default);
+        Assert.Equal("expired", Assert.Throws<DiscoveryException>(() => Page(q)).Code);
+        var newer = q with { Revision = next.Revision };
+        Assert.True(Page(newer).Cached);
+        Assert.False(Page(newer).Authoritative);
+        Assert.Equal(2, Page(newer).Rows.Count(r => r.Id == null));
+        Assert.Equal(all[^1].Id, Page(newer with { Offset = 550 }).Rows.Single().Id);
+        await workspace.InspectAsync(null, false, null, default);
+        Assert.Throws<DiscoveryException>(() => Page(newer));
+        VerifyNoSelection();
+    }
+
+    [Fact]
+    public async Task Long_unicode_metadata_is_bounded_independently_of_exact_descriptor_identity()
+    {
+        games.Setup(g => g.GetWorkspaceGames()).Returns(new GameCatalog(null, [new(hoi4, false, false)]));
+        mods.Setup(m => m.InspectSources(hoi4)).Returns(new DiscoverySources("available", "available", "unset", "unset"));
+        var text = new string('日', 254) + "🎮" + new string('日', 4096);
+        var rows = Enumerable.Range(0, 80).Select(i => new Mod { Name = text, NameOverride = text, Version = text, DescriptorFile = text + i }).ToArray();
+        mods.Setup(m => m.RefreshInstalledModsReadOnlyAsync(hoi4)).ReturnsAsync(new InstalledModsResult { Mods = rows, IsAuthoritative = true });
+        var workspace = CreateWorkspace();
+        var snapshot = await workspace.InspectAsync("hoi4", true, null, default);
+        var page = workspace.BrowseInstalled(new(snapshot.WorkspaceId, snapshot.Revision, "hoi4", "", "name", false, 0, 80), default);
+        Assert.Equal(80, page.Rows.Select(row => row.Id).Distinct().Count());
+        Assert.All(page.Rows, row => Assert.Equal(text[..254] + "…", row.Name));
+        Assert.True(JsonSerializer.SerializeToUtf8Bytes(page).Length < 600000);
+    }
+
+    [Fact]
+    public async Task Repeated_pages_reuse_a_single_ordering_for_ten_thousand_rows()
+    {
+        games.Setup(g => g.GetWorkspaceGames()).Returns(new GameCatalog(null, [new(hoi4, false, false)]));
+        mods.Setup(m => m.InspectSources(hoi4)).Returns(new DiscoverySources("available", "available", "unset", "unset"));
+        var rows = Enumerable.Range(0, 10000).Select(i => (IMod)new Mod
+        {
+            Name = $"Example {i:D5}", DescriptorFile = $"mod/{i:D5}.mod", AchievementStatus = AchievementStatus.Compatible
+        }).Reverse().ToArray();
+        mods.Setup(m => m.RefreshInstalledModsReadOnlyAsync(hoi4)).ReturnsAsync(new InstalledModsResult { Mods = rows, IsAuthoritative = true });
+        var workspace = CreateWorkspace();
+        var scan = await workspace.InspectAsync("hoi4", true, null, default);
+        var query = new InstalledQuery(scan.WorkspaceId, scan.Revision, "hoi4", "", "name", false, 0, 80);
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        var start = GC.GetAllocatedBytesForCurrentThread();
+        var first = workspace.BrowseInstalled(query, default);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - start;
+        var elapsed = timer.Elapsed.TotalMilliseconds;
+        timer.Restart();
+        var count = first.Rows.Length;
+        for (var offset = 80; offset < rows.Length; offset += 80)
+            count += workspace.BrowseInstalled(query with { Offset = offset }, default).Rows.Length;
+        Console.WriteLine($"10000 rows, first page {elapsed:F2}ms, {allocated} allocated bytes, remaining 124 pages {timer.Elapsed.TotalMilliseconds:F2}ms, first payload {JsonSerializer.SerializeToUtf8Bytes(first).Length} bytes");
+        Assert.Equal(10000, count);
+        mods.Verify(m => m.RefreshInstalledModsReadOnlyAsync(hoi4), Times.Once);
     }
 
     private GameWorkspace CreateWorkspace() => new(games.Object, mods.Object, safety.Object);

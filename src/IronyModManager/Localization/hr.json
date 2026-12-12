@@ -754,6 +754,25 @@
     "OrStatementSeparator": "||",
     "Negate": "--"
   },
+  "InstalledBrowser": {
+    "Search": "Pretraži naziv, alias ili ID",
+    "Sort": "Sortiraj po",
+    "Ascending": "Uzlazno",
+    "Descending": "Silazno",
+    "Previous": "Prethodna stranica",
+    "Next": "Sljedeća stranica",
+    "Range": "{First}–{Last} od {Matches} · Ukupno {Total}",
+    "NoMatch": "Nema odgovarajućih modova.",
+    "Descriptor": "Deskriptor",
+    "Unknown": "Nepoznato",
+    "Ambiguous": "Višeznačan deskriptor",
+    "Unavailable": "Datoteke moda nisu dostupne",
+    "Membership": "Ovaj filtar zahtijeva kolekciju.",
+    "Optional": "Neobavezno · nije postavljeno",
+    "Automatic": "Nije otkriveno",
+    "Remote": "Udaljeni ID",
+    "Retry": "Ponovi pretragu"
+  },
   "Workspace": {
     "InspectGame": "Pregled igre",
     "Configuration": "Konfiguracija",

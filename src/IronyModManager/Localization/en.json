@@ -754,6 +754,25 @@
     "OrStatementSeparator": "||",
     "Negate": "--"
   },
+  "InstalledBrowser": {
+    "Search": "Search name, alias or ID",
+    "Sort": "Sort by",
+    "Ascending": "Ascending",
+    "Descending": "Descending",
+    "Previous": "Previous page",
+    "Next": "Next page",
+    "Range": "{First}–{Last} of {Matches} · Total {Total}",
+    "NoMatch": "No matching mods.",
+    "Descriptor": "Descriptor",
+    "Unknown": "Unknown",
+    "Ambiguous": "Ambiguous descriptor",
+    "Unavailable": "Mod files unavailable",
+    "Membership": "This filter requires a collection.",
+    "Optional": "Optional · not set",
+    "Automatic": "Not detected",
+    "Remote": "Remote ID",
+    "Retry": "Retry search"
+  },
   "Workspace": {
     "InspectGame": "Inspect game",
     "Configuration": "Configuration",

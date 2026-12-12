@@ -325,6 +325,11 @@ public sealed class GameWorkspaceProfileTests : IDisposable
         var refreshed = await workspace.InspectAsync("two", true, null, default);
         Assert.True(refreshed.Discovery.Authoritative);
         Assert.Equal("One", Assert.Single(refreshed.Discovery.Preview));
+        var query = new InstalledQuery(refreshed.WorkspaceId, refreshed.Revision, "two", "", "name", false, 0, 80);
+        var installed = Assert.Single(workspace.BrowseInstalled(query, default).Rows);
+        Assert.Equal("mod/one.mod", installed.Descriptor);
+        Assert.Equal("Local", installed.Source);
+        Assert.Equal(installed.Id, Assert.Single(workspace.BrowseInstalled(query with { Sort = "version" }, default).Rows).Id);
         Assert.Equal(context.WorkspaceId, refreshed.WorkspaceId);
         Assert.True(context.Revision < snapshot.Revision && snapshot.Revision < refreshed.Revision);
         var overridden = await workspace.InspectAsync("two", false, new("two", data), default);

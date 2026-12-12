@@ -754,6 +754,25 @@
     "OrStatementSeparator": "||",
     "Negate": "--"
   },
+  "InstalledBrowser": {
+    "Search": "Поиск по названию, псевдониму или ID",
+    "Sort": "Сортировать по",
+    "Ascending": "По возрастанию",
+    "Descending": "По убыванию",
+    "Previous": "Предыдущая страница",
+    "Next": "Следующая страница",
+    "Range": "{First}–{Last} из {Matches} · Всего {Total}",
+    "NoMatch": "Подходящих модов нет.",
+    "Descriptor": "Дескриптор",
+    "Unknown": "Неизвестно",
+    "Ambiguous": "Неоднозначный дескриптор",
+    "Unavailable": "Файлы мода недоступны",
+    "Membership": "Для этого фильтра нужна коллекция.",
+    "Optional": "Необязательно · не задано",
+    "Automatic": "Не обнаружено",
+    "Remote": "Внешний ID",
+    "Retry": "Повторить поиск"
+  },
   "Workspace": {
     "InspectGame": "Обзор игры",
     "Configuration": "Конфигурация",

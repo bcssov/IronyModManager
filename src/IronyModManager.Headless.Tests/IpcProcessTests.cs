@@ -170,6 +170,28 @@ public sealed partial class EngineProcessTests
         Assert.NotEqual(initial.GetProperty("workspaceId").GetGuid(), fresh.GetProperty("workspaceId").GetGuid());
         Assert.Equal(70, fresh.GetProperty("discovery").GetProperty("total").GetInt32());
         Assert.Equal(50, fresh.GetProperty("discovery").GetProperty("preview").GetArrayLength());
+        async Task<JsonElement> Query(string search, long? revision = null, int offset = 0)
+        {
+            await reopened.SendAsync(JsonSerializer.Serialize(new
+            {
+                jsonrpc = "2.0", id = 12, method = "mods.page",
+                @params = new { workspaceId = fresh.GetProperty("workspaceId"), revision = revision ?? fresh.GetProperty("revision").GetInt64(),
+                    gameId = fresh.GetProperty("gameId"), search, sort = "name", descending = false, offset, limit = 10 }
+            }));
+            return await reopened.ReceiveAsync();
+        }
+
+        var last = (await Query("", offset: 60)).GetProperty("result").GetProperty("rows");
+        Assert.Equal(10, last.GetArrayLength());
+        var match = (await Query("  FiXtUrE 69  ")).GetProperty("result");
+        Assert.Equal(1, match.GetProperty("filtered").GetInt32());
+        var id = match.GetProperty("rows")[0].GetProperty("id").GetString();
+        Assert.Contains(last.EnumerateArray(), row => row.GetProperty("id").GetString() == id);
+        Assert.Equal(2, (await Query("Fixture 69||Fixture 68")).GetProperty("result").GetProperty("filtered").GetInt32());
+        Assert.Equal(0, (await Query("nothing here")).GetProperty("result").GetProperty("filtered").GetInt32());
+        AssertError(await Query("", revision: 999), -32018, 12);
+        AssertError(await Query("", offset: 70), -32602, 12);
+        AssertError(await Query("selected:yes"), -32020, 12);
         Assert.Equal(70, Directory.GetFiles(mod).Length);
         Assert.Equal(before, File.ReadAllBytes(StoreFile));
         await StopIpc(reopened);

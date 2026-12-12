@@ -33,6 +33,7 @@ The engine process starts in a waiting state. Call `session.initialize` before e
 | `engine.info` | None | `{ name, version, runtime, platform, architecture }`. Platform is `windows`, `linux`, `macos`, or `other`. |
 | `games.list` | None | Array of `{ id, name }`. Use a returned `id` for discovery. |
 | `workspace.inspect` | `{ "gameId": "Stellaris", "refresh": false }` | Optional [workspace observation](#optional-workspace-inspection). |
+| `mods.page` | Scan key, search, ordering and window | Optional [installed pages](#optional-installed-pages). |
 | `mods.discover` | `{ "gameId": "stellaris" }` | `{ gameId, authoritative, locked, mods }`, where each row is `{ name, descriptorFile }`. |
 | `session.shutdown` | None | `null`. The engine stops acceptance, finishes previously accepted requests, writes the acknowledgment and releases the profile. It is also valid before initialization. |
 | `$/cancelRequest` | `{ "id": <request ID> }` as a notification | No response to the notification. The original request gets a cancellation error when cancellation wins. |
@@ -99,9 +100,19 @@ Send both fields. Null with refresh false reads selection only. A registered ID 
 
 Configuration carries hasSettings, dataOverride, executable, installation, hasArguments, sources (data, descriptors, workshop, custom) and canRefresh. Path states are unset, invalid, missing, unavailable or available. Executable also admits steam. A null lockReason means no observed lock. Discovery is null if unrequested or ineligible, otherwise it holds authoritative, cached, total and preview. Cached includes a prior empty hit. A non-authoritative miss provides no evidence of absence. Transport or handler failures are errors, never empty lists.
 
-Each preview contains at most 50 names with descriptor fallback, each at most 256 UTF-16 units including truncation. Even six escaped bytes per unit yields at most 76,800 bytes of label content within the existing frame limit. No additional result history is retained. The scan still materializes normal service results. #60 needs stable row IDs and explicit ordering, revision-bound pages, invalidation and bounded retention before offering full navigation. Do not concatenate previews or join independent mods.discover calls by index.
+Each preview contains at most 50 names with descriptor fallback, each at most 256 UTF-16 units including truncation. Even six escaped bytes per unit yields at most 76,800 bytes of label content within the existing frame limit. No additional result history is retained. The scan still materializes normal service results. Use mods.page for full navigation. Do not concatenate previews or join independent mods.discover calls by index.
 
 Cancellation is cooperative before and after synchronous probes and the non-interruptible service read. The usual queued cancellation and -32800 behavior applies. A client timeout cannot preempt engine IO or release a FIFO worker immediately. Discard superseded replies even when the underlying scan finished.
+
+### Optional installed pages
+
+RPC 1.0 adds the optional `mods.page` capability. Require it and `workspace.inspect` at both qualification and initialization with matching catalogs for desktop paging. Without paging use the bounded workspace preview. Without workspace support keep the qualified discovery-only fallback. Never assemble pages from independent discoveries.
+
+Supply the scan's workspaceId, revision and canonical gameId plus search (0–256 UTF-16 units), sort (name or version), descending (boolean), offset (zero-based integer) and limit (1–80). The result echoes the scan key and offset with total, filtered, authoritative, cached, lockReason and rows. Offset zero can return an empty array. Positive offsets must precede filtered. Reuse an unchanged query and locale for traversal. Restart at zero on query changes.
+
+Each row contains id (64 hexadecimal digits or null), descriptor, name, alias, version, source (Local, Steam or Paradox), remoteId (decimal string or null), valid, locked and achievement (NotEvaluated, AttemptedEvaluation, Compatible or NotCompatible). The version label follows supported_version with the existing version fallback. Missing display text becomes null. Descriptor, name, alias and version labels are limited to 512, 256, 256 and 64 UTF-16 units respectively with safe ellipsis. Identity and comparisons use complete engine values. At six bytes per unit the four labels cost at most 522,240 bytes per full page before bounded IDs, status, keys and envelope, within the 1 MiB frame. See [dataset semantics](application-layer.md#installed-mod-projection).
+
+Invalid parameters or offsets return -32602. A stale key returns -32018, absent discovery -32019 and membership-dependent filtering -32020. Refresh the scan on invalidation. Safe read cancellation (-32800) is cooperative around projection and during iteration. Synchronous filtering, sorting and file reads can finish after client timeout. No command journal, write or automatic retry is involved.
 
 ## Errors and concurrency
 
@@ -127,6 +138,9 @@ Error responses contain `jsonrpc`, `id`, and `error` with numeric `code`, string
 | `-32015` | Catalog revision mismatch. |
 | `-32016` | Profile recovery required during initialization. `data` contains only `field` and one-based `row`. The host releases its lock and the session stays uninitialized. See [recovery](legacy-migration.md#recovering-an-affected-profile). |
 | `-32017` | Initialization cannot open the selected destination. Only `data.state` is returned (occupied, locked, unreadable, absent or changed). Inspect again before retrying. |
+| `-32018` | Expired installed scan or mismatched workspace or game. |
+| `-32019` | No browsable installed dataset. |
+| `-32020` | This filter needs collection membership. |
 | `-32800` | Cancellation accepted before any requested durable effect. |
 
 At most **16 requests** may be outstanding, including the active call. The reader accepts frames and cancellation notifications while one worker executes accepted requests in FIFO order. Only that worker invokes engine services. Responses must be matched by ID because intake errors may be written ahead of worker responses. Writes hold one frame lock. The authoritative C# engine owns the state, caches and safety locks within the session.

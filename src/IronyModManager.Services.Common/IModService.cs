@@ -90,6 +90,12 @@ namespace IronyModManager.Services.Common
         [GameStateSafetyExempt("In-memory collection operation.")]
         IEnumerable<IMod> FilterMods(IEnumerable<IMod> collection, string text);
 
+        [GameStateSafetyExempt("Read-only assessment for the inspected game.")]
+        AchievementStatus InspectAchievements(IGame game, IMod mod);
+
+        [GameStateSafetyExempt("Search over an existing discovery result. Null means membership is required.")]
+        IEnumerable<IMod> FilterInstalledMods(IEnumerable<IMod> collection, string text, System.Func<IMod, AchievementStatus> achievement);
+
         /// <summary>
         /// Finds the mod.
         /// </summary>

@@ -754,6 +754,25 @@
     "OrStatementSeparator": "||",
     "Negate": "--"
   },
+  "InstalledBrowser": {
+    "Search": "Buscar nombre, alias o ID",
+    "Sort": "Ordenar por",
+    "Ascending": "Ascendente",
+    "Descending": "Descendente",
+    "Previous": "Página anterior",
+    "Next": "Página siguiente",
+    "Range": "{First}–{Last} de {Matches} · Total {Total}",
+    "NoMatch": "No se encontraron mods coincidentes.",
+    "Descriptor": "Descriptor",
+    "Unknown": "Desconocido",
+    "Ambiguous": "Descriptor ambiguo",
+    "Unavailable": "Archivos del mod no disponibles",
+    "Membership": "Este filtro requiere una colección.",
+    "Optional": "Opcional · sin configurar",
+    "Automatic": "No detectado",
+    "Remote": "ID remoto",
+    "Retry": "Reintentar búsqueda"
+  },
   "Workspace": {
     "InspectGame": "Inspeccionar juego",
     "Configuration": "Configuración",

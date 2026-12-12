@@ -1002,6 +1002,27 @@ namespace IronyModManager.Shared
             public const string OrStatementSeparator = Prefix + "OrStatementSeparator";
             public const string Negate = Prefix + "Negate";
         }
+        public static class InstalledBrowser
+        {
+            public const string Prefix = "InstalledBrowser.";
+            public const string Search = Prefix + "Search";
+            public const string Sort = Prefix + "Sort";
+            public const string Ascending = Prefix + "Ascending";
+            public const string Descending = Prefix + "Descending";
+            public const string Previous = Prefix + "Previous";
+            public const string Next = Prefix + "Next";
+            public const string Range = Prefix + "Range";
+            public const string NoMatch = Prefix + "NoMatch";
+            public const string Descriptor = Prefix + "Descriptor";
+            public const string Unknown = Prefix + "Unknown";
+            public const string Ambiguous = Prefix + "Ambiguous";
+            public const string Unavailable = Prefix + "Unavailable";
+            public const string Membership = Prefix + "Membership";
+            public const string Optional = Prefix + "Optional";
+            public const string Automatic = Prefix + "Automatic";
+            public const string Remote = Prefix + "Remote";
+            public const string Retry = Prefix + "Retry";
+        }
         public static class Workspace
         {
             public const string Prefix = "Workspace.";

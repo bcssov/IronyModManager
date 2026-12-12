@@ -753,6 +753,25 @@
     "OrStatementSeparator": "||",
     "Negate": "--"
   },
+  "InstalledBrowser": {
+    "Search": "搜索名称、别名或 ID",
+    "Sort": "排序依据",
+    "Ascending": "升序",
+    "Descending": "降序",
+    "Previous": "上一页",
+    "Next": "下一页",
+    "Range": "第 {First}–{Last} 项，匹配 {Matches} 项，共 {Total} 项",
+    "NoMatch": "没有匹配的模组。",
+    "Descriptor": "描述文件",
+    "Unknown": "未知",
+    "Ambiguous": "描述文件不唯一",
+    "Unavailable": "模组文件不可用",
+    "Membership": "此筛选条件需要合集。",
+    "Optional": "可选 · 未设置",
+    "Automatic": "未检测到",
+    "Remote": "远程 ID",
+    "Retry": "重新搜索"
+  },
   "Workspace": {
     "InspectGame": "查看游戏",
     "Configuration": "配置",

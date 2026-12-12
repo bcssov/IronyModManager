@@ -27,10 +27,13 @@ public sealed partial class GameWorkspace
         token.ThrowIfCancellationRequested();
         GameCatalog catalog;
         long observation;
+        long generation;
         lock (selectionLock)
         {
             catalog = games.GetWorkspaceGames();
             observation = ++revision;
+            if (refresh || installed != null && !installed.IsGame(gameId)) installed = null;
+            generation = ++inspectionGeneration;
         }
 
         var active = catalog.Games.FirstOrDefault(entry => entry.Game.IsSelected)?.Game.Abrv;
@@ -60,9 +63,10 @@ public sealed partial class GameWorkspace
 
         token.ThrowIfCancellationRequested();
         WorkspaceDiscovery discovery = null;
+        InstalledModsResult scanned = null;
         if (refresh && eligible)
         {
-            var result = await mods.RefreshInstalledModsReadOnlyAsync(game);
+            var result = scanned = await mods.RefreshInstalledModsReadOnlyAsync(game);
             token.ThrowIfCancellationRequested();
             // The service returns a materialized collection. Bound both the row count
             // and the escaped UTF-16 input independently of the size of that collection.
@@ -77,6 +81,11 @@ public sealed partial class GameWorkspace
 
         var reason = safety.GetLock(game)?.Reason.ToString();
         token.ThrowIfCancellationRequested();
+        lock (selectionLock)
+        {
+            if (generation == inspectionGeneration && scanned != null && (scanned.IsAuthoritative || scanned.FromCache))
+                installed = new InstalledDataset(game, observation, scanned, discovery.Total, reason, mods);
+        }
         return new(workspaceId, observation, active, selection, game.Abrv, configuration, reason, discovery);
     }
 

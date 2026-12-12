@@ -77,6 +77,24 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
                 {
                     throw InvalidParameters();
                 }
+            case "mods.page":
+                RequireInitialized();
+                var page = Read<PageParameters>(request.Parameters);
+                try
+                {
+                    return operations.Workspace.BrowseInstalled(new(page.WorkspaceId, page.Revision, page.GameId,
+                        page.Search, page.Sort, page.Descending, page.Offset, page.Limit), token);
+                }
+                catch (DiscoveryException error)
+                {
+                    throw error.Code switch
+                    {
+                        "expired" => new RpcMethodException(new(-32018, "Discovery changed.")),
+                        "unavailable" => new RpcMethodException(new(-32019, "Discovery unavailable.")),
+                        "membership" => new RpcMethodException(new(-32020, "Collection membership unavailable.")),
+                        _ => InvalidParameters()
+                    };
+                }
             case "mods.discover":
                 RequireInitialized();
                 var discovery = await DiscoverAsync(Read<DiscoverModsParameters>(request.Parameters), token);
@@ -147,7 +165,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
     // Shared by read-only qualification and the final handshake. Never construct a host here.
     private InitializeResult DescribeSession() =>
         new(Version, DescribeEngine(),
-            ["engine.info", "games.list", "workspace.inspect", "mods.discover", "preferences.locale.get", "preferences.locale.set",
+            ["engine.info", "games.list", "workspace.inspect", "mods.page", "mods.discover", "preferences.locale.get", "preferences.locale.set",
                 "preferences.appearance.get", "session.shutdown", "$/cancelRequest", "onboarding.inspect",
                 "onboarding.complete", "profile.lifecycle.v1"],
             RpcFrames.MaximumPayloadBytes, Catalog.Revision);
