@@ -16,6 +16,8 @@ internal sealed record InitializeResult(ProtocolVersion ProtocolVersion, EngineI
 internal sealed record LocaleInfo(string Locale, string[] SupportedLocales, string CatalogRevision, string UiCulture);
 internal sealed record SetLocaleParameters([property: JsonRequired] string Locale, [property: JsonRequired] string CatalogRevision);
 internal sealed record GameInfo(string Id, string Name);
+internal sealed record WorkspaceParameters([property: JsonRequired] string GameId, [property: JsonRequired] bool Refresh);
+
 internal sealed record DiscoverModsParameters([property: JsonRequired] string GameId);
 internal sealed record ModInfo(string Name, string DescriptorFile);
 internal sealed record DiscoverModsResult(string GameId, bool Authoritative, bool Locked, ModInfo[] Mods);

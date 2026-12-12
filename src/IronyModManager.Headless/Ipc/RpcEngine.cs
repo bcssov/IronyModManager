@@ -64,6 +64,19 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
                 RequireInitialized();
                 RequireNoParameters(request.Parameters);
                 return operations.Workspace.GetGames().Select(game => new GameInfo(game.Abrv, game.Name)).ToArray();
+            case "workspace.inspect":
+                RequireInitialized();
+                var inspection = Read<WorkspaceParameters>(request.Parameters);
+                if (inspection.GameId is { Length: > 64 } || (inspection.GameId == null && inspection.Refresh))
+                    throw InvalidParameters();
+                try
+                {
+                    return await operations.Workspace.InspectAsync(inspection.GameId, inspection.Refresh, discoveryRoot, token);
+                }
+                catch (DiscoveryException)
+                {
+                    throw InvalidParameters();
+                }
             case "mods.discover":
                 RequireInitialized();
                 var discovery = await DiscoverAsync(Read<DiscoverModsParameters>(request.Parameters), token);
@@ -134,7 +147,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
     // Shared by read-only qualification and the final handshake. Never construct a host here.
     private InitializeResult DescribeSession() =>
         new(Version, DescribeEngine(),
-            ["engine.info", "games.list", "mods.discover", "preferences.locale.get", "preferences.locale.set",
+            ["engine.info", "games.list", "workspace.inspect", "mods.discover", "preferences.locale.get", "preferences.locale.set",
                 "preferences.appearance.get", "session.shutdown", "$/cancelRequest", "onboarding.inspect",
                 "onboarding.complete", "profile.lifecycle.v1"],
             RpcFrames.MaximumPayloadBytes, Catalog.Revision);

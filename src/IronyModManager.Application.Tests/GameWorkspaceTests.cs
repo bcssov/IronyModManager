@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using IronyModManager.Models;
@@ -149,6 +150,46 @@ public sealed class GameWorkspaceTests
 
         mods.Verify(service => service.RefreshInstalledModsReadOnlyAsync(stellaris),
             cancelBeforeRefresh ? Times.Never() : Times.Once());
+    }
+
+    [Fact]
+    public async Task Inspection_skips_invalid_paths_and_never_switches_game()
+    {
+        games.Setup(g => g.GetWorkspaceGames()).Returns(new GameCatalog("Stellaris",
+            [new(stellaris, true, true), new(hoi4, false, false)]));
+        mods.Setup(m => m.InspectSources(hoi4)).Returns(new DiscoverySources("invalid", "invalid", "unset", "unset"));
+        var workspace = CreateWorkspace();
+        var snapshot = await workspace.InspectAsync("hoi4", true, null, default);
+        Assert.False(snapshot.Configuration.CanRefresh);
+        Assert.Null(snapshot.Discovery);
+        Assert.Equal("stellaris", snapshot.ActiveGameId);
+        await Assert.ThrowsAsync<DiscoveryException>(() => workspace.InspectAsync("missing", false, null, default));
+        mods.Verify(m => m.RefreshInstalledModsReadOnlyAsync(It.IsAny<IGame>()), Times.Never);
+        VerifyNoSelection();
+    }
+
+    [Fact]
+    public async Task Only_a_bounded_preview_crosses_the_workspace_boundary_and_cancellation_suppresses_it()
+    {
+        games.Setup(g => g.GetWorkspaceGames()).Returns(new GameCatalog(null, [new(hoi4, false, true)]));
+        mods.Setup(m => m.InspectSources(hoi4)).Returns(new DiscoverySources("available", "available", "available", "unset"));
+        using var cancel = new CancellationTokenSource();
+        var label = new string('ž', 254) + "🎮" + new string('日', 2000);
+        var rows = Enumerable.Repeat<IMod>(new Mod { Name = label }, 100000).ToArray();
+        var result = new InstalledModsResult { Mods = rows, IsAuthoritative = true };
+        mods.SetupSequence(m => m.RefreshInstalledModsReadOnlyAsync(hoi4)).ReturnsAsync(result)
+            .Returns(() => { cancel.Cancel(); return Task.FromResult(result); });
+        var workspace = CreateWorkspace();
+        var snapshot = await workspace.InspectAsync("hoi4", true, null, cancel.Token);
+        Assert.Equal("steam", snapshot.Configuration.Executable);
+        Assert.Equal(100000, snapshot.Discovery.Total);
+        Assert.Equal(50, snapshot.Discovery.Preview.Length);
+        Assert.All(snapshot.Discovery.Preview, item => Assert.Equal(label[..254] + "…", item));
+        Assert.True(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(snapshot).Length < 100000);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => workspace.InspectAsync("hoi4", true, null, cancel.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => workspace.InspectAsync("hoi4", true, null, cancel.Token));
+        mods.Verify(m => m.RefreshInstalledModsReadOnlyAsync(hoi4), Times.Exactly(2));
+        VerifyNoSelection();
     }
 
     private GameWorkspace CreateWorkspace() => new(games.Object, mods.Object, safety.Object);

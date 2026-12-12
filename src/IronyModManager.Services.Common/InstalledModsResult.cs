@@ -17,6 +17,9 @@ namespace IronyModManager.Services.Common
         /// </summary>
         public bool IsAuthoritative { get; set; }
 
+        /// <summary>Includes a known-good empty cache hit.</summary>
+        public bool FromCache { get; set; }
+
         /// <summary>
         /// Gets or sets the installed mods. On failure this is the last known-good value, when available.
         /// </summary>

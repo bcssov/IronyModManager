@@ -30,7 +30,7 @@ public sealed class DiscoveryException(string code, string message) : ArgumentEx
 }
 
 /// <summary>Coordinates the game workspace for one application host.</summary>
-public sealed class GameWorkspace(IGameService games, IModService mods, IGameStateSafetyService safety)
+public sealed partial class GameWorkspace(IGameService games, IModService mods, IGameStateSafetyService safety)
 {
     private readonly Lock selectionLock = new();
 
@@ -81,12 +81,7 @@ public sealed class GameWorkspace(IGameService games, IModService mods, IGameSta
     {
         var selected = FindGame(GetGames(), gameId)
             ?? throw new DiscoveryException("unknownGame", $"Unsupported game '{gameId}'. Run 'games' for registered IDs.");
-        if (root != null && selected.Abrv.Equals(root.Game, StringComparison.OrdinalIgnoreCase))
-        {
-            selected.UserDirectory = root.Directory;
-            selected.CustomModDirectory = string.Empty;
-            selected.WorkshopDirectory = [];
-        }
+        ApplyRoot(selected, root);
         if (!HasAbsoluteDataDirectory(selected))
         {
             throw new DiscoveryException("gameDirectoryUnavailable", "The game does not have an absolute data directory.");

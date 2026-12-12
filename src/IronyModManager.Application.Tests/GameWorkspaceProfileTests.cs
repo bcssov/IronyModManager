@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading.Tasks;
 using IronyModManager.DI;
 using IronyModManager.Localization.ResourceProviders;
 using IronyModManager.Models.Common;
@@ -268,6 +269,106 @@ public sealed class GameWorkspaceProfileTests : IDisposable
     {
         var failure = Record.Exception(save);
         Assert.True(failure is IOException or UnauthorizedAccessException, failure?.ToString() ?? "Write unexpectedly succeeded.");
+    }
+
+    [Fact]
+    public async Task Workspace_inspection_preserves_selection_settings_load_order_descriptors_and_profile_bytes()
+    {
+        var data = Directory.CreateDirectory(Path.Combine(profile.FullName, "data")).FullName;
+        var mod = Directory.CreateDirectory(Path.Combine(data, "mod")).FullName;
+        var custom = Directory.CreateDirectory(Path.Combine(data, "custom")).FullName;
+        var exe = Path.Combine(data, "fixture.exe");
+        File.WriteAllText(exe, "fixture");
+        File.WriteAllText(Path.Combine(mod, "one.mod"), "name=\"One\"\npath=\"mod/one\"");
+        File.WriteAllText(Path.Combine(data, "dlc_load.json"), "{\"enabled_mods\":[\"mod/one.mod\"]}");
+        using (var setup = Open())
+        {
+            var storage = setup.GetInstance<IStorageProvider>();
+            var preferences = storage.GetPreferences();
+            preferences.Game = "Fixture One";
+            Assert.True(storage.SetPreferences(preferences));
+            var settings = setup.GetInstance<IGameSettings>();
+            settings.Type = "Fixture Two";
+            settings.UserDirectory = data;
+            settings.CustomModDirectory = custom;
+            settings.ExecutableLocation = exe;
+            settings.LaunchArguments = "--fixture";
+            Assert.True(storage.SetGameSettings([settings]));
+            var collection = setup.GetInstance<IModCollection>();
+            collection.Name = "Ordered";
+            collection.Game = "Fixture One";
+            collection.Mods = ["b.mod", "a.mod"];
+            Assert.True(storage.SetModCollections([collection]));
+        }
+
+        string[] Files() => Directory.GetFiles(data, "*", SearchOption.AllDirectories).Append(StoreFile)
+            .Order().Select(file => file + Convert.ToBase64String(File.ReadAllBytes(file))).ToArray();
+        var before = Files();
+        var timestamp = File.GetLastWriteTimeUtc(StoreFile);
+        using var container = Open();
+        var store = container.GetInstance<IStorageProvider>();
+        RegisterGame(container, store, "Fixture One", "one", data);
+        RegisterGame(container, store, "Fixture Two", "two", data);
+        var workspace = container.GetInstance<GameWorkspace>();
+        var context = await workspace.InspectAsync(null, false, null, default);
+        Assert.Equal("one", context.ActiveGameId);
+        Assert.Null(context.GameId);
+        var snapshot = await workspace.InspectAsync("TWO", false, null, default);
+        Assert.Equal("two", snapshot.GameId);
+        Assert.Equal("one", snapshot.ActiveGameId);
+        Assert.True(snapshot.Configuration.HasSettings);
+        Assert.True(snapshot.Configuration.HasArguments);
+        Assert.Equal("available", snapshot.Configuration.Executable);
+        Assert.Equal("available", snapshot.Configuration.Installation);
+        Assert.Equal("available", snapshot.Configuration.Sources.Custom);
+        Assert.Null(snapshot.Discovery);
+        var refreshed = await workspace.InspectAsync("two", true, null, default);
+        Assert.True(refreshed.Discovery.Authoritative);
+        Assert.Equal("One", Assert.Single(refreshed.Discovery.Preview));
+        Assert.Equal(context.WorkspaceId, refreshed.WorkspaceId);
+        Assert.True(context.Revision < snapshot.Revision && snapshot.Revision < refreshed.Revision);
+        var overridden = await workspace.InspectAsync("two", false, new("two", data), default);
+        Assert.True(overridden.Configuration.DataOverride);
+        Assert.Equal("unset", overridden.Configuration.Sources.Custom);
+        Assert.Equal(custom, workspace.GetGames().Single(g => g.Abrv == "two").CustomModDirectory);
+        Assert.Equal("one", workspace.GetActiveGame().GameId);
+        Assert.Equal("Fixture One", store.GetPreferences().Game);
+        Assert.Equal(new[] { "b.mod", "a.mod" }, Assert.Single(store.GetModCollections()).Mods);
+        Assert.Equal(before, Files());
+        Assert.Equal(timestamp, File.GetLastWriteTimeUtc(StoreFile));
+    }
+
+    [Fact]
+    public async Task Source_recovery_updates_metadata_without_unlocking_or_initializing_any_directory()
+    {
+        using var container = Open();
+        var storage = container.GetInstance<IStorageProvider>();
+        RegisterGame(container, storage, "Fixture", "test", profile.FullName);
+        var preferences = storage.GetPreferences();
+        preferences.Game = "Unknown legacy identity";
+        Assert.True(storage.SetPreferences(preferences));
+        var settings = container.GetInstance<IGameSettings>();
+        settings.Type = "Fixture";
+        settings.ExecutableLocation = Path.Combine(profile.FullName, "gone", "game.exe");
+        settings.UserDirectory = Path.Combine(profile.FullName, "missing");
+        Assert.True(storage.SetGameSettings([settings]));
+        var workspace = container.GetInstance<GameWorkspace>();
+        var metadata = await workspace.InspectAsync("test", false, null, default);
+        Assert.Null(metadata.ActiveGameId);
+        Assert.Equal("unknown", metadata.Selection);
+        Assert.Equal("missing", metadata.Configuration.Installation);
+        Assert.Equal("missing", metadata.Configuration.Sources.Data);
+        Assert.Null(metadata.LockReason);
+        var lost = await workspace.InspectAsync("test", true, null, default);
+        Assert.False(lost.Discovery.Authoritative);
+        Assert.Equal("ExpectedSourceMissing", lost.LockReason);
+        Assert.False(Directory.Exists(settings.UserDirectory));
+        Directory.CreateDirectory(Path.Combine(settings.UserDirectory, "mod"));
+        var restored = await workspace.InspectAsync("test", true, null, default);
+        Assert.Equal("available", restored.Configuration.Sources.Descriptors);
+        Assert.Equal(lost.LockReason, restored.LockReason);
+        Assert.False(restored.Discovery.Authoritative);
+        Assert.Equal(preferences.Game, storage.GetPreferences().Game);
     }
 
     private Container Open()

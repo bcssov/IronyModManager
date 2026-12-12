@@ -567,12 +567,12 @@ namespace IronyModManager.Services
                     ? !gameStateSafetyService.IsCurrentRevalidation(game, revalidationLock)
                     : gameStateSafetyService.IsLocked(game))
             {
-                return new InstalledModsResult { IsAuthoritative = false, Mods = previousRegularMods ?? [] };
+                return new InstalledModsResult { IsAuthoritative = false, FromCache = previousRegularMods != null, Mods = previousRegularMods ?? [] };
             }
 
             if (!await ValidateDiscoverySourcesAsync(game, revalidationLock, allowDescriptorInitialization))
             {
-                return new InstalledModsResult { IsAuthoritative = false, Mods = previousRegularMods ?? [] };
+                return new InstalledModsResult { IsAuthoritative = false, FromCache = previousRegularMods != null, Mods = previousRegularMods ?? [] };
             }
 
             try
@@ -585,7 +585,7 @@ namespace IronyModManager.Services
                 if (!stillAuthoritative)
                 {
                     RestoreInstalledModsCache(game, regularCacheKey, allCacheKey, previousRegularMods, previousAllMods);
-                    return new InstalledModsResult { IsAuthoritative = false, Mods = previousRegularMods ?? [] };
+                    return new InstalledModsResult { IsAuthoritative = false, FromCache = previousRegularMods != null, Mods = previousRegularMods ?? [] };
                 }
 
                 return new InstalledModsResult { IsAuthoritative = true, Mods = result };
@@ -604,7 +604,7 @@ namespace IronyModManager.Services
                         "Installed mod discovery", exception);
                 }
 
-                return new InstalledModsResult { IsAuthoritative = false, Mods = previousRegularMods ?? [] };
+                return new InstalledModsResult { IsAuthoritative = false, FromCache = previousRegularMods != null, Mods = previousRegularMods ?? [] };
             }
         }
 
@@ -693,19 +693,53 @@ namespace IronyModManager.Services
             return result;
         }
 
-        private async Task<bool> ValidateDiscoverySourcesAsync(IGame game, GameStateLockInfo revalidationLock,
-            bool allowDescriptorInitialization = true)
+        private List<string> DiscoveryDirectories(IGame game)
         {
-            var dataDirectory = game.UserDirectory;
-            var descriptorDirectory = Path.Combine(dataDirectory,
+            var descriptorDirectory = Path.Combine(game.UserDirectory,
                 game.ModDescriptorType == ModDescriptorType.DescriptorMod ? Shared.Constants.ModDirectory : Shared.Constants.JsonModDirectory);
-            var hasGeneratedDescriptorDirectory = game.ModDescriptorType is ModDescriptorType.JsonMetadata or ModDescriptorType.JsonMetadataV2;
             var sources = new List<string> { descriptorDirectory };
             sources.AddRange(game.WorkshopDirectory?.Where(p => !string.IsNullOrWhiteSpace(p)) ?? []);
             if (!string.IsNullOrWhiteSpace(game.CustomModDirectory))
             {
                 sources.Add(game.CustomModDirectory);
             }
+
+            return sources;
+        }
+
+        public virtual DiscoverySources InspectSources(IGame game)
+        {
+            string Inspect(string path)
+            {
+                if (string.IsNullOrWhiteSpace(path)) return "unset";
+                if (!Path.IsPathFullyQualified(path) || path.IndexOfAny(Path.GetInvalidPathChars()) >= 0) return "invalid";
+                return fileSystemStateProbe.CheckDirectory(path).State switch
+                {
+                    FileSystemPathState.Available => "available",
+                    FileSystemPathState.Missing => "missing",
+                    _ => "unavailable"
+                };
+            }
+
+            var data = Inspect(game.UserDirectory);
+            var custom = Inspect(game.CustomModDirectory);
+            var workshop = game.WorkshopDirectory?.Where(p => !string.IsNullOrWhiteSpace(p))
+                .Distinct(StringComparer.OrdinalIgnoreCase).Select(Inspect).ToArray() ?? [];
+            var steam = workshop.Length == 0 ? "unset" :
+                workshop.Contains("invalid") ? "invalid" :
+                workshop.Contains("unavailable") ? "unavailable" :
+                workshop.Contains("missing") ? "missing" : "available";
+            var descriptor = data is "invalid" or "unset" ? data : Inspect(DiscoveryDirectories(game)[0]);
+            return new DiscoverySources(data, descriptor, steam, custom);
+        }
+
+        private async Task<bool> ValidateDiscoverySourcesAsync(IGame game, GameStateLockInfo revalidationLock,
+            bool allowDescriptorInitialization = true)
+        {
+            var dataDirectory = game.UserDirectory;
+            var sources = DiscoveryDirectories(game);
+            var descriptorDirectory = sources[0];
+            var hasGeneratedDescriptorDirectory = game.ModDescriptorType is ModDescriptorType.JsonMetadata or ModDescriptorType.JsonMetadataV2;
 
             var initializeDescriptorDirectory = false;
             foreach (var source in sources.Distinct(StringComparer.OrdinalIgnoreCase))

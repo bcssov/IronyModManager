@@ -147,19 +147,25 @@ namespace IronyModManager.Services
         /// Gets this instance.
         /// </summary>
         /// <returns>IEnumerable&lt;IGame&gt;.</returns>
-        public virtual IEnumerable<IGame> Get()
+        public virtual IEnumerable<IGame> Get() => ReadGames(out _, out _);
+
+        public virtual GameCatalog GetWorkspaceGames()
         {
-            var prefs = preferencesService.Get();
+            var available = ReadGames(out var preference, out var settings);
+            return new GameCatalog(preference, available.Select(game => new RegisteredGame(game,
+                settings.Any(item => item.Type == game.Type),
+                game.ExecutableLocation?.StartsWith(SteamLaunchArgs, StringComparison.OrdinalIgnoreCase) == true)).ToArray());
+        }
 
+        private IEnumerable<IGame> ReadGames(out string preference, out IEnumerable<IGameSettings> settings)
+        {
+            preference = preferencesService.Get().Game;
             var registeredGames = StorageProvider.GetGames();
-            var gameSettings = StorageProvider.GetGameSettings();
+            settings = StorageProvider.GetGameSettings();
             var games = new List<IGame>();
-
-            // ReSharper disable once LoopCanBeConvertedToQuery
             foreach (var item in registeredGames)
             {
-                var game = InitModel(item, gameSettings.FirstOrDefault(p => p.Type.Equals(item.Name)), prefs.Game);
-                games.Add(game);
+                games.Add(InitModel(item, settings.FirstOrDefault(p => p.Type.Equals(item.Name)), preference));
             }
 
             return games.OrderBy(p => p.Type);

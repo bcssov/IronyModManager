@@ -1002,6 +1002,41 @@ namespace IronyModManager.Shared
             public const string OrStatementSeparator = Prefix + "OrStatementSeparator";
             public const string Negate = Prefix + "Negate";
         }
+        public static class Workspace
+        {
+            public const string Prefix = "Workspace.";
+            public const string Title = Prefix + "Title";
+            public const string Active = Prefix + "Active";
+            public const string Inspect = Prefix + "Inspect";
+            public const string Choose = Prefix + "Choose";
+            public const string Unknown = Prefix + "Unknown";
+            public const string Unset = Prefix + "Unset";
+            public const string Invalid = Prefix + "Invalid";
+            public const string Missing = Prefix + "Missing";
+            public const string Unavailable = Prefix + "Unavailable";
+            public const string Available = Prefix + "Available";
+            public const string Steam = Prefix + "Steam";
+            public const string Settings = Prefix + "Settings";
+            public const string Yes = Prefix + "Yes";
+            public const string No = Prefix + "No";
+            public const string Override = Prefix + "Override";
+            public const string Executable = Prefix + "Executable";
+            public const string Installation = Prefix + "Installation";
+            public const string Arguments = Prefix + "Arguments";
+            public const string Data = Prefix + "Data";
+            public const string Descriptors = Prefix + "Descriptors";
+            public const string Workshop = Prefix + "Workshop";
+            public const string Custom = Prefix + "Custom";
+            public const string Loading = Prefix + "Loading";
+            public const string Failed = Prefix + "Failed";
+            public const string Refresh = Prefix + "Refresh";
+            public const string Cancel = Prefix + "Cancel";
+            public const string Cancelled = Prefix + "Cancelled";
+            public const string NotScanned = Prefix + "NotScanned";
+            public const string CheckPaths = Prefix + "CheckPaths";
+            public const string Preview = Prefix + "Preview";
+            public const string Restricted = Prefix + "Restricted";
+        }
         public static class Desktop
         {
             public const string Prefix = "Desktop.";

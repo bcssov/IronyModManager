@@ -121,11 +121,71 @@ public sealed partial class EngineProcessTests
     }
 
     [Fact]
+    public async Task Ipc_workspace_projects_only_bounded_rows_and_retains_known_empty_cache()
+    {
+        var data = Directory.CreateDirectory(Path.Combine(root, "inspection")).FullName;
+        var mod = Directory.CreateDirectory(Path.Combine(data, "mod")).FullName;
+        await using var ipc = StartIpc(data);
+        var session = await InitializeIpc(ipc);
+        Assert.Contains("workspace.inspect", session.GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()));
+        var before = File.ReadAllBytes(StoreFile);
+        var timestamp = File.GetLastWriteTimeUtc(StoreFile);
+        async Task<JsonElement> Inspect(bool refresh)
+        {
+            await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 80, method = "workspace.inspect",
+                @params = new { gameId = "stellaris", refresh } }));
+            var response = await ipc.ReceiveAsync();
+            Assert.Equal(80, response.GetProperty("id").GetInt32());
+            Assert.DoesNotContain(data, response.ToString());
+            return response.GetProperty("result");
+        }
+
+        await ipc.SendAsync("""{"jsonrpc":"2.0","id":9,"method":"workspace.inspect","params":{"gameId":"bogus","refresh":true}}""");
+        AssertError(await ipc.ReceiveAsync(), -32602, 9);
+        await ipc.SendAsync("""{"jsonrpc":"2.0","id":10,"method":"workspace.inspect","params":{"gameId":null,"refresh":true}}""");
+        AssertError(await ipc.ReceiveAsync(), -32602, 10);
+        var initial = await Inspect(false);
+        Assert.Equal(JsonValueKind.Null, initial.GetProperty("discovery").ValueKind);
+        Assert.True(initial.GetProperty("configuration").GetProperty("dataOverride").GetBoolean());
+        var empty = (await Inspect(true)).GetProperty("discovery");
+        Assert.True(empty.GetProperty("authoritative").GetBoolean());
+        Assert.Equal(0, empty.GetProperty("total").GetInt32());
+        var offline = Path.Combine(data, "offline");
+        Directory.Move(mod, offline);
+        var cached = await Inspect(true);
+        Assert.Equal("ExpectedSourceMissing", cached.GetProperty("lockReason").GetString());
+        Assert.True(cached.GetProperty("discovery").GetProperty("cached").GetBoolean());
+        Assert.Equal(initial.GetProperty("workspaceId").GetGuid(), cached.GetProperty("workspaceId").GetGuid());
+        Directory.Move(offline, mod);
+        Assert.Equal(before, File.ReadAllBytes(StoreFile));
+        Assert.Equal(timestamp, File.GetLastWriteTimeUtc(StoreFile));
+        await StopIpc(ipc);
+
+        for (var index = 0; index < 70; index++)
+            File.WriteAllText(Path.Combine(mod, index + ".mod"), $"name=\"Fixture {index}\"\npath=\"mod/fixture\"\n");
+        await using var reopened = StartIpc(data);
+        await InitializeIpc(reopened);
+        await reopened.SendAsync("""{"jsonrpc":"2.0","id":11,"method":"workspace.inspect","params":{"gameId":"stellaris","refresh":true}}""");
+        var fresh = (await reopened.ReceiveAsync()).GetProperty("result");
+        Assert.NotEqual(initial.GetProperty("workspaceId").GetGuid(), fresh.GetProperty("workspaceId").GetGuid());
+        Assert.Equal(70, fresh.GetProperty("discovery").GetProperty("total").GetInt32());
+        Assert.Equal(50, fresh.GetProperty("discovery").GetProperty("preview").GetArrayLength());
+        Assert.Equal(70, Directory.GetFiles(mod).Length);
+        Assert.Equal(before, File.ReadAllBytes(StoreFile));
+        await StopIpc(reopened);
+    }
+
+    [Fact]
     public async Task Ipc_missing_generated_descriptor_directory_is_non_authoritative_without_creating_it()
     {
         var data = Directory.CreateDirectory(Path.Combine(root, "victoria-data")).FullName;
         await using var ipc = StartIpc(data, "vic3");
         await InitializeIpc(ipc);
+        await ipc.SendAsync("""{"jsonrpc":"2.0","id":8,"method":"workspace.inspect","params":{"gameId":"vic3","refresh":true}}""");
+        var snapshot = (await ipc.ReceiveAsync()).GetProperty("result");
+        Assert.False(snapshot.GetProperty("discovery").GetProperty("authoritative").GetBoolean());
+        Assert.Equal("missing", snapshot.GetProperty("configuration").GetProperty("sources").GetProperty("descriptors").GetString());
+        Assert.Empty(Directory.GetFileSystemEntries(data));
         await ipc.SendAsync("""{"jsonrpc":"2.0","id":9,"method":"mods.discover","params":{"gameId":"vic3"}}""");
         var result = (await ipc.ReceiveAsync()).GetProperty("result");
         Assert.False(result.GetProperty("authoritative").GetBoolean());

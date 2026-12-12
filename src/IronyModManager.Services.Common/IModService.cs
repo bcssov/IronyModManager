@@ -19,6 +19,8 @@ using IronyModManager.Models.Common;
 
 namespace IronyModManager.Services.Common
 {
+    public sealed record DiscoverySources(string Data, string Descriptors, string Workshop, string Custom);
+
     /// <summary>
     /// Interface IModService
     /// Implements the <see cref="IronyModManager.Services.Common.IBaseService" />
@@ -146,6 +148,10 @@ namespace IronyModManager.Services.Common
         /// </summary>
         [GameStateSafetyExempt("Owns authoritative discovery and known-good cache state.")]
         Task<InstalledModsResult> RefreshInstalledModsAsync(IGame game);
+
+        /// <summary>Probe configured source directories without starting a refresh or changing a lock.</summary>
+        [GameStateSafetyExempt("Observes source availability even while locked.")]
+        DiscoverySources InspectSources(IGame game);
 
         /// <summary>Refreshes installed mods without creating a missing generated descriptor directory.</summary>
         [GameStateSafetyExempt("Shares authoritative discovery and known-good cache handling with the normal refresh.")]

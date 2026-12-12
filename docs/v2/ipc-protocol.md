@@ -32,6 +32,7 @@ The engine process starts in a waiting state. Call `session.initialize` before e
 | `session.initialize` | `{ "protocolVersion": { "major": 1, "minor": 0 } }` | Same descriptor after successful initialization. |
 | `engine.info` | None | `{ name, version, runtime, platform, architecture }`. Platform is `windows`, `linux`, `macos`, or `other`. |
 | `games.list` | None | Array of `{ id, name }`. Use a returned `id` for discovery. |
+| `workspace.inspect` | `{ "gameId": "Stellaris", "refresh": false }` | Optional [workspace observation](#optional-workspace-inspection). |
 | `mods.discover` | `{ "gameId": "stellaris" }` | `{ gameId, authoritative, locked, mods }`, where each row is `{ name, descriptorFile }`. |
 | `session.shutdown` | None | `null`. The engine stops acceptance, finishes previously accepted requests, writes the acknowledgment and releases the profile. It is also valid before initialization. |
 | `$/cancelRequest` | `{ "id": <request ID> }` as a notification | No response to the notification. The original request gets a cancellation error when cancellation wins. |
@@ -89,6 +90,18 @@ The client can then send discovery and shutdown requests.
 {"jsonrpc":"2.0","id":2,"method":"mods.discover","params":{"gameId":"stellaris"}}
 {"jsonrpc":"2.0","id":3,"method":"session.shutdown"}
 ```
+
+### Optional workspace inspection
+
+RPC 1.0 and profile.lifecycle.v1 retain their meanings. The current desktop requires a qualified connection, matching catalog and workspace.inspect advertised in both session.describe and session.initialize. Existing discovery remains available on supported restricted pairs. A new process must qualify independently.
+
+Send both fields. Null with refresh false reads selection only. A registered ID with false adds configuration and lock observations. True asks for a fresh read-only scan when eligible. Invalid parameters, unknown IDs and refresh without a target return -32602. Initialization is required. The result contains workspaceId (GUID), revision, activeGameId (nullable), selection (active, unset or unknown), gameId (canonical inspected ID or null), configuration, lockReason and discovery. The last three are null without a target. See [Application semantics](application-layer.md#read-only-workspace-snapshot).
+
+Configuration carries hasSettings, dataOverride, executable, installation, hasArguments, sources (data, descriptors, workshop, custom) and canRefresh. Path states are unset, invalid, missing, unavailable or available. Executable also admits steam. A null lockReason means no observed lock. Discovery is null if unrequested or ineligible, otherwise it holds authoritative, cached, total and preview. Cached includes a prior empty hit. A non-authoritative miss provides no evidence of absence. Transport or handler failures are errors, never empty lists.
+
+Each preview contains at most 50 names with descriptor fallback, each at most 256 UTF-16 units including truncation. Even six escaped bytes per unit yields at most 76,800 bytes of label content within the existing frame limit. No additional result history is retained. The scan still materializes normal service results. #60 needs stable row IDs and explicit ordering, revision-bound pages, invalidation and bounded retention before offering full navigation. Do not concatenate previews or join independent mods.discover calls by index.
+
+Cancellation is cooperative before and after synchronous probes and the non-interruptible service read. The usual queued cancellation and -32800 behavior applies. A client timeout cannot preempt engine IO or release a FIFO worker immediately. Discard superseded replies even when the underlying scan finished.
 
 ## Errors and concurrency
 
