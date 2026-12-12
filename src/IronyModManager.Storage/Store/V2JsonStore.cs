@@ -2,26 +2,53 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using IronyModManager.Shared.Configuration;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace IronyModManager.Storage.Store;
 
-internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters)
+internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters, V2ProfileOpen existing = null)
 {
     private const string Identity = "irony-v2";
     private const int Schema = 2;
 
     public IDictionary<string, object> GetData(string id)
     {
+        try
+        {
+            return ReadStore(id);
+        }
+        catch when (existing != null)
+        {
+            existing.ReadFailed = true;
+            throw;
+        }
+    }
+
+    private IDictionary<string, object> ReadStore(string id)
+    {
         var path = GetPath(id);
         if (!File.Exists(path))
         {
+            if (existing != null)
+            {
+                existing.Missing = true;
+                throw new InvalidDataException("A v2 store is required.");
+            }
             SetData(id, []);
             return new Dictionary<string, object>();
         }
 
-        var document = JObject.Parse(File.ReadAllText(path));
+        using var stream = File.OpenRead(path);
+        if (existing != null)
+        {
+            existing.Fingerprint = Convert.ToHexString(SHA256.HashData(stream));
+            stream.Position = 0;
+        }
+        using var reader = new StreamReader(stream);
+        var document = JObject.Parse(reader.ReadToEnd());
         if (document.Value<string>("identity") != Identity ||
             document["schema"]?.Type != JTokenType.Integer || document.Value<int>("schema") != Schema ||
             document["items"] is not JArray items)
@@ -38,6 +65,8 @@ internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters
     public void SetData(string id, IReadOnlyList<StoreItem> items)
     {
         var path = GetPath(id);
+        if (existing?.ReadOnly == true)
+            throw new InvalidOperationException("Profile inspection is read-only.");
         var temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
         var document = new { identity = Identity, schema = Schema, items };
         try

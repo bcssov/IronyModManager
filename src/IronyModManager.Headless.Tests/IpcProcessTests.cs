@@ -194,9 +194,12 @@ public sealed partial class EngineProcessTests
         await using var ipc = StartIpc();
         await ipc.SendAsync("""{"jsonrpc":"2.0","id":1,"method":"session.initialize","params":{"protocolVersion":{"major":1,"minor":0}}}""");
         var response = await ipc.ReceiveAsync();
-        AssertError(response, -32603, 1);
+        AssertError(response, -32017, 1);
         Assert.DoesNotContain(marker, response.GetRawText());
-        Assert.False(response.GetProperty("error").TryGetProperty("data", out _));
+        Assert.DoesNotContain(StoreFile, response.ToString());
+        var data = response.GetProperty("error").GetProperty("data");
+        Assert.Single(data.EnumerateObject());
+        Assert.Equal("unreadable", data.GetProperty("state").GetString());
 
         await StopIpc(ipc);
         Assert.Contains("IPC engine operation failed", await ipc.Diagnostics);

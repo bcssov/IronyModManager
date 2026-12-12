@@ -2,17 +2,42 @@
 
 ## Startup and ownership
 
-Electron starts one configured headless process over the existing stdio JSON-RPC transport. It calls `onboarding.inspect` before `session.initialize`. The latter creates or opens `IronyModManager-v2` and acquires its exclusive profile lock, so opening the profile before inspection would rule out a legitimate legacy import. Inspection does not open a storage host, create the destination or inspect game-side files. Legacy paths remain trusted process configuration. Renderer calls carry only whether the user chose migration or a fresh profile and their locale and appearance choices.
+Electron starts one configured headless process over the existing stdio JSON-RPC transport. It calls `onboarding.inspect` before `session.initialize`. Initialization takes ownership of the chosen profile. Inspection is read-only and uses trusted launch paths. The renderer can submit setup choices or a revision-bound conflict decision.
 
-Windows detection uses the v1 roaming app-data layout `Mario/IronyModManager`. Linux detection uses the v1 home configuration layout `~/.config/Mario/IronyModManager`. V1's portable/custom paths and the relative macOS layout require an explicit absolute `IRONY_LEGACY_PROFILE_ROOT` in the trusted launch environment. An existing v2 directory takes the existing-profile route and undergoes ordinary engine validation and locking. Older engines without inspection support retain discovery for existing profiles. A fresh destination requires an onboarding-capable engine so it cannot silently occupy a migration target.
+Windows detection uses the v1 roaming app-data layout `Mario/IronyModManager`. Linux detection uses the v1 home configuration layout `~/.config/Mario/IronyModManager`. V1's portable/custom paths and the relative macOS layout require an explicit absolute `IRONY_LEGACY_PROFILE_ROOT` in the trusted launch environment. An existing directory requires engine validation before startup.
 
 An unreadable or unsupported legacy store is surfaced as an explicit choice to start fresh or close Irony to inspect the source. A valid snapshot uses the existing store inventory, recovery selection, tokens and preference mapper. The preview projects collection, load-order entry, game configuration and alias counts, supported appearance and language mappings and a review flag. It excludes raw profile paths, legacy theme identifiers and artifact data.
+
+## Destination inspection and handoff
+
+The engine reports a destination state separately from the legacy setup plan. Inspection never creates the destination, lock file or store. For an existing directory Headless uses a short-lived read-only host with game startup disabled. It acquires an existing lock exclusively and releases it after inspecting the real store. A backup without a lock file can be read without creating one. Only the authorized open creates a missing lock and rechecks the fingerprint under exclusive ownership.
+
+| destination | kind | Meaning and action |
+| --- | --- | --- |
+| absent | fresh, legacy or unavailableLegacy | The normal first-run choices apply. Only a reviewed legacy snapshot has an import token. |
+| valid | existing | A supported v2 store loaded successfully and passed essential identity checks. Collection count is available. The onboarding marker is optional. |
+| occupied | blocked | Includes an empty directory, unrelated content, a marker alone, a missing store or an unsafe path. Keep the existing content. Use a separate root or check again after external resolution. |
+| locked | blocked | The engine could not acquire the existing lock. Close the other instance and try again. |
+| unreadable | blocked | The store cannot be loaded, including a JSON null in place of a required list. Preserve the bytes and use a separate known-good backup. |
+| invalidIdentity | blocked | The store loaded but an essential lookup key is missing. The field and row follow the Task 17 recovery contract. |
+
+An empty collection list is legitimate. A supported empty store created by older Headless builds can also be valid. Neither directory presence nor a completion marker proves the store is usable. The engine does not merge, repair, rename or delete occupied destinations.
+
+**Ordinary launch.** A valid profile opens directly. A blocked profile shows a localized startup failure with retry. The desktop requires an engine that reports destination state. Falling back to a directory check with an older engine could silently initialize an occupied location. This requirement concerns the engine binary. Valid older profile data remains supported.
+
+**Rejected setup.** Electron main keeps the submitted choices and failure in memory for the current attempt. It routes every subsequent inspection through the same interaction, even when a valid profile appears. DestinationExists, a changed source, a save failure and an unconfirmed response have distinct messages. The renderer shows the selected language and appearance during a conflict. Checking again performs no publication. A newly eligible destination requires explicit resubmission. A changed import requires a new review. Opening a competing profile requires the explicit alternative action on the current revision. It sends no setup values to the profile. The normal session restores the actual persisted preferences and game list before desktop readiness.
+
+**Store binding.** The engine retains the SHA-256 digest of the inspected store or the independently reopened, validated stage after a successful move. This digest is private to the process and separate from the legacy source token. Initialization loads the same bytes under the profile lock or fails. Any byte change requires another review, including a formatting-only edit. This protects the application store, not filesystem identity or unrelated sibling files. No persistent transaction ID is implied.
+
+**Interruption.** A lost completion reply leaves the attempt unconfirmed. A retry in the same desktop process retains the draft and requires a decision before opening a discovered profile. Closing the application ends the transient attempt. A later launch validates the durable store normally. There is no automatic replay. Durable cancellation and outcome reconciliation remain #79. Pre-publication compatibility qualification remains #80.
+
+See [Task 18 validation](task-18-validation.md) for packaged and process evidence.
 
 ## Identity failures
 
 A selected legacy snapshot with a missing essential key produces an `unavailableLegacy` plan with `invalidIdentity` and no token. The desktop identifies the field and row, withholds import and keeps the separate explicit fresh-start choice. If the source becomes invalid after review, completion rejects the stale request and the desktop inspects again.
 
-For an existing directory, `existing` indicates routing only. The locked open during `session.initialize` can return `-32016` even for a previously completed migration. The desktop uses its bundled translations to explain [separate-root recovery](legacy-migration.md#recovering-an-affected-profile) before the workspace loads. No profile locale is assumed usable. Neither this diagnostic nor the markers classify incomplete or competing destinations (#78). Version and capability preflight remains #80.
+The same check applies during inspection and locked initialization. A previously completed migration can return `-32016` during initialization. The desktop uses its bundled translations to explain [separate-root recovery](legacy-migration.md#recovering-an-affected-profile) before the workspace loads.
 
 ## Publication and completion
 
@@ -36,11 +61,11 @@ The additions are optional within protocol 1.0:
 
 | Method | When | Contract |
 | --- | --- | --- |
-| `onboarding.inspect` | Before opening the profile | Returns an existing, fresh, legacy, unavailableLegacy or blocked plan, supported locales and the catalog revision. A legacy plan includes the snapshot token and summarized preview. |
+| `onboarding.inspect` | Before opening the profile | Returns the destination state and an existing, fresh, legacy, unavailableLegacy or blocked plan, supported locales and the catalog revision. A legacy plan includes the snapshot token and summarized preview. |
 | `onboarding.complete` | After inspection and before opening the profile | Takes mode, token for migration, catalogRevision, locale and appearance. Returns a bounded result code such as Completed, SourceChanged, InvalidIdentity, DestinationExists or StagingFailed. |
 | `preferences.appearance.get` | After initialization when advertised | Returns the stored appearance as light, dark, system or null. |
 
-Request framing, process ownership and serialized execution remain as documented in [IPC protocol](ipc-protocol.md). Existing migration CLI commands and the old normal initialization handshake are unchanged. Only the Electron onboarding path requests first-run discovery.
+Request framing, process ownership and serialized execution remain as documented in [IPC protocol](ipc-protocol.md). The migration CLI and initialization parameter shape are unchanged.
 
 ## Design and limitations
 
@@ -48,7 +73,7 @@ The wizard runs in the existing desktop window and uses the approved Midnight en
 
 See [legacy migration](legacy-migration.md) for recovery guarantees, [localization](localization-infrastructure.md) for catalog tooling, and [application layer](application-layer.md) for state and service ownership.
 
-## Validation record
+## Original Task 12 validation record
 
 Windows x64 with disposable v2 profiles, anonymized legacy data and fixture games. The source bytes or hashes remained unchanged in the migration and retry cases. The full engine and frontend suite left no owned processes after validation.
 

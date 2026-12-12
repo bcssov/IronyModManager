@@ -24,7 +24,7 @@ Stdout contains only frames. The engine captures the binary stdout stream and re
 
 ## Interface and lifecycle
 
-The engine process starts in a waiting state. Call `session.initialize` before engine and game queries. The engine checks the requested protocol before it opens the v2 profile or composes services. Exact version 1.0 is supported. A rejected handshake can be retried on the same connection. A successfully initialized session owns the v2 profile lock and DI services until shutdown or disconnect.
+The engine process starts in a waiting state. Call `session.initialize` before engine and game queries. Initialization checks the requested protocol before acquiring the live profile. Optional onboarding inspection may already have composed and disposed a read-only host. Exact version 1.0 is supported. A rejected handshake can be retried on the same connection. A successfully initialized session owns the v2 profile lock and DI services until shutdown or disconnect.
 
 | Method | Parameters | Result |
 | --- | --- | --- |
@@ -75,7 +75,7 @@ The client can then send discovery and shutdown requests.
 
 ## Errors and concurrency
 
-Before initialization, an invalid legacy identity appears in `onboarding.inspect` as `kind: "unavailableLegacy"`, a null token and `invalidIdentity` (for example `{"field":"GameSettings.Type","row":1}`). A migration attempt with an old token against this source returns result code `InvalidIdentity`. Inspect again before retrying. An existing profile is checked separately during locked initialization.
+Before initialization, an invalid legacy identity appears in `onboarding.inspect` as `kind: "unavailableLegacy"`, a null token and `invalidIdentity` (for example `{"field":"GameSettings.Type","row":1}`). A migration attempt with an old token against this source returns result code `InvalidIdentity`. Inspect again before retrying. Existing profiles are checked at inspection and again during locked initialization. See [destination states](first-run-onboarding.md#destination-inspection-and-handoff).
 
 Error responses contain `jsonrpc`, `id`, and `error` with numeric `code`, string `message`, and optional `data`. Decode by code. Engine exceptions map to a generic internal error. Local diagnostics can report the exception type on stderr. Request bodies, configuration paths and stack traces are not returned in error data.
 
@@ -94,6 +94,7 @@ Error responses contain `jsonrpc`, `id`, and `error` with numeric `code`, string
 | `-32012` | Session already initialized. |
 | `-32013` | A game directory required for read-only discovery is unavailable. |
 | `-32016` | Profile recovery required during initialization. `data` contains only `field` and one-based `row`. The host releases its lock and the session stays uninitialized. See [recovery](legacy-migration.md#recovering-an-affected-profile). |
+| `-32017` | Initialization cannot open the selected destination. Only `data.state` is returned (occupied, locked, unreadable, absent or changed). Inspect again before retrying. |
 | `-32800` | Request cancelled. |
 
 At most **16 requests** may be outstanding, including the active call. The reader accepts frames and cancellation notifications while one worker executes accepted requests in FIFO order. Only that worker invokes engine services. Responses must be matched by ID because intake errors may be written ahead of worker responses. Writes hold one frame lock. The authoritative C# engine owns the state, caches and safety locks within the session.
@@ -110,4 +111,4 @@ Long-running workflows should extend the explicit contract with scoped operation
 
 Windows Release x64 validation exercised the real child process over inherited pipes with disposable profiles and game directories. The full headless suite passed 47 tests, and the services suite passed 633 with one intentionally skipped. A framework-dependent package exchanged real handshake, game-list and shutdown frames and retained 104 library entries with no desktop presentation dependencies. Linux and macOS process behavior remains unverified.
 
-Task 12 adds pre-initialization inspection and completion and an optional initialized appearance query. The [first-run contract](first-run-onboarding.md#transport) defines their ordering, types and errors. The ordinary initialization handshake still opens an existing profile or its caller-selected destination.
+Task 12 adds pre-initialization inspection and completion and an optional initialized appearance query. The [first-run contract](first-run-onboarding.md#transport) defines their ordering, types and errors. Direct initialization without prior onboarding still supports an absent destination. Once inspected, the process requires a valid inspected or successfully published store for initialization. An occupied directory cannot bootstrap a default store. The desktop decides whether to request initialization after explicit adoption.

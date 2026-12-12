@@ -5,6 +5,7 @@ using System.Text.Json;
 using IronyModManager.Application;
 using IronyModManager.Models.Common;
 using IronyModManager.Storage.Common;
+using IronyModManager.Shared.Configuration;
 
 namespace IronyModManager.Headless.Migration;
 
@@ -12,7 +13,7 @@ internal sealed record Personalization(string Locale, string Appearance);
 
 internal sealed class StagedProfileStore
 {
-    public void WriteAndValidate(string stagingPath, LegacyProfile profile, MappedPreferences mapped, Personalization choices = null)
+    public string WriteAndValidate(string stagingPath, LegacyProfile profile, MappedPreferences mapped, Personalization choices = null)
     {
         string expected;
         using (var host = new EngineHost(stagingPath, null, runPostStartup: false))
@@ -66,7 +67,8 @@ internal sealed class StagedProfileStore
             }
         }
 
-        using var validation = new EngineHost(stagingPath, null, runPostStartup: false);
+        var open = new V2ProfileOpen { ReadOnly = true };
+        using var validation = new EngineHost(stagingPath, null, runPostStartup: false, existing: open);
         var reopened = validation.Get<IStorageProvider>();
         var actual = SerializeProfile(reopened.GetModCollections().ToArray(), reopened.GetModAliases().ToArray(),
             reopened.GetGameSettings().ToArray(), reopened.GetPreferences());
@@ -74,6 +76,7 @@ internal sealed class StagedProfileStore
         {
             throw new InvalidDataException("The reopened v2 profile differs from the converted data.");
         }
+        return open.Fingerprint;
     }
 
     private IModCollection CreateCollection(EngineHost host, LegacyCollection collection)

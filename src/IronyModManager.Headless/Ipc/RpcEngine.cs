@@ -1,6 +1,7 @@
 using IronyModManager.Application;
 using IronyModManager.Headless.Migration;
 using System;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -86,11 +87,23 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
         EngineHost candidate;
         try
         {
-            candidate = new EngineHost(profilePath, steamRoot);
+            // Preserve direct first-use RPC clients. Once inspection is used, only
+            // the inspected store or the validated publication may be opened.
+            if (onboarding == null && new LegacyFiles().Probe(profilePath, directory: true) != ArtifactStatus.Missing)
+            {
+                onboarding = new OnboardingProfile(profilePath);
+                onboarding.Inspect();
+            }
+            candidate = onboarding == null ? new EngineHost(profilePath, steamRoot) : onboarding.Open(steamRoot);
         }
         catch (ProfileIdentityException exception)
         {
             throw new RpcMethodException(new(-32016, exception.Message, exception.Problem));
+        }
+        catch (Exception ex) when (onboarding != null && ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            var state = (ex as ProfileAccessException)?.State ?? "unreadable";
+            throw new RpcMethodException(new(-32017, "The selected profile cannot be opened. Check the destination and retry.", new { state }));
         }
         try
         {

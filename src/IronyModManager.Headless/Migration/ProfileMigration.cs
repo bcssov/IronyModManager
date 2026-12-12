@@ -18,6 +18,8 @@ internal sealed class ProfileMigration
     private readonly LegacyFiles files = new();
     private readonly MigrationPreviewReader reader = new();
 
+    public string PublishedFingerprint { get; private set; }
+
     public MigrationResult Execute(MigrationRequest request, Personalization choices = null, string protectedSource = null)
     {
         MigrationPreview preview = null;
@@ -80,7 +82,7 @@ internal sealed class ProfileMigration
             }
             Directory.CreateDirectory(candidate);
             staging = candidate;
-            new StagedProfileStore().WriteAndValidate(staging, preview?.Profile, preview?.MappedPreferences, choices);
+            var fingerprint = new StagedProfileStore().WriteAndValidate(staging, preview?.Profile, preview?.MappedPreferences, choices);
             if (choices != null)
             {
                 WriteMarker(staging, "onboarding.json", new { format = 1, mode = fresh ? "fresh" : "migrated" });
@@ -103,6 +105,7 @@ internal sealed class ProfileMigration
                 return Result(MigrationStatus.Rejected, "DestinationExists", "The staging or destination path changed before publication.");
             }
             Directory.Move(staging, destination);
+            PublishedFingerprint = fingerprint;
             staging = null;
             return Result(MigrationStatus.Completed, null, fresh ? "The v2 profile was created." : "The v2 application store was migrated.");
         }

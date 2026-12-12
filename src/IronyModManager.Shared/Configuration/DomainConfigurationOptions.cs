@@ -18,6 +18,15 @@ using System.Linq;
 
 namespace IronyModManager.Shared.Configuration
 {
+    // Optional existing-store contract for a single Headless host.
+    public sealed class V2ProfileOpen
+    {
+        public bool ReadOnly { get; init; }
+        public string Fingerprint { get; set; }
+        public bool Missing { get; set; }
+        public bool ReadFailed { get; set; }
+    }
+
     /// <summary>
     /// Class App.
     /// </summary>
@@ -32,6 +41,8 @@ namespace IronyModManager.Shared.Configuration
         public string StoragePath { get; set; }
 
         public string V2ProfilePath { get; set; }
+
+        public V2ProfileOpen ExistingProfile { get; set; }
 
         #endregion Properties
     }

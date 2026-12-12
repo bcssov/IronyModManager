@@ -2,12 +2,15 @@ using System;
 using System.IO;
 using System.Linq;
 using IronyModManager.Application;
+using IronyModManager.Shared.Configuration;
+using IronyModManager.Storage.Common;
 
 namespace IronyModManager.Headless.Migration;
 
 internal sealed record OnboardingPlan(string Kind, string CatalogRevision, string[] Locales,
     string Token = null, int Collections = 0, int Mods = 0, int Games = 0, int Aliases = 0,
-    MappedPreferences Preferences = null, bool Review = false, IdentityProblem InvalidIdentity = null);
+    MappedPreferences Preferences = null, bool Review = false, IdentityProblem InvalidIdentity = null,
+    string Destination = "absent");
 
 internal sealed class OnboardingProfile(string destination)
 {
@@ -15,12 +18,46 @@ internal sealed class OnboardingProfile(string destination)
     private readonly ApplicationCatalog catalog = new(new EngineLocalizationResources());
     private readonly string source = ResolveLegacyPath();
 
+    private string fingerprint;
+    private OnboardingPlan inspected;
+
     public OnboardingPlan Inspect()
+    {
+        fingerprint = null;
+        inspected = InspectDestination();
+        return inspected;
+    }
+
+    private OnboardingPlan InspectDestination()
     {
         var info = new OnboardingPlan("existing", catalog.Revision, catalog.GetLocales());
         var profile = files.Probe(destination, directory: true);
-        if (profile != ArtifactStatus.Missing)
-            return profile == ArtifactStatus.Present ? info : info with { Kind = "blocked" };
+        if (profile == ArtifactStatus.Unreadable)
+            return info with { Kind = "blocked", Destination = "occupied" };
+        if (profile == ArtifactStatus.Present)
+        {
+            try
+            {
+                var open = new V2ProfileOpen { ReadOnly = true };
+                using var probe = new EngineHost(destination, null, runPostStartup: false, existing: open);
+                fingerprint = open.Fingerprint;
+                return info with { Destination = "valid", Collections = probe.Get<IDatabase>().ModCollection.Count() };
+            }
+            catch (ProfileIdentityException ex)
+            {
+                return info with { Kind = "blocked", Destination = "invalidIdentity", InvalidIdentity = ex.Problem };
+            }
+            catch (ProfileAccessException ex)
+            {
+                if (ex.State == "unreadable")
+                    new EngineLogger().Error(ex, "IPC engine operation failed: profile could not be read.");
+                return info with { Kind = "blocked", Destination = ex.State };
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                return info with { Kind = "blocked", Destination = "unreadable" };
+            }
+        }
 
         if (source == null || files.Probe(source, directory: true) == ArtifactStatus.Missing)
             return info with { Kind = "fresh" };
@@ -44,6 +81,18 @@ internal sealed class OnboardingProfile(string destination)
         };
     }
 
+    public EngineHost Open(string steamRoot)
+    {
+        if (fingerprint == null)
+        {
+            if (inspected?.Destination == "invalidIdentity")
+                throw new ProfileIdentityException(inspected.InvalidIdentity);
+            throw new ProfileAccessException(inspected?.Destination ?? "changed");
+        }
+
+        return new EngineHost(destination, steamRoot, existing: new V2ProfileOpen(), expectedFingerprint: fingerprint);
+    }
+
     public string Complete(string mode, string expected, string revision, Personalization choices)
     {
         if (catalog.Revision != revision)
@@ -53,8 +102,12 @@ internal sealed class OnboardingProfile(string destination)
         if (mode is not ("fresh" or "migrate") || mode == "migrate" && (source == null || string.IsNullOrEmpty(expected)))
             return "InvalidSelection";
 
-        var result = new ProfileMigration().Execute(new(mode == "migrate" ? source : null,
+        var migration = new ProfileMigration();
+        var result = migration.Execute(new(mode == "migrate" ? source : null,
             null, Path.GetDirectoryName(destination), expected, true), choices, protectedSource: source);
+        // A duplicate refusal must not invalidate an earlier successful handoff.
+        if (result.Status == MigrationStatus.Completed)
+            fingerprint = migration.PublishedFingerprint;
         return result.Status == MigrationStatus.Completed ? "Completed" : result.Code;
     }
 

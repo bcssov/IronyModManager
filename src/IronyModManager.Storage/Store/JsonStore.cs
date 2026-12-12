@@ -184,8 +184,9 @@ namespace IronyModManager.Storage
 
         private V2JsonStore GetV2Store()
         {
-            var profilePath = DIResolver.Get<IDomainConfiguration>().GetOptions().App.V2ProfilePath;
-            return profilePath == null ? null : v2Store ??= new V2JsonStore(profilePath, converters);
+            var app = DIResolver.Get<IDomainConfiguration>().GetOptions().App;
+            var profilePath = app.V2ProfilePath;
+            return profilePath == null ? null : v2Store ??= new V2JsonStore(profilePath, converters, app.ExistingProfile);
         }
 
         private static List<StoreItem> CreateStoreItems(IDictionary<string, object> values)

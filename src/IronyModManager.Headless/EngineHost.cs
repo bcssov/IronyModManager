@@ -13,14 +13,21 @@ using SimpleInjector;
 
 namespace IronyModManager.Headless;
 
+internal sealed class ProfileAccessException(string state, Exception inner = null) : IOException("Cannot open the selected v2 profile.", inner)
+{
+    public string State { get; } = state;
+}
+
 internal sealed class EngineHost : IDisposable
 {
     private readonly Container container = new();
     private readonly FileStream profileLock;
 
-    public EngineHost(string profilePath, string steamRoot, bool runPostStartup = true)
+    public EngineHost(string profilePath, string steamRoot, bool runPostStartup = true,
+        V2ProfileOpen existing = null, string expectedFingerprint = null)
     {
-        Directory.CreateDirectory(profilePath);
+        if (existing == null)
+            Directory.CreateDirectory(profilePath);
         var lockPath = Path.Combine(profilePath, "profile.lock");
         if ((File.GetAttributes(profilePath) & FileAttributes.ReparsePoint) != 0 ||
             new FileInfo(lockPath).LinkTarget != null)
@@ -28,10 +35,24 @@ internal sealed class EngineHost : IDisposable
             throw new IOException("The v2 profile directory and lock file must not be links.");
         }
 
-        profileLock = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        var inspect = existing?.ReadOnly == true;
         try
         {
-            container.RegisterInstance<IDomainConfiguration>(new EngineConfiguration(profilePath, steamRoot));
+            // A markerless backup may also lack a lock file. Never create it on inspection.
+            profileLock = new FileStream(lockPath, inspect ? FileMode.Open : FileMode.OpenOrCreate,
+                inspect ? FileAccess.Read : FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (FileNotFoundException) when (inspect)
+        {
+            // The authorized open will acquire a lock and recheck the store fingerprint.
+        }
+        catch (IOException ex) when (existing != null)
+        {
+            throw new ProfileAccessException("locked", ex);
+        }
+        try
+        {
+            container.RegisterInstance<IDomainConfiguration>(new EngineConfiguration(profilePath, steamRoot, existing));
             container.Register<ILogger, EngineLogger>(Lifestyle.Singleton);
             container.Register<ICache, Cache>(Lifestyle.Singleton);
             var localizationResources = new EngineLocalizationResources();
@@ -47,12 +68,23 @@ internal sealed class EngineHost : IDisposable
             if (problem != null)
                 throw new ProfileIdentityException(problem);
 
+            if (existing != null && (existing.Fingerprint == null ||
+                expectedFingerprint != null && expectedFingerprint != existing.Fingerprint))
+                throw new ProfileAccessException("changed");
+
             if (runPostStartup)
             {
                 Preferences = Get<ApplicationPreferences>();
                 Preferences.RestoreLocale();
                 Bootstrap.PostStartup();
             }
+        }
+        // Debug verification wraps activation failures in InvalidOperationException.
+        // Only a failed store read belongs to the profile diagnostic.
+        catch (Exception ex) when (existing?.ReadFailed == true && ex is ActivationException or InvalidOperationException)
+        {
+            Dispose();
+            throw new ProfileAccessException(existing.Missing ? "occupied" : "unreadable", ex);
         }
         catch
         {
@@ -73,7 +105,7 @@ internal sealed class EngineHost : IDisposable
         }
         finally
         {
-            profileLock.Dispose();
+            profileLock?.Dispose();
         }
     }
 }

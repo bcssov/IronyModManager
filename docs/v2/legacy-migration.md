@@ -45,7 +45,7 @@ On an existing profile, `session.initialize` reports `-32016` before game startu
 3. For a known-good v2 backup, copy its complete `IronyModManager-v2` directory into this empty parent while offline. For v1 recovery, leave the parent empty and set `IRONY_LEGACY_PROFILE_ROOT` to a separate, valid backup or corrected export. Review and explicitly confirm the import. Never copy individual store entries between profiles.
 4. Verify startup, the game list and selected settings again after restarting with the same configuration. Keep the original until all required state has been accounted for. A v1 reimport cannot recover later v2-only changes. Without a usable backup, retain the original and request assisted recovery. Starting fresh creates an independent empty profile.
 
-The current desktop uses trusted launch configuration. No in-place repair, automatic reset, record deletion or merge occurs. Destination classification and collision handoff remain #78. Compatibility qualification before publication remains #80. See the [Task 17 evidence](task-17-validation.md).
+The current desktop uses trusted launch configuration. No in-place repair, automatic reset, record deletion or merge occurs. See [destination classification and explicit handoff](first-run-onboarding.md#destination-inspection-and-handoff) for occupied, invalid or competing profiles. Compatibility qualification before publication remains #80. See the [Task 17 evidence](task-17-validation.md).
 
 ## Data and artifact handling
 

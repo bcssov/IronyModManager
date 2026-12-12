@@ -1044,6 +1044,15 @@ namespace IronyModManager.Shared
             public const string FreshIntro = Prefix + "FreshIntro";
             public const string InvalidIdentity = Prefix + "InvalidIdentity";
             public const string RecoveryRequired = Prefix + "RecoveryRequired";
+            public const string DestinationConflict = Prefix + "DestinationConflict";
+            public const string OtherProfile = Prefix + "OtherProfile";
+            public const string OpenExisting = Prefix + "OpenExisting";
+            public const string Reinspect = Prefix + "Reinspect";
+            public const string Occupied = Prefix + "Occupied";
+            public const string UnreadableProfile = Prefix + "UnreadableProfile";
+            public const string LockedProfile = Prefix + "LockedProfile";
+            public const string Unconfirmed = Prefix + "Unconfirmed";
+            public const string MatchingEngine = Prefix + "MatchingEngine";
             public const string LegacyIntro = Prefix + "LegacyIntro";
             public const string Unavailable = Prefix + "Unavailable";
             public const string Summary = Prefix + "Summary";

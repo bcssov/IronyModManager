@@ -121,7 +121,10 @@ public sealed partial class EngineProcessTests
         for (var attempt = 0; attempt < 2; attempt++)
         {
             await using var ipc = StartIpc(legacyRoot: source);
-            Assert.Equal("existing", (await InspectOnboarding(ipc)).GetProperty("kind").GetString());
+            var blocked = await InspectOnboarding(ipc);
+            Assert.Equal("blocked", blocked.GetProperty("kind").GetString());
+            Assert.Equal("invalidIdentity", blocked.GetProperty("destination").GetString());
+            AssertProblem(blocked.GetProperty("invalidIdentity"), "GameSettings.Type", 1);
             await ipc.SendAsync("""{"jsonrpc":"2.0","id":51,"method":"session.initialize","params":{"protocolVersion":{"major":1,"minor":0}}}""");
             var error = await ipc.ReceiveAsync();
             AssertError(error, -32016, 51);
