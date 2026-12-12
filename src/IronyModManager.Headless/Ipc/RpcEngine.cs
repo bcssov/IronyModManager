@@ -24,8 +24,10 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
     private EngineHost host;
     private EngineOperations operations;
 
-    public async Task<object> InvokeAsync(RpcRequest request, CancellationToken token)
+    public async Task<object> InvokeAsync(PendingRequest work)
     {
+        var request = work.Request;
+        var token = work.Token;
         token.ThrowIfCancellationRequested();
         host?.Preferences.ApplyThreadCulture();
         switch (request.Method)
@@ -33,18 +35,21 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
             case "onboarding.inspect":
                 RequireNoParameters(request.Parameters);
                 onboarding ??= new OnboardingProfile(profilePath);
-                return onboarding.Inspect();
+                var plan = onboarding.Inspect();
+                token.ThrowIfCancellationRequested();
+                return plan;
             case "onboarding.complete":
                 if (operations != null || onboarding == null)
                     throw new RpcMethodException(new(-32012, "Onboarding must be inspected before opening the profile."));
                 var choices = Read<CompleteOnboardingParameters>(request.Parameters);
                 return new { code = onboarding.Complete(choices.Mode, choices.Token, choices.CatalogRevision,
-                    new(choices.Locale, choices.Appearance)) };
+                    new(choices.Locale, choices.Appearance), work.BeginCommit) };
             case "preferences.appearance.get":
                 RequireInitialized();
                 RequireNoParameters(request.Parameters);
                 return new { appearance = host.Preferences.GetAppearance()?.ToString().ToLowerInvariant() };
             case "session.initialize":
+                work.BeginCommit();
                 return Initialize(Read<InitializeParameters>(request.Parameters));
             case "engine.info":
                 RequireInitialized();
@@ -56,14 +61,16 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
                 return operations.Workspace.GetGames().Select(game => new GameInfo(game.Abrv, game.Name)).ToArray();
             case "mods.discover":
                 RequireInitialized();
-                return await DiscoverAsync(Read<DiscoverModsParameters>(request.Parameters), token);
+                var discovery = await DiscoverAsync(Read<DiscoverModsParameters>(request.Parameters), token);
+                token.ThrowIfCancellationRequested();
+                return discovery;
             case "preferences.locale.get":
                 RequireInitialized();
                 RequireNoParameters(request.Parameters);
                 return DescribeLocale(host.Preferences.GetLocale());
             case "preferences.locale.set":
                 RequireInitialized();
-                return SetLocale(Read<SetLocaleParameters>(request.Parameters));
+                return SetLocale(Read<SetLocaleParameters>(request.Parameters), work);
             case "session.shutdown":
                 // Intake validates shutdown parameters before it stops reading.
                 return null;
@@ -139,12 +146,13 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
         }
     }
 
-    private LocaleInfo SetLocale(SetLocaleParameters request)
+    private LocaleInfo SetLocale(SetLocaleParameters request, PendingRequest work)
     {
         if (string.IsNullOrWhiteSpace(request.Locale) || request.Locale.Length > 35)
             throw InvalidParameters();
         if (!string.Equals(request.CatalogRevision, host.Preferences.GetLocale().CatalogRevision, StringComparison.Ordinal))
             throw new RpcMethodException(new(-32015, "The application localization catalogs are incompatible."));
+        work.BeginCommit();
         var result = host.Preferences.SetLocale(request.Locale);
         return result.Status switch
         {

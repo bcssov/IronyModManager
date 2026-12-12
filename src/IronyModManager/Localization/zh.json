@@ -784,6 +784,7 @@
     "NoMods": "未找到已安装的模组。",
     "NoCachedMods": "引擎无法验证已安装的模组，且没有可用的缓存条目。",
     "LocaleSaveFailed": "无法保存应用语言。",
+    "LocaleUnconfirmed": "Irony 无法确认语言更改。请重新启动应用程序以查看已保存的语言。",
     "LocaleUnavailable": "选择语言需要连接兼容的引擎。"
   },
   "Onboarding": {

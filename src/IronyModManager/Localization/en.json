@@ -785,6 +785,7 @@
     "NoMods": "No installed mods found.",
     "NoCachedMods": "The engine could not verify installed mods and returned no cached entries.",
     "LocaleSaveFailed": "The application language could not be saved.",
+    "LocaleUnconfirmed": "Irony could not confirm the language change. Restart the application to check the saved language.",
     "LocaleUnavailable": "Language selection requires a compatible connected engine."
   },
   "Onboarding": {

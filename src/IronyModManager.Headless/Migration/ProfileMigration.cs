@@ -20,7 +20,8 @@ internal sealed class ProfileMigration
 
     public string PublishedFingerprint { get; private set; }
 
-    public MigrationResult Execute(MigrationRequest request, Personalization choices = null, string protectedSource = null)
+    public MigrationResult Execute(MigrationRequest request, Personalization choices = null, string protectedSource = null,
+        Action beginCommit = null)
     {
         MigrationPreview preview = null;
         string destination = null;
@@ -104,6 +105,7 @@ internal sealed class ProfileMigration
             {
                 return Result(MigrationStatus.Rejected, "DestinationExists", "The staging or destination path changed before publication.");
             }
+            beginCommit?.Invoke();
             Directory.Move(staging, destination);
             PublishedFingerprint = fingerprint;
             staging = null;

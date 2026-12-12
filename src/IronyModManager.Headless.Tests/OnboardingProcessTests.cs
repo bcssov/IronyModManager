@@ -127,13 +127,17 @@ public sealed partial class EngineProcessTests
     private async Task<string> CompleteOnboarding(IpcChild ipc, JsonElement plan, string mode, string token,
         string locale, string appearance, string revision = null)
     {
-        await ipc.SendAsync(JsonSerializer.Serialize(new
-        {
-            jsonrpc = "2.0", id = 45, method = "onboarding.complete",
-            @params = new { mode, token, catalogRevision = revision ?? plan.GetProperty("catalogRevision").GetString(), locale, appearance }
-        }));
+        await ipc.SendAsync(OnboardingRequest(plan, mode, token, locale, appearance, revision));
         var response = await ipc.ReceiveAsync();
         Assert.True(response.TryGetProperty("result", out var result), response.GetRawText());
         return result.GetProperty("code").GetString();
     }
+
+    private string OnboardingRequest(JsonElement plan, string mode, string token, string locale, string appearance,
+        string revision = null, int id = 45) =>
+        JsonSerializer.Serialize(new
+        {
+            jsonrpc = "2.0", id, method = "onboarding.complete",
+            @params = new { mode, token, catalogRevision = revision ?? plan.GetProperty("catalogRevision").GetString(), locale, appearance }
+        });
 }

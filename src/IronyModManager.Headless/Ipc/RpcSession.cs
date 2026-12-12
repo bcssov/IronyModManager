@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.IO;
 using System.Text;
 using System.Text.Json;
-using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 
@@ -146,7 +145,10 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
             RpcError error = null;
             try
             {
-                result = await engine.InvokeAsync(work.Request, work.Token);
+                // EOF can race the intake loop cancelling the other pending entries.
+                if (disconnected)
+                    work.Cancel();
+                result = await engine.InvokeAsync(work);
             }
             catch (RpcMethodException exception)
             {
@@ -162,8 +164,8 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
                 error = new(-32603, "Internal error.");
             }
 
-            if (work.Complete())
-                error = new(-32800, "Request cancelled.");
+            // Only a cooperative checkpoint can cancel work. Never relabel a returned outcome.
+            work.Dispose();
 
             // Release the ID before any response bytes become visible to a client reusing it.
             pending.TryRemove(work.Request.Key, out _);
@@ -172,37 +174,6 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
                 var id = work.Request.Id!.Value;
                 object response = error == null ? new RpcSuccess(id, result) : new RpcFailure(id, error);
                 await frames.WriteAsync(response, id);
-            }
-        }
-    }
-
-    private sealed class PendingRequest(RpcRequest request)
-    {
-        private readonly CancellationTokenSource cancellation = new();
-        private readonly object gate = new();
-        private bool completed;
-
-        public RpcRequest Request { get; } = request;
-
-        public CancellationToken Token => cancellation.Token;
-
-        public void Cancel()
-        {
-            lock (gate)
-            {
-                if (!completed)
-                    cancellation.Cancel();
-            }
-        }
-
-        public bool Complete()
-        {
-            lock (gate)
-            {
-                completed = true;
-                var cancelled = cancellation.IsCancellationRequested;
-                cancellation.Dispose();
-                return cancelled;
             }
         }
     }

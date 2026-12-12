@@ -36,7 +36,7 @@ The supported-game and discovery RPC responses and capability list are unchanged
 
 ### Persistence boundary
 
-[Profile persistence](profile-persistence.md) commits one changed setter at a time. If the game settings write succeeds and the active-game preference write fails, the new settings remain and the previous selection survives reopening. Retry can reuse those settings. The command result and recovery policy for this partial outcome belong to #79 and #59.
+[Profile persistence](profile-persistence.md) commits one changed setter at a time. If the game settings write succeeds and the active-game preference write fails, the new settings remain and the previous selection survives reopening. Retry can reuse those settings. The [command contract](ipc-protocol.md#gate-for-new-mutations) requires #59 to expose partial completion and reconcile both effects before retry. The internal selection result alone cannot establish that neither write occurred.
 
 ## Tests and scope
 

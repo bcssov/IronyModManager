@@ -93,13 +93,38 @@ Error responses contain `jsonrpc`, `id`, and `error` with numeric `code`, string
 | `-32011` | Initialization required. |
 | `-32012` | Session already initialized. |
 | `-32013` | A game directory required for read-only discovery is unavailable. |
+| `-32014` | Locale persistence failed. |
+| `-32015` | Catalog revision mismatch. |
 | `-32016` | Profile recovery required during initialization. `data` contains only `field` and one-based `row`. The host releases its lock and the session stays uninitialized. See [recovery](legacy-migration.md#recovering-an-affected-profile). |
 | `-32017` | Initialization cannot open the selected destination. Only `data.state` is returned (occupied, locked, unreadable, absent or changed). Inspect again before retrying. |
-| `-32800` | Request cancelled. |
+| `-32800` | Cancellation accepted before any requested durable effect. |
 
 At most **16 requests** may be outstanding, including the active call. The reader accepts frames and cancellation notifications while one worker executes accepted requests in FIFO order. Only that worker invokes engine services. Responses must be matched by ID because intake errors may be written ahead of worker responses. Writes hold one frame lock. The authoritative C# engine owns the state, caches and safety locks within the session.
 
-Cancellation skips queued work and is checked around engine calls. The current mod service does not accept a cancellation token. If cancellation arrives during discovery, the engine waits for the underlying operation to finish and suppresses its result if cancellation wins. Cache or lock changes already made by the service remain in effect. Initialization and shutdown ignore client cancellation. A clean stdin EOF without a shutdown request cancels pending requests, stops replying and waits for active work before releasing the profile. EOF partway through a frame is a framing failure. Send shutdown and drain the pipes for an orderly close.
+## Command outcomes and reconciliation
+
+A cancellation notification asks the worker to stop at a safe checkpoint. Only an observed cancellation before irreversible work yields `-32800`. It guarantees no requested durable effect. A validation or preparation error can win first. Cancellation never rolls back work. An accepted shutdown drains the FIFO and ends intake. Clean stdin EOF requests cancellation, skips queued work and waits for active work before releasing the profile. A truncated frame is fatal. A write already underway can finish or fail. Drain the pipes through shutdown when the final answer matters.
+
+Each pending request uses its existing cancellation source and a short lock. Dispatch checks the token. For a mutation, `BeginCommit` orders the last check against cancellation intake, then closes cancellation before leaving the lock. IO runs outside the lock. Crossing this checkpoint permits an attempt, with success still dependent on the actual write. Once the handler returns, the worker preserves the result or error through response construction and writing. It releases cancellation state and removes the ID before writing. There is no completion cache or extra profile write. Use unique IDs through receipt of replies and never send stale cancellation for a reused ID.
+
+| Operation | Last safe checkpoint and durable effect | Recovery |
+| --- | --- | --- |
+| Queries | Short reads check dispatch. Inspection also checks after probing. Discovery checks before and after the non-cancellable service call and after projection. In-flight service work may finish and affect caches or safety locks. | Request a fresh snapshot if needed. No requested profile write. |
+| `onboarding.complete` | After staging, source revalidation and final destination checks, immediately before the sibling directory move. Cancellation during preparation can wait for those steps. Successful move commits choices and markers together. Only `Completed` confirms publication. | A known rejection or accepted cancellation leaves this attempt unpublished. Cleanup tries to remove its stage. Inspect again and review any changed source or competing destination. |
+| `preferences.locale.set` | After parameter and revision checks, before entering the synchronous Application setter. File replacement commits a changed preference. An unchanged committed value can succeed without IO. Runtime culture follows successful persistence. | `-32014` leaves the previous preference and culture. An explicit identical retry is safe after the fault clears. Read effective state with `preferences.locale.get` and reopen for durable state after an uncertain write. |
+| `session.initialize` | Ignores client cancellation. EOF can stop dispatch before bootstrap. Direct initialization may independently create a directory, lock file and initial store. Existing-only handoff verifies the digest under lock. | A successful reply establishes an open session. Failure can leave startup artifacts or a previously published profile. Inspect on a fresh host before retry. Never infer successful setup from a directory. Shutdown also ignores client cancellation. |
+
+Treat disconnect, process death, deadline expiry, an internal fault without effect information, or failed response delivery as **unconfirmed** for a submitted mutation. A local timeout can win even when the host returns success. Reconnect under single-process ownership and read back before deciding whether to retry. An RPC ID correlates one exchange. A digest identifies content. Neither proves which attempt produced the current state. After lost setup confirmation, preserve choices in the live desktop process, inspect again, and require explicit adoption of a valid profile or explicit resubmission when absent. After desktop restart apply ordinary profile admission. Never replay a mutation on reconnect.
+
+### Gate for new mutations
+
+Before exposure, the Application workflow must list independent effects, the first irreversible boundary, the complete-success invariant, and the authoritative readback for each effect. Seal cancellation before the first irreversible effect. Return a bounded domain outcome for **partial** completion identifying confirmed effects, failed or uncertain steps, and the readback required before continuing. Reserve a no-effect rejection for known absence of requested effects. An exception alone cannot establish that. Retry only the necessary steps after validating current state and user intent. If readback cannot establish attribution or replay safety, keep uncertainty visible and require a domain decision.
+
+- #59 must compare saved settings for the requested game, the active preference and effective game. If settings persisted but selection failed, report partial completion and preserve the previous selection. Reuse matching settings on explicit retry.
+- #61 must reconcile collection identity, membership and exact order, including any independently written active or launcher state. Never blindly append or replay a reorder.
+- #13 must identify separately written resolution, patch and conflict state, invalidate stale analysis and define recovery for interrupted writes before exposing resolution commands.
+
+These are requirements for future commands. No workspace mutation endpoint, journal, transaction or wire-format change is introduced. #80 must qualify engine behavior before publication, including destination-aware inspection and compatible catalogs. Protocol 1.0 alone does not distinguish an older host that could misreport cancellation. #81 must bound preference waits, invalidate stale replies by connection and request generation, and reconcile uncertain writes without replay. See [Task 19 verification](task-19-validation.md).
 
 ## Library choice and future work
 

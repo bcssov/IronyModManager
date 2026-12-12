@@ -83,7 +83,7 @@ Distinguish a **highlighted row**, owned by the renderer, from an **active compa
 
 ## RPC implications
 
-The [current protocol](ipc-protocol.md) limits frames to 1 MiB and accepts up to 16 outstanding requests, with one service-dispatch worker, and separate intake for cancellation. Existing capability negotiation and named preload boundaries remain. The following are interaction categories for review, not endpoint names or wire schemas.
+The [current protocol](ipc-protocol.md) limits frames to 1 MiB and accepts up to 16 outstanding requests, with one service-dispatch worker, and separate intake for cancellation. Existing capability negotiation and named preload boundaries remain. Apply the [command outcome gate](ipc-protocol.md#gate-for-new-mutations) to each durable workflow before exposing it over IPC. The following are interaction categories for review, not endpoint names or wire schemas.
 
 | Interaction | Proposed boundary behavior |
 | --- | --- |

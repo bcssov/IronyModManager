@@ -785,6 +785,7 @@
     "NoMods": "Aucun mod installé trouvé.",
     "NoCachedMods": "Le moteur n’a pas pu vérifier les mods installés et aucune entrée n’est disponible en cache.",
     "LocaleSaveFailed": "Impossible d’enregistrer la langue de l’application.",
+    "LocaleUnconfirmed": "Irony n’a pas pu confirmer le changement de langue. Redémarrez l’application pour vérifier la langue enregistrée.",
     "LocaleUnavailable": "Le choix de la langue nécessite un moteur compatible et connecté."
   },
   "Onboarding": {

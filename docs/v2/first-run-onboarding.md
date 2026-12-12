@@ -29,7 +29,7 @@ An empty collection list is legitimate. A supported empty store created by older
 
 **Store binding.** The engine retains the SHA-256 digest of the inspected store or the independently reopened, validated stage after a successful move. This digest is private to the process and separate from the legacy source token. Initialization loads the same bytes under the profile lock or fails. Any byte change requires another review, including a formatting-only edit. This protects the application store, not filesystem identity or unrelated sibling files. No persistent transaction ID is implied.
 
-**Interruption.** A lost completion reply leaves the attempt unconfirmed. A retry in the same desktop process retains the draft and requires a decision before opening a discovered profile. Closing the application ends the transient attempt. A later launch validates the durable store normally. There is no automatic replay. Durable cancellation and outcome reconciliation remain #79. Pre-publication compatibility qualification remains #80.
+**Interruption.** A lost completion reply leaves the attempt unconfirmed. A retry in the same desktop process retains the draft and requires a decision before opening a discovered profile. Closing the application ends the transient attempt. A later launch validates the durable store normally. There is no automatic replay. [Cancellation](ipc-protocol.md#command-outcomes-and-reconciliation) can prevent publication through the last check before the directory move. A late cancellation leaves the publication result intact. Pre-publication compatibility qualification remains #80.
 
 See [Task 18 validation](task-18-validation.md) for packaged and process evidence.
 

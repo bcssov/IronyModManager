@@ -96,7 +96,7 @@ Supported legacy locale IDs are restored without using the OS locale. A region-q
 
 ### Recovery limits and next milestone
 
-The commit point is on one filesystem. The snapshot token covers the selected path and file bytes, while revalidation repeats selection so a newly preferred temporary snapshot is detected. Preview and publish remain separate filesystem operations. Close v1 or use a consistent snapshot, and select a parent that other processes will not repoint or modify. Windows fixtures cover process interruption and a destination appearing during staging. Linux/macOS rename behavior and power-loss durability need qualification on the intended filesystems.
+The commit point is on one filesystem. During RPC onboarding the [last cancellation checkpoint](ipc-protocol.md#command-outcomes-and-reconciliation) follows final revalidation and precedes the move. The standalone migration command does not participate in RPC cancellation. The snapshot token covers the selected path and file bytes, while revalidation repeats selection so a newly preferred temporary snapshot is detected. Preview and publish remain separate filesystem operations. Close v1 or use a consistent snapshot, and select a parent that other processes will not repoint or modify. Windows fixtures cover process interruption and a destination appearing during staging. Linux/macOS rename behavior and power-loss durability need qualification on the intended filesystems.
 
 [First-run onboarding](first-run-onboarding.md) now supports a configured source and destination with explicit confirmation. Qualify error and retry behavior on each supported platform before exposing live profiles. Evaluate existing game-side Conflict Solver persistence independently.
 

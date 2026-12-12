@@ -1035,6 +1035,7 @@ namespace IronyModManager.Shared
             public const string NoMods = Prefix + "NoMods";
             public const string NoCachedMods = Prefix + "NoCachedMods";
             public const string LocaleSaveFailed = Prefix + "LocaleSaveFailed";
+            public const string LocaleUnconfirmed = Prefix + "LocaleUnconfirmed";
             public const string LocaleUnavailable = Prefix + "LocaleUnavailable";
         }
         public static class Onboarding

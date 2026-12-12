@@ -785,6 +785,7 @@
     "NoMods": "Nisu pronađeni instalirani modovi.",
     "NoCachedMods": "Pogon nije mogao provjeriti instalirane modove, a spremljenih rezultata nema.",
     "LocaleSaveFailed": "Jezik aplikacije nije spremljen.",
+    "LocaleUnconfirmed": "Irony nije mogao potvrditi promjenu jezika. Ponovno pokrenite aplikaciju da biste provjerili spremljeni jezik.",
     "LocaleUnavailable": "Za odabir jezika potreban je povezan i kompatibilan pogon."
   },
   "Onboarding": {

@@ -93,7 +93,7 @@ internal sealed class OnboardingProfile(string destination)
         return new EngineHost(destination, steamRoot, existing: new V2ProfileOpen(), expectedFingerprint: fingerprint);
     }
 
-    public string Complete(string mode, string expected, string revision, Personalization choices)
+    public string Complete(string mode, string expected, string revision, Personalization choices, Action beginCommit)
     {
         if (catalog.Revision != revision)
             return "CatalogMismatch";
@@ -104,7 +104,7 @@ internal sealed class OnboardingProfile(string destination)
 
         var migration = new ProfileMigration();
         var result = migration.Execute(new(mode == "migrate" ? source : null,
-            null, Path.GetDirectoryName(destination), expected, true), choices, protectedSource: source);
+            null, Path.GetDirectoryName(destination), expected, true), choices, protectedSource: source, beginCommit: beginCommit);
         // A duplicate refusal must not invalidate an earlier successful handoff.
         if (result.Status == MigrationStatus.Completed)
             fingerprint = migration.PublishedFingerprint;
