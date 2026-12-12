@@ -11,7 +11,8 @@ internal sealed record CompleteOnboardingParameters([property: JsonRequired] str
     string Token, [property: JsonRequired] string CatalogRevision, [property: JsonRequired] string Locale,
     [property: JsonRequired] string Appearance);
 internal sealed record EngineInfo(string Name, string Version, string Runtime, string Platform, string Architecture);
-internal sealed record InitializeResult(ProtocolVersion ProtocolVersion, EngineInfo Engine, string[] Capabilities, int MaximumPayloadBytes);
+internal sealed record InitializeResult(ProtocolVersion ProtocolVersion, EngineInfo Engine, string[] Capabilities,
+    int MaximumPayloadBytes, string CatalogRevision);
 internal sealed record LocaleInfo(string Locale, string[] SupportedLocales, string CatalogRevision, string UiCulture);
 internal sealed record SetLocaleParameters([property: JsonRequired] string Locale, [property: JsonRequired] string CatalogRevision);
 internal sealed record GameInfo(string Id, string Name);

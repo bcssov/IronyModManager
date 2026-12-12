@@ -12,10 +12,9 @@ internal sealed record OnboardingPlan(string Kind, string CatalogRevision, strin
     MappedPreferences Preferences = null, bool Review = false, IdentityProblem InvalidIdentity = null,
     string Destination = "absent");
 
-internal sealed class OnboardingProfile(string destination)
+internal sealed class OnboardingProfile(string destination, ApplicationCatalog catalog)
 {
     private readonly LegacyFiles files = new();
-    private readonly ApplicationCatalog catalog = new(new EngineLocalizationResources());
     private readonly string source = ResolveLegacyPath();
 
     private string fingerprint;

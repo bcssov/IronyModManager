@@ -20,6 +20,8 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         AllowDuplicateProperties = false
     };
+    private ApplicationCatalog catalog;
+    private ApplicationCatalog Catalog => catalog ??= new(new EngineLocalizationResources());
     private OnboardingProfile onboarding;
     private EngineHost host;
     private EngineOperations operations;
@@ -32,9 +34,12 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
         host?.Preferences.ApplyThreadCulture();
         switch (request.Method)
         {
+            case "session.describe":
+                RequireNoParameters(request.Parameters);
+                return DescribeSession();
             case "onboarding.inspect":
                 RequireNoParameters(request.Parameters);
-                onboarding ??= new OnboardingProfile(profilePath);
+                onboarding ??= new OnboardingProfile(profilePath, Catalog);
                 var plan = onboarding.Inspect();
                 token.ThrowIfCancellationRequested();
                 return plan;
@@ -98,7 +103,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
             // the inspected store or the validated publication may be opened.
             if (onboarding == null && new LegacyFiles().Probe(profilePath, directory: true) != ArtifactStatus.Missing)
             {
-                onboarding = new OnboardingProfile(profilePath);
+                onboarding = new OnboardingProfile(profilePath, Catalog);
                 onboarding.Inspect();
             }
             candidate = onboarding == null ? new EngineHost(profilePath, steamRoot) : onboarding.Open(steamRoot);
@@ -123,9 +128,16 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
             throw;
         }
 
-        return new(Version, DescribeEngine(), ["engine.info", "games.list", "mods.discover", "preferences.locale.get", "preferences.locale.set", "preferences.appearance.get", "session.shutdown", "$/cancelRequest"],
-            RpcFrames.MaximumPayloadBytes);
+        return DescribeSession();
     }
+
+    // Shared by read-only qualification and the final handshake. Never construct a host here.
+    private InitializeResult DescribeSession() =>
+        new(Version, DescribeEngine(),
+            ["engine.info", "games.list", "mods.discover", "preferences.locale.get", "preferences.locale.set",
+                "preferences.appearance.get", "session.shutdown", "$/cancelRequest", "onboarding.inspect",
+                "onboarding.complete", "profile.lifecycle.v1"],
+            RpcFrames.MaximumPayloadBytes, Catalog.Revision);
 
     private async Task<DiscoverModsResult> DiscoverAsync(DiscoverModsParameters request, CancellationToken token)
     {

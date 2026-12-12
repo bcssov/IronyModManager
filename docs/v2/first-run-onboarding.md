@@ -2,7 +2,7 @@
 
 ## Startup and ownership
 
-Electron starts one configured headless process over the existing stdio JSON-RPC transport. It calls `onboarding.inspect` before `session.initialize`. Initialization takes ownership of the chosen profile. Inspection is read-only and uses trusted launch paths. The renderer can submit setup choices or a revision-bound conflict decision.
+Electron starts one configured headless process over the existing stdio JSON-RPC transport. It calls [`session.describe`](ipc-protocol.md#connection-qualification) before `onboarding.inspect` and `session.initialize`. Each new process must qualify independently. A legacy host without the method can only offer discovery after destination-aware existing-profile checks. Initialization takes ownership of the chosen profile. Inspection is read-only and uses trusted launch paths. The renderer can submit setup choices or a revision-bound conflict decision.
 
 Windows detection uses the v1 roaming app-data layout `Mario/IronyModManager`. Linux detection uses the v1 home configuration layout `~/.config/Mario/IronyModManager`. V1's portable/custom paths and the relative macOS layout require an explicit absolute `IRONY_LEGACY_PROFILE_ROOT` in the trusted launch environment. An existing directory requires engine validation before startup.
 
@@ -29,7 +29,7 @@ An empty collection list is legitimate. A supported empty store created by older
 
 **Store binding.** The engine retains the SHA-256 digest of the inspected store or the independently reopened, validated stage after a successful move. This digest is private to the process and separate from the legacy source token. Initialization loads the same bytes under the profile lock or fails. Any byte change requires another review, including a formatting-only edit. This protects the application store, not filesystem identity or unrelated sibling files. No persistent transaction ID is implied.
 
-**Interruption.** A lost completion reply leaves the attempt unconfirmed. A retry in the same desktop process retains the draft and requires a decision before opening a discovered profile. Closing the application ends the transient attempt. A later launch validates the durable store normally. There is no automatic replay. [Cancellation](ipc-protocol.md#command-outcomes-and-reconciliation) can prevent publication through the last check before the directory move. A late cancellation leaves the publication result intact. Pre-publication compatibility qualification remains #80.
+**Interruption.** A lost completion reply leaves the attempt unconfirmed. A retry in the same desktop process retains the draft and requires a decision before opening a discovered profile. Closing the application ends the transient attempt. A later launch validates the durable store normally. There is no automatic replay. [Cancellation](ipc-protocol.md#command-outcomes-and-reconciliation) can prevent publication through the last check before the directory move. A late cancellation leaves the publication result intact.
 
 See [Task 18 validation](task-18-validation.md) for packaged and process evidence.
 
@@ -61,6 +61,7 @@ The additions are optional within protocol 1.0:
 
 | Method | When | Contract |
 | --- | --- | --- |
+| `session.describe` | Before inspection | Reports the binary, RPC, capabilities and catalog without accessing the profile. |
 | `onboarding.inspect` | Before opening the profile | Returns the destination state and an existing, fresh, legacy, unavailableLegacy or blocked plan, supported locales and the catalog revision. A legacy plan includes the snapshot token and summarized preview. |
 | `onboarding.complete` | After inspection and before opening the profile | Takes mode, token for migration, catalogRevision, locale and appearance. Returns a bounded result code such as Completed, SourceChanged, InvalidIdentity, DestinationExists or StagingFailed. |
 | `preferences.appearance.get` | After initialization when advertised | Returns the stored appearance as light, dark, system or null. |

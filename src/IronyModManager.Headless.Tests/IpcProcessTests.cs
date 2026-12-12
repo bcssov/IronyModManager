@@ -16,6 +16,43 @@ namespace IronyModManager.Headless.Tests;
 public sealed partial class EngineProcessTests
 {
     [Fact]
+    public async Task Ipc_description_is_profile_independent_and_matches_initialization()
+    {
+        await using var ipc = StartIpc();
+        await ipc.SendAsync("""{"jsonrpc":"2.0","id":9,"method":"session.describe","params":{"extra":true}}""");
+        AssertError(await ipc.ReceiveAsync(), -32602, 9);
+        var description = await DescribeSession(ipc);
+        Assert.False(Directory.Exists(Profile));
+        Assert.Contains("profile.lifecycle.v1", description.GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()));
+        Assert.Equal(64, description.GetProperty("catalogRevision").GetString().Length);
+        await ipc.SendAsync("""{"jsonrpc":"2.0","id":10,"method":"preferences.locale.get"}""");
+        AssertError(await ipc.ReceiveAsync(), -32011, 10);
+        Assert.True(JsonElement.DeepEquals(description, await InitializeIpc(ipc)));
+        await StopIpc(ipc);
+    }
+
+    [Fact]
+    public async Task Ipc_description_does_not_open_or_lock_an_occupied_profile()
+    {
+        Directory.CreateDirectory(Profile);
+        var path = Path.Combine(Profile, "profile.lock");
+        await using var held = File.Open(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+        await using var ipc = StartIpc();
+        var description = await DescribeSession(ipc);
+        Assert.Equal("IronyModManager.Headless", description.GetProperty("engine").GetProperty("name").GetString());
+        Assert.Equal(path, Assert.Single(Directory.GetFileSystemEntries(Profile)));
+        await StopIpc(ipc);
+    }
+
+    private async Task<JsonElement> DescribeSession(IpcChild ipc)
+    {
+        await ipc.SendAsync("""{"jsonrpc":"2.0","id":8,"method":"session.describe"}""");
+        var response = await ipc.ReceiveAsync();
+        Assert.Equal(8, response.GetProperty("id").GetInt32());
+        return response.GetProperty("result");
+    }
+
+    [Fact]
     public async Task Ipc_handshake_negotiates_protocol_and_exposes_only_engine_contract()
     {
         await using var ipc = StartIpc();

@@ -28,7 +28,8 @@ The engine process starts in a waiting state. Call `session.initialize` before e
 
 | Method | Parameters | Result |
 | --- | --- | --- |
-| `session.initialize` | `{ "protocolVersion": { "major": 1, "minor": 0 } }` | `{ protocolVersion, engine, capabilities, maximumPayloadBytes }`. `capabilities` lists supported operation and notification names. |
+| `session.describe` | none | `{ protocolVersion, engine, capabilities, maximumPayloadBytes, catalogRevision }`. Read-only compatibility metadata. |
+| `session.initialize` | `{ "protocolVersion": { "major": 1, "minor": 0 } }` | Same descriptor after successful initialization. |
 | `engine.info` | None | `{ name, version, runtime, platform, architecture }`. Platform is `windows`, `linux`, `macos`, or `other`. |
 | `games.list` | None | Array of `{ id, name }`. Use a returned `id` for discovery. |
 | `mods.discover` | `{ "gameId": "stellaris" }` | `{ gameId, authoritative, locked, mods }`, where each row is `{ name, descriptorFile }`. |
@@ -39,9 +40,19 @@ Version components and `maximumPayloadBytes` are integers. `authoritative` and `
 
 `mods.discover` uses the same game and mod services and safety state as the CLI. `authoritative: false` is a valid result. It can contain the last known cached mods when discovery fails or the safety lock is active. Restoring a missing input does not implicitly release a game safety lock. For games that use generated descriptors, a missing descriptor directory produces a non-authoritative result and a safety lock. The mod service leaves the directory absent.
 
+### Connection qualification
+
+Electron main sends `session.describe` once per child before `onboarding.inspect`. The engine reads the bundled catalog revision lazily and shares it with onboarding. Description requires no profile, lock, game discovery, legacy scan or network access. The same descriptor supplies the initialization response. A JSON-RPC error, lost connection or malformed result grants no publication rights.
+
+For setup the frontend requires IronyModManager.Headless with SemVer >= 2.0.4-alpha, RPC 1.0, runtime, platform, architecture, a positive integral payload limit, a lowercase SHA-256 catalog revision and the capabilities shown in the example. `profile.lifecycle.v1` declares destination-aware inspection, identity validation, inspected or published digest handoff, the [durable outcome rules](#command-outcomes-and-reconciliation) including cancellation before effects and preservation of committed outcomes, and authoritative preference readback. This capability has no RPC handler. Additive fields and extra capabilities are allowed. The profile schema and frontend version advance independently.
+
+Every setup plan must agree with the descriptor and match the frontend catalog and locale set. A valid existing store can support discovery with a different catalog. Only a missing method (-32601) permits trying a legacy inspection without a descriptor. That path requires a valid existing destination and checks base compatibility at initialization. Neither exception enables setup or locale writes. Markerless validity is a property of the store. Blocked destinations retain their diagnostics.
+
+Main checks the initialized session again before readiness. This contract relies on consistent declarations by a trusted local executable. A contradictory final response prevents readiness and cannot undo publication. Direct RPC clients remain responsible for their own qualification. See [paired verification](task-20-validation.md).
+
 ### Application locale
 
-Optional capabilities `preferences.locale.get` and `preferences.locale.set` are advertised by Task 11 engines under protocol 1.0. Existing methods and capabilities retain their behavior. The frontend keeps English available before negotiation and keeps the original discovery features usable with older engines.
+Optional capabilities `preferences.locale.get` and `preferences.locale.set` are advertised by Task 11 engines under protocol 1.0. Existing methods and capabilities retain their behavior. The frontend keeps English available before negotiation. Older engines are eligible only for the [existing-profile discovery path](#connection-qualification).
 
 | Method | Parameters | Result |
 | --- | --- | --- |
@@ -63,7 +74,7 @@ Content-Length: 105
 ```text
 Content-Length: 337
 
-{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":{"major":1,"minor":0},"engine":{"name":"IronyModManager.Headless","version":"2.0.0-alpha","runtime":".NET 10.0.0","platform":"windows","architecture":"x64"},"capabilities":["engine.info","games.list","mods.discover","session.shutdown","$/cancelRequest"],"maximumPayloadBytes":1048576}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":{"major":1,"minor":0},"engine":{"name":"IronyModManager.Headless","version":"2.0.19-alpha+167c994c0a","runtime":".NET 10.0.0","platform":"windows","architecture":"x64"},"capabilities":["engine.info","games.list","mods.discover","preferences.locale.get","preferences.locale.set","preferences.appearance.get","session.shutdown","$/cancelRequest","onboarding.inspect","onboarding.complete","profile.lifecycle.v1"],"maximumPayloadBytes":1048576,"catalogRevision":"63da19e8f23d4f37425d4aa1d7576113e0a904c9e77607023a85f996df9caedf"}}
 ```
 
 The client can then send discovery and shutdown requests.
@@ -124,7 +135,7 @@ Before exposure, the Application workflow must list independent effects, the fir
 - #61 must reconcile collection identity, membership and exact order, including any independently written active or launcher state. Never blindly append or replay a reorder.
 - #13 must identify separately written resolution, patch and conflict state, invalidate stale analysis and define recovery for interrupted writes before exposing resolution commands.
 
-These are requirements for future commands. No workspace mutation endpoint, journal, transaction or wire-format change is introduced. #80 must qualify engine behavior before publication, including destination-aware inspection and compatible catalogs. Protocol 1.0 alone does not distinguish an older host that could misreport cancellation. #81 must bound preference waits, invalidate stale replies by connection and request generation, and reconcile uncertain writes without replay. See [Task 19 verification](task-19-validation.md).
+These are requirements for future commands. No workspace mutation endpoint, journal, transaction or wire-format change is introduced. The [qualification step](#connection-qualification) checks the declared behavior before setup. Protocol 1.0 alone does not distinguish an older host that could misreport cancellation. #81 must bound preference waits, invalidate stale replies by connection and request generation, and reconcile uncertain writes without replay. See [Task 19 verification](task-19-validation.md).
 
 ## Library choice and future work
 
