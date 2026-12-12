@@ -789,6 +789,9 @@
     "RestartIrony": "Restart Irony",
     "NotNow": "Not now",
     "RestartFailed": "Irony could not restart safely. Close Irony and check that the engine has stopped before opening it again.",
+    "LocaleReadFailed": "Irony could not read the current language.",
+    "CheckLanguage": "Check language again",
+    "LocaleDifferent": "The current language differs from your selection. You can choose again.",
     "LocaleUnavailable": "Language selection requires a compatible connected engine."
   },
   "Onboarding": {

@@ -61,6 +61,12 @@ Optional capabilities `preferences.locale.get` and `preferences.locale.set` are 
 
 The revision is the exact bundled catalog fingerprint. Set rejects unsupported input with `-32602`, rejected preference persistence with `-32014`, and a mismatched catalog revision with `-32015`. An accepted change is persisted before applying the runtime locale. Calls use the same request dispatch and cancellation path. React refreshes its mounted labels from its local catalog and the accepted locale snapshot. No per-label calls or unsolicited locale notifications are used. See [Task 11 localization](localization-infrastructure.md).
 
+### Bounded desktop requests (#81)
+
+The qualified desktop gives each locale read or write 30 seconds. On timeout it requests cancellation and abandons the ID locally. Only an engine cancellation response received while current confirms cancellation. An uncertain setter permits one automatic `preferences.locale.get` on the same live session. Serialized writes, ordered admission and the single worker place this read after any admitted setter. A valid snapshot establishes effective state, even if different from the requested value. No operation receipt is inferred.
+
+Without valid readback the desktop blocks further changes until explicit readback succeeds or a replacement session qualifies and restores preferences. No replay is allowed. Disconnect or shutdown abandons the wait. Confirmed engine exit is required for relaunch. The [validation record](task-21-validation.md) covers the deadline and restart cases. These are client policies and add no RPC fields.
+
 ### Wire examples
 
 The examples show the header and body on separate lines. The wire uses CRLF in the header.
@@ -135,7 +141,7 @@ Before exposure, the Application workflow must list independent effects, the fir
 - #61 must reconcile collection identity, membership and exact order, including any independently written active or launcher state. Never blindly append or replay a reorder.
 - #13 must identify separately written resolution, patch and conflict state, invalidate stale analysis and define recovery for interrupted writes before exposing resolution commands.
 
-These are requirements for future commands. No workspace mutation endpoint, journal, transaction or wire-format change is introduced. The [qualification step](#connection-qualification) checks the declared behavior before setup. Protocol 1.0 alone does not distinguish an older host that could misreport cancellation. #81 must bound preference waits, invalidate stale replies by connection and request generation, and reconcile uncertain writes without replay. See [Task 19 verification](task-19-validation.md).
+These are requirements for future commands. No workspace mutation endpoint, journal, transaction or wire-format change is introduced. The [qualification step](#connection-qualification) checks the declared behavior before setup. Protocol 1.0 alone does not distinguish an older host that could misreport cancellation. The [desktop preference contract](#bounded-desktop-requests-81) applies these rules. See [Task 19 verification](task-19-validation.md).
 
 ## Library choice and future work
 

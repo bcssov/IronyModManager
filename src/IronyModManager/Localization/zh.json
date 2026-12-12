@@ -788,6 +788,9 @@
     "RestartIrony": "重启 Irony",
     "NotNow": "暂不重启",
     "RestartFailed": "Irony 无法安全重启。请关闭 Irony 并确认引擎已停止运行，然后再重新打开应用程序。",
+    "LocaleReadFailed": "Irony 无法读取当前语言。",
+    "CheckLanguage": "重新检查语言",
+    "LocaleDifferent": "当前语言与您选择的语言不同。您可以重新选择。",
     "LocaleUnavailable": "选择语言需要连接兼容的引擎。"
   },
   "Onboarding": {

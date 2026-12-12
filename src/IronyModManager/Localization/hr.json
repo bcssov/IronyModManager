@@ -789,6 +789,9 @@
     "RestartIrony": "Ponovno pokreni Irony",
     "NotNow": "Ne sada",
     "RestartFailed": "Irony se nije mogao sigurno ponovno pokrenuti. Zatvorite Irony i prije ponovnog otvaranja provjerite je li se engine zaustavio.",
+    "LocaleReadFailed": "Irony nije uspio očitati trenutačni jezik.",
+    "CheckLanguage": "Ponovno provjeri jezik",
+    "LocaleDifferent": "Trenutačni jezik razlikuje se od odabranog. Možete ponovno odabrati jezik.",
     "LocaleUnavailable": "Za odabir jezika potreban je povezan i kompatibilan pogon."
   },
   "Onboarding": {

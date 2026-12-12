@@ -789,6 +789,9 @@
     "RestartIrony": "Reiniciar Irony",
     "NotNow": "Ahora no",
     "RestartFailed": "Irony no se pudo reiniciar de forma segura. Cierra Irony y comprueba que el motor se haya detenido antes de volver a abrirlo.",
+    "LocaleReadFailed": "Irony no ha podido determinar el idioma actual.",
+    "CheckLanguage": "Volver a comprobar el idioma",
+    "LocaleDifferent": "El idioma actual no coincide con tu selección. Puedes volver a elegir.",
     "LocaleUnavailable": "La selección de idioma requiere un motor compatible y conectado."
   },
   "Onboarding": {

@@ -789,6 +789,9 @@
     "RestartIrony": "Irony neu starten",
     "NotNow": "Jetzt nicht",
     "RestartFailed": "Irony konnte nicht sicher neu gestartet werden. Schließen Sie Irony und prüfen Sie vor dem erneuten Öffnen, ob die Engine beendet wurde.",
+    "LocaleReadFailed": "Irony konnte die aktuelle Sprache nicht ermitteln.",
+    "CheckLanguage": "Sprache erneut prüfen",
+    "LocaleDifferent": "Die aktuelle Sprache weicht von deiner Auswahl ab. Du kannst erneut wählen.",
     "LocaleUnavailable": "Die Sprachauswahl erfordert eine kompatible, verbundene Engine."
   },
   "Onboarding": {

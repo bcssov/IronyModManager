@@ -1039,6 +1039,9 @@ namespace IronyModManager.Shared
             public const string RestartIrony = Prefix + "RestartIrony";
             public const string NotNow = Prefix + "NotNow";
             public const string RestartFailed = Prefix + "RestartFailed";
+            public const string LocaleReadFailed = Prefix + "LocaleReadFailed";
+            public const string CheckLanguage = Prefix + "CheckLanguage";
+            public const string LocaleDifferent = Prefix + "LocaleDifferent";
             public const string LocaleUnavailable = Prefix + "LocaleUnavailable";
         }
         public static class Onboarding
