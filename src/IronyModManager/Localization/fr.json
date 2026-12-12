@@ -755,6 +755,11 @@
     "Negate": "--"
   },
   "Workspace": {
+    "InspectGame": "Examiner le jeu",
+    "Configuration": "Configuration",
+    "Sources": "Sources des mods",
+    "PreviewTitle": "Aperçu",
+    "PreviewCount": "{Shown} affichés sur {Total}",
     "Title": "Espace de jeu",
     "Active": "Jeu actif",
     "Inspect": "Consultez un jeu sans changer le jeu actif.",

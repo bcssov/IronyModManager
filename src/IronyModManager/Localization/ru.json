@@ -755,6 +755,11 @@
     "Negate": "--"
   },
   "Workspace": {
+    "InspectGame": "Обзор игры",
+    "Configuration": "Конфигурация",
+    "Sources": "Источники модов",
+    "PreviewTitle": "Предпросмотр",
+    "PreviewCount": "Показано {Shown} из {Total}",
     "Title": "Рабочая область игры",
     "Active": "Активная игра",
     "Inspect": "Просмотр не меняет активную игру.",

@@ -754,6 +754,11 @@
     "Negate": "--"
   },
   "Workspace": {
+    "InspectGame": "查看游戏",
+    "Configuration": "配置",
+    "Sources": "模组来源",
+    "PreviewTitle": "预览",
+    "PreviewCount": "已显示 {Shown} 个，共 {Total} 个",
     "Title": "游戏工作区",
     "Active": "当前游戏",
     "Inspect": "查看游戏不会更改当前游戏。",

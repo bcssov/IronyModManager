@@ -755,6 +755,11 @@
     "Negate": "--"
   },
   "Workspace": {
+    "InspectGame": "Pregled igre",
+    "Configuration": "Konfiguracija",
+    "Sources": "Izvori modova",
+    "PreviewTitle": "Pretpregled",
+    "PreviewCount": "Prikazano {Shown} od {Total}",
     "Title": "Radni prostor igre",
     "Active": "Aktivna igra",
     "Inspect": "Pregledajte igru bez promjene aktivne igre.",
