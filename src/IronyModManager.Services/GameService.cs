@@ -154,7 +154,25 @@ namespace IronyModManager.Services
             var available = ReadGames(out var preference, out var settings);
             return new GameCatalog(preference, available.Select(game => new RegisteredGame(game,
                 settings.Any(item => item.Type == game.Type),
-                game.ExecutableLocation?.StartsWith(SteamLaunchArgs, StringComparison.OrdinalIgnoreCase) == true)).ToArray());
+                game.ExecutableLocation?.StartsWith(SteamLaunchArgs, StringComparison.OrdinalIgnoreCase) == true,
+                settings.FirstOrDefault(item => item.Type == game.Type))).ToArray());
+        }
+
+        public virtual IGame RegisteredDefaults(IGame game) =>
+            InitModel(StorageProvider.GetGames().Single(g => g.Name == game.Type), null, null);
+
+        // The desktop has separate selection and settings intents. Each owns one setter.
+        public virtual bool SaveActivePreference(IGame game)
+        {
+            var prefs = preferencesService.Get();
+            prefs.Game = game.Type;
+            return preferencesService.Save(prefs);
+        }
+
+        public virtual bool SaveConfiguration(IGame game)
+        {
+            if (!game.IsSelected) throw new InvalidOperationException("Game not selected");
+            return PersistSettings(game);
         }
 
         private IEnumerable<IGame> ReadGames(out string preference, out IEnumerable<IGameSettings> settings)
@@ -186,11 +204,9 @@ namespace IronyModManager.Services
                 model.LaunchArguments = settings.ExecutableArgs;
                 model.UserDirectory = settings.UserDirectory;
             }
-            else if (!string.IsNullOrWhiteSpace(game.BaseSteamGameDirectory))
-            {
-                model.ExecutableLocation = $"{SteamLaunchArgs}{game.SteamAppId}";
-            }
-            else if (!string.IsNullOrWhiteSpace(game.ExecutableLocation) && !string.IsNullOrWhiteSpace(game.LauncherSettingsFileName))
+            else if (!string.IsNullOrWhiteSpace(game.ExecutableLocation) &&
+                     !game.ExecutableLocation.StartsWith(SteamLaunchArgs, StringComparison.OrdinalIgnoreCase) &&
+                     !string.IsNullOrWhiteSpace(game.LauncherSettingsFileName))
             {
                 var basePath = Path.GetDirectoryName(game.ExecutableLocation);
                 var jsonData = GetGameSettingsFromJson(game, basePath);
@@ -720,7 +736,9 @@ namespace IronyModManager.Services
         /// Saves the game settings.
         /// </summary>
         /// <param name="game">The game.</param>
-        protected virtual void SaveGameSettings(IGame game)
+        protected virtual void SaveGameSettings(IGame game) => PersistSettings(game);
+
+        private bool PersistSettings(IGame game)
         {
             var gameSettings = StorageProvider.GetGameSettings().ToList();
             var settings = gameSettings.FirstOrDefault(p => p.Type.Equals(game.Type));
@@ -737,7 +755,7 @@ namespace IronyModManager.Services
             settings.RefreshDescriptors = game.RefreshDescriptors;
             settings.UserDirectory = game.UserDirectory;
             settings.CustomModDirectory = game.CustomModDirectory;
-            StorageProvider.SetGameSettings(gameSettings);
+            return StorageProvider.SetGameSettings(gameSettings);
         }
 
         /// <summary>

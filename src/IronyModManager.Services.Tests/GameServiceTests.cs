@@ -416,10 +416,10 @@ namespace IronyModManager.Services.Tests
         }
 
         /// <summary>
-        /// Defines the test method Should_return_default_steam_location.
+        /// Defines the test method Should_leave_executable_unset_when_only_Steam_installation_is_known.
         /// </summary>
         [Fact]
-        public void Should_return_default_steam_location()
+        public void Should_leave_executable_unset_when_only_Steam_installation_is_known()
         {
             var game = new Game
             {
@@ -428,7 +428,7 @@ namespace IronyModManager.Services.Tests
                 Type = "game 1",
                 WorkshopDirectory = new List<string> { "test" },
                 LaunchArguments = "args",
-                ExecutableLocation = "test.exe",
+                UserDirectory = "user-dir",
                 BaseSteamGameDirectory = @"c:\steam\stellaris"
             };
             var storageProvider = new Mock<IStorageProvider>();
@@ -436,7 +436,8 @@ namespace IronyModManager.Services.Tests
             SetupMockCase(preferencesService, storageProvider);
             var service = new GameService(null, null, new Mock<IReader>().Object, storageProvider.Object, preferencesService.Object, new Mock<IMapper>().Object);
             var args = service.GetDefaultGameSettings(game);
-            args.ExecutableLocation.Should().Be("steam://run/1");
+            args.ExecutableLocation.Should().BeNullOrEmpty();
+            args.UserDirectory.Should().Be("user-dir");
         }
 
         /// <summary>

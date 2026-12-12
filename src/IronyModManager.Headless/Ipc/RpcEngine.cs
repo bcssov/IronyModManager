@@ -13,6 +13,9 @@ namespace IronyModManager.Headless.Ipc;
 
 internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryRoot discoveryRoot) : IDisposable
 {
+    private sealed record ConfigureParameters([property: JsonRequired] string Stamp, [property: JsonRequired] string GameId,
+        [property: JsonRequired] GameDraft Draft);
+
     private static readonly ProtocolVersion Version = new(1, 0);
     private readonly JsonSerializerOptions parameters = new()
     {
@@ -64,6 +67,25 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
                 RequireInitialized();
                 RequireNoParameters(request.Parameters);
                 return operations.Workspace.GetGames().Select(game => new GameInfo(game.Abrv, game.Name)).ToArray();
+            case "game.context":
+                RequireInitialized();
+                RequireNoParameters(request.Parameters);
+                return operations.Workspace.ReadContext(discoveryRoot);
+            case "game.detect":
+                RequireInitialized();
+                var detect = Read<DetectParameters>(request.Parameters);
+                if (string.IsNullOrEmpty(detect.Folder)) throw InvalidParameters();
+                return operations.Workspace.ReadContext(discoveryRoot, detect.Folder, detect.Stamp, detect.DataPicker);
+            case "game.select":
+                RequireInitialized();
+                var selection = Read<SelectParameters>(request.Parameters);
+                return operations.Workspace.ChangeGame(selection.Stamp, selection.GameId, null, discoveryRoot, work.BeginCommit);
+            case "game.configure":
+                RequireInitialized();
+                var save = Read<ConfigureParameters>(request.Parameters);
+                if (save.Draft == null) throw InvalidParameters();
+                return operations.Workspace.ChangeGame(save.Stamp, save.GameId, save.Draft, discoveryRoot, work.BeginCommit);
+            case "workspace.recheck":
             case "workspace.inspect":
                 RequireInitialized();
                 var inspection = Read<WorkspaceParameters>(request.Parameters);
@@ -71,7 +93,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
                     throw InvalidParameters();
                 try
                 {
-                    return await operations.Workspace.InspectAsync(inspection.GameId, inspection.Refresh, discoveryRoot, token);
+                    return await operations.Workspace.InspectAsync(inspection.GameId, inspection.Refresh, discoveryRoot, token, request.Method == "workspace.recheck");
                 }
                 catch (DiscoveryException)
                 {
@@ -165,7 +187,8 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
     // Shared by read-only qualification and the final handshake. Never construct a host here.
     private InitializeResult DescribeSession() =>
         new(Version, DescribeEngine(),
-            ["engine.info", "games.list", "workspace.inspect", "mods.page", "mods.discover", "preferences.locale.get", "preferences.locale.set",
+            ["engine.info", "games.list", "game.context", "game.detect", "game.select", "game.configure", "workspace.recheck",
+                "workspace.inspect", "mods.page", "mods.discover", "preferences.locale.get", "preferences.locale.set",
                 "preferences.appearance.get", "session.shutdown", "$/cancelRequest", "onboarding.inspect",
                 "onboarding.complete", "profile.lifecycle.v1"],
             RpcFrames.MaximumPayloadBytes, Catalog.Revision);

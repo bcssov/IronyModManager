@@ -163,6 +163,12 @@ namespace IronyModManager.Services.Common
         [GameStateSafetyExempt("Shares authoritative discovery and known-good cache handling with the normal refresh.")]
         Task<InstalledModsResult> RefreshInstalledModsReadOnlyAsync(IGame game);
 
+        [GameStateSafetyExempt("Read-only source recheck verifies the current lock and never releases it.")]
+        Task<InstalledModsResult> RecheckSourcesAsync(IGame game);
+
+        [GameStateSafetyExempt("Evicts in-memory discovery caches after profile configuration changes, including while locked.")]
+        void InvalidateInstalledMods(IGame game);
+
         /// <summary>
         /// Performs an authoritative installed-mod refresh for an explicit filesystem configuration change.
         /// The game remains locked until the coordinating caller installs the result and completes revalidation.

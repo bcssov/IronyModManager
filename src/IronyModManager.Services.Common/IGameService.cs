@@ -20,7 +20,7 @@ using IronyModManager.Models.Common;
 
 namespace IronyModManager.Services.Common
 {
-    public sealed record RegisteredGame(IGame Game, bool HasSettings, bool SteamLaunch);
+    public sealed record RegisteredGame(IGame Game, bool HasSettings, bool SteamLaunch, IGameSettings Saved = null);
 
     public sealed record GameCatalog(string SavedGame, RegisteredGame[] Games);
 
@@ -49,6 +49,12 @@ namespace IronyModManager.Services.Common
 
         /// <summary>Resolve the stored identity and detached effective games together.</summary>
         GameCatalog GetWorkspaceGames();
+
+        IGame RegisteredDefaults(IGame game);
+
+        bool SaveActivePreference(IGame game);
+
+        bool SaveConfiguration(IGame game);
 
         /// <summary>
         /// Gets the default game settings.

@@ -22,7 +22,7 @@ public sealed partial class GameWorkspace
     private long revision;
 
     // A null inspection is identity-only. Never scan games just to restore the picker.
-    public async Task<WorkspaceSnapshot> InspectAsync(string gameId, bool refresh, DiscoveryRoot root, CancellationToken token)
+    public async Task<WorkspaceSnapshot> InspectAsync(string gameId, bool refresh, DiscoveryRoot root, CancellationToken token, bool recheck = false)
     {
         token.ThrowIfCancellationRequested();
         GameCatalog catalog;
@@ -66,7 +66,7 @@ public sealed partial class GameWorkspace
         InstalledModsResult scanned = null;
         if (refresh && eligible)
         {
-            var result = scanned = await mods.RefreshInstalledModsReadOnlyAsync(game);
+            var result = scanned = recheck ? await mods.RecheckSourcesAsync(game) : await mods.RefreshInstalledModsReadOnlyAsync(game);
             token.ThrowIfCancellationRequested();
             // The service returns a materialized collection. Bound both the row count
             // and the escaped UTF-16 input independently of the size of that collection.

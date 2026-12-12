@@ -754,6 +754,26 @@
     "OrStatementSeparator": "||",
     "Negate": "--"
   },
+  "GameSetup": {
+    "Choose": "Odaberi igru",
+    "Save": "Spremi",
+    "Reset": "Vrati zadane vrijednosti",
+    "Browse": "Pregledaj…",
+    "Recheck": "Ponovno provjeri",
+    "Saving": "Spremanje…",
+    "Changed": "Spremljeno",
+    "Unchanged": "Bez promjena",
+    "Failed": "Spremanje nije uspjelo. Pokušaj ponovno.",
+    "Invalid": "Provjeri putanje i opcije pokretanja. Unesi apsolutne putanje i odredi izvršnu datoteku za vlastite argumente.",
+    "Stale": "Postavke su promijenjene. Prije spremanja ponovno otvori konfiguraciju.",
+    "Unconfirmed": "Spremanje nije potvrđeno. Prije promjena ponovno provjeri stanje.",
+    "Readback": "Učitane su trenutačne postavke iz enginea. Provjeri ih prije ponovnog pokušaja.",
+    "Manual": "Vlastite postavke · za automatske vrijednosti ostavi putanje prazne",
+    "Effective": "U primjeni",
+    "Automatic": "Automatski",
+    "CustomWarning": "Promjena mape neće premjestiti modove. Nastaviti?",
+    "Cancelled": "Spremanje otkazano"
+  },
   "InstalledBrowser": {
     "Search": "Pretraži naziv, alias ili ID",
     "Sort": "Sortiraj po",

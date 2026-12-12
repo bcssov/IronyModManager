@@ -373,7 +373,143 @@ public sealed class GameWorkspaceProfileTests : IDisposable
         Assert.Equal("available", restored.Configuration.Sources.Descriptors);
         Assert.Equal(lost.LockReason, restored.LockReason);
         Assert.False(restored.Discovery.Authoritative);
+        File.WriteAllText(Path.Combine(settings.UserDirectory, "mod", "recovered.mod"), "name=\"Recovered\"\npath=\"mod/one\"\n");
+        var guarded = await workspace.InspectAsync("test", true, null, default, recheck: true);
+        Assert.True(guarded.Discovery.Authoritative);
+        Assert.Equal("Recovered", Assert.Single(guarded.Discovery.Preview));
+        Assert.Equal(lost.LockReason, guarded.LockReason);
         Assert.Equal(preferences.Game, storage.GetPreferences().Game);
+    }
+
+    [Fact]
+    public void Steam_launch_is_preserved_only_as_an_unchanged_legacy_override()
+    {
+        using var container = Open();
+        var storage = container.GetInstance<IStorageProvider>();
+        RegisterGame(container, storage, "Fixture One", "one", profile.FullName, 123);
+        var prefs = storage.GetPreferences();
+        prefs.Game = "Fixture One";
+        storage.SetPreferences(prefs);
+        var settings = container.GetInstance<IGameSettings>();
+        settings.Type = prefs.Game;
+        settings.ExecutableLocation = "steam://run/123";
+        Assert.True(storage.SetGameSettings([settings]));
+
+        var ws = container.GetInstance<GameWorkspace>();
+        var context = ws.ReadContext(null).Context;
+        Assert.Equal(settings.ExecutableLocation, context.Draft.Executable);
+        var edit = context.Draft with { RefreshDescriptors = true };
+        var saved = ws.ChangeGame(context.Stamp, "one", edit, null, () => { });
+        Assert.Equal("changed", saved.Status);
+        Assert.Equal(settings.ExecutableLocation, Assert.Single(storage.GetGameSettings()).ExecutableLocation);
+        var reset = ws.ChangeGame(saved.Context.Stamp, "one", edit with { Executable = "" }, null, () => { });
+        Assert.Equal("changed", reset.Status);
+        Assert.Equal("", reset.Context.Effective.Executable);
+        var bytes = File.ReadAllBytes(StoreFile);
+        var rejected = ws.ChangeGame(reset.Context.Stamp, "one", edit, null, () => throw new InvalidOperationException());
+        Assert.Equal("invalid", rejected.Status);
+        Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
+    }
+
+    [Fact]
+    public async Task Game_commands_commit_independent_intents_and_retire_only_affected_scans()
+    {
+        var data = Directory.CreateDirectory(Path.Combine(profile.FullName, "data")).FullName;
+        Directory.CreateDirectory(Path.Combine(data, "mod"));
+        using (var container = Open())
+        {
+            var storage = container.GetInstance<IStorageProvider>();
+            RegisterGame(container, storage, "Fixture One", "one", data);
+            RegisterGame(container, storage, "Fixture Two", "two", Path.Combine(data, "missing"));
+            var prefs = storage.GetPreferences();
+            prefs.Game = "Old unknown";
+            storage.SetPreferences(prefs);
+            var ws = container.GetInstance<GameWorkspace>();
+            var context = ws.ReadContext(null).Context;
+            Assert.Equal("unknown", context.Selection);
+            var bytes = File.ReadAllBytes(StoreFile);
+            void Never() => throw new InvalidOperationException();
+            Assert.Equal("invalid", ws.ChangeGame(context.Stamp, "bad", null, null, Never).Status);
+            Assert.Throws<OperationCanceledException>(() => ws.ChangeGame(context.Stamp, "one", null, null, () => throw new OperationCanceledException()));
+            Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
+            await ws.InspectAsync("one", false, null, default);
+            using var late = new System.Threading.CancellationTokenSource();
+            var first = ws.ChangeGame(context.Stamp, "one", null, null, late.Cancel);
+            Assert.True(late.IsCancellationRequested);
+            Assert.Equal(data, ws.ReadContext(null, Path.Combine(data, "mod"), first.Context.Stamp, true).Candidate.Data);
+            Assert.Equal("invalid", ws.ReadContext(null, data, first.Context.Stamp).Status);
+            Assert.Equal("invalid", ws.ChangeGame(first.Context.Stamp, "one",
+                first.Context.Draft with { Executable = "steam://run/9999" }, null, Never).Status);
+            Assert.Equal("changed", first.Status);
+            Assert.Empty(storage.GetGameSettings());
+            Assert.Equal("unchanged", ws.ChangeGame(first.Context.Stamp, "one", null, null, Never).Status);
+            Assert.Equal("stale", ws.ChangeGame(context.Stamp, "two", null, null, Never).Status);
+            Assert.Equal(data, first.Context.Effective.Data);
+            var draft = first.Context.Draft;
+            Assert.Equal("", draft.Custom);
+            Assert.Equal("invalid", ws.ChangeGame(first.Context.Stamp, "one", draft with { Data = "relative" }, null, Never).Status);
+            var scan = await ws.InspectAsync("one", true, null, default);
+            var q = new InstalledQuery(scan.WorkspaceId, scan.Revision, "one", "", "name", false, 0, 80);
+            Assert.True(ws.BrowseInstalled(q, default).Authoritative);
+            var updated = draft with { CloseAfterLaunch = false };
+            var saved = ws.ChangeGame(first.Context.Stamp, "one", updated, null, () => { });
+            Assert.Equal("changed", saved.Status);
+            Assert.True(ws.BrowseInstalled(q, default).Authoritative);
+            Assert.Equal("unchanged", ws.ChangeGame(saved.Context.Stamp, "one", updated, null, Never).Status);
+            var changed = ws.ChangeGame(saved.Context.Stamp, "one", updated with { Custom = Path.Combine(data, "absent") }, null, () => { });
+            Assert.Equal("changed", changed.Status);
+            Assert.Throws<DiscoveryException>(() => ws.BrowseInstalled(q, default));
+            Assert.False(Directory.Exists(changed.Context.Draft.Custom));
+            var unavailable = await ws.InspectAsync("two", true, null, default);
+            Assert.NotNull(unavailable.LockReason);
+            var selected = ws.ChangeGame(changed.Context.Stamp, "two", null, null, () => { });
+            Assert.Equal("two", selected.Context.ActiveGameId);
+            Assert.True(ws.GetActiveGame().Locked);
+            Assert.Equal("stale", ws.ChangeGame(changed.Context.Stamp, "one", draft, null, Never).Status);
+        }
+        using var reopened = Open();
+        var store = reopened.GetInstance<IStorageProvider>();
+        Assert.Equal("Fixture Two", store.GetPreferences().Game);
+        var persisted = Assert.Single(store.GetGameSettings());
+        Assert.Equal("Fixture One", persisted.Type);
+        Assert.False(persisted.CloseAppAfterGameLaunch);
+        Assert.Equal(Path.Combine(data, "absent"), persisted.CustomModDirectory);
+    }
+
+    [Fact]
+    public void Guarded_setters_recover_from_repeated_replacement_failures_without_replay()
+    {
+        using var container = Open();
+        var store = container.GetInstance<IStorageProvider>();
+        RegisterGame(container, store, "Fixture", "test", profile.FullName);
+        var prefs = store.GetPreferences();
+        prefs.Game = "Unregistered";
+        store.SetPreferences(prefs);
+        var ws = container.GetInstance<GameWorkspace>();
+        GameOutcome Submit(GameContext context, GameDraft draft) => ws.ChangeGame(context.Stamp, "test", draft, null, () => { });
+        var current = ws.ReadContext(null).Context;
+        foreach (var draft in new GameDraft[] { null, new("", "", "", "", false, true) })
+        {
+            var path = StoreFile;
+            File.Move(path, path + ".saved");
+            Directory.CreateDirectory(path);
+            try
+            {
+                Assert.Equal("failed", Submit(current, draft).Status);
+                Assert.Equal("failed", Submit(current, draft).Status);
+            }
+            finally
+            {
+                Directory.Delete(path);
+                File.Move(path + ".saved", path);
+            }
+            Assert.Empty(store.GetGameSettings());
+            Assert.Equal(current, ws.ReadContext(null).Context);
+            var result = Submit(current, draft);
+            Assert.Equal("changed", result.Status);
+            current = result.Context;
+        }
+        Assert.True(Assert.Single(store.GetGameSettings()).RefreshDescriptors);
     }
 
     private Container Open()
@@ -391,11 +527,12 @@ public sealed class GameWorkspaceProfileTests : IDisposable
         return container;
     }
 
-    private static void RegisterGame(Container container, IStorageProvider storage, string name, string id, string profile)
+    private static void RegisterGame(Container container, IStorageProvider storage, string name, string id, string profile, int steamAppId = 0)
     {
         var game = container.GetInstance<IGameType>();
         game.Name = name;
         game.Abrv = id;
+        game.SteamAppId = steamAppId;
         game.UserDirectory = profile;
         game.WorkshopDirectory = [];
         game.SupportedOperatingSystems = SupportedOperatingSystems.Windows | SupportedOperatingSystems.Linux | SupportedOperatingSystems.OSX;

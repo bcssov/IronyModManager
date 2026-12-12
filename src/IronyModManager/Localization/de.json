@@ -754,6 +754,26 @@
     "OrStatementSeparator": "||",
     "Negate": "--"
   },
+  "GameSetup": {
+    "Choose": "Spiel auswählen",
+    "Save": "Speichern",
+    "Reset": "Standardwerte",
+    "Browse": "Durchsuchen…",
+    "Recheck": "Erneut prüfen",
+    "Saving": "Speichern…",
+    "Changed": "Gespeichert",
+    "Unchanged": "Keine Änderungen",
+    "Failed": "Speichern fehlgeschlagen. Erneut versuchen.",
+    "Invalid": "Pfade und Startoptionen prüfen. Absolute Pfade und für eigene Argumente eine ausführbare Datei angeben.",
+    "Stale": "Spieleinstellungen geändert. Konfiguration vor dem Speichern erneut öffnen.",
+    "Unconfirmed": "Speichern unbestätigt. Vor Änderungen erneut prüfen.",
+    "Readback": "Aktuelle Einstellungen vom Dienst geladen. Vor erneutem Versuch prüfen.",
+    "Manual": "Eigene Einstellungen · Pfade für automatische Werte leer lassen",
+    "Effective": "Wirksam",
+    "Automatic": "Automatisch",
+    "CustomWarning": "Ein Ordnerwechsel verschiebt keine Mods. Fortfahren?",
+    "Cancelled": "Speichern abgebrochen"
+  },
   "InstalledBrowser": {
     "Search": "Name, Alias oder ID suchen",
     "Sort": "Sortieren nach",

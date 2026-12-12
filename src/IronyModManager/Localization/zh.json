@@ -753,6 +753,26 @@
     "OrStatementSeparator": "||",
     "Negate": "--"
   },
+  "GameSetup": {
+    "Choose": "选择游戏",
+    "Save": "保存",
+    "Reset": "恢复默认值",
+    "Browse": "浏览…",
+    "Recheck": "重新检查",
+    "Saving": "正在保存…",
+    "Changed": "已保存",
+    "Unchanged": "没有更改",
+    "Failed": "无法保存，请重试。",
+    "Invalid": "请检查路径和启动选项。请使用绝对路径，并为自定义参数指定可执行文件。",
+    "Stale": "游戏设置已更改。请重新打开配置后再保存。",
+    "Unconfirmed": "尚未确认保存结果。请重新检查后再更改。",
+    "Readback": "已从引擎重新读取当前设置。请核对后再重试。",
+    "Manual": "自定义设置 · 路径留空时自动选择",
+    "Effective": "实际使用",
+    "Automatic": "自动",
+    "CustomWarning": "更改目录不会移动模组。是否继续？",
+    "Cancelled": "已取消保存"
+  },
   "InstalledBrowser": {
     "Search": "搜索名称、别名或 ID",
     "Sort": "排序依据",

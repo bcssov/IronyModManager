@@ -572,6 +572,14 @@ namespace IronyModManager.Services
         }
 
         /// <inheritdoc />
+        public virtual void InvalidateInstalledMods(IGame game)
+        {
+            Cache.Invalidate(new CacheInvalidateParameters { Region = ModsCacheRegion, Prefix = game.Type, Keys = [GetModsCacheKey(true), GetModsCacheKey(false)] });
+        }
+
+        public virtual Task<InstalledModsResult> RecheckSourcesAsync(IGame game) =>
+            RefreshInstalledModsInternalAsync(game, allowDescriptorInitialization: false, inspectLocked: true);
+
         public virtual Task<InstalledModsResult> RefreshInstalledModsReadOnlyAsync(IGame game)
         {
             return RefreshInstalledModsInternalAsync(game, allowDescriptorInitialization: false);
@@ -584,7 +592,7 @@ namespace IronyModManager.Services
         }
 
         private async Task<InstalledModsResult> RefreshInstalledModsInternalAsync(IGame game, GameStateLockInfo revalidationLock = null,
-            bool allowDescriptorInitialization = true)
+            bool allowDescriptorInitialization = true, bool inspectLocked = false)
         {
             using var mutex = await modReadLock.LockAsync();
             ArgumentNullException.ThrowIfNull(game);
@@ -595,9 +603,11 @@ namespace IronyModManager.Services
             var previousAllMods = Cache.Get<IEnumerable<IMod>>(new CacheGetParameters { Region = ModsCacheRegion, Prefix = game.Type, Key = allCacheKey });
 
             var isRevalidation = revalidationLock != null;
+            // A guarded read may observe recovered files but can never publish an unlock.
+            var observedLock = inspectLocked ? gameStateSafetyService.GetLock(game) : null;
             if (isRevalidation
                     ? !gameStateSafetyService.IsCurrentRevalidation(game, revalidationLock)
-                    : gameStateSafetyService.IsLocked(game))
+                    : !inspectLocked && gameStateSafetyService.IsLocked(game))
             {
                 return new InstalledModsResult { IsAuthoritative = false, FromCache = previousRegularMods != null, Mods = previousRegularMods ?? [] };
             }
@@ -613,7 +623,7 @@ namespace IronyModManager.Services
                 var result = GetInstalledModsInternal(game, true).ToList();
                 var stillAuthoritative = isRevalidation
                     ? gameStateSafetyService.IsCurrentRevalidation(game, revalidationLock)
-                    : !gameStateSafetyService.IsLocked(game);
+                    : inspectLocked ? ReferenceEquals(observedLock, gameStateSafetyService.GetLock(game)) : !gameStateSafetyService.IsLocked(game);
                 if (!stillAuthoritative)
                 {
                     RestoreInstalledModsCache(game, regularCacheKey, allCacheKey, previousRegularMods, previousAllMods);

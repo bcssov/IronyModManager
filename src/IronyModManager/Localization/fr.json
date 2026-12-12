@@ -754,6 +754,26 @@
     "OrStatementSeparator": "||",
     "Negate": "--"
   },
+  "GameSetup": {
+    "Choose": "Choisir un jeu",
+    "Save": "Enregistrer",
+    "Reset": "Valeurs par défaut",
+    "Browse": "Parcourir…",
+    "Recheck": "Revérifier",
+    "Saving": "Enregistrement…",
+    "Changed": "Enregistré",
+    "Unchanged": "Aucun changement",
+    "Failed": "Échec de l’enregistrement. Réessayez.",
+    "Invalid": "Vérifiez les chemins et les options de lancement. Utilisez des chemins absolus et indiquez un exécutable pour les arguments personnalisés.",
+    "Stale": "Les paramètres ont changé. Rouvrez la configuration avant d’enregistrer.",
+    "Unconfirmed": "Enregistrement non confirmé. Revérifiez avant toute modification.",
+    "Readback": "Paramètres actuels relus depuis le moteur. Vérifiez-les avant de réessayer.",
+    "Manual": "Valeurs personnalisées · laissez les chemins vides pour la détection automatique",
+    "Effective": "En vigueur",
+    "Automatic": "Automatique",
+    "CustomWarning": "Changer de dossier ne déplace pas vos mods. Continuer ?",
+    "Cancelled": "Enregistrement annulé"
+  },
   "InstalledBrowser": {
     "Search": "Rechercher un nom, alias ou ID",
     "Sort": "Trier par",

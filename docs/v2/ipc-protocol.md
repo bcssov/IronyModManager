@@ -32,6 +32,11 @@ The engine process starts in a waiting state. Call `session.initialize` before e
 | `session.initialize` | `{ "protocolVersion": { "major": 1, "minor": 0 } }` | Same descriptor after successful initialization. |
 | `engine.info` | None | `{ name, version, runtime, platform, architecture }`. Platform is `windows`, `linux`, `macos`, or `other`. |
 | `games.list` | None | Array of `{ id, name }`. Use a returned `id` for discovery. |
+| `game.context` | none | Active [game context](#game-transitions) and edit stamp. |
+| `game.detect` | { stamp, folder, dataPicker } | Normalize a picked data directory or detect configuration from installation. |
+| `game.select` | { stamp, gameId } | Save active preference only. |
+| `game.configure` | { stamp, gameId, draft } | Save active game settings only. |
+| `workspace.recheck` | Same as workspace.inspect | Use refresh true with a game for guarded read-only source verification. |
 | `workspace.inspect` | `{ "gameId": "Stellaris", "refresh": false }` | Optional [workspace observation](#optional-workspace-inspection). |
 | `mods.page` | Scan key, search, ordering and window | Optional [installed pages](#optional-installed-pages). |
 | `mods.discover` | `{ "gameId": "stellaris" }` | `{ gameId, authoritative, locked, mods }`, where each row is `{ name, descriptorFile }`. |
@@ -91,6 +96,14 @@ The client can then send discovery and shutdown requests.
 {"jsonrpc":"2.0","id":2,"method":"mods.discover","params":{"gameId":"stellaris"}}
 {"jsonrpc":"2.0","id":3,"method":"session.shutdown"}
 ```
+
+### Game transitions
+
+These optional RPC 1.0 methods require an initialized session. The desktop requires matching catalogs, workspace.inspect, mods.page and all five new capabilities on the qualified connection at description and initialization. Without the group retain the supported inspection, preview or discovery surface. No new profile schema or minimum binary version is required.
+
+Game replies carry status, context, optional candidate and rescan. Context includes workspaceId, opaque stamp (64 uppercase hex digits), selection, activeGameId, draft, effective, defaults, overrideDirectory and installation. The latter settings and paths can be null without a resolved game. The six required draft fields are executable, data, custom, arguments (strings), closeAfterLaunch and refreshDescriptors (booleans). Keep paths and arguments out of diagnostics. Detection proposes edits only. See [validation and invalidation](application-layer.md#guarded-game-transitions).
+
+Reads return ok on success. A changed reply confirms the single setter and matching readback. Unchanged requires no write. Invalid intent, stale stamp and known save failure yield invalid, stale and failed respectively. Review current context before retry. A contradictory readback, missing trustworthy response or interrupted connection leaves the result unconfirmed. Stop new edits and discard dependent pages. Main allows one bounded FIFO game.context read after an uncertain command on the same connection. If unavailable, recheck explicitly or reconnect and read authoritative state. Reconciled describes observed state only. Never replay a mutation or treat the request ID as a receipt. A failed subsequent discovery does not mean the save failed.
 
 ### Optional workspace inspection
 
@@ -153,6 +166,7 @@ Each pending request uses its existing cancellation source and a short lock. Dis
 
 | Operation | Last safe checkpoint and durable effect | Recovery |
 | --- | --- | --- |
+| game.select / game.configure | BeginCommit immediately before the single setter. Successful profile replacement commits. | Read game.context before deliberate retry. Rebuild invalidated views separately. |
 | Queries | Short reads check dispatch. Inspection also checks after probing. Discovery checks before and after the non-cancellable service call and after projection. In-flight service work may finish and affect caches or safety locks. | Request a fresh snapshot if needed. No requested profile write. |
 | `onboarding.complete` | After staging, source revalidation and final destination checks, immediately before the sibling directory move. Cancellation during preparation can wait for those steps. Successful move commits choices and markers together. Only `Completed` confirms publication. | A known rejection or accepted cancellation leaves this attempt unpublished. Cleanup tries to remove its stage. Inspect again and review any changed source or competing destination. |
 | `preferences.locale.set` | After parameter and revision checks, before entering the synchronous Application setter. File replacement commits a changed preference. An unchanged committed value can succeed without IO. Runtime culture follows successful persistence. | `-32014` leaves the previous preference and culture. An explicit identical retry is safe after the fault clears. Read effective state with `preferences.locale.get` and reopen for durable state after an uncertain write. |
@@ -164,7 +178,7 @@ Treat disconnect, process death, deadline expiry, an internal fault without effe
 
 Before exposure, the Application workflow must list independent effects, the first irreversible boundary, the complete-success invariant, and the authoritative readback for each effect. Seal cancellation before the first irreversible effect. Return a bounded domain outcome for **partial** completion identifying confirmed effects, failed or uncertain steps, and the readback required before continuing. Reserve a no-effect rejection for known absence of requested effects. An exception alone cannot establish that. Retry only the necessary steps after validating current state and user intent. If readback cannot establish attribution or replay safety, keep uncertainty visible and require a domain decision.
 
-- #59 must compare saved settings for the requested game, the active preference and effective game. If settings persisted but selection failed, report partial completion and preserve the previous selection. Reuse matching settings on explicit retry.
+- If a future command combines both #59 effects it must compare saved settings for the requested game, the active preference and effective game. If settings persisted but selection failed, report partial completion and preserve the previous selection. Reuse matching settings on explicit retry.
 - #61 must reconcile collection identity, membership and exact order, including any independently written active or launcher state. Never blindly append or replay a reorder.
 - #13 must identify separately written resolution, patch and conflict state, invalidate stale analysis and define recovery for interrupted writes before exposing resolution commands.
 

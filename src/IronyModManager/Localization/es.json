@@ -754,6 +754,26 @@
     "OrStatementSeparator": "||",
     "Negate": "--"
   },
+  "GameSetup": {
+    "Choose": "Elige un juego",
+    "Save": "Guardar",
+    "Reset": "Restablecer valores",
+    "Browse": "Examinar…",
+    "Recheck": "Comprobar de nuevo",
+    "Saving": "Guardando…",
+    "Changed": "Guardado",
+    "Unchanged": "Sin cambios",
+    "Failed": "No se pudo guardar. Inténtalo de nuevo.",
+    "Invalid": "Revisa las rutas y opciones de inicio. Usa rutas absolutas y especifica un ejecutable para argumentos propios.",
+    "Stale": "La configuración cambió. Vuelve a abrirla antes de guardar.",
+    "Unconfirmed": "Guardado sin confirmar. Comprueba el estado antes de hacer cambios.",
+    "Readback": "Se recuperaron los ajustes actuales del motor. Revísalos antes de reintentar.",
+    "Manual": "Ajustes propios · deja las rutas vacías para usar valores automáticos",
+    "Effective": "En uso",
+    "Automatic": "Automático",
+    "CustomWarning": "Cambiar la carpeta no mueve los mods. ¿Continuar?",
+    "Cancelled": "Guardado cancelado"
+  },
   "InstalledBrowser": {
     "Search": "Buscar nombre, alias o ID",
     "Sort": "Ordenar por",
