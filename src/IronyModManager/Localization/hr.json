@@ -786,6 +786,9 @@
     "NoCachedMods": "Pogon nije mogao provjeriti instalirane modove, a spremljenih rezultata nema.",
     "LocaleSaveFailed": "Jezik aplikacije nije spremljen.",
     "LocaleUnconfirmed": "Irony nije mogao potvrditi promjenu jezika. Ponovno pokrenite aplikaciju da biste provjerili spremljeni jezik.",
+    "RestartIrony": "Ponovno pokreni Irony",
+    "NotNow": "Ne sada",
+    "RestartFailed": "Irony se nije mogao sigurno ponovno pokrenuti. Zatvorite Irony i prije ponovnog otvaranja provjerite je li se engine zaustavio.",
     "LocaleUnavailable": "Za odabir jezika potreban je povezan i kompatibilan pogon."
   },
   "Onboarding": {

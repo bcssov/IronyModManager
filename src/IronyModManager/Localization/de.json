@@ -786,6 +786,9 @@
     "NoCachedMods": "Die Engine konnte die installierten Mods nicht überprüfen. Es liegen keine zwischengespeicherten Einträge vor.",
     "LocaleSaveFailed": "Die Anwendungssprache konnte nicht gespeichert werden.",
     "LocaleUnconfirmed": "Irony konnte die Sprachänderung nicht bestätigen. Starten Sie die Anwendung neu, um die gespeicherte Sprache zu überprüfen.",
+    "RestartIrony": "Irony neu starten",
+    "NotNow": "Jetzt nicht",
+    "RestartFailed": "Irony konnte nicht sicher neu gestartet werden. Schließen Sie Irony und prüfen Sie vor dem erneuten Öffnen, ob die Engine beendet wurde.",
     "LocaleUnavailable": "Die Sprachauswahl erfordert eine kompatible, verbundene Engine."
   },
   "Onboarding": {

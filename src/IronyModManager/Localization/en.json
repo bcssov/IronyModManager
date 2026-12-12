@@ -786,6 +786,9 @@
     "NoCachedMods": "The engine could not verify installed mods and returned no cached entries.",
     "LocaleSaveFailed": "The application language could not be saved.",
     "LocaleUnconfirmed": "Irony could not confirm the language change. Restart the application to check the saved language.",
+    "RestartIrony": "Restart Irony",
+    "NotNow": "Not now",
+    "RestartFailed": "Irony could not restart safely. Close Irony and check that the engine has stopped before opening it again.",
     "LocaleUnavailable": "Language selection requires a compatible connected engine."
   },
   "Onboarding": {

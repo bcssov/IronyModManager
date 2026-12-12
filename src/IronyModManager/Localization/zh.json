@@ -785,6 +785,9 @@
     "NoCachedMods": "引擎无法验证已安装的模组，且没有可用的缓存条目。",
     "LocaleSaveFailed": "无法保存应用语言。",
     "LocaleUnconfirmed": "Irony 无法确认语言更改。请重新启动应用程序以查看已保存的语言。",
+    "RestartIrony": "重启 Irony",
+    "NotNow": "暂不重启",
+    "RestartFailed": "Irony 无法安全重启。请关闭 Irony 并确认引擎已停止运行，然后再重新打开应用程序。",
     "LocaleUnavailable": "选择语言需要连接兼容的引擎。"
   },
   "Onboarding": {

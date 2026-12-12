@@ -786,6 +786,9 @@
     "NoCachedMods": "Le moteur n’a pas pu vérifier les mods installés et aucune entrée n’est disponible en cache.",
     "LocaleSaveFailed": "Impossible d’enregistrer la langue de l’application.",
     "LocaleUnconfirmed": "Irony n’a pas pu confirmer le changement de langue. Redémarrez l’application pour vérifier la langue enregistrée.",
+    "RestartIrony": "Redémarrer Irony",
+    "NotNow": "Pas maintenant",
+    "RestartFailed": "Irony n’a pas pu redémarrer en toute sécurité. Fermez Irony et vérifiez que le moteur est arrêté avant de rouvrir l’application.",
     "LocaleUnavailable": "Le choix de la langue nécessite un moteur compatible et connecté."
   },
   "Onboarding": {
