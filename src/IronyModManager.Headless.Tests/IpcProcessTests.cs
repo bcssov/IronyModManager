@@ -257,6 +257,66 @@ public sealed partial class EngineProcessTests
         await StopIpc(reopened);
     }
 
+    [Fact]
+    public async Task Ipc_locale_retry_after_repeated_write_failures_survives_process_restart()
+    {
+        await using (var ipc = StartIpc())
+        {
+            await InitializeIpc(ipc);
+            var original = await ReadIpcLocale(ipc);
+            Assert.Equal("en", original.GetProperty("locale").GetString());
+            var revision = original.GetProperty("catalogRevision").GetString();
+            var path = StoreFile;
+            var before = File.ReadAllBytes(path);
+            // Windows rejects replacement of a read-only file. Unix checks the
+            // parent directory instead, so obstruct the destination name there.
+            if (OperatingSystem.IsWindows())
+                File.SetAttributes(path, FileAttributes.ReadOnly);
+            else
+            {
+                File.Move(path, path + ".saved");
+                Directory.CreateDirectory(path);
+            }
+            try
+            {
+                foreach (var id in new[] { 31, 32 })
+                {
+                    await ipc.SendAsync(CreateLocaleRequest(id, "de", revision));
+                    AssertError(await ipc.ReceiveAsync(), -32014, id);
+                    var current = await ReadIpcLocale(ipc);
+                    Assert.Equal("en", current.GetProperty("locale").GetString());
+                    Assert.Equal("en", current.GetProperty("uiCulture").GetString());
+                }
+            }
+            finally
+            {
+                if (OperatingSystem.IsWindows())
+                    File.SetAttributes(path, FileAttributes.Normal);
+                else
+                {
+                    Directory.Delete(path);
+                    File.Move(path + ".saved", path);
+                }
+            }
+
+            Assert.Equal(before, File.ReadAllBytes(path));
+            await ipc.SendAsync(CreateLocaleRequest(33, "de", revision));
+            var changed = (await ipc.ReceiveAsync()).GetProperty("result");
+            Assert.Equal("de", changed.GetProperty("locale").GetString());
+            Assert.Equal("de", changed.GetProperty("uiCulture").GetString());
+            var items = JsonNode.Parse(File.ReadAllText(path))["items"].AsArray();
+            Assert.Equal("de", (string)items.Single(item => (string)item["Name"] == "Preferences")["Value"]["Locale"]);
+            await StopIpc(ipc);
+        }
+
+        await using var reopened = StartIpc();
+        await InitializeIpc(reopened);
+        var restored = await ReadIpcLocale(reopened);
+        Assert.Equal("de", restored.GetProperty("locale").GetString());
+        Assert.Equal("de", restored.GetProperty("uiCulture").GetString());
+        await StopIpc(reopened);
+    }
+
     private async Task<JsonElement> ReadIpcLocale(IpcChild ipc)
     {
         await ipc.SendAsync("""{"jsonrpc":"2.0","id":30,"method":"preferences.locale.get"}""");

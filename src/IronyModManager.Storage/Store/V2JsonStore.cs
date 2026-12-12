@@ -52,9 +52,10 @@ internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters
 
             File.Move(temporaryPath, path, overwrite: true);
         }
-        finally
+        catch
         {
             File.Delete(temporaryPath);
+            throw;
         }
     }
 

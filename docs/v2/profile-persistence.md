@@ -1,0 +1,33 @@
+# V2 profile persistence and retry
+
+[Task 16 / #76](https://github.com/bcssov/IronyModManager-v2/issues/76) covers the application profile in a single owning process. The contract applies to the production `IStorageProvider` resolved by the engine. It covers app state, game settings, mod collections, aliases, preferences and window state. Runtime registrations (games, themes, notification positions), launcher files, generated descriptors, patches and caches have separate lifecycles.
+
+## What a successful setter means
+
+1. A getter maps the current value to a detached draft. Edit the draft freely. Nothing is queued and no disk IO is requested by these edits. Finish editing before calling the corresponding setter. Callers must not mutate inputs concurrently with mapping.
+2. Each setter takes the shared storage lock, maps a replacement and compares it with the current committed model. An equivalent request returns successfully without assigning the property or writing. Both a reopened value and the defined model default for a missing entry count as established state.
+3. For a changed value the database proxy keeps the previous reference, raises the changing notification and assigns the replacement. The changed notification synchronously invokes Jot. It serializes the whole tracked profile through JsonStore, writes a unique sibling temporary file, flushes it and replaces the v2 file. Successful replacement is the file commit point. There is no fallible temporary-file cleanup after a successful move.
+4. If the synchronous notification fails, the interceptor restores the previous property directly on the underlying database object before propagating the exception. This bypasses interception, so recovery neither re-enters Jot nor writes a compensating snapshot. No rejected draft is retained by storage. A failed cleanup can leave an unused temporary file. The primary file is the only input on reopen.
+
+The application must still handle a returned refusal or thrown exception. It may retry the same draft explicitly. Repeated failures propagate again. An unrelated setter sees the last successful values, so it cannot incidentally persist an earlier rejected edit. Passing an old draft to a later setter is an explicit replacement, including any edits still in that draft. Retrieve a fresh draft before unrelated edits. There is no merge of competing drafts or revision check here.
+
+### Ownership assumptions
+
+- [Storage](../../src/IronyModManager.Storage/Storage.cs) is the exclusive production writer of tracked [Database](../../src/IronyModManager.Storage/Database.cs) properties. Keep the database graph private. Direct mutation of `IDatabase` members and in-place mutation of stored lists bypass this contract.
+- The [storage interceptor](../../src/IronyModManager.Storage.Common/PropertyChangedInterceptor.cs) assumes plain replaceable properties and the [synchronous persistence registration](../../src/IronyModManager.Storage/DIPackage.cs). Jot is the sole production changed-event subscriber. Do not add a throwing post-commit subscriber, asynchronous persistence, or a reentrant writer to that notification. A post-commit error cannot be rolled back by restoring memory. Deliver workflow notifications after the setter succeeds.
+- [Mapping](../../src/IronyModManager.Storage/MappingProfile.cs) copies nested collection source IDs in both directions. Each entry preserves Steam and Paradox IDs, position and a possible null slot. [DIConverter](../../src/IronyModManager.Storage/Store/DIConverter.cs) preserves that slot on reopen. The optimized ordered list comparison covers both ID properties. Extend it and the tests if the source ID contract grows. Other shapes retain the standard comparison.
+- [V2JsonStore](../../src/IronyModManager.Storage/Store/V2JsonStore.cs) retains the existing identity, schema 2 and serialization. The profile lock and a stable, writable local filesystem are assumed. There is no extra validation read on every setter, detection of an external replacement during a session, directory flush guarantee across power loss, or recovery protocol for a filesystem reporting an ambiguous rename result.
+
+## Workflow boundaries
+
+A successful locale change applies the culture after storage success. An IO refusal leaves the active culture unchanged and maps to RPC error `-32014`. An identical retry must reach storage again. React consumes the accepted result. An unchanged locale already established in both layers can short-circuit in Application.
+
+`GameService.Save` saves game settings, then preferences. The first commit can remain after a second-write failure. The active game comes from the previous preference until a successful retry. Collection list replacement is one setter, independent of subsequent file operations. Migration still uses a separate staging host and validates a reopened profile before publishing the directory.
+
+[#79](https://github.com/bcssov/IronyModManager-v2/issues/79) owns whether a command can still be cancelled, how it reports partial completion and how clients reconcile a lost reply. [#59](https://github.com/bcssov/IronyModManager-v2/issues/59) must define the user-visible game transition across these two commits. [#61](https://github.com/bcssov/IronyModManager-v2/issues/61) must define membership and order transitions. No atomic multi-setter operation, automatic retry, command replay or new RPC is implied. A timeout is insufficient evidence of failed persistence.
+
+## Regression evidence
+
+- [Real profile tests](../../src/IronyModManager.Application.Tests/GameWorkspaceProfileTests.cs) exercise all six setters against the composed store, block replacement twice, verify equality without writes, inspect a subsequent unrelated snapshot, retry and reopen. They also cover mutable IDs, languages, order, a null source slot and failure of the second game-selection write.
+- [Process tests](../../src/IronyModManager.Headless.Tests/IpcProcessTests.cs) repeat the locale failure, check effective culture, restore writes, verify the on-disk preference before shutdown and query a fresh host.
+- [Implementation and validation record](task-16-validation.md) includes actual write counts and the packaged application check.

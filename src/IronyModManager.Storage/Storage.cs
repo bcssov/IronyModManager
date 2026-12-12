@@ -21,6 +21,7 @@ using IronyModManager.DI;
 using IronyModManager.Models.Common;
 using IronyModManager.Storage.Common;
 using KellermanSoftware.CompareNetObjects;
+using KellermanSoftware.CompareNetObjects.TypeComparers;
 
 namespace IronyModManager.Storage
 {
@@ -426,7 +427,20 @@ namespace IronyModManager.Storage
         /// <returns>CompareLogic.</returns>
         private static CompareLogic GetComparer()
         {
-            compareLogic ??= new CompareLogic { Config = { IgnoreConcreteTypes = true, IgnoreObjectTypes = true } };
+            if (compareLogic == null)
+            {
+                var comparer = new CompareLogic { Config = { IgnoreConcreteTypes = true, IgnoreObjectTypes = true } };
+
+                // Detached IDs no longer have reference identity. Avoid walking two
+                // model graphs through reflection for every entry in a load order.
+                var ids = EqualityComparer<IModCollectionSourceInfo>.Create((left, right) =>
+                    ReferenceEquals(left, right) || (left != null && right != null &&
+                        left.SteamId == right.SteamId && left.ParadoxId == right.ParadoxId));
+                comparer.Config.CustomComparers.Add(
+                    new CustomComparer<List<IModCollectionSourceInfo>, List<IModCollectionSourceInfo>>(
+                        (left, right) => ReferenceEquals(left, right) || (left != null && right != null && left.SequenceEqual(right, ids))));
+                compareLogic = comparer;
+            }
 
             return compareLogic;
         }

@@ -16,6 +16,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using IronyModManager.DI;
+using IronyModManager.Models.Common;
 using IronyModManager.Shared;
 using Newtonsoft.Json;
 
@@ -54,6 +55,12 @@ namespace IronyModManager.Storage.Store
         /// <returns>The object value.</returns>
         public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
         {
+            // A collection may have no source ID for an individual descriptor.
+            if (reader.TokenType == JsonToken.Null && objectType == typeof(IModCollectionSourceInfo))
+            {
+                return null;
+            }
+
             var instance = DIResolver.Get(objectType);
             serializer.Populate(reader, instance);
             return instance;

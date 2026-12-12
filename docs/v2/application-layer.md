@@ -34,6 +34,10 @@ In v1, `GameControlViewModel` selects through `IGameService.SetSelected` and sen
 
 The supported-game and discovery RPC responses and capability list are unchanged. The application raises the same discovery failure categories and checks cancellation before the service call and after it completes. The service read itself has no cancellation token. The standalone command still requires an existing generated descriptor directory for applicable games. RPC discovery delegates missing-source authority and lock behavior to the existing mod service. [RPC adapter](../../src/IronyModManager.Headless/Ipc/RpcEngine.cs) · [CLI](../../src/IronyModManager.Headless/Program.cs) · [Protocol](ipc-protocol.md)
 
+### Persistence boundary
+
+[Profile persistence](profile-persistence.md) commits one changed setter at a time. If the game settings write succeeds and the active-game preference write fails, the new settings remain and the previous selection survives reopening. Retry can reuse those settings. The command result and recovery policy for this partial outcome belong to #79 and #59.
+
 ## Tests and scope
 
 Existing `GameServiceTests` characterize selection, saves, validation and unchanged behavior. `ModServiceTests` and `IpcProcessTests` characterize authoritative empty results, cached results, locks, request cancellation, compatibility and clean shutdown. `GameWorkspaceTests` exercise ordered selection, read-back after failure, untouched state on no-op, discovery error/authority handling and current cancellation boundaries. `GameWorkspaceProfileTests` checks real DI, service registrations and persistence in a disposable v2 store. Existing process and Electron smoke tests exercise, respectively, the stdio boundary and renderer/preload/main integration. [Application tests](../../src/IronyModManager.Application.Tests/) · [Services tests](../../src/IronyModManager.Services.Tests/) · [Headless tests](../../src/IronyModManager.Headless.Tests/)

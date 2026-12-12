@@ -20,6 +20,11 @@ namespace IronyModManager.Storage.Common
     /// <summary>
     /// Interface IStorageProvider
     /// </summary>
+    /// <remarks>
+    /// V2 profile getters return detached drafts. A successful Set commits one replacement
+    /// or confirms an unchanged value. A write exception leaves the previous value in place.
+    /// Separate setters are separate commits, even when called by one service operation.
+    /// </remarks>
     public interface IStorageProvider
     {
         #region Methods

@@ -39,9 +39,23 @@ namespace IronyModManager.Storage.Common
         /// <param name="prop">The property.</param>
         protected override void FireEvent(IInvocation invocation, PropertyInfo prop)
         {
-            ((IDatabase)invocation.Proxy).OnPropertyChanging(prop.Name);
+            var database = (IDatabase)invocation.Proxy;
+            var previous = prop.GetValue(invocation.InvocationTarget);
+            database.OnPropertyChanging(prop.Name);
             invocation.Proceed();
-            ((IDatabase)invocation.Proxy).OnPropertyChanged(prop.Name);
+            try
+            {
+                // Storage replaces detached values under its lock. Jot writes the whole
+                // database synchronously during this notification.
+                database.OnPropertyChanged(prop.Name);
+            }
+            catch
+            {
+                // Restore the original reference on the target, bypassing the proxy.
+                // A second notification would attempt another write during recovery.
+                prop.SetValue(invocation.InvocationTarget, previous);
+                throw;
+            }
         }
 
         #endregion Methods
