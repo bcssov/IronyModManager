@@ -436,13 +436,7 @@ namespace IronyModManager.Storage
                 left.OwnershipRoot == right.OwnershipRoot && left.Game == right.Game && left.Name == right.Name &&
                 left.PatchDirectoryName == right.PatchDirectoryName && left.PatchModEnabled == right.PatchModEnabled &&
                 left.MergedFolderName == right.MergedFolderName && left.IsSelected == right.IsSelected &&
-                left.Members.SequenceEqual(right.Members, memberComparer));
-
-        private static readonly IEqualityComparer<StoredMember> memberComparer = EqualityComparer<StoredMember>.Create(
-            (left, right) => ReferenceEquals(left, right) || left != null && right != null &&
-                left.Fields == right.Fields && left.Descriptor == right.Descriptor && left.Path == right.Path && left.Name == right.Name &&
-                (ReferenceEquals(left.Source, right.Source) || left.Source != null && right.Source != null &&
-                 left.Source.SteamId == right.Source.SteamId && left.Source.ParadoxId == right.Source.ParadoxId));
+                left.Members.SequenceEqual(right.Members, StoredMember.ContentComparer));
 
         private static CompareLogic GetComparer()
         {

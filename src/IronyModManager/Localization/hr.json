@@ -1,5 +1,12 @@
 {
   "CollectionBrowser": {
+    "AddSelected": "Dodaj odabrane",
+    "RemoveSelected": "Ukloni odabrane",
+    "PickAdd": "Odaberi za dodavanje",
+    "PickRemove": "Odaberi za uklanjanje",
+    "UpdatedMembers": "Članstvo je ažurirano.",
+    "AlreadyIncluded": "Već u kolekciji.",
+    "MembershipBlocked": "Uređivanje članstva nije dostupno. Provjeri zaključavanje igre i osvježi radni prostor.",
     "Actions": "Kolekcije",
     "Create": "Stvori",
     "Rename": "Preimenuj",

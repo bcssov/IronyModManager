@@ -108,7 +108,9 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
             case "collections.result":
                 RequireInitialized();
                 var lookup = Read<CollectionEdit>(request.Parameters);
-                return lastEdit?.Command == lookup ? lastEdit : new CollectionEditResult(lookup, "unconfirmed");
+                try { GameWorkspace.ValidateEdit(lookup); }
+                catch (DiscoveryException) { throw InvalidParameters(); }
+                return lastEdit?.Command.Matches(lookup) == true ? lastEdit : new CollectionEditResult(lookup, "unconfirmed");
             case "collections.edit":
                 RequireInitialized();
                 try
@@ -232,7 +234,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
     private InitializeResult DescribeSession() =>
         new(Version, DescribeEngine(),
             ["engine.info", "games.list", "game.context", "game.detect", "game.select", "game.configure", "workspace.recheck",
-                "workspace.inspect", "mods.page", "collections.page", "collections.select", "collections.edit", "collections.result", "mods.discover", "preferences.locale.get", "preferences.locale.set",
+                "workspace.inspect", "mods.page", "collections.page", "collections.select", "collections.edit", "collections.result", "collections.membership.v1", "mods.discover", "preferences.locale.get", "preferences.locale.set",
                 "preferences.appearance.get", "session.shutdown", "$/cancelRequest", "onboarding.inspect",
                 "onboarding.complete", "profile.lifecycle.v1", "profile.upgrade.v4", "migration.close"],
             RpcFrames.MaximumPayloadBytes, Catalog.Revision);

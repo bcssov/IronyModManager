@@ -223,7 +223,7 @@ Task 12 adds pre-initialization inspection and completion and an optional initia
 
 ## Collection lifecycle
 
-Protocol 1.0 adds optional collections.edit and collections.result together. Both use the complete selection context plus attempt (nonempty GUID), operation (create, rename, duplicate or delete) and name (string up to 256 UTF-16 units for create/rename, explicit null otherwise). All nine properties are required. collectionId is the inspected identity, nullable only for creation. No installed scan or page number is required. Main creates one attempt per intent. Revisions, workspace, game, stamp, target and active intent must agree before admission.
+Protocol 1.0 adds optional collections.edit and collections.result together. Both use the complete selection context plus attempt (nonempty GUID), operation (create, rename, duplicate or delete) and name (string up to 256 UTF-16 units for create/rename, explicit null otherwise). All nine properties are required. collectionId is the inspected identity, nullable only for creation. These four lifecycle operations require no installed scan or page number. Main creates one attempt per intent. Revisions, workspace, game, stamp, target and active intent must agree before admission.
 
 Result fields are command, status, revision, activeId and targetId. Changed supplies a fresh revision. Unchanged is a rename no-op. Created and duplicated targets become active. Rename retains active state. Delete returns the remaining unique active target or null. Other outcomes have null result fields. InvalidName, collision, blocked, unavailable, stale and failed reject the edit. Cleanup means the profile committed but physical cleanup needs recovery. Recovery means an unresolved physical effect. Unconfirmed means there is no matching receipt. Status strings use lower camel case. Normal bad-parameter and pre-admission cancellation errors still apply.
 
@@ -233,3 +233,13 @@ Separately, profile.upgrade.v4 together with migration.close denotes explicit [s
 
 
 Before initialization, onboarding.inspect may report coordination. The parameterless migration.close is allowed only after that result. Both return inspection plans. Only a new legacy or upgrade result gives a current plan token and physical patch count. Inspection with pending recovery crosses its last cancellation checkpoint before recovery. Legacy publication closes cancellation before the journal and external effects. Recovery conflicts report blocked/recovery. See [migration admission](compatibility-reconciliation.md).
+
+
+## Explicit membership changes
+
+Protocol 1.0 adds optional capability `collections.membership.v1` at both qualification and initialization, dependent on collection selection and the edit/result pair. Use the same `collections.edit` and `collections.result` methods. Add the required membership object to the existing nine edit properties for operations `add` and `remove`. Send null name and matching non-null activeId and collectionId. The original lifecycle commands omit membership.
+
+* Add sends membership with scan (positive installed revision), installedIds (1–80 distinct uppercase SHA-256 IDs in selection order) and positions (empty).
+* Remove sends scan (the reviewed scan or zero for an unscanned workspace), empty installedIds and positions (1–80 distinct positive original occurrence positions). No page offset or display metadata identifies a mutation.
+* Application checks the workspace, effective game, stamp, active collection, library revision, current inspected projection and scan. A cached dataset or lock cannot authorize edits. Main additionally checks the reviewed window. Invalid structure is -32602. Stale intent, blocked edits and failed persistence are separate from confirmed changes.
+* Changed returns a new library revision with the same active and target IDs. An unchanged add returns the original revision. The response echoes the full command, including both ordered arrays. Keep only the most recent edit reply on the session. A lost reply permits one bounded FIFO lookup of that exact attempt. An unknown result blocks competing commands until recovery. Reopen to inspect current state without replay. No receipt is persisted for an individual membership edit.

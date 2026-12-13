@@ -203,6 +203,10 @@ namespace IronyModManager.Services.Common
             int index, string operation, string name, string profile, bool diagnosticRoot, Func<bool> isCurrent,
             Action beginCommit, CancellationToken token);
 
+        [GameStateSafetyExempt("Explicit membership uses the selected game lock before planning and at admission.")]
+        CollectionEditOutcome ChangeMembership(IModCollection reviewed, IReadOnlyList<(IMod Mod, bool Included)> additions,
+            IReadOnlyList<int> positions, Func<bool> isCurrent, Action beginCommit, CancellationToken token);
+
         #endregion Methods
     }
 

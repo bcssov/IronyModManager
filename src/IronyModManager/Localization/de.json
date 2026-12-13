@@ -1,5 +1,12 @@
 {
   "CollectionBrowser": {
+    "AddSelected": "Auswahl hinzufügen",
+    "RemoveSelected": "Auswahl entfernen",
+    "PickAdd": "Zum Hinzufügen auswählen",
+    "PickRemove": "Zum Entfernen auswählen",
+    "UpdatedMembers": "Sammlung aktualisiert.",
+    "AlreadyIncluded": "Bereits in der Sammlung.",
+    "MembershipBlocked": "Bearbeitung nicht verfügbar. Prüfe die Spielsperre und aktualisiere den Arbeitsbereich.",
     "Actions": "Sammlungen",
     "Create": "Erstellen",
     "Rename": "Umbenennen",

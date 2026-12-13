@@ -1,5 +1,12 @@
 {
   "CollectionBrowser": {
+    "AddSelected": "Añadir selección",
+    "RemoveSelected": "Quitar selección",
+    "PickAdd": "Seleccionar para añadir",
+    "PickRemove": "Seleccionar para quitar",
+    "UpdatedMembers": "Colección actualizada.",
+    "AlreadyIncluded": "Ya está en la colección.",
+    "MembershipBlocked": "Edición no disponible. Comprueba el bloqueo del juego y actualiza el espacio de trabajo.",
     "Actions": "Colecciones",
     "Create": "Crear",
     "Rename": "Cambiar nombre",

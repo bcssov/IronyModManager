@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using IronyModManager.Models.Common;
+using IronyModManager.Services.Common;
+using NaturalSort.Extension;
+
+namespace IronyModManager.Services;
+
+public partial class ModCollectionService
+{
+    public virtual CollectionEditOutcome ChangeMembership(IModCollection reviewed, IReadOnlyList<(IMod Mod, bool Included)> additions,
+        IReadOnlyList<int> positions, Func<bool> isCurrent, Action beginCommit, CancellationToken token)
+    {
+        lock (serviceLock)
+        {
+            token.ThrowIfCancellationRequested();
+            var game = GameService.GetSelected();
+            if (game == null || game.Type != reviewed.Game) return new("stale");
+            if (gameStateSafetyService?.IsLocked(game) != false) return new("blocked");
+            if ((positions.Count == 0) == (additions.Count == 0) || positions.Count > 80 || additions.Count > 80)
+                return new("blocked");
+
+            var all = StorageProvider.GetModCollections().ToList();
+            var catalog = all.Where(c => c.Game == game.Type)
+                .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase.WithNaturalSort()).ToArray();
+            var active = catalog.Where(c => c.IsSelected).Take(2).ToArray();
+            if (active.Length != 1) return new("stale");
+            var draft = active[0];
+            if (draft.CollectionId != reviewed.CollectionId || draft.OwnershipId != reviewed.OwnershipId ||
+                draft.Name != reviewed.Name || draft.PatchDirectoryName != reviewed.PatchDirectoryName ||
+                draft.OwnershipRoot != reviewed.OwnershipRoot ||
+                !draft.Members.SequenceEqual(reviewed.Members, StoredMember.ContentComparer)) return new("stale");
+
+            var rows = draft.Members;
+            var count = rows.TakeWhile(r => r.Fields.HasFlag(MemberFields.Descriptor)).Count();
+            if (positions.Count > 0)
+            {
+                if (positions.Any(p => p < 1 || p > count) || positions.Distinct().Count() != positions.Count)
+                    return new("stale");
+                foreach (var position in positions.OrderDescending()) rows.RemoveAt(position - 1);
+            }
+            else
+            {
+                if (additions.Select(item => item.Mod).Any(m => m == null || m.Game != game.Type || m.IsVirtual || !m.IsValid ||
+                    string.IsNullOrWhiteSpace(m.DescriptorFile))) return new("blocked");
+                var descriptors = rows.Take(count).Select(r => r.Descriptor).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var added = new List<StoredMember>(additions.Count);
+                foreach (var (mod, included) in additions)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (included || !descriptors.Add(mod.DescriptorFile)) continue;
+                    // Each historical column is a prefix. Preserve gaps and insert before any metadata-only tail.
+                    var fields = count == 0 ? MemberFields.Descriptor | MemberFields.Name | MemberFields.Path | MemberFields.Source
+                        : rows[count - 1].Fields;
+                    var row = new StoredMember { Fields = fields, Descriptor = mod.DescriptorFile };
+                    if (fields.HasFlag(MemberFields.Name)) row.Name = mod.Name;
+                    if (fields.HasFlag(MemberFields.Path)) row.Path = mod.FullPath;
+                    if (fields.HasFlag(MemberFields.Source) && mod.RemoteId.HasValue && mod.Source != ModSource.Local)
+                    {
+                        row.Source = GetModelInstance<IModCollectionSourceInfo>();
+                        if (mod.Source == ModSource.Steam) row.Source.SteamId = mod.RemoteId;
+                        else if (mod.Source == ModSource.Paradox) row.Source.ParadoxId = mod.RemoteId;
+                    }
+                    added.Add(row);
+                }
+                rows.InsertRange(count, added);
+            }
+
+            if (!isCurrent() || GameService.GetSelected()?.Type != game.Type) return new("stale");
+            if (gameStateSafetyService.IsLocked(game)) return new("blocked");
+            token.ThrowIfCancellationRequested();
+            if (rows.Count == reviewed.Members.Count) return new("unchanged");
+            beginCommit();
+            try
+            {
+                return StorageProvider.SetModCollections(all) ? new("changed", catalog) : new("failed");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return new("failed");
+            }
+        }
+    }
+}

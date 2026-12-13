@@ -1,5 +1,12 @@
 {
   "CollectionBrowser": {
+    "AddSelected": "添加所选项",
+    "RemoveSelected": "移除所选项",
+    "PickAdd": "选择要添加的模组",
+    "PickRemove": "选择要移除的条目",
+    "UpdatedMembers": "合集成员已更新。",
+    "AlreadyIncluded": "已在合集中。",
+    "MembershipBlocked": "无法编辑合集成员。请检查游戏锁定状态并刷新工作区。",
     "Actions": "合集",
     "Create": "创建",
     "Rename": "重命名",

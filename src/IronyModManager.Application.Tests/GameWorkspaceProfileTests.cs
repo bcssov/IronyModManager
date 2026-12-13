@@ -1393,6 +1393,198 @@ public sealed class GameWorkspaceProfileTests : IDisposable
         if (Directory.Exists(live)) Assert.Equal("original data", File.ReadAllText(Path.Combine(live, "payload")));
     }
 
+    [Fact]
+    public async Task Membership_is_atomic_bound_to_the_scan_and_preserves_owned_profile_data()
+    {
+        var data = Directory.CreateDirectory(Path.Combine(profile.FullName, "data")).FullName;
+        var mod = Directory.CreateDirectory(Path.Combine(data, "mod")).FullName;
+        for (var i = 0; i < 551; i++)
+        {
+            var key = $"m{i:D3}";
+            Directory.CreateDirectory(Path.Combine(mod, key));
+            File.WriteAllText(Path.Combine(mod, key + ".mod"), $"name=\"{key}\"\npath=\"mod/{key}\"");
+        }
+        string saved;
+        using (var container = Open())
+        {
+            var storage = container.GetInstance<IStorageProvider>();
+            RegisterGame(container, storage, "Fixture", "test", data);
+            var prefs = storage.GetPreferences();
+            prefs.Game = "Fixture";
+            storage.SetPreferences(prefs);
+            var active = container.GetInstance<IModCollection>();
+            active.Name = "A";
+            active.Game = "Fixture";
+            active.IsSelected = true;
+            active.Mods = Enumerable.Range(0, 551).Select(i => i is 0 or 550 ? "mod/m000.mod" : $"mod/gone{i}.mod").ToArray();
+            active.ModNames = Enumerable.Range(0, 551).Select(i => $"Saved {i}").ToArray();
+            active.ModPaths = Enumerable.Repeat<string>(null, 551).ToArray();
+            active.ModIds = Enumerable.Repeat<IModCollectionSourceInfo>(null, 551).ToArray();
+            var patch = Directory.CreateDirectory(Path.Combine(mod, active.PatchDirectoryName)).FullName;
+            OwnFixture(active, data, mod, patch, Guid.NewGuid());
+            File.WriteAllText(Path.Combine(patch, "keep"), "payload");
+            var inactive = container.GetInstance<IModCollection>();
+            inactive.Game = "Fixture";
+            inactive.Name = "B";
+            storage.SetModCollections([active, inactive]);
+            string Receipt() => JsonDocument.Parse(File.ReadAllBytes(StoreFile)).RootElement.GetProperty("migrationReceipt").GetRawText();
+            var receipt = Receipt();
+            var ws = container.GetInstance<GameWorkspace>();
+            var context = ws.ReadContext(null).Context;
+            var scan = await ws.InspectAsync("test", true, null, default);
+            var installed = ws.BrowseInstalled(new(scan.WorkspaceId, scan.Revision, "test", "", "name", false, 0, 80), default);
+            Assert.Equal(551, installed.Total);
+            var ids = installed.Rows.Select(r => r.Id).ToArray();
+            var query = new CollectionQuery(scan.WorkspaceId, context.Stamp, "test", scan.Revision, null, null, 0, "", "order", false, 0, 80, ids);
+            CollectionPage Read() => ws.BrowseCollections(query, null, default);
+            var page = Read();
+            CollectionEdit Intent(string[] add, params int[] remove) => new(Guid.NewGuid(), scan.WorkspaceId, context.Stamp,
+                "test", page.Revision, active.CollectionId, active.CollectionId, add.Length == 0 ? "remove" : "add",
+                null, new(query.Scan, add, remove));
+            int writes = 0;
+            container.GetInstance<IDatabase>().PropertyChanging += (_, args) =>
+            {
+                if (args.PropertyName == nameof(IDatabase.ModCollection)) writes++;
+            };
+            CollectionEditResult Edit(CollectionEdit request, Action admit = null)
+            {
+                var old = writes;
+                var start = GC.GetAllocatedBytesForCurrentThread();
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                var result = ws.EditCollection(request, null, profile.FullName, admit ?? (() => { }), default);
+                var cost = GC.GetAllocatedBytesForCurrentThread() - start;
+                Console.WriteLine($"Membership {request.Operation} {request.Membership.Positions.Length + request.Membership.InstalledIds.Length} {result.Status}: {timer.Elapsed.TotalMilliseconds:F3} ms, {cost} bytes, writes {writes-old}");
+                Assert.Equal(result.Status == "changed" ? 1 : 0, writes - old);
+                return result;
+            }
+            var before = File.ReadAllBytes(StoreFile);
+            var first = Intent([ids[1]]);
+            Assert.Equal("stale", Edit(first with { CollectionId = inactive.CollectionId }).Status);
+            Assert.Equal("stale", Edit(first with { WorkspaceId = Guid.NewGuid() }).Status);
+            Assert.Equal("stale", Edit(Intent([ids[1], new string('F', 64)])).Status);
+            Assert.Equal("stale", Edit(Intent([], 2, 552)).Status);
+            Assert.Throws<OperationCanceledException>(() => Edit(first, () => throw new OperationCanceledException()));
+            scan = await ws.InspectAsync("test", true, null, default);
+            query = query with { Scan = scan.Revision };
+            page = Read();
+            Assert.Equal("stale", Edit(first).Status);
+            Assert.Equal(before, File.ReadAllBytes(StoreFile));
+            var retry = Intent([ids[1]]);
+            var file = StoreFile;
+            File.Move(file, file + ".backup");
+            Directory.CreateDirectory(file);
+            try
+            {
+                Assert.Equal("failed", ws.EditCollection(retry, null, profile.FullName, () => { }, default).Status);
+            }
+            finally
+            {
+                Directory.Delete(file);
+                File.Move(file + ".backup", file);
+            }
+            prefs.Locale = "hr";
+            storage.SetPreferences(prefs);
+            Assert.Equal(551, storage.GetModCollections().First().Members.Count);
+            using var late = new System.Threading.CancellationTokenSource();
+            Assert.Equal("changed", Edit(retry, late.Cancel).Status);
+            Assert.Equal("stale", Edit(retry).Status);
+            page = Read();
+            Assert.Contains(ids[1], page.Included);
+            before = File.ReadAllBytes(StoreFile);
+            Assert.Equal("unchanged", Edit(Intent([ids[1]])).Status);
+            Assert.Equal(before, File.ReadAllBytes(StoreFile));
+            Assert.Equal("changed", Edit(Intent([ids[3], ids[2], ids[1]])).Status);
+            page = Read();
+            Assert.Equal(new[] { "mod/m001.mod", "mod/m003.mod", "mod/m002.mod" }, storage.GetModCollections().First().Mods.TakeLast(3));
+            Assert.Equal("changed", Edit(Intent([], 551)).Status);
+            page = Read();
+            Assert.Contains(ids[0], page.Included);
+            Assert.Equal("changed", Edit(Intent([], 4, 2)).Status);
+            page = Read();
+            var row = storage.GetModCollections().First();
+            Assert.Equal("Saved 2", row.Members[1].Name);
+            Assert.Equal("m002", row.Members.Last().Name);
+            Assert.Equal(active.OwnershipId, row.OwnershipId);
+            Assert.Equal(active.OwnershipRoot, row.OwnershipRoot);
+            Assert.Equal(active.PatchDirectoryName, row.PatchDirectoryName);
+            Assert.Equal(active.CollectionId, row.CollectionId);
+            Assert.Equal(receipt, Receipt());
+            var stale = Intent([], 1);
+            foreach (var target in new[] { inactive.CollectionId, active.CollectionId })
+            {
+                Assert.Equal("changed", ws.SelectCollection(new(page.WorkspaceId, page.Stamp, "test", page.Revision, page.Active.Id, target), null, () => { }).Status);
+                page = Read();
+            }
+            Assert.Equal("stale", Edit(stale).Status);
+            before = File.ReadAllBytes(StoreFile);
+            var game = container.GetInstance<IGameService>().GetSelected();
+            var safety = container.GetInstance<IGameStateSafetyService>();
+            safety.Lock(game, GameStateLockReason.ConfigurationChanged, "fixture");
+            Assert.Equal("blocked", Edit(Intent([], 1)).Status);
+            Assert.True(safety.IsLocked(game));
+            Assert.Equal(before, File.ReadAllBytes(StoreFile));
+            Assert.Equal("payload", File.ReadAllText(Path.Combine(patch, "keep")));
+            Assert.False(File.Exists(Path.Combine(profile.FullName, "collection-work.json")));
+            saved = JsonSerializer.Serialize(row.Members);
+        }
+        using var reopened = Open();
+        Assert.Equal(saved, JsonSerializer.Serialize(reopened.GetInstance<IStorageProvider>().GetModCollections().First().Members));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Membership_preserves_sparse_prefixes_tail_and_remote_metadata(bool shortColumns)
+    {
+        using var container = Open();
+        var storage = container.GetInstance<IStorageProvider>();
+        RegisterGame(container, storage, "Fixture", "test", profile.FullName);
+        var prefs = storage.GetPreferences();
+        prefs.Game = "Fixture";
+        storage.SetPreferences(prefs);
+        var row = container.GetInstance<IModCollection>();
+        row.Name = "A";
+        row.Game = "Fixture";
+        row.IsSelected = true;
+        row.Mods = ["a", "a"];
+        row.ModNames = shortColumns ? [null] : ["First", "Second", "tail"];
+        row.ModPaths = shortColumns ? ["p"] : ["one", null, "unattached"];
+        row.ModIds = shortColumns ? [null] : [null, null];
+        storage.SetModCollections([row]);
+        var mod = container.GetInstance<IMod>();
+        mod.Name = "Third";
+        mod.Game = "Fixture";
+        mod.IsValid = true;
+        mod.DescriptorFile = "three";
+        mod.FullPath = "path";
+        mod.Source = ModSource.Steam;
+        mod.RemoteId = 938;
+        var service = container.GetInstance<IModCollectionService>();
+        var next = service.ChangeMembership(row, [(mod, false)], [], () => true, () => { }, default);
+        Assert.Equal("changed", next.Status);
+        var updated = Assert.Single(next.Rows);
+        Assert.True(row.Members.Take(2).SequenceEqual(updated.Members.Take(2), StoredMember.ContentComparer));
+        Assert.Equal("three", updated.Members[2].Descriptor);
+        if (shortColumns)
+        {
+            Assert.Equal(MemberFields.Descriptor, updated.Members[2].Fields);
+            Assert.Null(Assert.Single(updated.ModNames));
+            Assert.Null(Assert.Single(updated.ModIds));
+        }
+        else
+        {
+            Assert.Equal(938, updated.Members[2].Source.SteamId);
+            Assert.Null(updated.Members[2].Source.ParadoxId);
+            Assert.Equal("Third", updated.Members[2].Name);
+            Assert.Equal("path", updated.Members[2].Path);
+            Assert.True(StoredMember.ContentComparer.Equals(row.Members[2], updated.Members[3]));
+        }
+        Assert.Equal("stale", service.ChangeMembership(row, [], [1], () => true, () => Assert.Fail(), default).Status);
+        Assert.Equal("changed", service.ChangeMembership(updated, [], [2, 3], () => true, () => { }, default).Status);
+        var stored = storage.GetModCollections().Single();
+        Assert.True(row.Members.Where((_, i) => i != 1).SequenceEqual(stored.Members, StoredMember.ContentComparer));
+    }
+
     private Container Open()
     {
         var container = new Container();

@@ -14,7 +14,19 @@ public sealed record CollectionEdit(
     [property: JsonRequired] string ActiveId,
     [property: JsonRequired] string CollectionId,
     [property: JsonRequired] string Operation,
-    [property: JsonRequired] string Name);
+    [property: JsonRequired] string Name,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MembershipChange Membership = null)
+{
+    public bool Matches(CollectionEdit other) => this with { Membership = null } == other with { Membership = null } &&
+        (Membership == null ? other.Membership == null : other.Membership != null &&
+            Membership.Scan == other.Membership.Scan && other.Membership.InstalledIds != null && other.Membership.Positions != null &&
+            Membership.InstalledIds.SequenceEqual(other.Membership.InstalledIds) && Membership.Positions.SequenceEqual(other.Membership.Positions));
+}
+
+public sealed record MembershipChange(
+    [property: JsonRequired] long Scan,
+    [property: JsonRequired] string[] InstalledIds,
+    [property: JsonRequired] int[] Positions);
 
 public sealed record CollectionEditResult(CollectionEdit Command, string Status, Guid? Revision = null,
     string ActiveId = null, string TargetId = null);
@@ -41,19 +53,24 @@ public sealed partial class GameWorkspace
 
     public bool RecoveryRequired => recoveryRequired;
 
-    private CollectionEditResult EditCore(CollectionEdit command, DiscoveryRoot root, string profile,
-        Action beginCommit, CancellationToken token)
+    public static void ValidateEdit(CollectionEdit command)
     {
-        token.ThrowIfCancellationRequested();
         if (command.Attempt == Guid.Empty || command.WorkspaceId == Guid.Empty || command.Revision == Guid.Empty ||
             !ValidId(command.Stamp) || command.GameId is not { Length: > 0 and <= 64 } ||
             command.ActiveId != null && !ValidId(command.ActiveId) ||
             command.CollectionId != null && !ValidId(command.CollectionId) ||
-            command.Operation is not ("create" or "rename" or "duplicate" or "delete") ||
+            command.Operation is not ("create" or "rename" or "duplicate" or "delete" or "add" or "remove") ||
+            !ValidMembership(command) ||
             command.Operation != "create" && command.CollectionId == null ||
             (command.Operation is "create" or "rename") != (command.Name != null) || command.Name?.Length > 256)
             throw new DiscoveryException("invalid", "Invalid collection edit.");
+    }
 
+    private CollectionEditResult EditCore(CollectionEdit command, DiscoveryRoot root, string profile,
+        Action beginCommit, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        ValidateEdit(command);
         if (recoveryRequired) return new(command, "recovery");
         var context = Context(root, out var game);
         if (game == null || workspaceId != command.WorkspaceId || game.Abrv != command.GameId ||
@@ -65,6 +82,7 @@ public sealed partial class GameWorkspace
         var index = Array.FindIndex(entries, e => e.Info.Id == command.CollectionId);
         if (command.CollectionId != null && index < 0) return new(command, "stale");
         var source = index < 0 ? null : entries[index].Model;
+        if (command.Membership != null) return ChangeMembership(command, root, game, source, beginCommit, token);
         var name = command.Name?.Trim();
         if (name != null && (name.Length == 0 || name.Any(char.IsControl))) return new(command, "invalidName");
         if (command.Operation == "rename" && name == source.Name)

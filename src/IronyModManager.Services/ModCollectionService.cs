@@ -42,7 +42,7 @@ namespace IronyModManager.Services
     /// </summary>
     /// <seealso cref="IronyModManager.Services.ModBaseService" />
     /// <seealso cref="IronyModManager.Services.Common.IModCollectionService" />
-    public class ModCollectionService(
+    public partial class ModCollectionService(
         IMessageBus messageBus,
         IReportExportService exportService,
         ICache cache,

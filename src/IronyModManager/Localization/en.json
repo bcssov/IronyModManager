@@ -1,5 +1,12 @@
 {
   "CollectionBrowser": {
+    "AddSelected": "Add selected",
+    "RemoveSelected": "Remove selected",
+    "PickAdd": "Select for addition",
+    "PickRemove": "Select for removal",
+    "UpdatedMembers": "Membership updated.",
+    "AlreadyIncluded": "Already in this collection.",
+    "MembershipBlocked": "Membership editing is unavailable. Check the game lock and refresh the workspace.",
     "Actions": "Collections",
     "Create": "Create",
     "Rename": "Rename",
