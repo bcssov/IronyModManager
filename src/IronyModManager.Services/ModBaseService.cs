@@ -90,7 +90,7 @@ namespace IronyModManager.Services
         /// <summary>
         /// The patch collection name
         /// </summary>
-        protected const string PatchCollectionName = nameof(IronyModManager) + "_";
+        protected const string PatchCollectionName = CollectionPatch.Prefix;
 
         /// <summary>
         /// The regular mods cache key
@@ -528,8 +528,12 @@ namespace IronyModManager.Services
         /// <returns>System.String.</returns>
         protected virtual string GenerateCollectionPatchName(string collectionName)
         {
-            var fileName = $"{PatchCollectionName}{collectionName}";
-            return fileName.GenerateValidFileName();
+            // Legacy callers with only a name must resolve the stored link too.
+            var type = GameService.GetSelected()?.Type;
+            var rows = StorageProvider.CollectionLinks().Where(c => c.Game == type && c.Name == collectionName).ToArray();
+            if (rows.Length != 1 || !CollectionPatch.Valid(rows[0].Patch))
+                throw new InvalidDataException("Unknown or ambiguous collection patch.");
+            return rows[0].Patch;
         }
 
         /// <summary>
@@ -823,7 +827,7 @@ namespace IronyModManager.Services
         /// <returns>System.String.</returns>
         protected virtual string GetPatchModDirectory(IGame game, IModCollection modCollection)
         {
-            return GetPatchModDirectory(game, GenerateCollectionPatchName(modCollection.Name));
+            return GetPatchModDirectory(game, CollectionPatch.Leaf(modCollection));
         }
 
         /// <summary>
@@ -1119,9 +1123,9 @@ namespace IronyModManager.Services
         /// <param name="definition">The definition.</param>
         /// <param name="collectionMods">The collection mods.</param>
         /// <returns>IEnumerable&lt;IDefinition&gt;.</returns>
-        protected virtual IEnumerable<IDefinition> PopulateModPath(IDefinition definition, IEnumerable<IMod> collectionMods)
+        protected virtual IEnumerable<IDefinition> PopulateModPath(IDefinition definition, IEnumerable<IMod> collectionMods, string patchName)
         {
-            return PopulateModPath([definition], collectionMods);
+            return PopulateModPath([definition], collectionMods, patchName);
         }
 
         /// <summary>
@@ -1130,7 +1134,7 @@ namespace IronyModManager.Services
         /// <param name="definitions">The definitions.</param>
         /// <param name="collectionMods">The collection mods.</param>
         /// <returns>IEnumerable&lt;IDefinition&gt;.</returns>
-        protected virtual IEnumerable<IDefinition> PopulateModPath(IEnumerable<IDefinition> definitions, IEnumerable<IMod> collectionMods)
+        protected virtual IEnumerable<IDefinition> PopulateModPath(IEnumerable<IDefinition> definitions, IEnumerable<IMod> collectionMods, string patchName)
         {
             if (definitions == null)
             {
@@ -1151,7 +1155,8 @@ namespace IronyModManager.Services
 
                 if (IsPatchModInternal(item.ModName))
                 {
-                    item.ModPath = GetPatchModDirectory(GameService.GetSelected(), item.ModName);
+                    item.ModName = patchName;
+                    item.ModPath = GetPatchModDirectory(GameService.GetSelected(), patchName);
                 }
                 else if (item.IsFromGame)
                 {

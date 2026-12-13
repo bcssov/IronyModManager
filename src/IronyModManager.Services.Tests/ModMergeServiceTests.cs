@@ -165,6 +165,8 @@ namespace IronyModManager.Services.Tests
 
             compressExporter.Setup(p => p.GetUnavailableArchivePaths(It.IsAny<IEnumerable<string>>()))
                 .Returns((IEnumerable<string> paths) => paths.ToList());
+            storageProvider.Setup(p => p.CollectionLinks()).Returns(() =>
+                [(gameService.Object.GetSelected()?.Type, "test", "output", "IronyModManager_output", null)]);
             var service = new ModMergeService(preferencesService.Object, null, compressExporter.Object, new Cache(), messageBus.Object, modPatchExporter.Object,
                 modMergeExporter.Object, [infoProvider.Object], reader.Object, modWriter.Object, modParser.Object, gameService.Object, storageProvider.Object, mapper.Object, Mock.Of<IGameStateSafetyService>());
 
@@ -412,9 +414,16 @@ namespace IronyModManager.Services.Tests
             DISetup.Container.Register<IDomainConfiguration>(() => new DomainConfigDummy(true));
 
 
+            storageProvider.Setup(p => p.CollectionLinks()).Returns(() =>
+                [(gameService.Object.GetSelected()?.Type, "test", "output", "IronyModManager_output", null)]);
             var service = new ModMergeService(preferencesService.Object, null, compressExporter.Object, new Cache(), messageBus.Object, modPatchExporter.Object, modMergeExporter.Object,
                 new List<IDefinitionInfoProvider> { infoProvider.Object }, reader.Object, modWriter.Object,
                 modParser.Object, gameService.Object, storageProvider.Object, mapper.Object, Mock.Of<IGameStateSafetyService>());
+
+            await Assert.ThrowsAsync<System.IO.InvalidDataException>(() => service.MergeCompressCollectionAsync("unreserved", "test"));
+            preflightPaths.Should().ContainSingle();
+            modWriter.Verify(p => p.PurgeModDirectoryAsync(It.IsAny<ModWriterParameters>(), It.IsAny<bool>()), Times.Never);
+            modWriter.Verify(p => p.CreateModDirectoryAsync(It.IsAny<ModWriterParameters>()), Times.Never);
 
             var result = await service.MergeCompressCollectionAsync("test", "test");
 
@@ -496,6 +505,8 @@ namespace IronyModManager.Services.Tests
             DISetup.Container.Register<IDomainConfiguration>(() => new DomainConfigDummy(true));
 
 
+            storageProvider.Setup(p => p.CollectionLinks()).Returns(() =>
+                [(gameService.Object.GetSelected()?.Type, "test", "output", "IronyModManager_output", null)]);
             var service = new ModMergeService(preferencesService.Object, null, compressExporter.Object, new Cache(), messageBus.Object, modPatchExporter.Object, modMergeExporter.Object,
                 new List<IDefinitionInfoProvider> { infoProvider.Object }, reader.Object, modWriter.Object,
                 modParser.Object, gameService.Object, storageProvider.Object, mapper.Object, Mock.Of<IGameStateSafetyService>());

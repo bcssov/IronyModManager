@@ -329,7 +329,7 @@ namespace IronyModManager.Services
             Cache.Invalidate(new CacheInvalidateParameters { Region = ModsCacheRegion, Prefix = game.Type, Keys = [GetModsCacheKey(true), GetModsCacheKey(false)] });
 
             var collection = GetAllModCollectionsInternal().FirstOrDefault(p => p.IsSelected);
-            var patchName = GenerateCollectionPatchName(collection!.Name);
+            var patchName = CollectionPatch.Leaf(collection!);
             var patchMod = allMods.FirstOrDefault(p => p.Name.Equals(patchName));
             if (patchMod == null)
             {
@@ -501,6 +501,9 @@ namespace IronyModManager.Services
             {
                 throw new MergeCompressArchiveUnavailableException(preflight.UnavailableArchiveNames);
             }
+
+            // Resolve the reserved destination before touching any existing output.
+            var newPatchName = GenerateCollectionPatchName(collectionName);
             try
             {
                 await ModWriter.PurgeModDirectoryAsync(new ModWriterParameters { Path = modDirPath }, true);
@@ -518,7 +521,7 @@ namespace IronyModManager.Services
             }
 
             var collection = GetAllModCollectionsInternal().FirstOrDefault(p => p.IsSelected);
-            var patchName = GenerateCollectionPatchName(collection!.Name);
+            var patchName = CollectionPatch.Leaf(collection!);
 
             await messageBus.PublishAsync(new ModCompressMergeProgressEvent(1, 0));
             try
@@ -532,7 +535,6 @@ namespace IronyModManager.Services
             }
             await messageBus.PublishAsync(new ModCompressMergeProgressEvent(1, 100));
 
-            var newPatchName = GenerateCollectionPatchName(collectionName);
             var renamePairs = new List<KeyValuePair<string, string>> { new(patchName, newPatchName) };
 
             var totalFiles = (collectionMods.Where(p => p.Files != null).SelectMany(p => p.Files.Where(f => game.GameFolders.Any(s => f.StartsWith(s, StringComparison.OrdinalIgnoreCase)))).Count() * 2) + collectionMods.Count;

@@ -97,7 +97,7 @@ public sealed partial class EngineProcessTests
         using var store = ReadPublishedStore(Profile);
         var saved = ItemsByName(store.RootElement.GetProperty("items"));
         Assert.Equal(new[] { "Stellaris", "Future Game" }, saved["GameSettings"].EnumerateArray().Select(g => g.GetProperty("Type").GetString()));
-        Assert.Equal(new[] { "mod/unavailable.mod", "mod/second.mod" }, Strings(saved["ModCollection"][0], "Mods"));
+        Assert.Equal(new[] { "mod/unavailable.mod", "mod/second.mod" }, Column(saved["ModCollection"][0], 1, "Descriptor").Select(e => e.GetString()));
         Assert.Equal("Example alias", saved["ModAliases"][0].GetProperty("NameOverride").GetString());
         Assert.False(saved["ModCollection"][0].GetProperty("PatchModEnabled").GetBoolean());
     }

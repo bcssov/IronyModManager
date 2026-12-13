@@ -22,6 +22,9 @@ namespace IronyModManager.Shared.Configuration
     public sealed class V2ProfileOpen
     {
         public bool ReadOnly { get; init; }
+        public bool UpgradeRequired { get; set; }
+        public bool AllowCreate { get; init; }
+        public Action PublishMigration { get; set; }
         public string Fingerprint { get; set; }
         public bool Missing { get; set; }
         public bool ReadFailed { get; set; }

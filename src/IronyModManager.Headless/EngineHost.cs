@@ -52,7 +52,8 @@ internal sealed class EngineHost : IDisposable
         }
         try
         {
-            container.RegisterInstance<IDomainConfiguration>(new EngineConfiguration(profilePath, steamRoot, existing));
+            var opening = existing ?? new V2ProfileOpen { AllowCreate = true };
+            container.RegisterInstance<IDomainConfiguration>(new EngineConfiguration(profilePath, steamRoot, opening));
             container.Register<ILogger, EngineLogger>(Lifestyle.Singleton);
             container.Register<ICache, Cache>(Lifestyle.Singleton);
             var localizationResources = new EngineLocalizationResources();
@@ -72,11 +73,15 @@ internal sealed class EngineHost : IDisposable
                 expectedFingerprint != null && expectedFingerprint != existing.Fingerprint))
                 throw new ProfileAccessException("changed");
 
+            opening.PublishMigration?.Invoke();
+            opening.PublishMigration = null;
             if (runPostStartup)
             {
                 Preferences = Get<ApplicationPreferences>();
                 Preferences.RestoreLocale();
                 Bootstrap.PostStartup();
+                // GameRegistration supplies the authoritative roots for physical recovery.
+                Get<GameWorkspace>().RecoverCollectionWork(profilePath);
             }
         }
         // Debug verification wraps activation failures in InvalidOperationException.

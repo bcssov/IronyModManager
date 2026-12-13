@@ -21,7 +21,6 @@ using IronyModManager.DI;
 using IronyModManager.Models.Common;
 using IronyModManager.Storage.Common;
 using KellermanSoftware.CompareNetObjects;
-using KellermanSoftware.CompareNetObjects.TypeComparers;
 
 namespace IronyModManager.Storage
 {
@@ -108,6 +107,15 @@ namespace IronyModManager.Storage
         /// Gets the mod collections.
         /// </summary>
         /// <returns>IEnumerable&lt;IModCollection&gt;.</returns>
+        public virtual IReadOnlyList<(string Game, string Name, string Id, string Patch, string Merge)> CollectionLinks()
+        {
+            lock (dbLock)
+            {
+                return Database.ModCollection.Select(c => (c.Game, c.Name, c.CollectionId, c.PatchDirectoryName, c.MergedFolderName)).ToArray();
+            }
+        }
+
+        /// <inheritdoc />
         public virtual IEnumerable<IModCollection> GetModCollections()
         {
             lock (dbLock)
@@ -345,7 +353,7 @@ namespace IronyModManager.Storage
             lock (dbLock)
             {
                 var data = Mapper.Map<List<IModCollection>>(modCollections);
-                if (IsDifferent(data, Database.ModCollection))
+                if (Database.ModCollection == null || !data.SequenceEqual(Database.ModCollection, collectionComparer))
                 {
                     Database.ModCollection = data;
                 }
@@ -421,24 +429,26 @@ namespace IronyModManager.Storage
             return !result.AreEqual;
         }
 
-        /// <summary>
-        /// Gets the comparer.
-        /// </summary>
-        /// <returns>CompareLogic.</returns>
+        // Compare the canonical slots once, including absence and explicit nulls.
+        private readonly IEqualityComparer<IModCollection> collectionComparer = EqualityComparer<IModCollection>.Create(
+            (left, right) => ReferenceEquals(left, right) || left != null && right != null &&
+                left.CollectionId == right.CollectionId && left.Game == right.Game && left.Name == right.Name &&
+                left.PatchDirectoryName == right.PatchDirectoryName && left.PatchModEnabled == right.PatchModEnabled &&
+                left.MergedFolderName == right.MergedFolderName && left.IsSelected == right.IsSelected &&
+                left.Members.SequenceEqual(right.Members, memberComparer));
+
+        private static readonly IEqualityComparer<StoredMember> memberComparer = EqualityComparer<StoredMember>.Create(
+            (left, right) => ReferenceEquals(left, right) || left != null && right != null &&
+                left.Fields == right.Fields && left.Descriptor == right.Descriptor && left.Path == right.Path && left.Name == right.Name &&
+                (ReferenceEquals(left.Source, right.Source) || left.Source != null && right.Source != null &&
+                 left.Source.SteamId == right.Source.SteamId && left.Source.ParadoxId == right.Source.ParadoxId));
+
         private static CompareLogic GetComparer()
         {
             if (compareLogic == null)
             {
                 var comparer = new CompareLogic { Config = { IgnoreConcreteTypes = true, IgnoreObjectTypes = true } };
 
-                // Detached IDs no longer have reference identity. Avoid walking two
-                // model graphs through reflection for every entry in a load order.
-                var ids = EqualityComparer<IModCollectionSourceInfo>.Create((left, right) =>
-                    ReferenceEquals(left, right) || (left != null && right != null &&
-                        left.SteamId == right.SteamId && left.ParadoxId == right.ParadoxId));
-                comparer.Config.CustomComparers.Add(
-                    new CustomComparer<List<IModCollectionSourceInfo>, List<IModCollectionSourceInfo>>(
-                        (left, right) => ReferenceEquals(left, right) || (left != null && right != null && left.SequenceEqual(right, ids))));
                 compareLogic = comparer;
             }
 

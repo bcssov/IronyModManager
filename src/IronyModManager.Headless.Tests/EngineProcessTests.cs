@@ -61,7 +61,7 @@ public sealed partial class EngineProcessTests : IDisposable
         Assert.Single(Directory.GetFiles(gameData, "*", SearchOption.AllDirectories));
         using var store = JsonDocument.Parse(File.ReadAllText(StoreFile));
         Assert.Equal("irony-v2", store.RootElement.GetProperty("identity").GetString());
-        Assert.Equal(2, store.RootElement.GetProperty("schema").GetInt32());
+        Assert.Equal(3, store.RootElement.GetProperty("schema").GetInt32());
         Assert.Equal(JsonValueKind.Array, store.RootElement.GetProperty("items").ValueKind);
 
         // A second process can reopen the same profile after the first one has disposed its lock and container.
@@ -74,7 +74,7 @@ public sealed partial class EngineProcessTests : IDisposable
     [Theory]
     [InlineData("""{"identity":"irony-v1","schema":2,"items":[]}""")]
     [InlineData("""{"identity":"irony-v2","schema":1,"items":[]}""")]
-    [InlineData("""{"identity":"irony-v2","schema":3,"items":[]}""")]
+    [InlineData("""{"identity":"irony-v2","schema":4,"items":[]}""")]
     public async Task Rejects_an_incompatible_store_without_overwriting_it(string incompatible)
     {
         using var initialized = ReadSuccessfulResult(await Run("games"));

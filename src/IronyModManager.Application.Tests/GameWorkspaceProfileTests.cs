@@ -1114,6 +1114,257 @@ public sealed class GameWorkspaceProfileTests : IDisposable
         Assert.All(storage.GetModCollections(), c => Assert.False(c.IsSelected));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Lifecycle_edits_are_guarded_detached_and_restore_after_restart(bool physical)
+    {
+        var root = profile.FullName;
+        var mod = Directory.CreateDirectory(Path.Combine(root, "mod")).FullName;
+        const string leaf = "IronyModManager_Original";
+        var patch = Path.Combine(mod, leaf);
+        var other = Directory.CreateDirectory(Path.Combine(mod, "IronyModManager_Renamed")).FullName;
+        File.WriteAllText(Path.Combine(other, "keep"), "untouched");
+        if (physical)
+        {
+            Directory.CreateDirectory(patch);
+            File.WriteAllText(Path.Combine(patch, "state.json"), """{"Conflicts":[{"ModName":"IronyModManager_Original","Code":"IronyModManager_Original"}]}""");
+        }
+        string savedId;
+        using (var container = Open())
+        {
+            var storage = container.GetInstance<IStorageProvider>();
+            RegisterGame(container, storage, "Fixture", "test", root);
+            var prefs = storage.GetPreferences();
+            prefs.Game = "Fixture";
+            storage.SetPreferences(prefs);
+            var rows = Enumerable.Range(0, 5).Select(i =>
+            {
+                var row = container.GetInstance<IModCollection>();
+                row.Game = i == 4 ? "Other" : "Fixture";
+                row.Name = i == 0 ? "Original" : i == 1 ? "B" : i == 2 ? "b" : "Other";
+                if (i == 0) row.PatchDirectoryName = leaf;
+                row.IsSelected = i == 1 || i == 4;
+                row.Mods = Enumerable.Repeat("mod/offline.mod", 551).ToList();
+                row.ModNames = [null, "Two"];
+                var source = container.GetInstance<IModCollectionSourceInfo>();
+                source.SteamId = 42;
+                row.ModIds = [null, source];
+                row.ModPaths = ["historic"];
+                row.PatchModEnabled = false;
+                row.MergedFolderName = "merged";
+                return row;
+            }).ToArray();
+            Assert.True(storage.SetModCollections(rows));
+            var ws = container.GetInstance<GameWorkspace>();
+            var context = ws.ReadContext(null).Context;
+            var query = new CollectionQuery(context.WorkspaceId, context.Stamp, "test", 0, null, null, 0, "", "order", false, 0, 80, []);
+            CollectionPage Read() => ws.BrowseCollections(query, null, default);
+            CollectionEdit Intent(string op, string id, string name = null)
+            {
+                var page = Read();
+                return new(Guid.NewGuid(), context.WorkspaceId, context.Stamp, "test", page.Revision, page.Active?.Id, id, op, name);
+            }
+            CollectionEditResult Edit(CollectionEdit request, Action admit = null)
+            {
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                var start = GC.GetAllocatedBytesForCurrentThread();
+                var answer = ws.EditCollection(request, null, root, admit ?? (() => { }), default);
+                var allocated = GC.GetAllocatedBytesForCurrentThread() - start;
+                timer.Stop();
+                Console.WriteLine($"CRUD {physical} {request.Operation} {answer.Status} {timer.Elapsed.TotalMilliseconds:F2}ms {allocated} bytes");
+                return answer;
+            }
+
+            var original = rows[0].CollectionId;
+            var active = rows[1].CollectionId;
+            var bytes = File.ReadAllBytes(StoreFile);
+            var rename = Intent("rename", original, "Renamed");
+            Assert.Equal("collision", Edit(rename with { Name = " b " }).Status);
+            Assert.Equal("invalidName", Edit(rename with { Name = "   " }).Status);
+            Assert.Equal("stale", Edit(rename with { WorkspaceId = Guid.NewGuid() }).Status);
+            Assert.Equal("stale", Edit(rename with { CollectionId = rows[4].CollectionId }).Status);
+            Assert.Throws<OperationCanceledException>(() => Edit(rename, () => throw new OperationCanceledException()));
+            Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
+            Assert.Equal(active, Edit(rename).ActiveId);
+            Assert.Equal("stale", Edit(rename).Status);
+            Assert.Equal(leaf, storage.GetModCollections().First().PatchDirectoryName);
+            Assert.Equal("unchanged", Edit(Intent("rename", original, "Renamed")).Status);
+
+            var duplicate = Intent("duplicate", original);
+            Assert.Throws<OperationCanceledException>(() => Edit(duplicate, () => throw new OperationCanceledException()));
+            var path = StoreFile;
+            var previous = File.ReadAllBytes(path);
+            File.Move(path, path + ".saved");
+            Directory.CreateDirectory(path);
+            try
+            {
+                Assert.Equal("failed", Edit(duplicate).Status);
+                Assert.Equal("failed", Edit(Intent("delete", original)).Status);
+            }
+            finally
+            {
+                Directory.Delete(path);
+                File.Move(path + ".saved", path);
+            }
+            Assert.Equal(previous, File.ReadAllBytes(path));
+            Assert.Equal(physical, Directory.Exists(patch));
+            Assert.Equal(physical ? 2 : 1, Directory.GetDirectories(mod).Length);
+            Assert.False(File.Exists(Path.Combine(root, "collection-work.json")));
+            var copied = Edit(duplicate);
+            Assert.Equal("changed", copied.Status);
+            Assert.Equal("stale", Edit(duplicate).Status);
+            var copy = storage.GetModCollections().Single(c => c.CollectionId == copied.TargetId);
+            Assert.Equal("Renamed (1)", copy.Name);
+            Assert.True(copy.IsSelected && copy.PatchModEnabled);
+            Assert.Null(copy.MergedFolderName);
+            Assert.Equal(551, copy.Mods.Count());
+            Assert.Equal(new[] { null, "Two" }, copy.ModNames);
+            Assert.Equal(["historic"], copy.ModPaths);
+            Assert.Null(copy.ModIds.First());
+            Assert.Equal(42, copy.ModIds.Last().SteamId);
+            Assert.NotEqual(original, copy.CollectionId);
+            if (physical)
+            {
+                using var state = JsonDocument.Parse(File.ReadAllText(Path.Combine(mod, copy.PatchDirectoryName, "state.json")));
+                var definition = state.RootElement.GetProperty("Conflicts")[0];
+                Assert.Equal(copy.PatchDirectoryName, definition.GetProperty("ModName").GetString());
+                Assert.Equal(leaf, definition.GetProperty("Code").GetString());
+                Assert.Contains(leaf, File.ReadAllText(Path.Combine(patch, "state.json")));
+            }
+            Assert.Equal(copy.CollectionId, Edit(Intent("delete", original)).ActiveId);
+            Assert.False(Directory.Exists(patch));
+            var game = container.GetInstance<IGameService>().GetSelected();
+            var safety = container.GetInstance<IGameStateSafetyService>();
+            safety.Lock(game, GameStateLockReason.ConfigurationChanged, "fixture");
+            if (physical) Assert.Equal("blocked", Edit(Intent("delete", copy.CollectionId)).Status);
+            var create = Intent("create", copy.CollectionId, "  Clean  ");
+            using var late = new System.Threading.CancellationTokenSource();
+            var added = Edit(create, late.Cancel);
+            Assert.True(late.IsCancellationRequested);
+            Assert.Equal("changed", added.Status);
+            Assert.Equal("Clean", Read().Active.Name);
+            Assert.Equal(0, Read().Active.Count);
+            Assert.Equal("stale", Edit(create).Status);
+            Assert.Null(Edit(Intent("delete", added.TargetId)).ActiveId);
+            Assert.Null(Read().Active);
+            Assert.Equal("changed", Edit(Intent("rename", copy.CollectionId, "Final")).Status);
+            Assert.True(safety.IsLocked(game));
+            savedId = copy.CollectionId;
+        }
+        using var reopened = Open();
+        var persisted = reopened.GetInstance<IStorageProvider>().GetModCollections().ToArray();
+        var kept = persisted.Single(c => c.CollectionId == savedId);
+        Assert.Equal("Final", kept.Name);
+        Assert.Equal(physical, Directory.Exists(Path.Combine(mod, kept.PatchDirectoryName)));
+        Assert.True(persisted.Single(c => c.Game == "Other").IsSelected);
+        Assert.Equal("untouched", File.ReadAllText(Path.Combine(other, "keep")));
+        Assert.Equal(42, kept.ModIds.Last().SteamId);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void Physical_ownership_checks_all_games_before_delete(bool shared, bool custom)
+    {
+        using var container = Open();
+        var storage = container.GetInstance<IStorageProvider>();
+        var data = profile.CreateSubdirectory("data");
+        var mod = data.CreateSubdirectory("mod");
+        var other = profile.CreateSubdirectory("second");
+        RegisterGame(container, storage, "Fixture", "test", data.FullName);
+        RegisterGame(container, storage, "Another", "other", shared && !custom ? data.FullName : other.FullName);
+        if (custom)
+        {
+            var setting = container.GetInstance<IGameSettings>();
+            setting.Type = "Another";
+            setting.CustomModDirectory = mod.FullName;
+            setting.UserDirectory = other.FullName;
+            storage.SetGameSettings([setting]);
+        }
+        var prefs = storage.GetPreferences();
+        prefs.Game = "Fixture";
+        storage.SetPreferences(prefs);
+        const string key = "IronyModManager_Frontier";
+        var sentinel = Path.Combine(mod.CreateSubdirectory(key).FullName, "keep");
+        File.WriteAllText(sentinel, "protected");
+        var rows = new[] { "Fixture", "Another" }.Select(game =>
+        {
+            var row = container.GetInstance<IModCollection>();
+            row.Game = game;
+            row.Name = "Frontier";
+            row.PatchDirectoryName = key;
+            return row;
+        }).ToArray();
+        storage.SetModCollections(rows);
+        var before = File.ReadAllBytes(StoreFile);
+        var ws = container.GetInstance<GameWorkspace>();
+        var context = ws.ReadContext(null).Context;
+        var query = new CollectionQuery(context.WorkspaceId, context.Stamp, "test", 0, null, null, 0, "", "order", false, 0, 80, []);
+        var page = ws.BrowseCollections(query, null, default);
+        var request = new CollectionEdit(Guid.NewGuid(), context.WorkspaceId, context.Stamp, "test", page.Revision,
+            null, page.Choices.Single().Id, "delete", null);
+        var result = ws.EditCollection(request, null, profile.FullName, () => Assert.False(shared), default);
+        Assert.Equal(shared ? "blocked" : "changed", result.Status);
+        Assert.Equal(shared, File.Exists(sentinel));
+        if (shared) Assert.Equal(before, File.ReadAllBytes(StoreFile));
+        else Assert.Equal("empty", ws.BrowseCollections(query, null, default).Selection);
+        Assert.Contains(storage.GetModCollections(), row => row.Game == "Another");
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public void Recovery_checks_the_atomic_receipt_and_is_repeatable(bool delete, bool committed)
+    {
+        using var container = Open();
+        var storage = container.GetInstance<IStorageProvider>();
+        var data = profile.CreateSubdirectory("data");
+        var mod = data.CreateSubdirectory("mod");
+        RegisterGame(container, storage, "Fixture", "test", data.FullName);
+        var prefs = storage.GetPreferences();
+        prefs.Game = "Fixture";
+        storage.SetPreferences(prefs);
+        var row = container.GetInstance<IModCollection>();
+        row.Game = "Fixture";
+        row.Name = "Original";
+        row.PatchDirectoryName = "IronyModManager_Original";
+        storage.SetModCollections(delete ? [row] : []);
+        var token = Guid.NewGuid();
+        var marker = Path.Combine(profile.FullName, "collection-work.json");
+        var live = Path.Combine(mod.FullName, row.PatchDirectoryName);
+        var stage = Path.Combine(mod.FullName, ".irony-stage-" + token.ToString("N"));
+        var atCrash = delete ? stage : live;
+        Directory.CreateDirectory(atCrash);
+        File.WriteAllText(Path.Combine(atCrash, "payload"), "original data");
+        var proof = Path.Combine(live, ".irony-copy-" + token.ToString("N"));
+        if (!delete) File.WriteAllText(proof, "");
+        var record = JsonSerializer.Serialize(new { Token = token, row.Game, Root = mod.FullName,
+            Key = row.PatchDirectoryName, Id = row.CollectionId, Delete = delete });
+        File.WriteAllText(marker, record);
+        var ws = container.GetInstance<GameWorkspace>();
+        if (committed)
+        {
+            storage.SetModCollections(delete ? [] : [row]);
+            File.WriteAllText(marker, record + " ");
+            Assert.Throws<IOException>(() => ws.RecoverCollectionWork(profile.FullName));
+            Assert.True(Directory.Exists(atCrash));
+            File.WriteAllText(marker, record);
+        }
+        var bytes = File.ReadAllBytes(StoreFile);
+        ws.RecoverCollectionWork(profile.FullName);
+        ws.RecoverCollectionWork(profile.FullName);
+        Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
+        Assert.False(File.Exists(marker));
+        Assert.False(File.Exists(proof));
+        Assert.False(Directory.Exists(stage));
+        Assert.Equal(delete != committed, Directory.Exists(live));
+        if (Directory.Exists(live)) Assert.Equal("original data", File.ReadAllText(Path.Combine(live, "payload")));
+    }
+
     private Container Open()
     {
         var container = new Container();

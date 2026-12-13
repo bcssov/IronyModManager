@@ -83,7 +83,7 @@ public sealed partial class EngineProcessTests
         Assert.Equal("Recovery", collection.GetProperty("Name").GetString());
         Assert.False(collection.GetProperty("PatchModEnabled").GetBoolean());
         Assert.Equal("preserved-merge", collection.GetProperty("MergedFolderName").GetString());
-        Assert.Equal(new[] { "mod/unavailable.mod", "mod/second.mod" }, Strings(collection, "Mods"));
+        Assert.Equal(new[] { "mod/unavailable.mod", "mod/second.mod" }, Column(collection, 1, "Descriptor").Select(e => e.GetString()));
         Assert.Equal("Example alias", Assert.Single(items["ModAliases"].EnumerateArray()).GetProperty("NameOverride").GetString());
         var game = Assert.Single(items["GameSettings"].EnumerateArray());
         Assert.Equal(gameProfile, game.GetProperty("UserDirectory").GetString());
@@ -271,6 +271,10 @@ public sealed partial class EngineProcessTests
     private JsonElement[] ArrayItems(JsonElement value) =>
         value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().ToArray() : [];
 
+    private IEnumerable<JsonElement> Column(JsonElement collection, int bit, string key) =>
+        collection.GetProperty("Members").EnumerateArray().Where(slot => (slot.GetProperty("Fields").GetInt32() & bit) != 0)
+            .Select(slot => slot.GetProperty(key));
+
     private void CompareAppliedCollections(JsonElement source, JsonElement actual)
     {
         var expected = ArrayItems(source);
@@ -282,15 +286,16 @@ public sealed partial class EngineProcessTests
             var migrated = stored[index];
             foreach (var key in new[] { "Name", "Game", "MergedFolderName" })
                 Assert.Equal(OptionalString(original, key), OptionalString(migrated, key));
-            foreach (var key in new[] { "Mods", "ModNames", "ModPaths" })
-                Assert.Equal(Strings(original, key), Strings(migrated, key));
+            Assert.False(migrated.TryGetProperty("Mods", out _));
+            foreach (var (key, bit, field) in new[] { ("Mods", 1, "Descriptor"), ("ModNames", 2, "Name"), ("ModPaths", 4, "Path") })
+                Assert.Equal(Strings(original, key), Column(migrated, bit, field).Select(e => e.GetString()));
             Assert.Equal(original.TryGetProperty("IsSelected", out var selected) && selected.GetBoolean(),
                 migrated.GetProperty("IsSelected").GetBoolean());
             Assert.Equal(!original.TryGetProperty("PatchModEnabled", out var patch) || patch.GetBoolean(),
                 migrated.GetProperty("PatchModEnabled").GetBoolean());
 
             var expectedIds = original.TryGetProperty("ModIds", out var originalIds) ? ArrayItems(originalIds) : [];
-            var actualIds = migrated.TryGetProperty("ModIds", out var migratedIds) ? ArrayItems(migratedIds) : [];
+            var actualIds = Column(migrated, 8, "Source");
             Assert.Equal(expectedIds.Select(ReadSourceIds), actualIds.Select(ReadSourceIds));
         }
     }

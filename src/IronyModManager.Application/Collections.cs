@@ -46,7 +46,7 @@ public sealed record CollectionPage(Guid WorkspaceId, string Stamp, string GameI
 
 public sealed partial class GameWorkspace
 {
-    // One profile owner. Only SelectCollection changes the catalog. Discard on game transitions.
+    // One profile owner. Only guarded profile commands change the catalog. Discard on game transitions.
     private Library library;
     private Projection projection;
     private sealed record Entry(CollectionInfo Info, IModCollection Model);
@@ -78,7 +78,7 @@ public sealed partial class GameWorkspace
             var updated = new Library(Guid.NewGuid(), command.Stamp, root, next, next[target], "active");
             try
             {
-                if (!collections.SelectStoredCollection(game.Type, entries.Select(e => (e.Model.Name, e.Info.Selected)).ToArray(), target, beginCommit))
+                if (!collections.SelectStoredCollection(game.Type, entries.Select(e => (e.Info.Id, e.Model.Name, e.Info.Selected)).ToArray(), target, beginCommit))
                 {
                     library = null;
                     projection = null;
@@ -167,13 +167,17 @@ public sealed partial class GameWorkspace
     private Library ReadLibrary(string stamp, DiscoveryRoot root, CancellationToken token)
     {
         var all = collections.GetAll()?.ToArray() ?? throw new DiscoveryException("unavailable", "Collection state unavailable.");
+        return BuildLibrary(all, stamp, root, token);
+    }
+
+    private Library BuildLibrary(IModCollection[] all, string stamp, DiscoveryRoot root, CancellationToken token)
+    {
         var groups = all.ToLookup(c => c.Name, StringComparer.OrdinalIgnoreCase);
         var entries = all.Select((c, i) =>
         {
             token.ThrowIfCancellationRequested();
             var collision = groups[c.Name].Skip(1).Any();
-            var id = DescriptorId(c.Game, c.Name);
-            if (collision) id = DescriptorId(id, i.ToString(CultureInfo.InvariantCulture));
+            var id = c.CollectionId;
             return new Entry(new(id, Display(c.Name), c.Mods?.Count() ?? 0, c.IsSelected, c.PatchModEnabled, collision), c);
         }).ToArray();
         var selected = entries.Where(e => e.Info.Selected).Take(2).ToArray();

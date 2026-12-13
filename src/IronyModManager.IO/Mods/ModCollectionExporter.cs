@@ -33,7 +33,6 @@ using IronyModManager.Models.Common;
 using IronyModManager.Shared;
 using IronyModManager.Shared.Configuration;
 using IronyModManager.Shared.MessageBus;
-using Newtonsoft.Json;
 
 namespace IronyModManager.IO.Mods
 {
@@ -176,7 +175,13 @@ namespace IronyModManager.IO.Mods
             }
 
             var ulimitBypass = DIResolver.Get<IDomainConfiguration>().GetOptions().OSXOptions.UseFileStreams;
-            var content = JsonConvert.SerializeObject(parameters.Mod, Newtonsoft.Json.Formatting.None);
+            // Private identifiers belong to one profile. Never grant a portable archive ownership of them.
+            var row = parameters.Mod;
+            var content = Newtonsoft.Json.JsonConvert.SerializeObject(new
+            {
+                row.Game, row.IsSelected, row.MergedFolderName, row.ModIds, row.ModNames, row.ModPaths,
+                Mods = row.Mods, row.Name, row.PatchModEnabled
+            });
             using var dataStream = new MemoryStream(Encoding.UTF8.GetBytes(content));
 
             var streams = new List<Stream> { dataStream };

@@ -28,6 +28,8 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
     private OnboardingProfile onboarding;
     private EngineHost host;
     private EngineOperations operations;
+    // The serial worker retains just one bounded result. Never replay a mutation on a lost response.
+    private CollectionEditResult lastEdit;
 
     public async Task<object> InvokeAsync(PendingRequest work)
     {
@@ -35,6 +37,8 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
         var token = work.Token;
         token.ThrowIfCancellationRequested();
         host?.Preferences.ApplyThreadCulture();
+        if (operations?.Workspace.RecoveryRequired == true && request.Method is not ("collections.result" or "session.shutdown"))
+            throw new RpcMethodException(new(-32019, "Collection recovery required."));
         switch (request.Method)
         {
             case "session.describe":
@@ -99,6 +103,18 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
                 {
                     throw InvalidParameters();
                 }
+            case "collections.result":
+                RequireInitialized();
+                var lookup = Read<CollectionEdit>(request.Parameters);
+                return lastEdit?.Command == lookup ? lastEdit : new CollectionEditResult(lookup, "unconfirmed");
+            case "collections.edit":
+                RequireInitialized();
+                try
+                {
+                    var edit = Read<CollectionEdit>(request.Parameters);
+                    return lastEdit = operations.Workspace.EditCollection(edit, discoveryRoot, profilePath, work.BeginCommit, token);
+                }
+                catch (DiscoveryException error) when (error.Code == "invalid") { throw InvalidParameters(); }
             case "collections.select":
                 RequireInitialized();
                 try
@@ -185,7 +201,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
                 onboarding = new OnboardingProfile(profilePath, Catalog);
                 onboarding.Inspect();
             }
-            candidate = onboarding == null ? new EngineHost(profilePath, steamRoot) : onboarding.Open(steamRoot);
+            candidate = onboarding == null ? new EngineHost(profilePath, steamRoot) : onboarding.Open(steamRoot, request.UpgradeToken);
         }
         catch (ProfileIdentityException exception)
         {
@@ -214,9 +230,9 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
     private InitializeResult DescribeSession() =>
         new(Version, DescribeEngine(),
             ["engine.info", "games.list", "game.context", "game.detect", "game.select", "game.configure", "workspace.recheck",
-                "workspace.inspect", "mods.page", "collections.page", "collections.select", "mods.discover", "preferences.locale.get", "preferences.locale.set",
+                "workspace.inspect", "mods.page", "collections.page", "collections.select", "collections.edit", "collections.result", "mods.discover", "preferences.locale.get", "preferences.locale.set",
                 "preferences.appearance.get", "session.shutdown", "$/cancelRequest", "onboarding.inspect",
-                "onboarding.complete", "profile.lifecycle.v1"],
+                "onboarding.complete", "profile.lifecycle.v1", "profile.upgrade.v3"],
             RpcFrames.MaximumPayloadBytes, Catalog.Revision);
 
     private async Task<DiscoverModsResult> DiscoverAsync(DiscoverModsParameters request, CancellationToken token)

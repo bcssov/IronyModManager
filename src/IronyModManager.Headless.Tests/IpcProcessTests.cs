@@ -146,6 +146,26 @@ public sealed partial class EngineProcessTests
         Assert.Equal(committed.GetProperty("revision").GetGuid(), readback.GetProperty("revision").GetGuid());
         Assert.Equal(80, readback.GetProperty("included").GetArrayLength());
         Assert.Equal("stale", (await Call("collections.select", command)).GetProperty("result").GetProperty("status").GetString());
+
+        command["revision"] = committed.GetProperty("revision").GetGuid();
+        command["activeId"] = committed.GetProperty("activeId").GetString();
+        command["operation"] = "create";
+        command["attempt"] = Guid.NewGuid();
+        command["name"] = "Fresh RPC collection";
+        var selected = File.ReadAllBytes(StoreFile);
+        foreach (var key in command.Select(k => k.Key))
+        {
+            var missing = command.DeepClone().AsObject();
+            missing.Remove(key);
+            AssertError(await Call("collections.edit", missing), -32602, 987654321);
+        }
+        Assert.Equal(selected, File.ReadAllBytes(StoreFile));
+        var created = (await Call("collections.edit", command)).GetProperty("result");
+        Assert.Equal("changed", created.GetProperty("status").GetString());
+        var saved = File.ReadAllBytes(StoreFile);
+        Assert.Equal(created.GetRawText(), (await Call("collections.result", command)).GetProperty("result").GetRawText());
+        Assert.Equal("stale", (await Call("collections.edit", command)).GetProperty("result").GetProperty("status").GetString());
+        Assert.Equal(saved, File.ReadAllBytes(StoreFile));
         await StopIpc(ipc);
     }
 
@@ -552,6 +572,103 @@ public sealed partial class EngineProcessTests
 
     private string CreateLocaleRequest(int id, string locale, string catalogRevision) =>
         JsonSerializer.Serialize(new { jsonrpc = "2.0", id, method = "preferences.locale.set", @params = new { locale, catalogRevision } });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Interrupted_delete_recovers_only_on_authorized_open_after_game_registration(bool committed)
+    {
+        using (ReadSuccessfulResult(await Run("games"))) { }
+        var data = Directory.CreateDirectory(Path.Combine(root, "fixture-game"));
+        var mod = data.CreateSubdirectory("mod");
+        var token = Guid.NewGuid();
+        var id = new string('A', 64);
+        const string key = "IronyModManager_Frontier";
+        var journal = Path.Combine(Profile, "collection-work.json");
+        var marker = JsonSerializer.SerializeToUtf8Bytes(new { Token = token, Game = "Stellaris", Root = mod.FullName, Key = key, Id = id, Delete = true });
+        File.WriteAllBytes(journal, marker);
+        var stage = mod.CreateSubdirectory(".irony-stage-" + token.ToString("N"));
+        File.WriteAllText(Path.Combine(stage.FullName, "payload"), "original");
+        object[] rows = committed ? [] : [new { Game = "Stellaris", Name = "Frontier", CollectionId = id,
+            PatchDirectoryName = key, Members = Array.Empty<object>() }];
+        File.WriteAllText(StoreFile, JsonSerializer.Serialize(new
+        {
+            identity = "irony-v2", schema = 3,
+            collectionCommit = committed ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(marker)) : null,
+            items = new object[]
+            {
+                new { Type = "IronyModManager.Models.Preferences", Name = "Preferences", Value = new { Game = "Stellaris" } },
+                new { Type = "IEnumerable<IronyModManager.Models.GameSettings>", Name = "GameSettings",
+                    Value = new[] { new { Type = "Stellaris", UserDirectory = data.FullName } } },
+                new { Type = "IEnumerable<IronyModManager.Models.ModCollection>", Name = "ModCollection", Value = rows }
+            }
+        }));
+        var bytes = File.ReadAllBytes(StoreFile);
+        await using var ipc = StartIpc();
+        Assert.Equal("existing", (await InspectOnboarding(ipc)).GetProperty("kind").GetString());
+        Assert.True(File.Exists(journal) && Directory.Exists(stage.FullName));
+        await InitializeIpc(ipc);
+        await StopIpc(ipc);
+        Assert.False(File.Exists(journal));
+        Assert.False(Directory.Exists(stage.FullName));
+        Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
+        var live = Path.Combine(mod.FullName, key);
+        Assert.Equal(!committed, Directory.Exists(live));
+        if (!committed) Assert.Equal("original", File.ReadAllText(Path.Combine(live, "payload")));
+    }
+
+    [Fact]
+    public async Task Schema_two_requires_review_and_migrates_once_before_use()
+    {
+        using (ReadSuccessfulResult(await Run("games"))) { }
+        const string original = """
+            {"identity":"irony-v2","schema":2,"items":[
+              {"Type":"IEnumerable<IronyModManager.Models.ModCollection>","Name":"ModCollection","Value":[
+               {"Game":"Future","Name":"2024-01-01T10:00:00Z","IsSelected":true,"Mods":["a","a"],
+                "ModNames":[null,"Second","surplus"],"ModPaths":["old"],"ModIds":[null,{"SteamId":123}]},
+               {"Game":"Future","Name":"Two Words","Mods":[],"ModNames":null,"ModPaths":null,"ModIds":null,"PatchModEnabled":false}]}]}
+            """;
+        File.WriteAllText(StoreFile, original);
+        await using var ipc = StartIpc();
+        var plan = await InspectOnboarding(ipc);
+        Assert.Equal("upgrade", plan.GetProperty("kind").GetString());
+        var token = plan.GetProperty("token").GetString();
+        Assert.Equal(original, File.ReadAllText(StoreFile));
+        async Task<JsonElement> Open(string upgradeToken)
+        {
+            await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 81, method = "session.initialize",
+                @params = new { protocolVersion = new { major = 1, minor = 0 }, upgradeToken } }));
+            return await ipc.ReceiveAsync();
+        }
+        AssertError(await Open(null), -32017, 81);
+        Assert.Equal(original, File.ReadAllText(StoreFile));
+        File.AppendAllText(StoreFile, " ");
+        AssertError(await Open(token), -32017, 81);
+        Assert.Equal(original + " ", File.ReadAllText(StoreFile));
+        var refreshed = await InspectOnboarding(ipc);
+        Assert.True((await Open(refreshed.GetProperty("token").GetString())).TryGetProperty("result", out _));
+        await StopIpc(ipc);
+        Assert.Equal(original + " ", File.ReadAllText(Assert.Single(Directory.GetFiles(Profile, "*.schema2.bak"))));
+        var bytes = File.ReadAllBytes(StoreFile);
+        using var upgraded = JsonDocument.Parse(bytes);
+        Assert.Equal(3, upgraded.RootElement.GetProperty("schema").GetInt32());
+        var rows = ItemsByName(upgraded.RootElement.GetProperty("items"))["ModCollection"];
+        Assert.Equal("2024-01-01T10:00:00Z", rows[0].GetProperty("Name").GetString());
+        Assert.Equal("IronyModManager_Two_Words", rows[1].GetProperty("PatchDirectoryName").GetString());
+        Assert.NotEqual(rows[0].GetProperty("CollectionId").GetString(), rows[1].GetProperty("CollectionId").GetString());
+        Assert.False(rows[0].TryGetProperty("Mods", out _));
+        Assert.Equal(["a", "a"], Column(rows[0], 1, "Descriptor").Select(x => x.GetString()));
+        Assert.Equal([null, "Second", "surplus"], Column(rows[0], 2, "Name").Select(x => x.GetString()));
+        Assert.Equal(["old"], Column(rows[0], 4, "Path").Select(x => x.GetString()));
+        var ids = Column(rows[0], 8, "Source").ToArray();
+        Assert.Equal(JsonValueKind.Null, ids[0].ValueKind);
+        Assert.Equal(123, ids[1].GetProperty("SteamId").GetInt64());
+        await using var reopened = StartIpc();
+        Assert.Equal("existing", (await InspectOnboarding(reopened)).GetProperty("kind").GetString());
+        await InitializeIpc(reopened);
+        await StopIpc(reopened);
+        Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
+    }
 
     private async Task<JsonElement> InitializeIpc(IpcChild ipc)
     {

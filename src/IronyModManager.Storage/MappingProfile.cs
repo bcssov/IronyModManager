@@ -40,7 +40,16 @@ namespace IronyModManager.Storage
             CreateMap<IGameType, GameType>().ReverseMap();
             CreateMap<IGameType, IGameType>().ReverseMap();
             CreateMap<IThemeType, IThemeType>().ReverseMap();
-            CreateMap<IModCollection, IModCollection>();
+            CreateMap<StoredMember, StoredMember>().ConvertUsing((slot, _, context) => new StoredMember
+            {
+                Fields = slot.Fields, Descriptor = slot.Descriptor, Name = slot.Name, Path = slot.Path,
+                Source = slot.Source == null ? null : context.Mapper.Map<IModCollectionSourceInfo>(slot.Source)
+            });
+            CreateMap<IModCollection, IModCollection>()
+                .ForMember(c => c.Mods, opt => opt.Ignore())
+                .ForMember(c => c.ModNames, opt => opt.Ignore())
+                .ForMember(c => c.ModPaths, opt => opt.Ignore())
+                .ForMember(c => c.ModIds, opt => opt.Ignore());
             CreateMap<IModCollectionSourceInfo, IModCollectionSourceInfo>();
             CreateMap<IModAlias, IModAlias>().ReverseMap();
             CreateMap<IPreferences, IPreferences>().ReverseMap();

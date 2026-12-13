@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 namespace IronyModManager.Headless.Ipc;
 
 internal sealed record ProtocolVersion([property: JsonRequired] int Major, [property: JsonRequired] int Minor);
-internal sealed record InitializeParameters([property: JsonRequired] ProtocolVersion ProtocolVersion);
+internal sealed record InitializeParameters([property: JsonRequired] ProtocolVersion ProtocolVersion, string UpgradeToken = null);
 internal sealed record CompleteOnboardingParameters([property: JsonRequired] string Mode,
     string Token, [property: JsonRequired] string CatalogRevision, [property: JsonRequired] string Locale,
     [property: JsonRequired] string Appearance);

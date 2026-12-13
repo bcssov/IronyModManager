@@ -40,7 +40,7 @@ internal sealed class OnboardingProfile(string destination, ApplicationCatalog c
                 var open = new V2ProfileOpen { ReadOnly = true };
                 using var probe = new EngineHost(destination, null, runPostStartup: false, existing: open);
                 fingerprint = open.Fingerprint;
-                return info with { Destination = "valid", Collections = probe.Get<IDatabase>().ModCollection.Count() };
+                return info with { Kind = open.UpgradeRequired ? "upgrade" : "existing", Token = open.UpgradeRequired ? fingerprint : null, Destination = "valid", Collections = probe.Get<IDatabase>().ModCollection.Count() };
             }
             catch (ProfileIdentityException ex)
             {
@@ -80,7 +80,7 @@ internal sealed class OnboardingProfile(string destination, ApplicationCatalog c
         };
     }
 
-    public EngineHost Open(string steamRoot)
+    public EngineHost Open(string steamRoot, string upgradeToken = null)
     {
         if (fingerprint == null)
         {
@@ -89,6 +89,8 @@ internal sealed class OnboardingProfile(string destination, ApplicationCatalog c
             throw new ProfileAccessException(inspected?.Destination ?? "changed");
         }
 
+        if (inspected?.Kind == "upgrade" ? upgradeToken != fingerprint : upgradeToken != null)
+            throw new ProfileAccessException("changed");
         return new EngineHost(destination, steamRoot, existing: new V2ProfileOpen(), expectedFingerprint: fingerprint);
     }
 

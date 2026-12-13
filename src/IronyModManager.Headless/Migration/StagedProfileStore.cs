@@ -83,6 +83,7 @@ internal sealed class StagedProfileStore
     {
         var model = host.Get<IModCollection>();
         model.Name = collection.Name;
+        model.PatchDirectoryName = CollectionPatch.Legacy(collection.Name);
         model.Game = collection.Game;
         model.IsSelected = collection.IsSelected;
         model.PatchModEnabled = collection.PatchModEnabled;

@@ -184,7 +184,16 @@ namespace IronyModManager.Services.Common
 
         /// <summary>Persist only the active flags of a reviewed game catalog.</summary>
         [GameStateSafetyExempt("Explicit profile selection never derives membership from discovery or modifies game state.")]
-        bool SelectStoredCollection(string game, IReadOnlyList<(string Name, bool Selected)> expected, int target, Action beginCommit);
+        bool SelectStoredCollection(string game, IReadOnlyList<(string Id, string Name, bool Selected)> expected, int target, Action beginCommit);
+
+        /// <summary>Read physical references without retaining a second membership graph.</summary>
+        [GameStateSafetyExempt("Read-only profile metadata.")]
+        IReadOnlyList<(string Game, string Name, string Id, string Patch, string Merge)> CollectionLinks();
+
+        /// <summary>Commit one reviewed, detached catalog edit. The callback admits any staged physical effect.</summary>
+        [GameStateSafetyExempt("Profile-only edits do not depend on discovery. Application separately gates physical work.")]
+        IModCollection[] EditStoredCollections(string game, IReadOnlyList<(string Id, string Name, bool Selected)> expected,
+            int index, string operation, string name, string newId, string newPatch, Action admit);
 
         #endregion Methods
     }

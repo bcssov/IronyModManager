@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using IronyModManager.Models.Common;
 using IronyModManager.Shared.Configuration;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -11,8 +12,22 @@ namespace IronyModManager.Storage.Store;
 
 internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters, V2ProfileOpen existing = null)
 {
+    private static readonly CollectionContracts Contracts = new();
+
+    private sealed class CollectionContracts : Newtonsoft.Json.Serialization.DefaultContractResolver
+    {
+        protected override IList<Newtonsoft.Json.Serialization.JsonProperty> CreateProperties(Type type, MemberSerialization serialization)
+        {
+            var properties = base.CreateProperties(type, serialization);
+            return typeof(IModCollection).IsAssignableFrom(type)
+                ? properties.Where(p => p.PropertyName is not ("Mods" or "ModNames" or "ModPaths" or "ModIds")).ToList()
+                : properties;
+        }
+    }
+
     private const string Identity = "irony-v2";
-    private const int Schema = 2;
+    private const int LegacySchema = 2;
+    private const int CollectionSchema = 3;
 
     public IDictionary<string, object> GetData(string id)
     {
@@ -32,7 +47,7 @@ internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters
         var path = GetPath(id);
         if (!File.Exists(path))
         {
-            if (existing != null)
+            if (existing != null && !existing.AllowCreate)
             {
                 existing.Missing = true;
                 throw new InvalidDataException("A v2 store is required.");
@@ -48,16 +63,30 @@ internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters
             stream.Position = 0;
         }
         using var reader = new StreamReader(stream);
-        var document = JObject.Parse(reader.ReadToEnd());
+        using var json = new JsonTextReader(reader) { DateParseHandling = DateParseHandling.None };
+        var document = JObject.Load(json, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
+        if (json.Read()) throw new InvalidDataException("Unexpected trailing data.");
         if (document.Value<string>("identity") != Identity ||
-            document["schema"]?.Type != JTokenType.Integer || document.Value<int>("schema") != Schema ||
+            document["schema"]?.Type != JTokenType.Integer || document.Value<int>("schema") is not (LegacySchema or CollectionSchema) ||
             document["items"] is not JArray items)
         {
             throw new InvalidDataException("This is not a supported Irony v2 store.");
         }
 
+        var upgrade = document.Value<int>("schema") == LegacySchema;
+        new CollectionSchemaMigration().Prepare(items, upgrade);
         var serializer = JsonSerializer.Create(new JsonSerializerSettings { Converters = converters });
-        return items.ToObject<List<StoreItem>>(serializer)!
+        var loaded = items.ToObject<List<StoreItem>>(serializer)!;
+        Validate(loaded);
+        if (existing != null) existing.UpgradeRequired = upgrade;
+        if (upgrade && existing?.ReadOnly != true)
+        {
+            if (existing == null) throw new InvalidDataException("Schema migration requires a locked profile.");
+            document["schema"] = CollectionSchema;
+            var expected = existing.Fingerprint;
+            existing.PublishMigration = () => Publish(path, document.ToString(Newtonsoft.Json.Formatting.None), expected);
+        }
+        return loaded
             .Where(item => item.Type != Constants.StoreDateId)
             .ToDictionary(item => item.Name, item => item.Value);
     }
@@ -67,24 +96,73 @@ internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters
         var path = GetPath(id);
         if (existing?.ReadOnly == true)
             throw new InvalidOperationException("Profile inspection is read-only.");
+        Validate(items);
+        // The journal exists only during a physical collection edit under the profile lock.
+        // Bind the receipt to the same replacement as the collection set.
+        var journal = Path.Combine(profilePath, "collection-work.json");
+        var document = new
+        {
+            identity = Identity, schema = CollectionSchema, items,
+            collectionCommit = File.Exists(journal) ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(journal))) : null
+        };
+        Publish(path, JsonConvert.SerializeObject(document, new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.None, ContractResolver = Contracts }));
+    }
+
+    private void Publish(string path, string content, string expected = null)
+    {
         var temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
-        var document = new { identity = Identity, schema = Schema, items };
         try
         {
             using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 using var writer = new StreamWriter(stream);
-                writer.Write(JsonConvert.SerializeObject(document, new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.None }));
+                writer.Write(content);
                 writer.Flush();
                 stream.Flush(flushToDisk: true);
             }
 
-            File.Move(temporaryPath, path, overwrite: true);
+            if (expected != null)
+            {
+                var staged = File.ReadAllText(temporaryPath);
+                if (staged != content) throw new IOException("Migration staging mismatch.");
+                using var input = new JsonTextReader(new StringReader(staged)) { DateParseHandling = DateParseHandling.None };
+                var entries = (JArray)JObject.Load(input)["items"]!;
+                new CollectionSchemaMigration().Prepare(entries, false);
+                Validate(entries.ToObject<List<StoreItem>>(JsonSerializer.Create(new JsonSerializerSettings { Converters = converters }))!);
+                using var original = File.OpenRead(path);
+                if (Convert.ToHexString(SHA256.HashData(original)) != expected) throw new IOException("Profile changed during upgrade.");
+                original.Close();
+                File.Replace(temporaryPath, path, path + "." + Guid.NewGuid().ToString("N") + ".schema2.bak");
+            }
+            else File.Move(temporaryPath, path, overwrite: true);
         }
         catch
         {
             File.Delete(temporaryPath);
             throw;
+        }
+    }
+
+    private void Validate(IEnumerable<StoreItem> items)
+    {
+        var ids = new HashSet<(string Game, string Id)>();
+        foreach (var row in items.Select(i => i.Value).OfType<IEnumerable<IModCollection>>().SelectMany(rows => rows))
+        {
+            if (row?.CollectionId is not { Length: 64 } ||
+                !row.CollectionId.All(char.IsAsciiHexDigitUpper) || !ids.Add((row.Game, row.CollectionId)) ||
+                !CollectionPatch.Valid(row.PatchDirectoryName))
+                throw new InvalidDataException("Invalid stored collection identity.");
+            var remaining = (MemberFields)15;
+            foreach (var slot in row.Members)
+            {
+                if (slot == null || slot.Fields == 0 || (remaining & slot.Fields) != slot.Fields ||
+                    slot.Descriptor != null && !slot.Fields.HasFlag(MemberFields.Descriptor) ||
+                    slot.Source != null && !slot.Fields.HasFlag(MemberFields.Source) ||
+                    slot.Name != null && !slot.Fields.HasFlag(MemberFields.Name) ||
+                    slot.Path != null && !slot.Fields.HasFlag(MemberFields.Path))
+                    throw new InvalidDataException("Inconsistent member slot.");
+                remaining = slot.Fields;
+            }
         }
     }
 

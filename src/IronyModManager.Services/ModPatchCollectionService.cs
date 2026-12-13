@@ -245,10 +245,10 @@ namespace IronyModManager.Services
         /// <returns>Task&lt;System.Boolean&gt;.</returns>
         public virtual Task<bool> AddCustomModPatchAsync(IConflictResult conflictResult, IDefinition definition, string collectionName)
         {
-            if (definition != null)
-            {
-                definition.ModName = GenerateCollectionPatchName(collectionName);
-            }
+            if (definition == null || conflictResult == null || string.IsNullOrWhiteSpace(collectionName) || GameService.GetSelected() == null)
+                return Task.FromResult(false);
+
+            definition.ModName = GenerateCollectionPatchName(collectionName);
 
             return ExportModPatchDefinitionAsync(conflictResult, definition, collectionName, ExportType.Custom);
         }
@@ -1610,8 +1610,9 @@ namespace IronyModManager.Services
 
             List<IDefinition> prunedDefinitions;
             List<IDefinition> definitionsCopy = [.. definitions];
-            var patchName = GenerateCollectionPatchName(collectionName);
-            var state = await modPatchExporter.GetPatchStateAsync(new ModPatchExporterParameters { RootPath = GetModDirectoryRootPath(game), PatchPath = EvaluatePatchNamePath(game, patchName) });
+            // Standalone parsing has no collection and therefore no patch state to consult.
+            var patchName = string.IsNullOrWhiteSpace(collectionName) ? null : GenerateCollectionPatchName(collectionName);
+            var state = patchName == null ? null : await modPatchExporter.GetPatchStateAsync(new ModPatchExporterParameters { RootPath = GetModDirectoryRootPath(game), PatchPath = EvaluatePatchNamePath(game, patchName) });
 
             definitions.Clear();
             definitions = null;
@@ -1945,8 +1946,7 @@ namespace IronyModManager.Services
                     if ((await conflictResult.OverwrittenConflicts.GetAllAsync()).Any())
                     {
                         var alreadyMergedTypes = new HashSet<string>();
-                        var overwrittenConflicts = PopulateModPath(await conflictResult.OverwrittenConflicts.GetAllAsync(),
-                            GetFileBackedCollectionMods(collectionName: collectionName));
+                        var overwrittenConflicts = PopulateModPath(await conflictResult.OverwrittenConflicts.GetAllAsync(), GetFileBackedCollectionMods(collectionName: collectionName), patchName);
                         foreach (var item in overwrittenConflicts)
                         {
                             var definition = item;
@@ -1977,8 +1977,7 @@ namespace IronyModManager.Services
                                         definition.Type, collectionName, Tuple.Create(state, resolvedIndex));
                                     if (merged != null)
                                     {
-                                        definition = PopulateModPath(merged,
-                                            GetFileBackedCollectionMods(collectionName: collectionName)).FirstOrDefault();
+                                        definition = PopulateModPath(merged, GetFileBackedCollectionMods(collectionName: collectionName), patchName).FirstOrDefault();
                                         if (definition == null)
                                         {
                                             canExport = false;
@@ -2069,8 +2068,7 @@ namespace IronyModManager.Services
                     if ((await conflictResult.OverwrittenConflicts.GetAllAsync()).Any())
                     {
                         var alreadyMergedTypes = new HashSet<string>();
-                        var overwrittenConflicts = PopulateModPath(await conflictResult.OverwrittenConflicts.GetAllAsync(),
-                            GetFileBackedCollectionMods(collectionName: collectionName));
+                        var overwrittenConflicts = PopulateModPath(await conflictResult.OverwrittenConflicts.GetAllAsync(), GetFileBackedCollectionMods(collectionName: collectionName), patchName);
                         foreach (var item in overwrittenConflicts)
                         {
                             var definition = item;
@@ -2093,8 +2091,7 @@ namespace IronyModManager.Services
                                         definition.Type, collectionName);
                                     if (merged != null)
                                     {
-                                        definition = PopulateModPath(merged,
-                                            GetFileBackedCollectionMods(collectionName: collectionName)).FirstOrDefault();
+                                        definition = PopulateModPath(merged, GetFileBackedCollectionMods(collectionName: collectionName), patchName).FirstOrDefault();
                                         if (definition == null)
                                         {
                                             canExport = false;
@@ -3246,15 +3243,13 @@ namespace IronyModManager.Services
                         case ExportType.Custom:
                             await conflictResult.CustomConflicts.AddToMapAsync(definition);
                             exportPatches.Add(definition);
-                            args.CustomConflicts = PopulateModPath(exportPatches,
-                                GetFileBackedCollectionMods(allMods, collectionName));
+                            args.CustomConflicts = PopulateModPath(exportPatches, GetFileBackedCollectionMods(allMods, collectionName), patchName);
                             break;
 
                         default:
                             await conflictResult.ResolvedConflicts.AddToMapAsync(definition);
                             exportPatches.Add(definition);
-                            args.Definitions = PopulateModPath(exportPatches,
-                                GetFileBackedCollectionMods(allMods, collectionName));
+                            args.Definitions = PopulateModPath(exportPatches, GetFileBackedCollectionMods(allMods, collectionName), patchName);
                             break;
                     }
 
@@ -3282,8 +3277,7 @@ namespace IronyModManager.Services
                                 definition.Type, collectionName);
                             if (merged != null)
                             {
-                                args.OverwrittenConflicts = PopulateModPath(merged,
-                                    GetFileBackedCollectionMods(collectionName: collectionName));
+                                args.OverwrittenConflicts = PopulateModPath(merged, GetFileBackedCollectionMods(collectionName: collectionName), patchName);
                                 args.Definitions = null;
                             }
                         }
@@ -4243,7 +4237,7 @@ namespace IronyModManager.Services
                                         {
                                             await modPatchExporter.ExportDefinitionAsync(new ModPatchExporterParameters
                                             {
-                                                Game = game.Type, OverwrittenConflicts = PopulateModPath(merged, collectionMods), RootPath = GetModDirectoryRootPath(game), PatchPath = EvaluatePatchNamePath(game, patchName)
+                                                Game = game.Type, OverwrittenConflicts = PopulateModPath(merged, collectionMods, patchName), RootPath = GetModDirectoryRootPath(game), PatchPath = EvaluatePatchNamePath(game, patchName)
                                             });
                                         }
                                     }
@@ -4253,8 +4247,7 @@ namespace IronyModManager.Services
                                         {
                                             Game = game.Type,
                                             OverwrittenConflicts =
-                                                PopulateModPath(await overwritten.ToAsyncEnumerable().Where(async (p, _) => !(await conflictResult.ResolvedConflicts.GetByTypeAndIdAsync(p.TypeAndId)).Any()).ToListAsync(),
-                                                    collectionMods),
+                                                PopulateModPath(await overwritten.ToAsyncEnumerable().Where(async (p, _) => !(await conflictResult.ResolvedConflicts.GetByTypeAndIdAsync(p.TypeAndId)).Any()).ToListAsync(), collectionMods, patchName),
                                             RootPath = GetModDirectoryRootPath(game),
                                             PatchPath = EvaluatePatchNamePath(game, patchName)
                                         });

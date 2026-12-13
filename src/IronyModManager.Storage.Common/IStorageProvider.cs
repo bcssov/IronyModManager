@@ -53,6 +53,8 @@ namespace IronyModManager.Storage.Common
         /// <returns>IEnumerable&lt;IModCollection&gt;.</returns>
         IEnumerable<IModCollection> GetModCollections();
 
+        IReadOnlyList<(string Game, string Name, string Id, string Patch, string Merge)> CollectionLinks();
+
         /// <summary>
         /// Gets Irony-local mod display-name preferences.
         /// </summary>

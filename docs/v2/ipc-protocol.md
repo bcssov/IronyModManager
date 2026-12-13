@@ -39,6 +39,7 @@ The engine process starts in a waiting state. Call `session.initialize` before e
 | `workspace.recheck` | Same as workspace.inspect | Use refresh true with a game for guarded read-only source verification. |
 | `workspace.inspect` | `{ "gameId": "Stellaris", "refresh": false }` | Optional [workspace observation](#optional-workspace-inspection). |
 | `collections.select` | Reviewed game and collection context | Optional [stored collection selection](#stored-collection-selection). |
+| `collections.edit` / `collections.result` | Qualified selection surface and both methods | [Guarded lifecycle and receipt](#collection-lifecycle) |
 | `collections.page` | Game stamp, revisions, inspection, windows and visible keys | Optional [collection pages](#collection-pages). |
 | `mods.page` | Scan key, search, ordering and window | Optional [installed pages](#optional-installed-pages). |
 | `mods.discover` | `{ "gameId": "stellaris" }` | `{ gameId, authoritative, locked, mods }`, where each row is `{ name, descriptorFile }`. |
@@ -219,3 +220,13 @@ Long-running workflows should extend the explicit contract with scoped operation
 Windows Release x64 validation exercised the real child process over inherited pipes with disposable profiles and game directories. The full headless suite passed 47 tests, and the services suite passed 633 with one intentionally skipped. A framework-dependent package exchanged real handshake, game-list and shutdown frames and retained 104 library entries with no desktop presentation dependencies. Linux and macOS process behavior remains unverified.
 
 Task 12 adds pre-initialization inspection and completion and an optional initialized appearance query. The [first-run contract](first-run-onboarding.md#transport) defines their ordering, types and errors. Direct initialization without prior onboarding still supports an absent destination. Once inspected, the process requires a valid inspected or successfully published store for initialization. An occupied directory cannot bootstrap a default store. The desktop decides whether to request initialization after explicit adoption.
+
+## Collection lifecycle
+
+Protocol 1.0 adds optional collections.edit and collections.result together. Both use the complete selection context plus attempt (nonempty GUID), operation (create, rename, duplicate or delete) and name (string up to 256 UTF-16 units for create/rename, explicit null otherwise). All nine properties are required. collectionId is the inspected identity, nullable only for creation. No installed scan or page number is required. Main creates one attempt per intent. Revisions, workspace, game, stamp, target and active intent must agree before admission.
+
+Result fields are command, status, revision, activeId and targetId. Changed supplies a fresh revision. Unchanged is a rename no-op. Created and duplicated targets become active. Rename retains active state. Delete returns the remaining unique active target or null. Other outcomes have null result fields. InvalidName, collision, blocked, unavailable, stale and failed reject the edit. Cleanup means the profile committed but physical cleanup needs recovery. Recovery means an unresolved physical effect. Unconfirmed means there is no matching receipt. Status strings use lower camel case. Normal bad-parameter and pre-admission cancellation errors still apply.
+
+BeginCommit precedes the directory move, if any, and single setter. Earlier preparation is reversible. The session retains only its latest edit outcome. collections.result compares the entire command including attempt. Main allows one 30-second request and one bounded FIFO receipt lookup on the original connection. A transport ID is never an operation key. Do not repeat a mutation on timeout. A restart loses the receipt. Inspect persistent state before a new decision. An unresolved journal blocks ordinary commands.
+
+Separately, profile.upgrade.v3 denotes the explicit [schema 2 upgrade](first-run-onboarding.md#existing-schema-2). Inspection reports kind upgrade and a token. Only session.initialize with the matching upgradeToken may authorize the conversion.

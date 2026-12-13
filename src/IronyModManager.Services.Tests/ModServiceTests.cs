@@ -107,6 +107,8 @@ namespace IronyModManager.Services.Tests
             Mock<IGameService> gameService, Mock<IParser> parser = null, Mock<ILanguagesService> languageService = null,
             Mock<IFileSystemStateProbe> fileSystemStateProbe = null, IGameStateSafetyService gameStateSafetyService = null, ICache cache = null)
         {
+            storageProvider.Setup(p => p.CollectionLinks()).Returns(() =>
+                [(gameService.Object.GetSelected()?.Type, "test", "test", "IronyModManager_stored", null)]);
             if (fileSystemStateProbe == null)
             {
                 fileSystemStateProbe = new Mock<IFileSystemStateProbe>();
@@ -1235,6 +1237,11 @@ namespace IronyModManager.Services.Tests
 
             var result = await service.PatchModExistsAsync("test");
             result.Should().BeTrue();
+            modWriter.Verify(p => p.ModDirectoryExistsAsync(It.Is<ModWriterParameters>(m =>
+                m.Path == System.IO.Path.Combine("mod", "IronyModManager_stored"))), Times.Once);
+            modWriter.Setup(p => p.ModDirectoryExistsAsync(It.IsAny<ModWriterParameters>()))
+                .ReturnsAsync((ModWriterParameters m) => m.Path.EndsWith("IronyModManager_test", StringComparison.Ordinal));
+            (await service.PatchModExistsAsync("test")).Should().BeFalse();
         }
 
         /// <summary>

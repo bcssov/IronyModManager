@@ -115,3 +115,7 @@ Task 4 passed the Windows Release x64 solution build with no warnings or errors,
 Additional process tests exercised main/temp recovery, missing and corrupt data, unsupported schema, stale confirmation tokens, source mutation during staging, unsafe paths, terminated staging, a destination created during staging, safe retry and refusal to overwrite a published profile.
 
 [Task 12 onboarding](first-run-onboarding.md#publication-and-completion) uses the same preview token, staging validation and publication. Onboarding choices are included in the staged profile before validation. Only onboarded profiles get the separate onboarding marker. Direct CLI migration retains the earlier behavior.
+
+## Collection destination
+
+The v1 source remains read-only. Staging now writes [schema 3](profile-persistence.md#collection-schema-3) even without collections. The patch reference is derived once from the original name. No physical patch is changed by migration. Existing schema 2 profiles have their own explicit upgrade before use. V1 detection of v2 data belongs to #92.

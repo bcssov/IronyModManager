@@ -15,7 +15,8 @@ The engine reports a destination state separately from the legacy setup plan. In
 | destination | kind | Meaning and action |
 | --- | --- | --- |
 | absent | fresh, legacy or unavailableLegacy | The normal first-run choices apply. Only a reviewed legacy snapshot has an import token. |
-| valid | existing | A supported v2 store loaded successfully and passed essential identity checks. Collection count is available. The onboarding marker is optional. |
+| valid | upgrade | A convertible schema 2 store requires confirmation bound to its fingerprint. |
+| valid | existing | A current schema 3 store loaded successfully and passed essential identity checks. Collection count is available. The onboarding marker is optional. |
 | occupied | blocked | Includes an empty directory, unrelated content, a marker alone, a missing store or an unsafe path. Keep the existing content. Use a separate root or check again after external resolution. |
 | locked | blocked | The engine could not acquire the existing lock. Close the other instance and try again. |
 | unreadable | blocked | The store cannot be loaded, including a JSON null in place of a required list. Preserve the bytes and use a separate known-good backup. |
@@ -62,7 +63,7 @@ The additions are optional within protocol 1.0:
 | Method | When | Contract |
 | --- | --- | --- |
 | `session.describe` | Before inspection | Reports the binary, RPC, capabilities and catalog without accessing the profile. |
-| `onboarding.inspect` | Before opening the profile | Returns the destination state and an existing, fresh, legacy, unavailableLegacy or blocked plan, supported locales and the catalog revision. A legacy plan includes the snapshot token and summarized preview. |
+| `onboarding.inspect` | Before opening the profile | Returns the destination state and an existing, upgrade, fresh, legacy, unavailableLegacy or blocked plan, supported locales and the catalog revision. A legacy plan includes the snapshot token and summarized preview. |
 | `onboarding.complete` | After inspection and before opening the profile | Takes mode, token for migration, catalogRevision, locale and appearance. Returns a bounded result code such as Completed, SourceChanged, InvalidIdentity, DestinationExists or StagingFailed. |
 | `preferences.appearance.get` | After initialization when advertised | Returns the stored appearance as light, dark, system or null. |
 
@@ -128,3 +129,7 @@ git diff --check
 The frontend projection matches all seven authoritative catalogs, including the 30 manually translated onboarding keys. The Windows executable and ASAR report `0.1.7-alpha`. The Application and Headless dependency manifests have no presentation dependencies, and Application has no Headless or JSON-RPC runtime dependency.
 
 The packaged tests verify real Light and Dark rendering, native System selection and restoration, changed-source retry, authoritative discovery and safety locking after setup. Playwright's default Light emulation is disabled in the appearance tests so Chromium's measured scheme follows Electron. The screenshots were inspected in the actual packaged wizard. Linux, macOS, live game installations, OS appearance toggles and abrupt power-loss recovery at publication remain unqualified.
+
+## Existing schema 2
+
+An upgrade inspection requires profile.upgrade.v3 and an explicit desktop decision bound to the reviewed fingerprint. Closing leaves the input intact. Send upgradeToken on session.initialize for that input only. Do not send onboarding.complete or adopt an occupied path as new. A changed input, missing confirmation or lost response requires another inspection. A schema 3 store follows normal existing-profile validation, including markerless stores. See [profile persistence](profile-persistence.md#collection-schema-3).

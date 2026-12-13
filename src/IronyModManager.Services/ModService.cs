@@ -271,7 +271,7 @@ namespace IronyModManager.Services
             regularMods = [.. regularMods.Where(p => !p.IsVirtual)];
 
             var allMods = GetInstalledModsInternal(game, false);
-            var mod = GeneratePatchModDescriptor(allMods, game, GenerateCollectionPatchName(modCollection.Name));
+            var mod = GeneratePatchModDescriptor(allMods, game, CollectionPatch.Leaf(modCollection));
             var applyModParams = new ModWriterParameters
             {
                 OtherMods = [.. regularMods.Where(p => !enabledMods.Any(m => m.DescriptorFile.Equals(p.DescriptorFile)))],

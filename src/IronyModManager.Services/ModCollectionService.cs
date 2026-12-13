@@ -241,7 +241,7 @@ namespace IronyModManager.Services
             {
                 var modExport = realMods;
                 var collection = GetAllModCollectionsInternal().FirstOrDefault(p => p.IsSelected);
-                var patchModName = GenerateCollectionPatchName(collection!.Name);
+                var patchModName = CollectionPatch.Leaf(collection!);
                 var allMods = GetInstalledModsInternal(GameService.GetSelected(), false);
                 var patchMod = allMods.FirstOrDefault(p => p.Name.Equals(patchModName));
                 if (patchMod == null)
@@ -431,7 +431,7 @@ namespace IronyModManager.Services
 
             var modExport = mods.ToList();
             var collection = GetAllModCollectionsInternal().FirstOrDefault(p => p.IsSelected);
-            var patchModName = GenerateCollectionPatchName(collection!.Name);
+            var patchModName = CollectionPatch.Leaf(collection!);
             var allMods = GetInstalledModsInternal(GameService.GetSelected(), false);
             var patchMod = allMods.FirstOrDefault(p => p.Name.Equals(patchModName));
             if (patchMod == null)
@@ -524,7 +524,7 @@ namespace IronyModManager.Services
         }
 
         /// <inheritdoc />
-        public virtual bool SelectStoredCollection(string game, IReadOnlyList<(string Name, bool Selected)> expected, int target, Action beginCommit)
+        public virtual bool SelectStoredCollection(string game, IReadOnlyList<(string Id, string Name, bool Selected)> expected, int target, Action beginCommit)
         {
             lock (serviceLock)
             {
@@ -538,13 +538,57 @@ namespace IronyModManager.Services
                 if (catalog.Length != expected.Count) return false;
                 for (var i = 0; i < catalog.Length; i++)
                 {
-                    if (catalog[i].Name != expected[i].Name ||
+                    if (catalog[i].CollectionId != expected[i].Id || catalog[i].Name != expected[i].Name ||
                         catalog[i].IsSelected != expected[i].Selected) return false;
                     catalog[i].IsSelected = i == target;
                 }
 
                 beginCommit();
                 return StorageProvider.SetModCollections(all);
+            }
+        }
+
+        /// <inheritdoc />
+        public virtual IReadOnlyList<(string Game, string Name, string Id, string Patch, string Merge)> CollectionLinks() =>
+            StorageProvider.CollectionLinks();
+
+        /// <inheritdoc />
+        public virtual IModCollection[] EditStoredCollections(string game, IReadOnlyList<(string Id, string Name, bool Selected)> expected,
+            int index, string operation, string name, string newId, string newPatch, Action admit)
+        {
+            lock (serviceLock)
+            {
+                if (GameService.GetSelected()?.Type != game) return null;
+                var all = StorageProvider.GetModCollections().ToList();
+                var comparer = StringComparer.OrdinalIgnoreCase.WithNaturalSort();
+                var catalog = all.Where(c => c.Game == game).OrderBy(c => c.Name, comparer).ToArray();
+                if (catalog.Length != expected.Count) return null;
+                for (var i = 0; i < catalog.Length; i++)
+                {
+                    var row = catalog[i];
+                    var before = expected[i];
+                    if (row.Name != before.Name || row.IsSelected != before.Selected ||
+                        row.CollectionId != before.Id) return null;
+                }
+
+                if (operation == "delete") all.Remove(catalog[index]);
+                else if (operation == "rename") catalog[index].Name = name;
+                else
+                {
+                    var created = operation == "duplicate" ? Mapper.Map<IModCollection>(catalog[index]) : Create();
+                    if (created == null || created.Game != game) return null;
+                    created.CollectionId = newId;
+                    created.PatchDirectoryName = newPatch;
+                    created.MergedFolderName = null;
+                    created.Name = name;
+                    created.PatchModEnabled = true;
+                    foreach (var row in catalog) row.IsSelected = false;
+                    created.IsSelected = true;
+                    all.Add(created);
+                }
+                var next = all.Where(c => c.Game == game).OrderBy(c => c.Name, comparer).ToArray();
+                admit();
+                return StorageProvider.SetModCollections(all) ? next : null;
             }
         }
 
@@ -571,6 +615,8 @@ namespace IronyModManager.Services
                     if (existing != null)
                     {
                         collections.Remove(existing);
+                        collection.CollectionId = existing.CollectionId;
+                        collection.PatchDirectoryName = existing.PatchDirectoryName;
                     }
 
                     if (collection.IsSelected)

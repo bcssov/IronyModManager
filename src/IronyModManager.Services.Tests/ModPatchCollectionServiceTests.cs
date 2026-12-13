@@ -81,6 +81,10 @@ namespace IronyModManager.Services.Tests
             Mock<IParametrizedParser> parametrizedParser = null, Mock<IParserMerger> parserMerger = null,
             IGameStateSafetyService gameStateSafetyService = null, Mock<IMessageBus> messageBus = null)
         {
+            // Explicit persisted links for the named patch fixtures. Production never derives these on lookup.
+            storageProvider.Setup(p => p.CollectionLinks()).Returns(() =>
+                new[] { "fake", "fake1", "fake collection", "fake_collection", "test", "colname", "t1", "t2", "source", "target" }
+                    .Select(name => (gameService.Object.GetSelected()?.Type, name, name, "IronyModManager_" + name.Replace(' ', '_'), (string)null)).ToArray());
             messageBus ??= new Mock<IMessageBus>();
             messageBus.Setup(p => p.PublishAsync(It.IsAny<IMessageBusEvent>()));
             messageBus.Setup(p => p.Publish(It.IsAny<IMessageBusEvent>()));
@@ -140,8 +144,8 @@ namespace IronyModManager.Services.Tests
         {
             var method = typeof(ModBaseService).GetMethod("PopulateModPath",
                 BindingFlags.Instance | BindingFlags.NonPublic, null,
-                [typeof(IEnumerable<IDefinition>), typeof(IEnumerable<IMod>)], null);
-            return ((IEnumerable<IDefinition>)method!.Invoke(service, [definitions, mods])!).ToList();
+                [typeof(IEnumerable<IDefinition>), typeof(IEnumerable<IMod>), typeof(string)], null);
+            return ((IEnumerable<IDefinition>)method!.Invoke(service, [definitions, mods, "IronyModManager_fixture"])!).ToList();
         }
 
         /// <summary>
@@ -325,12 +329,14 @@ namespace IronyModManager.Services.Tests
             file = file.StandardizeDirectorySeparator();
             SetupMockCase(reader, parserManager, modParser,
                 [new FileInfo { FileName = file, Content = ["test"], Encoding = new EncodingInfo { Encoding = "utf-8", HasBOM = hasBom } }]);
+            var exporter = new Mock<IModPatchExporter>();
             var service = GetService(new Mock<IStorageProvider>(), modParser, parserManager, reader, new Mock<IMapper>(),
-                new Mock<IModWriter>(), new Mock<IGameService>(), new Mock<IModPatchExporter>(), [new StellarisDefinitionInfoProvider()]);
+                new Mock<IModWriter>(), new Mock<IGameService>(), exporter, [new StellarisDefinitionInfoProvider()]);
             var game = new Game { Type = "Stellaris", UserDirectory = "fake", GameFolders = [] };
             var mod = new Mod { FileName = Assembly.GetExecutingAssembly().Location, Name = "fake" };
 
             var result = await service.GetModObjectsAsync(game, [mod], string.Empty, PatchStateMode.Advanced, null);
+            exporter.Verify(p => p.GetPatchStateAsync(It.IsAny<ModPatchExporterParameters>(), It.IsAny<bool>()), Times.Never);
 
             var definition = (await result.GetAllAsync()).Should().ContainSingle().Which;
             definition.File.Should().Be(file);

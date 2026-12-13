@@ -13,6 +13,7 @@
 // ***********************************************************************
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using IronyModManager.Models.Common;
 
 namespace IronyModManager.Models
@@ -33,10 +34,8 @@ namespace IronyModManager.Models
         /// </summary>
         public ModCollection()
         {
-            Mods = new List<string>();
-            ModNames = new List<string>();
-            ModIds = new List<IModCollectionSourceInfo>();
-            ModPaths = new List<string>();
+            CollectionId = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+            PatchDirectoryName = CollectionPatch.Prefix + Guid.NewGuid().ToString("N");
         }
 
         #endregion Constructors
@@ -61,29 +60,77 @@ namespace IronyModManager.Models
         /// <value>The name of the merged folder.</value>
         public virtual string MergedFolderName { get; set; }
 
+        /// <summary>Stable v2 catalog identity. Null on legacy rows until their first lifecycle edit.</summary>
+        public virtual string CollectionId { get; set; }
+
+        /// <summary>Single physical patch leaf, independent of display name and Apply preference.</summary>
+        public virtual string PatchDirectoryName { get; set; }
+
+        public virtual List<StoredMember> Members { get; set; } = [];
+
+        // Compatibility views for existing services and external archive inputs only.
+        // Never reconstruct one field from the length of another.
+        private void Assign<T>(MemberFields bit, IEnumerable<T> values, Action<StoredMember, T> set)
+        {
+            var index = 0;
+            foreach (var value in values ?? [])
+            {
+                if (index == Members.Count) Members.Add(new StoredMember());
+                var slot = Members[index++];
+                slot.Fields |= bit;
+                set(slot, value);
+            }
+            for (; index < Members.Count; index++)
+            {
+                Members[index].Fields &= ~bit;
+                set(Members[index], default);
+            }
+            while (Members.Count > 0 && Members[^1].Fields == MemberFields.None) Members.RemoveAt(Members.Count - 1);
+        }
+
         /// <summary>
         /// Gets or sets the mod ids.
         /// </summary>
         /// <value>The mod ids.</value>
-        public virtual IEnumerable<IModCollectionSourceInfo> ModIds { get; set; }
+        public virtual IEnumerable<IModCollectionSourceInfo> ModIds
+        {
+            get => Members.TakeWhile(m => (m.Fields & MemberFields.Source) != 0).Select(m => m.Source);
+            set => Assign(MemberFields.Source, value, (m, item) => m.Source = item);
+        }
+
 
         /// <summary>
         /// Gets or sets the mod names.
         /// </summary>
         /// <value>The mod names.</value>
-        public virtual IEnumerable<string> ModNames { get; set; }
+        public virtual IEnumerable<string> ModNames
+        {
+            get => Members.TakeWhile(m => (m.Fields & MemberFields.Name) != 0).Select(m => m.Name);
+            set => Assign(MemberFields.Name, value, (m, item) => m.Name = item);
+        }
+
 
         /// <summary>
         /// Gets or sets the mod paths.
         /// </summary>
         /// <value>The mod paths.</value>
-        public virtual IEnumerable<string> ModPaths { get; set; }
+        public virtual IEnumerable<string> ModPaths
+        {
+            get => Members.TakeWhile(m => (m.Fields & MemberFields.Path) != 0).Select(m => m.Path);
+            set => Assign(MemberFields.Path, value, (m, item) => m.Path = item);
+        }
+
 
         /// <summary>
         /// Gets or sets the mods.
         /// </summary>
         /// <value>The mods.</value>
-        public virtual IEnumerable<string> Mods { get; set; }
+        public virtual IEnumerable<string> Mods
+        {
+            get => Members.TakeWhile(m => (m.Fields & MemberFields.Descriptor) != 0).Select(m => m.Descriptor);
+            set => Assign(MemberFields.Descriptor, value, (m, item) => m.Descriptor = item);
+        }
+
 
         /// <summary>
         /// Gets or sets the name.
