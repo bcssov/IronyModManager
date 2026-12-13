@@ -30,7 +30,7 @@ public sealed partial class GameWorkspace
         long generation;
         lock (selectionLock)
         {
-            catalog = games.GetWorkspaceGames();
+            catalog = ObserveCatalog(root);
             observation = ++revision;
             if (refresh || installed != null && (!installed.IsGame(gameId) || installed.Root != root))
             {

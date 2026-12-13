@@ -2,13 +2,23 @@
 
 ## Purpose and authority
 
-Irony Mod Manager is a mature cross-platform desktop application with more than six years of production history. It is maintained primarily in life-support mode: stability, compatibility, dependency maintenance, targeted fixes, and focused improvements take priority over broad rewrites.
+Irony Mod Manager is a mature cross-platform desktop application with more than six years of production history. The v1 line is maintained primarily in life-support mode: stability, compatibility, dependency maintenance, targeted fixes, and focused improvements take priority over broad rewrites.
 
 AI-assisted contributions are welcome. AI use does not lower or raise the engineering bar. Contributors remain responsible for understanding, testing, reviewing, explaining, and supporting the changes they submit.
 
 This file is the canonical repository guidance for coding agents and is also useful to human contributors. Tool-specific instruction files such as `CLAUDE.md`, `GEMINI.md`, or similar files must defer to this document rather than duplicate project policy. If guidance conflicts, `AGENTS.md` takes precedence.
 
-The current Irony repository and its current behavior are authoritative. Historical repositories, architectural lineage, external forks, old wiki material, upstream/donor framework source, and comments that contradict current tested behavior are context only. They may explain intent, but they do not define current behavior.
+Current code and tests establish implemented behavior. Owner decisions define intended v2 behavior. Historical repositories, architectural lineage, external forks, old wiki material, upstream/donor framework source, and comments that contradict current tested behavior are context only. They may explain intent, but they do not define current behavior.
+
+## V2 implementation freedom and review
+
+Functional parity does not require implementation parity. Use v1 as a behavioral reference and source of accumulated domain knowledge. Preserve owner intent, supported capabilities, domain invariants, user data, migration compatibility and external interoperability. Separate those requirements from incidental coupling and historical limitations. The maintenance priorities below apply to v1.
+
+Within the authorized task, use evidence to decide whether to decouple operations, change service boundaries, stage or make work asynchronous, or rewrite entire pipelines. The headless C# engine owns domain behavior and persistence. Application coordinates workflows over services. Electron owns presentation and desktop integration. V2 controls its own store. Persistence, schema and migration may evolve while protecting legacy sources and existing v2 users. Design safeguards around each operation's actual effects. For example, changing only a stored collection's active flags can proceed under a discovery lock while leaving membership and the lock intact.
+
+For material changes, inform Mario of current behavior and known rationale, the concrete risk or limitation, the proposed change and its advantages, effects on behavior, persistence, migration and compatibility, and the validation plan. Allow owner correction. Routine design choices can proceed. Obtain an explicit decision for material product policy, intentional functional deviations, irreversible data transformation or scope expansion. Preserve safety guarantees and task-specific mutation limits. Obtain owner acceptance and explicit authorization before committing or pushing.
+
+The lead owns implementation and may delegate investigation, adversarial audit, verification and code review to Irony Astra v2 Auditor. The auditor independently evaluates the requirements above, actual safety risks, architectural boundaries and concrete test evidence. Findings require a defect, regression, violated contract or material risk. A difference from v1 alone is insufficient.
 
 ## Core engineering principles
 
@@ -44,9 +54,9 @@ Services / application-domain coordination
 
 ### Frontend and services
 
-The frontend primarily consumes the service layer. It should not directly coordinate lower-level implementations.
+The legacy frontend primarily consumes the service layer. V2 uses Headless RPC and Application workflows. It should not directly coordinate lower-level implementations.
 
-Services form the application coordination layer. They combine lower-level capabilities into user-facing workflows and may also own substantial application/domain behavior.
+In v1, Services form the application coordination layer. They combine lower-level capabilities into user-facing workflows and may also own substantial application/domain behavior.
 
 ### Lower-level capabilities
 
@@ -210,7 +220,7 @@ Compiler/analyzer warnings encountered in normal project tooling should still be
 
 ## Storage and preferences
 
-Preferences and persisted application state are version-aware by design. Persistence files are versioned by the running application's major/minor version so a newer release can migrate state while retaining the older version's compatible state for rollback.
+The following major/minor rules describe v1 stores and their legacy migration sources. For the independent v2 store see [profile persistence](docs/v2/profile-persistence.md). Persistence files are versioned by the running application's major/minor version so a newer release can migrate state while retaining the older version's compatible state for rollback.
 
 The migration invariant is:
 
@@ -328,7 +338,7 @@ General project guidance belongs in `AGENTS.md`, not competing copies.
 
 ## Maintainer context
 
-Irony has been in life-support maintenance for several years. Some cleanup was deferred because maintainer time moved elsewhere; deferred cleanup is not an architectural invariant.
+Irony v1 has been in life-support maintenance for several years. Some cleanup was deferred because maintainer time moved elsewhere; deferred cleanup is not an architectural invariant.
 
 Use engineering judgment:
 

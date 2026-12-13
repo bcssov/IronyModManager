@@ -127,7 +127,25 @@ public sealed partial class EngineProcessTests
         var correlatedSize = Encoding.UTF8.GetByteCount(correlated.GetRawText());
         Console.WriteLine($"Correlated wire envelope {correlatedSize} bytes");
         Assert.InRange(correlatedSize, 1, 1024 * 1024);
+        var command = JsonSerializer.SerializeToNode(new
+        {
+            workspaceId, gameId, stamp = context.GetProperty("stamp"), revision = page.GetProperty("revision"),
+            activeId = page.GetProperty("active").GetProperty("id"), collectionId = query["collectionId"]
+        }).AsObject();
+        foreach (var key in command.Select(k => k.Key))
+        {
+            var missing = command.DeepClone().AsObject();
+            missing.Remove(key);
+            AssertError(await Call("collections.select", missing), -32602, 987654321);
+        }
         Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
+        var committed = (await Call("collections.select", command)).GetProperty("result");
+        Assert.Equal("changed", committed.GetProperty("status").GetString());
+        Assert.Equal((string)query["collectionId"], committed.GetProperty("activeId").GetString());
+        var readback = (await Call("collections.page", query)).GetProperty("result");
+        Assert.Equal(committed.GetProperty("revision").GetGuid(), readback.GetProperty("revision").GetGuid());
+        Assert.Equal(80, readback.GetProperty("included").GetArrayLength());
+        Assert.Equal("stale", (await Call("collections.select", command)).GetProperty("result").GetProperty("status").GetString());
         await StopIpc(ipc);
     }
 

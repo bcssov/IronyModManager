@@ -4,6 +4,10 @@
 
 **Task 10 implementation.** The owner approved a dedicated application project. See [the implemented application layer](application-layer.md) for the workspace use case, actual project boundary and test scope. This supersedes the earlier suggestion below about placing initial use-case types near the headless host.
 
+## Applying this proposal
+
+The [v2 implementation policy](../../AGENTS.md#v2-implementation-freedom-and-review) governs later work. Historical call sequences and suggested service boundaries explain the original design. Evaluate alternatives against required behavior, data integrity and actual effects. For example, selecting a stored collection can be isolated from membership reconciliation and game writes.
+
 ## Boundaries and dependency direction
 
 **Confirmed.** The current headless composition root owns storage/DI/services, and `EngineOperations` is the existing use-case boundary for supported-game discovery and related headless operations. Current stdio RPC runs accepted requests through one FIFO worker. Electron main owns subprocess supervision, readiness, trusted configuration and transport. Preload exposes named operations. The renderer consumes the bridge and presents engine status, including cached/non-authoritative discovery. There is no v2 solver session in the existing contract. [EngineHost.cs](https://github.com/bcssov/IronyModManager/blob/21c91733f73a77befd2a583f7a097d819f484f2a/src/IronyModManager.Headless/EngineHost.cs) [EngineOperations.cs](https://github.com/bcssov/IronyModManager/blob/21c91733f73a77befd2a583f7a097d819f484f2a/src/IronyModManager.Headless/EngineOperations.cs) [RpcSession.cs](https://github.com/bcssov/IronyModManager/blob/21c91733f73a77befd2a583f7a097d819f484f2a/src/IronyModManager.Headless/Ipc/RpcSession.cs) [Frontend architecture](https://github.com/bcssov/IronyModManager-v2/blob/9ae623e43577a810d42cc97316bcebd00df0152e/docs/architecture.md)

@@ -11,6 +11,14 @@ namespace IronyModManager.Shared
         public static class CollectionBrowser
         {
             public const string Prefix = "CollectionBrowser.";
+            public const string Activate = Prefix + "Activate";
+            public const string Activating = Prefix + "Activating";
+            public const string Activated = Prefix + "Activated";
+            public const string AlreadyActive = Prefix + "AlreadyActive";
+            public const string ActivationFailed = Prefix + "ActivationFailed";
+            public const string ActivationCancelled = Prefix + "ActivationCancelled";
+            public const string ActivationUnconfirmed = Prefix + "ActivationUnconfirmed";
+            public const string Rechecked = Prefix + "Rechecked";
             public const string Title = Prefix + "Title";
             public const string Active = Prefix + "Active";
             public const string Inspect = Prefix + "Inspect";

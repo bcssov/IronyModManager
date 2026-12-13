@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text.Json.Serialization;
 using System.Threading;
@@ -8,6 +9,16 @@ using IronyModManager.Models.Common;
 using IronyModManager.Services.Common;
 
 namespace IronyModManager.Application;
+
+public sealed record CollectionSelection(
+    [property: JsonRequired] Guid WorkspaceId,
+    [property: JsonRequired] string Stamp,
+    [property: JsonRequired] string GameId,
+    [property: JsonRequired] Guid Revision,
+    [property: JsonRequired] string ActiveId,
+    [property: JsonRequired] string CollectionId);
+
+public sealed record CollectionSelectionResult(CollectionSelection Command, string Status, Guid? Revision = null, string ActiveId = null);
 
 public sealed record CollectionQuery(
     [property: JsonRequired] Guid WorkspaceId,
@@ -35,12 +46,55 @@ public sealed record CollectionPage(Guid WorkspaceId, string Stamp, string GameI
 
 public sealed partial class GameWorkspace
 {
-    // One profile owner. No collection writes exist in this session. Discard on game transitions.
+    // One profile owner. Only SelectCollection changes the catalog. Discard on game transitions.
     private Library library;
     private Projection projection;
     private sealed record Entry(CollectionInfo Info, IModCollection Model);
-    private sealed record Library(Guid Revision, string Stamp, Entry[] Entries, Entry Active, string Selection);
+    private sealed record Library(Guid Revision, string Stamp, DiscoveryRoot Root, Entry[] Entries, Entry Active, string Selection);
     private sealed record Occurrence(int Position, string Descriptor, IMod Mod, string Id, string Availability);
+
+    public CollectionSelectionResult SelectCollection(CollectionSelection command, DiscoveryRoot root, Action beginCommit)
+    {
+        if (command.WorkspaceId == Guid.Empty || command.Revision == Guid.Empty || !ValidId(command.Stamp) ||
+            command.GameId is not { Length: > 0 and <= 64 } || !ValidId(command.CollectionId) ||
+            command.ActiveId != null && !ValidId(command.ActiveId))
+            throw new DiscoveryException("invalid", "Invalid collection selection.");
+
+        lock (selectionLock)
+        {
+            var context = Context(root, out var game);
+            if (game == null || workspaceId != command.WorkspaceId || game.Abrv != command.GameId ||
+                context.Stamp != command.Stamp || library?.Stamp != command.Stamp ||
+                library.Revision != command.Revision || library.Active?.Info.Id != command.ActiveId)
+                return new(command, "stale");
+
+            var entries = library.Entries;
+            var target = Array.FindIndex(entries, e => e.Info.Id == command.CollectionId);
+            if (target < 0) return new(command, "unknown");
+            if (library.Active == entries[target])
+                return new(command, "unchanged", library.Revision, command.CollectionId);
+
+            var next = entries.Select((e, i) => e with { Info = e.Info with { Selected = i == target } }).ToArray();
+            var updated = new Library(Guid.NewGuid(), command.Stamp, root, next, next[target], "active");
+            try
+            {
+                if (!collections.SelectStoredCollection(game.Type, entries.Select(e => (e.Model.Name, e.Info.Selected)).ToArray(), target, beginCommit))
+                {
+                    library = null;
+                    projection = null;
+                    return new(command, "stale");
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return new(command, "failed");
+            }
+
+            // Only the selection flags changed. Keep the resolved occurrences and installed scan.
+            library = updated;
+            return new(command, "changed", updated.Revision, command.CollectionId);
+        }
+    }
 
     public CollectionPage BrowseCollections(CollectionQuery query, DiscoveryRoot root, CancellationToken token)
     {
@@ -64,7 +118,7 @@ public sealed partial class GameWorkspace
 
             if (library?.Stamp != query.Stamp)
             {
-                library = ReadLibrary(query.Stamp, token);
+                library = ReadLibrary(query.Stamp, root, token);
                 projection = null;
             }
             if (query.Revision != null && query.Revision != library.Revision)
@@ -110,7 +164,7 @@ public sealed partial class GameWorkspace
     private static string Display(string value, int limit = 256) => value == null || value.Length <= limit ? value :
         value[..(char.IsHighSurrogate(value[limit - 2]) ? limit - 2 : limit - 1)] + "…";
 
-    private Library ReadLibrary(string stamp, CancellationToken token)
+    private Library ReadLibrary(string stamp, DiscoveryRoot root, CancellationToken token)
     {
         var all = collections.GetAll()?.ToArray() ?? throw new DiscoveryException("unavailable", "Collection state unavailable.");
         var groups = all.ToLookup(c => c.Name, StringComparer.OrdinalIgnoreCase);
@@ -123,7 +177,7 @@ public sealed partial class GameWorkspace
             return new Entry(new(id, Display(c.Name), c.Mods?.Count() ?? 0, c.IsSelected, c.PatchModEnabled, collision), c);
         }).ToArray();
         var selected = entries.Where(e => e.Info.Selected).Take(2).ToArray();
-        return new(Guid.NewGuid(), stamp, entries, selected.Length == 1 ? selected[0] : null,
+        return new(Guid.NewGuid(), stamp, root, entries, selected.Length == 1 ? selected[0] : null,
             selected.Length == 1 ? "active" : selected.Length > 1 ? "ambiguous" : entries.Length == 0 ? "empty" : "unset");
     }
 

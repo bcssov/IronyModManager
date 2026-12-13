@@ -1,5 +1,13 @@
 {
   "CollectionBrowser": {
+    "Activate": "设为当前合集",
+    "Activating": "正在启用…",
+    "Activated": "已启用合集。",
+    "AlreadyActive": "已是当前合集。",
+    "ActivationFailed": "选择失败。请重试。",
+    "ActivationCancelled": "已取消选择。",
+    "ActivationUnconfirmed": "尚未确认选择。请重新启动 Irony 以检查。",
+    "Rechecked": "已重新检查当前合集。",
     "Title": "合集",
     "Active": "当前启用的合集",
     "Inspect": "查看合集",

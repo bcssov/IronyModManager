@@ -755,6 +755,20 @@ public sealed class GameWorkspaceProfileTests : IDisposable
         var ws = container.GetInstance<GameWorkspace>();
         var start = ws.ReadContext(null).Context;
         Assert.Equal(a, start.Effective.Data);
+        // Legacy discovery and game listing are still available in the same RPC session.
+        var catalogQuery = new CollectionQuery(start.WorkspaceId, start.Stamp, "test", 0, null, null, 0, "", "order", false, 0, 80, []);
+        var warmed = ws.BrowseCollections(catalogQuery, null, default);
+        var retained = new CollectionSelection(start.WorkspaceId, start.Stamp, "test", warmed.Revision,
+            warmed.Active.Id, warmed.Active.Id);
+        Assert.Equal("Alpha", Assert.Single((await ws.DiscoverModsAsync("test", null, default)).Mods).Name);
+        Assert.Equal("unchanged", ws.SelectCollection(retained, null, () => throw new InvalidOperationException()).Status);
+        Launcher(b);
+        if (membersFirst)
+            Assert.Equal("Beta", Assert.Single((await ws.DiscoverModsAsync("test", null, default)).Mods).Name);
+        else
+            Assert.Equal(b, Assert.Single(ws.GetGames()).UserDirectory);
+        Launcher(a);
+        Assert.Equal("stale", ws.SelectCollection(retained, null, () => throw new InvalidOperationException()).Status);
         var scan = await ws.InspectAsync("test", true, null, default);
         var q = new InstalledQuery(scan.WorkspaceId, scan.Revision, "test", "", "name", false, 0, 80);
         Assert.Equal("Alpha", Assert.Single(ws.BrowseInstalled(q, default).Rows).Name);
@@ -764,6 +778,16 @@ public sealed class GameWorkspaceProfileTests : IDisposable
         Assert.Equal("Alpha", Assert.Single(ws.BrowseInstalled(q, default).Rows).Name);
         bytes = File.ReadAllBytes(StoreFile);
         start = launchOnly.Context;
+        var observed = ws.BrowseCollections(new(scan.WorkspaceId, start.Stamp, "test", scan.Revision, null, null,
+            0, "", "order", false, 0, 80, []), null, default);
+        var intent = new CollectionSelection(scan.WorkspaceId, start.Stamp, "test", observed.Revision,
+            observed.Active.Id, observed.Active.Id);
+        await ws.InspectAsync("test", false, null, default);
+        Assert.Equal("unchanged", ws.SelectCollection(intent, null, () => throw new InvalidOperationException()).Status);
+        Launcher(b);
+        await ws.InspectAsync("test", false, null, default);
+        Launcher(a);
+        Assert.Equal("stale", ws.SelectCollection(intent, null, () => throw new InvalidOperationException()).Status);
         Launcher(b);
         var next = ws.ReadContext(null).Context;
         Assert.Equal(b, next.Effective.Data);
@@ -928,6 +952,166 @@ public sealed class GameWorkspaceProfileTests : IDisposable
         Assert.Null(ws.BrowseCollections(query, null, default).Inspected);
         ws.BrowseCollections(selected, null, default);
         services.Verify(m => m.InspectMembers(It.IsAny<IEnumerable<IMod>>(), model, It.IsAny<System.Threading.CancellationToken>()), Times.Exactly(2));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Stored_selection_commits_only_flags_and_rejects_stale_intent(int selected)
+    {
+        using (var container = Open())
+        {
+            var storage = container.GetInstance<IStorageProvider>();
+            RegisterGame(container, storage, "Fixture", "test", profile.FullName);
+            var prefs = storage.GetPreferences();
+            prefs.Game = "Fixture";
+            storage.SetPreferences(prefs);
+            var models = Enumerable.Range(0, 4).Select(i =>
+            {
+                var c = container.GetInstance<IModCollection>();
+                c.Game = i == 3 ? "Other" : "Fixture";
+                c.Name = i == 0 ? "A" : i == 1 ? "a" : "B";
+                c.IsSelected = i < selected || i == 3;
+                c.PatchModEnabled = i != 2;
+                c.MergedFolderName = "patch-" + i;
+                c.Mods = Enumerable.Repeat("mod/virtual.mod", 551).ToArray();
+                var source = container.GetInstance<IModCollectionSourceInfo>();
+                source.SteamId = 123;
+                c.ModIds = [null, source];
+                c.ModNames = [null, "Historical"];
+                c.ModPaths = ["old"];
+                return c;
+            }).ToArray();
+            Assert.True(storage.SetModCollections(models));
+            var ws = container.GetInstance<GameWorkspace>();
+            var context = ws.ReadContext(null).Context;
+            var query = new CollectionQuery(context.WorkspaceId, context.Stamp, "test", 0, null, null, 0, "", "order", false, 0, 80, []);
+            CollectionPage Read() => ws.BrowseCollections(query, null, default);
+            var first = Read();
+            var target = first.Choices.Single(c => c.Name == "B").Id;
+            var command = new CollectionSelection(first.WorkspaceId, first.Stamp, first.GameId, first.Revision, first.Active?.Id, target);
+            var path = StoreFile;
+            var bytes = File.ReadAllBytes(path);
+            void Never() => throw new InvalidOperationException();
+            foreach (var stale in new[] { command with { Revision = Guid.NewGuid() }, command with { GameId = "other" },
+                command with { WorkspaceId = Guid.NewGuid() }, command with { Stamp = new string('A', 64) }, command with { ActiveId = target } })
+                Assert.Equal("stale", ws.SelectCollection(stale, null, Never).Status);
+            Assert.Equal("unknown", ws.SelectCollection(command with { CollectionId = new string('B', 64) }, null, Never).Status);
+            Assert.Throws<OperationCanceledException>(() => ws.SelectCollection(command, null, () => throw new OperationCanceledException()));
+            Assert.Equal(bytes, File.ReadAllBytes(path));
+            File.Move(path, path + ".saved");
+            Directory.CreateDirectory(path);
+            try
+            {
+                for (var i = 0; i < 2; i++)
+                {
+                    Assert.Equal("failed", ws.SelectCollection(command, null, () => { }).Status);
+                    Assert.Equal(selected, storage.GetModCollections().Count(c => c.Game == "Fixture" && c.IsSelected));
+                }
+            }
+            finally
+            {
+                Directory.Delete(path);
+                File.Move(path + ".saved", path);
+            }
+
+            var safety = container.GetInstance<IGameStateSafetyService>();
+            var game = container.GetInstance<IGameService>().GetSelected();
+            safety.Lock(game, GameStateLockReason.ConfigurationChanged, "fixture");
+            var restricted = Read();
+            Assert.Equal(first.Revision, restricted.Revision);
+            Assert.NotNull(restricted.LockReason);
+            using var late = new System.Threading.CancellationTokenSource();
+            var timer = new System.Diagnostics.Stopwatch();
+            var allocated = GC.GetAllocatedBytesForCurrentThread();
+            timer.Start();
+            var admission = TimeSpan.Zero;
+            var changed = ws.SelectCollection(command, null, () => { admission = timer.Elapsed; late.Cancel(); });
+            timer.Stop();
+            Console.WriteLine($"Selection {selected}: {timer.Elapsed.TotalMilliseconds:F2} ms, admitted tail {(timer.Elapsed - admission).TotalMilliseconds:F2} ms, {GC.GetAllocatedBytesForCurrentThread() - allocated} bytes");
+            Assert.True(late.IsCancellationRequested);
+            Assert.Equal("changed", changed.Status);
+            var next = Read();
+            Assert.Equal(restricted.LockReason, next.LockReason);
+            Assert.Equal(target, next.Active.Id);
+            Assert.Equal(changed.Revision, next.Revision);
+            Assert.NotEqual(first.Revision, next.Revision);
+            var saved = File.ReadAllBytes(path);
+            var again = command with { Revision = next.Revision, ActiveId = target };
+            allocated = GC.GetAllocatedBytesForCurrentThread();
+            timer.Restart();
+            var same = ws.SelectCollection(again, null, Never);
+            timer.Stop();
+            Console.WriteLine($"Unchanged {selected}: {timer.Elapsed.TotalMilliseconds:F2} ms, {GC.GetAllocatedBytesForCurrentThread() - allocated} bytes");
+            Assert.Equal("unchanged", same.Status);
+            Assert.Equal(saved, File.ReadAllBytes(path));
+            Assert.Equal("changed", ws.SelectCollection(again with { CollectionId = next.Choices[0].Id }, null, () => { }).Status);
+            Assert.Equal("stale", ws.SelectCollection(command, null, Never).Status);
+            Assert.Equal("changed", ws.SelectCollection(command with { Revision = Read().Revision, ActiveId = Read().Active.Id }, null, () => { }).Status);
+        }
+        using var reopened = Open();
+        var rows = reopened.GetInstance<IStorageProvider>().GetModCollections().ToArray();
+        Assert.Equal(new[] { "A", "a", "B", "B" }, rows.Select(c => c.Name));
+        Assert.Equal(new[] { false, false, true, true }, rows.Select(c => c.IsSelected));
+        Assert.False(rows[2].PatchModEnabled);
+        Assert.Equal("patch-2", rows[2].MergedFolderName);
+        Assert.All(rows, c =>
+        {
+            Assert.Equal(Enumerable.Repeat("mod/virtual.mod", 551), c.Mods);
+            Assert.Null(c.ModIds.First());
+            Assert.Equal(123, c.ModIds.Last().SteamId);
+            Assert.Equal(new[] { null, "Historical" }, c.ModNames);
+            Assert.Equal(new[] { "old" }, c.ModPaths);
+        });
+    }
+
+    [Fact]
+    public void Stored_selection_rejects_foreign_ids_and_both_game_transition_paths()
+    {
+        using var container = Open();
+        var storage = container.GetInstance<IStorageProvider>();
+        RegisterGame(container, storage, "First", "one", profile.FullName);
+        RegisterGame(container, storage, "Second", "two", profile.FullName);
+        var prefs = storage.GetPreferences();
+        prefs.Game = "First";
+        storage.SetPreferences(prefs);
+        var rows = new[] { "First", "Second" }.Select(game =>
+        {
+            var c = container.GetInstance<IModCollection>();
+            c.Game = game;
+            c.Name = "Shared name";
+            c.Mods = [];
+            return c;
+        }).ToArray();
+        storage.SetModCollections(rows);
+        var ws = container.GetInstance<GameWorkspace>();
+        CollectionSelection Intent()
+        {
+            var context = ws.ReadContext(null).Context;
+            var page = ws.BrowseCollections(new(context.WorkspaceId, context.Stamp, context.ActiveGameId,
+                0, null, null, 0, "", "order", false, 0, 80, []), null, default);
+            return new(page.WorkspaceId, page.Stamp, page.GameId, page.Revision, null, Assert.Single(page.Choices).Id);
+        }
+
+        void Never() => throw new InvalidOperationException();
+        // Warm both stored configurations so A-B-A returns to an identical effective draft.
+        Assert.Equal(GameSelectionStatus.Changed, ws.SelectGame("two").Status);
+        Assert.Equal(GameSelectionStatus.Changed, ws.SelectGame("one").Status);
+        var original = Intent();
+        Assert.Equal(GameSelectionStatus.Changed, ws.SelectGame("two").Status);
+        Assert.Equal(GameSelectionStatus.Changed, ws.SelectGame("one").Status);
+        Assert.Equal("stale", ws.SelectCollection(original, null, Never).Status);
+        var current = Intent();
+        Assert.Equal("changed", ws.ChangeGame(current.Stamp, "two", null, null, () => { }).Status);
+        var other = Intent();
+        Assert.NotEqual(current.CollectionId, other.CollectionId);
+        var bytes = File.ReadAllBytes(StoreFile);
+        Assert.Equal("unknown", ws.SelectCollection(other with { CollectionId = current.CollectionId }, null, Never).Status);
+        Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
+        Assert.Equal("changed", ws.ChangeGame(other.Stamp, "one", null, null, () => { }).Status);
+        Assert.Equal("stale", ws.SelectCollection(current, null, Never).Status);
+        Assert.All(storage.GetModCollections(), c => Assert.False(c.IsSelected));
     }
 
     private Container Open()

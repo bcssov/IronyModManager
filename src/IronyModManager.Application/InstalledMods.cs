@@ -82,7 +82,7 @@ public sealed partial class GameWorkspace
                 throw new DiscoveryException("expired", "Discovery changed.");
             if (dataset == null)
                 throw new DiscoveryException("unavailable", "Discovery is unavailable.");
-            RequireCurrentSources(dataset, games.GetWorkspaceGames().Games.FirstOrDefault(e => dataset.IsGame(e.Game.Abrv))?.Game, dataset.Root);
+            RequireCurrentSources(dataset, ObserveCatalog(dataset.Root).Games.FirstOrDefault(e => dataset.IsGame(e.Game.Abrv))?.Game, dataset.Root);
         }
 
         var page = dataset.Query(query, token);

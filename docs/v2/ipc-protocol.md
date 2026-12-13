@@ -38,6 +38,7 @@ The engine process starts in a waiting state. Call `session.initialize` before e
 | `game.configure` | { stamp, gameId, draft } | Save active game settings only. |
 | `workspace.recheck` | Same as workspace.inspect | Use refresh true with a game for guarded read-only source verification. |
 | `workspace.inspect` | `{ "gameId": "Stellaris", "refresh": false }` | Optional [workspace observation](#optional-workspace-inspection). |
+| `collections.select` | Reviewed game and collection context | Optional [stored collection selection](#stored-collection-selection). |
 | `collections.page` | Game stamp, revisions, inspection, windows and visible keys | Optional [collection pages](#collection-pages). |
 | `mods.page` | Scan key, search, ordering and window | Optional [installed pages](#optional-installed-pages). |
 | `mods.discover` | `{ "gameId": "stellaris" }` | `{ gameId, authoritative, locked, mods }`, where each row is `{ name, descriptorFile }`. |
@@ -118,6 +119,14 @@ Each preview contains at most 50 names with descriptor fallback, each at most 25
 
 Cancellation is cooperative before and after synchronous probes and the non-interruptible service read. The usual queued cancellation and -32800 behavior applies. A client timeout cannot preempt engine IO or release a FIFO worker immediately. Discard superseded replies even when the underlying scan finished.
 
+### Stored collection selection
+
+Optional `collections.select` under protocol 1.0. Require initialization, matching catalog and the complete collection page surface plus this method at qualification and initialization. Without the additional method the existing qualified collection surface stays read-only.
+
+All six fields are required. Send workspaceId and revision (nonempty GUIDs), stamp, gameId, collectionId and activeId (explicit null when no unique active collection exists). IDs for collections and the stamp are 64 uppercase hexadecimal characters. Malformed input returns -32602. Desktop rejects empty GUIDs in selection and page requests and in returned library revisions, including reconciliation. The result echoes the command and contains status, revision and activeId. A changed result names the requested target and a new library revision. Unchanged requires the same target already active and the original revision. Stale, unknown and failed return null result identifiers. Refresh a stale view. Cancellation accepted before admission returns -32800. The existing per-request limit, FIFO worker, frame size and cancellation rules apply.
+
+A lost or inconsistent result permits one bounded collections.page read with the same workspace, game, stamp and inspected target, scan zero, null revision and no installed IDs. Check the original revision and selection or a new revision with the requested target active. This observes current state without proving command identity. If unresolved, block further transitions and offer controlled restart. Never replay. See [Task 27 evidence](task-27-validation.md).
+
 ### Collection pages
 
 Optional `collections.page` under RPC 1.0 and profile.lifecycle.v1. Requires initialization. Desktop requires matching catalogs, workspace, installed paging, game transitions and collection support at both qualification and initialization. Absent capability leaves the corresponding earlier workspace intact.
@@ -180,6 +189,7 @@ Each pending request uses its existing cancellation source and a short lock. Dis
 
 | Operation | Last safe checkpoint and durable effect | Recovery |
 | --- | --- | --- |
+| collections.select | BeginCommit after detached preparation and before SetModCollections. Successful replacement commits. | Observe collections.page on the qualified connection. |
 | game.select / game.configure | BeginCommit immediately before the single setter. Successful profile replacement commits. | Read game.context before deliberate retry. Rebuild invalidated views separately. |
 | Queries | Short reads check dispatch. Inspection also checks after probing. Discovery checks before and after the non-cancellable service call and after projection. In-flight service work may finish and affect caches or safety locks. | Request a fresh snapshot if needed. No requested profile write. |
 | `onboarding.complete` | After staging, source revalidation and final destination checks, immediately before the sibling directory move. Cancellation during preparation can wait for those steps. Successful move commits choices and markers together. Only `Completed` confirms publication. | A known rejection or accepted cancellation leaves this attempt unpublished. Cleanup tries to remove its stage. Inspect again and review any changed source or competing destination. |

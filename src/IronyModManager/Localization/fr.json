@@ -1,5 +1,13 @@
 {
   "CollectionBrowser": {
+    "Activate": "Activer",
+    "Activating": "Activation…",
+    "Activated": "Collection activée.",
+    "AlreadyActive": "Déjà active.",
+    "ActivationFailed": "Échec de la sélection. Réessayez.",
+    "ActivationCancelled": "Sélection annulée.",
+    "ActivationUnconfirmed": "Sélection non confirmée. Redémarrez Irony pour vérifier.",
+    "Rechecked": "Collection active vérifiée à nouveau.",
     "Title": "Collection",
     "Active": "Collection active",
     "Inspect": "Examiner la collection",

@@ -1,5 +1,13 @@
 {
   "CollectionBrowser": {
+    "Activate": "Aktiviraj",
+    "Activating": "Aktivacija…",
+    "Activated": "Kolekcija je aktivirana.",
+    "AlreadyActive": "Već je aktivna.",
+    "ActivationFailed": "Odabir nije uspio. Pokušajte ponovno.",
+    "ActivationCancelled": "Odabir je otkazan.",
+    "ActivationUnconfirmed": "Odabir nije potvrđen. Ponovno pokrenite Irony za provjeru.",
+    "Rechecked": "Aktivna kolekcija ponovno je provjerena.",
     "Title": "Kolekcija",
     "Active": "Aktivna kolekcija",
     "Inspect": "Pregled kolekcije",

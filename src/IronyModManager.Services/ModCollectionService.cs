@@ -16,6 +16,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using NaturalSort.Extension;
 using System.Threading.Tasks;
 using AutoMapper;
 using IronyModManager.DI;
@@ -520,6 +521,31 @@ namespace IronyModManager.Services
         public virtual bool SaveExplicitMembershipChange(IModCollection collection)
         {
             return SaveCollection(collection);
+        }
+
+        /// <inheritdoc />
+        public virtual bool SelectStoredCollection(string game, IReadOnlyList<(string Name, bool Selected)> expected, int target, Action beginCommit)
+        {
+            lock (serviceLock)
+            {
+                if (GameService.GetSelected()?.Type != game || target < 0 || target >= expected.Count) return false;
+
+                // Work on detached storage models. The stable catalog order distinguishes even
+                // duplicate historical names without reordering the list written to storage.
+                var all = StorageProvider.GetModCollections().ToList();
+                var catalog = all.Where(c => c.Game == game)
+                    .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase.WithNaturalSort()).ToArray();
+                if (catalog.Length != expected.Count) return false;
+                for (var i = 0; i < catalog.Length; i++)
+                {
+                    if (catalog[i].Name != expected[i].Name ||
+                        catalog[i].IsSelected != expected[i].Selected) return false;
+                    catalog[i].IsSelected = i == target;
+                }
+
+                beginCommit();
+                return StorageProvider.SetModCollections(all);
+            }
         }
 
         private bool SaveCollection(IModCollection collection)

@@ -182,6 +182,10 @@ namespace IronyModManager.Services.Common
         [GameStateSafetyExempt("Explicit collection membership changes remain available while locked.")]
         bool SaveExplicitMembershipChange(IModCollection collection);
 
+        /// <summary>Persist only the active flags of a reviewed game catalog.</summary>
+        [GameStateSafetyExempt("Explicit profile selection never derives membership from discovery or modifies game state.")]
+        bool SelectStoredCollection(string game, IReadOnlyList<(string Name, bool Selected)> expected, int target, Action beginCommit);
+
         #endregion Methods
     }
 }

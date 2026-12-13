@@ -38,7 +38,10 @@ public sealed partial class GameWorkspace(IGameService games, IModService mods, 
     {
         lock (selectionLock)
         {
-            return games.Get().ToArray();
+            // games.list and mods.discover must observe the same effective catalog
+            // as workspace.inspect, including the host's diagnostic root in its stamp.
+            return library == null ? games.Get().ToArray()
+                : ObserveCatalog(library.Root).Games.Select(entry => entry.Game).ToArray();
         }
     }
 
@@ -46,7 +49,9 @@ public sealed partial class GameWorkspace(IGameService games, IModService mods, 
     {
         lock (selectionLock)
         {
-            return Describe(games.GetSelected());
+            if (library == null) return Describe(games.GetSelected());
+            Context(library.Root, out var game);
+            return Describe(game);
         }
     }
 
@@ -54,7 +59,7 @@ public sealed partial class GameWorkspace(IGameService games, IModService mods, 
     {
         lock (selectionLock)
         {
-            var available = games.Get().ToArray();
+            var available = GetGames();
             var requested = FindGame(available, gameId);
             var active = games.GetSelected();
             if (requested == null)
@@ -68,6 +73,9 @@ public sealed partial class GameWorkspace(IGameService games, IModService mods, 
 
             // The service mutates the supplied models before saving. Always observe the
             // actual preference through the service instead of publishing those models.
+            // The legacy service can persist settings before the preference. Retire
+            // reviewed commands even if the second write throws or returns false.
+            RetireGameContext();
             InvalidateInstalled();
             var saved = games.SetSelected(available, requested);
             active = games.GetSelected();

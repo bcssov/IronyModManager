@@ -99,6 +99,16 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
                 {
                     throw InvalidParameters();
                 }
+            case "collections.select":
+                RequireInitialized();
+                try
+                {
+                    return operations.Workspace.SelectCollection(Read<CollectionSelection>(request.Parameters), discoveryRoot, work.BeginCommit);
+                }
+                catch (DiscoveryException error) when (error.Code == "invalid")
+                {
+                    throw InvalidParameters();
+                }
             case "collections.page":
                 RequireInitialized();
                 try
@@ -204,7 +214,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
     private InitializeResult DescribeSession() =>
         new(Version, DescribeEngine(),
             ["engine.info", "games.list", "game.context", "game.detect", "game.select", "game.configure", "workspace.recheck",
-                "workspace.inspect", "mods.page", "collections.page", "mods.discover", "preferences.locale.get", "preferences.locale.set",
+                "workspace.inspect", "mods.page", "collections.page", "collections.select", "mods.discover", "preferences.locale.get", "preferences.locale.set",
                 "preferences.appearance.get", "session.shutdown", "$/cancelRequest", "onboarding.inspect",
                 "onboarding.complete", "profile.lifecycle.v1"],
             RpcFrames.MaximumPayloadBytes, Catalog.Revision);

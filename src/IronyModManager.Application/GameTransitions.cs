@@ -98,9 +98,7 @@ public sealed partial class GameWorkspace
                 return new(current.Stamp == before.Stamp ? "failed" : "unconfirmed", current);
             }
 
-            transition++;
-            library = null;
-            projection = null;
+            RetireGameContext();
             if (selecting || sourcesChanged) InvalidateInstalled();
             if (sourcesChanged)
             {
@@ -113,9 +111,24 @@ public sealed partial class GameWorkspace
         }
     }
 
-    private GameContext Context(DiscoveryRoot root, out IGame game)
+    private void RetireGameContext()
+    {
+        transition++;
+        library = null;
+        projection = null;
+    }
+
+    // Snapshot and installed reads can also observe a launcher-derived context change.
+    private GameCatalog ObserveCatalog(DiscoveryRoot root)
     {
         var catalog = games.GetWorkspaceGames();
+        if (library != null) Context(root, out _, catalog);
+        return catalog;
+    }
+
+    private GameContext Context(DiscoveryRoot root, out IGame game, GameCatalog catalog = null)
+    {
+        catalog ??= games.GetWorkspaceGames();
         var entry = catalog.Games.SingleOrDefault(e => e.Game.IsSelected);
         game = entry?.Game;
         var saved = entry?.Saved;
@@ -128,6 +141,12 @@ public sealed partial class GameWorkspace
         var reset = defaults == null ? null : new GameDraft(defaults.ExecutableLocation ?? "", defaults.UserDirectory ?? "", "", defaults.LaunchArguments ?? "", true, false);
         var stamp = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
             new { workspaceId, transition, catalog.SavedGame, draft, effective, reset, root })));
+        // Retire selection intent on an observed external A-B-A context transition too.
+        if (library != null && library.Stamp != stamp)
+        {
+            library = null;
+            projection = null;
+        }
         return new(workspaceId, stamp, game?.Abrv, game != null ? "active" : string.IsNullOrEmpty(catalog.SavedGame) ? "unset" : "unknown",
             draft, effective, reset, game != null && game.Abrv.Equals(root?.Game, StringComparison.OrdinalIgnoreCase) ? root.Directory : null,
             game?.BaseSteamGameDirectory);
