@@ -1125,6 +1125,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_not_apply_mod_patch_when_nothing_to_merge()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var storageProvider = new Mock<IStorageProvider>();
@@ -1137,7 +1138,7 @@ namespace IronyModManager.Services.Tests
             var modPatchExporter = new Mock<IModPatchExporter>();
             gameService.Setup(p => p.GetSelected()).Returns(new Game
             {
-                Type = "Should_not_apply_mod_patch_when_nothing_to_merge", UserDirectory = "C:\\Users\\Fake", WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty
+                Type = "Should_not_apply_mod_patch_when_nothing_to_merge", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty
             });
             mapper.Setup(s => s.Map<IMod>(It.IsAny<IModObject>())).Returns((IModObject o) =>
             {
@@ -1160,6 +1161,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_return_true_when_applying_patches()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var storageProvider = new Mock<IStorageProvider>();
@@ -1173,7 +1175,7 @@ namespace IronyModManager.Services.Tests
             SetupMockCase(reader, parserManager, modParser);
             gameService.Setup(p => p.GetSelected()).Returns(new Game
             {
-                Type = "Should_return_true_when_applying_patches", UserDirectory = "C:\\Users\\Fake", WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty
+                Type = "Should_return_true_when_applying_patches", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty
             });
             mapper.Setup(s => s.Map<IMod>(It.IsAny<IModObject>())).Returns((IModObject o) =>
             {
@@ -1418,6 +1420,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_initialize_patch_state()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
             var storageProvider = new Mock<IStorageProvider>();
             var modParser = new Mock<IModParser>();
@@ -1432,7 +1435,7 @@ namespace IronyModManager.Services.Tests
             {
                 return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dummy");
             });
-            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "Should_sync_patch_state", UserDirectory = "C:\\Users\\Fake" });
+            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "Should_sync_patch_state", UserDirectory = patchProfile.Root });
             mapper.Setup(s => s.Map<IConflictResult>(It.IsAny<IConflictResult>())).Returns((IConflictResult o) =>
             {
                 return new ConflictResult { AllConflicts = o.Conflicts, Conflicts = o.Conflicts, ResolvedConflicts = o.ResolvedConflicts, OverwrittenConflicts = o.OverwrittenConflicts };
@@ -1490,6 +1493,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_initialize_patch_state_and_remove_different()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var storageProvider = new Mock<IStorageProvider>();
@@ -1505,7 +1509,7 @@ namespace IronyModManager.Services.Tests
             {
                 return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dummy");
             });
-            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "Should_sync_patch_state_and_remove_different", UserDirectory = "C:\\Users\\Fake" });
+            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "Should_sync_patch_state_and_remove_different", UserDirectory = patchProfile.Root });
             mapper.Setup(s => s.Map<IConflictResult>(It.IsAny<IConflictResult>())).Returns((IConflictResult o) =>
             {
                 return new ConflictResult { AllConflicts = o.Conflicts, Conflicts = o.Conflicts, ResolvedConflicts = o.ResolvedConflicts, OverwrittenConflicts = o.OverwrittenConflicts };
@@ -1649,6 +1653,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_clean_collection_patch()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var storageProvider = new Mock<IStorageProvider>();
@@ -1661,7 +1666,7 @@ namespace IronyModManager.Services.Tests
             var modPatchExporter = new Mock<IModPatchExporter>();
             var service = GetService(storageProvider, modParser, parserManager, reader, mapper, modWriter, gameService, modPatchExporter);
 
-            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "Should_clean_collection_patch", UserDirectory = "C:\\Users\\Fake", WorkshopDirectory = new List<string> { "C:\\workshop" } });
+            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "Should_clean_collection_patch", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\workshop" } });
             modWriter.Setup(p => p.DeleteDescriptorAsync(It.IsAny<ModWriterParameters>())).Returns(Task.FromResult(true));
             modWriter.Setup(p => p.PurgeModDirectoryAsync(It.IsAny<ModWriterParameters>(), It.IsAny<bool>())).Returns(Task.FromResult(true));
 
@@ -1709,6 +1714,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_not_ignore_mod_patch_when_nothing_to_merge()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var storageProvider = new Mock<IStorageProvider>();
@@ -1721,7 +1727,7 @@ namespace IronyModManager.Services.Tests
             var modPatchExporter = new Mock<IModPatchExporter>();
             gameService.Setup(p => p.GetSelected()).Returns(new Game
             {
-                Type = "Should_not_ignore_mod_patch_when_nothing_to_merge", UserDirectory = "C:\\Users\\Fake", WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty
+                Type = "Should_not_ignore_mod_patch_when_nothing_to_merge", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty
             });
             mapper.Setup(s => s.Map<IMod>(It.IsAny<IModObject>())).Returns((IModObject o) =>
             {
@@ -1744,6 +1750,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_return_true_when_ignoring_patches()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var storageProvider = new Mock<IStorageProvider>();
@@ -1757,7 +1764,7 @@ namespace IronyModManager.Services.Tests
             SetupMockCase(reader, parserManager, modParser);
             gameService.Setup(p => p.GetSelected()).Returns(new Game
             {
-                Type = "Should_return_true_when_ignoring_patches", UserDirectory = "C:\\Users\\Fake", WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty
+                Type = "Should_return_true_when_ignoring_patches", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty
             });
             mapper.Setup(s => s.Map<IMod>(It.IsAny<IModObject>())).Returns((IModObject o) =>
             {
@@ -2951,6 +2958,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task CopyPatchMod_should_be_false()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var storageProvider = new Mock<IStorageProvider>();
@@ -2962,7 +2970,7 @@ namespace IronyModManager.Services.Tests
             var mapper = new Mock<IMapper>();
             var modPatchExporter = new Mock<IModPatchExporter>();
             SetupMockCase(reader, parserManager, modParser);
-            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "CopyPatchMod_should_be_false", UserDirectory = "C:\\Users\\Fake" });
+            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "CopyPatchMod_should_be_false", UserDirectory = patchProfile.Root });
             modPatchExporter.Setup(p => p.CopyPatchModAsync(It.IsAny<ModPatchExporterParameters>())).Returns(Task.FromResult(false));
             var service = GetService(storageProvider, modParser, parserManager, reader, mapper, modWriter, gameService, modPatchExporter, null);
 
@@ -2976,6 +2984,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task CopyPatchMod_should_be_true()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var storageProvider = new Mock<IStorageProvider>();
@@ -2987,7 +2996,7 @@ namespace IronyModManager.Services.Tests
             var mapper = new Mock<IMapper>();
             var modPatchExporter = new Mock<IModPatchExporter>();
             SetupMockCase(reader, parserManager, modParser);
-            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "CopyPatchMod_should_be_true", UserDirectory = "C:\\Users\\Fake" });
+            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "CopyPatchMod_should_be_true", UserDirectory = patchProfile.Root });
             modPatchExporter.Setup(p => p.CopyPatchModAsync(It.IsAny<ModPatchExporterParameters>())).Returns(Task.FromResult(true));
             var service = GetService(storageProvider, modParser, parserManager, reader, mapper, modWriter, gameService, modPatchExporter, null);
 
@@ -2998,6 +3007,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Copy_patch_source_failure_should_lock_as_discovery_unavailable()
         {
+            using var patchProfile = new PatchGameProfile();
             var storageProvider = new Mock<IStorageProvider>();
             var modParser = new Mock<IModParser>();
             var parserManager = new Mock<IParserManager>();
@@ -3006,7 +3016,7 @@ namespace IronyModManager.Services.Tests
             var gameService = new Mock<IGameService>();
             var mapper = new Mock<IMapper>();
             var exporter = new Mock<IModPatchExporter>();
-            var game = new Game { Type = "copy-patch-read", UserDirectory = "user" };
+            var game = new Game { Type = "copy-patch-read", UserDirectory = patchProfile.Root };
             gameService.Setup(p => p.GetSelected()).Returns(game);
             exporter.Setup(p => p.GetPatchStateAsync(It.IsAny<ModPatchExporterParameters>(), It.IsAny<bool>()))
                 .ThrowsAsync(new IOException("source unavailable"));
@@ -3027,6 +3037,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Copy_patch_destination_failure_should_lock_as_write_access_failure()
         {
+            using var patchProfile = new PatchGameProfile();
             var storageProvider = new Mock<IStorageProvider>();
             var modParser = new Mock<IModParser>();
             var parserManager = new Mock<IParserManager>();
@@ -3035,7 +3046,7 @@ namespace IronyModManager.Services.Tests
             var gameService = new Mock<IGameService>();
             var mapper = new Mock<IMapper>();
             var exporter = new Mock<IModPatchExporter>();
-            var game = new Game { Type = "copy-patch-write", UserDirectory = "user" };
+            var game = new Game { Type = "copy-patch-write", UserDirectory = patchProfile.Root };
             gameService.Setup(p => p.GetSelected()).Returns(game);
             exporter.Setup(p => p.GetPatchStateAsync(It.IsAny<ModPatchExporterParameters>(), It.IsAny<bool>()))
                 .ReturnsAsync(new PatchState());
@@ -3086,6 +3097,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task RenamePatchMod_should_be_false()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var storageProvider = new Mock<IStorageProvider>();
@@ -3097,7 +3109,7 @@ namespace IronyModManager.Services.Tests
             var mapper = new Mock<IMapper>();
             var modPatchExporter = new Mock<IModPatchExporter>();
             SetupMockCase(reader, parserManager, modParser);
-            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "RenamePatchMod_should_be_false", UserDirectory = "C:\\Users\\Fake" });
+            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "RenamePatchMod_should_be_false", UserDirectory = patchProfile.Root });
             modPatchExporter.Setup(p => p.RenamePatchModAsync(It.IsAny<ModPatchExporterParameters>())).Returns(Task.FromResult(false));
             var service = GetService(storageProvider, modParser, parserManager, reader, mapper, modWriter, gameService, modPatchExporter, null);
 
@@ -3111,6 +3123,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task RenamePatchMod_should_be_true()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var storageProvider = new Mock<IStorageProvider>();
@@ -3122,7 +3135,7 @@ namespace IronyModManager.Services.Tests
             var mapper = new Mock<IMapper>();
             var modPatchExporter = new Mock<IModPatchExporter>();
             SetupMockCase(reader, parserManager, modParser);
-            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "RenamePatchMod_should_be_true", UserDirectory = "C:\\Users\\Fake" });
+            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "RenamePatchMod_should_be_true", UserDirectory = patchProfile.Root });
             modPatchExporter.Setup(p => p.RenamePatchModAsync(It.IsAny<ModPatchExporterParameters>())).Returns(Task.FromResult(true));
             var service = GetService(storageProvider, modParser, parserManager, reader, mapper, modWriter, gameService, modPatchExporter, null);
 
@@ -3697,6 +3710,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_reset_resolved_conflict()
         {
+            using var patchProfile = new PatchGameProfile();
             var storageProvider = new Mock<IStorageProvider>();
             var modParser = new Mock<IModParser>();
             var parserManager = new Mock<IParserManager>();
@@ -3707,7 +3721,7 @@ namespace IronyModManager.Services.Tests
             var modPatchExporter = new Mock<IModPatchExporter>();
             gameService.Setup(p => p.GetSelected()).Returns(new Game
             {
-                Type = "Should_reset_resolved_conflict", UserDirectory = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "mod"), WorkshopDirectory = new List<string> { "C:\\fake" }
+                Type = "Should_reset_resolved_conflict", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }
             });
             var service = GetService(storageProvider, modParser, parserManager, reader, mapper, modWriter, gameService, modPatchExporter);
 
@@ -3725,6 +3739,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_not_reset_resolved_conflict()
         {
+            using var patchProfile = new PatchGameProfile();
             var storageProvider = new Mock<IStorageProvider>();
             var modParser = new Mock<IModParser>();
             var parserManager = new Mock<IParserManager>();
@@ -3735,7 +3750,7 @@ namespace IronyModManager.Services.Tests
             var modPatchExporter = new Mock<IModPatchExporter>();
             gameService.Setup(p => p.GetSelected()).Returns(new Game
             {
-                Type = "Should_not_reset_resolved_conflict", UserDirectory = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "mod"), WorkshopDirectory = new List<string> { "C:\\fake" }
+                Type = "Should_not_reset_resolved_conflict", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }
             });
             var service = GetService(storageProvider, modParser, parserManager, reader, mapper, modWriter, gameService, modPatchExporter);
             var resolved = new IndexedDefinitions();
@@ -3753,6 +3768,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_reset_ignored_conflict()
         {
+            using var patchProfile = new PatchGameProfile();
             var storageProvider = new Mock<IStorageProvider>();
             var modParser = new Mock<IModParser>();
             var parserManager = new Mock<IParserManager>();
@@ -3763,7 +3779,7 @@ namespace IronyModManager.Services.Tests
             var modPatchExporter = new Mock<IModPatchExporter>();
             gameService.Setup(p => p.GetSelected()).Returns(new Game
             {
-                Type = "Should_reset_ignored_conflict", UserDirectory = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "mod"), WorkshopDirectory = new List<string> { "C:\\fake" }
+                Type = "Should_reset_ignored_conflict", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }
             });
             var service = GetService(storageProvider, modParser, parserManager, reader, mapper, modWriter, gameService, modPatchExporter);
 
@@ -3781,6 +3797,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_not_reset_ignored_conflict()
         {
+            using var patchProfile = new PatchGameProfile();
             var storageProvider = new Mock<IStorageProvider>();
             var modParser = new Mock<IModParser>();
             var parserManager = new Mock<IParserManager>();
@@ -3791,7 +3808,7 @@ namespace IronyModManager.Services.Tests
             var modPatchExporter = new Mock<IModPatchExporter>();
             gameService.Setup(p => p.GetSelected()).Returns(new Game
             {
-                Type = "Should_not_reset_ignored_conflict", UserDirectory = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "mod"), WorkshopDirectory = new List<string> { "C:\\fake" }
+                Type = "Should_not_reset_ignored_conflict", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }
             });
             var service = GetService(storageProvider, modParser, parserManager, reader, mapper, modWriter, gameService, modPatchExporter);
 
@@ -3844,6 +3861,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_not_apply_custom_mod_patch_when_nothing_to_merge()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var storageProvider = new Mock<IStorageProvider>();
@@ -3856,7 +3874,7 @@ namespace IronyModManager.Services.Tests
             var modPatchExporter = new Mock<IModPatchExporter>();
             gameService.Setup(p => p.GetSelected()).Returns(new Game
             {
-                Type = "Should_not_apply_custom_mod_patch_when_nothing_to_merge", UserDirectory = "C:\\Users\\Fake", WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty
+                Type = "Should_not_apply_custom_mod_patch_when_nothing_to_merge", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty
             });
             mapper.Setup(s => s.Map<IMod>(It.IsAny<IModObject>())).Returns((IModObject o) =>
             {
@@ -3883,6 +3901,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_return_true_when_applying_custom_patches()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var storageProvider = new Mock<IStorageProvider>();
@@ -3896,7 +3915,7 @@ namespace IronyModManager.Services.Tests
             SetupMockCase(reader, parserManager, modParser);
             gameService.Setup(p => p.GetSelected()).Returns(new Game
             {
-                Type = "Should_return_true_when_applying_custom_patches", UserDirectory = "C:\\Users\\Fake", WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty
+                Type = "Should_return_true_when_applying_custom_patches", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty
             });
             mapper.Setup(s => s.Map<IMod>(It.IsAny<IModObject>())).Returns((IModObject o) =>
             {
@@ -3974,6 +3993,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_throw_exception_when_applying_custom_patches_due_to_readonly_mode()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var storageProvider = new Mock<IStorageProvider>();
@@ -3987,7 +4007,7 @@ namespace IronyModManager.Services.Tests
             SetupMockCase(reader, parserManager, modParser);
             gameService.Setup(p => p.GetSelected()).Returns(new Game
             {
-                Type = "Should_throw_exception_when_applying_custom_patches_due_to_readonly_mode", UserDirectory = "C:\\Users\\Fake", WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty
+                Type = "Should_throw_exception_when_applying_custom_patches_due_to_readonly_mode", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty
             });
             mapper.Setup(s => s.Map<IMod>(It.IsAny<IModObject>())).Returns((IModObject o) =>
             {
@@ -4076,6 +4096,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_reset_custom_conflict()
         {
+            using var patchProfile = new PatchGameProfile();
             var storageProvider = new Mock<IStorageProvider>();
             var modParser = new Mock<IModParser>();
             var parserManager = new Mock<IParserManager>();
@@ -4086,7 +4107,7 @@ namespace IronyModManager.Services.Tests
             var modPatchExporter = new Mock<IModPatchExporter>();
             gameService.Setup(p => p.GetSelected()).Returns(new Game
             {
-                Type = "Should_reset_custom_conflict", UserDirectory = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "mod"), WorkshopDirectory = new List<string> { "C:\\fake" }
+                Type = "Should_reset_custom_conflict", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }
             });
             var service = GetService(storageProvider, modParser, parserManager, reader, mapper, modWriter, gameService, modPatchExporter);
 
@@ -4104,6 +4125,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_not_reset_custom_conflict_due_to_readonly_mode()
         {
+            using var patchProfile = new PatchGameProfile();
             var storageProvider = new Mock<IStorageProvider>();
             var modParser = new Mock<IModParser>();
             var parserManager = new Mock<IParserManager>();
@@ -4114,7 +4136,7 @@ namespace IronyModManager.Services.Tests
             var modPatchExporter = new Mock<IModPatchExporter>();
             gameService.Setup(p => p.GetSelected()).Returns(new Game
             {
-                Type = "Should_reset_custom_conflict", UserDirectory = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "mod"), WorkshopDirectory = new List<string> { "C:\\fake" }
+                Type = "Should_reset_custom_conflict", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }
             });
             var service = GetService(storageProvider, modParser, parserManager, reader, mapper, modWriter, gameService, modPatchExporter);
 
@@ -4142,6 +4164,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_not_reset_custom_conflict()
         {
+            using var patchProfile = new PatchGameProfile();
             var storageProvider = new Mock<IStorageProvider>();
             var modParser = new Mock<IModParser>();
             var parserManager = new Mock<IParserManager>();
@@ -4152,7 +4175,7 @@ namespace IronyModManager.Services.Tests
             var modPatchExporter = new Mock<IModPatchExporter>();
             gameService.Setup(p => p.GetSelected()).Returns(new Game
             {
-                Type = "Should_not_reset_custom_conflict", UserDirectory = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "mod"), WorkshopDirectory = new List<string> { "C:\\fake" }
+                Type = "Should_not_reset_custom_conflict", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }
             });
             var service = GetService(storageProvider, modParser, parserManager, reader, mapper, modWriter, gameService, modPatchExporter);
             var custom = new IndexedDefinitions();

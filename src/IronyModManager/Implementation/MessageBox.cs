@@ -73,6 +73,9 @@ namespace IronyModManager.Implementation
         /// <param name="promptType">Type of the prompt.</param>
         /// <returns>IMsBoxWindow&lt;ButtonResult&gt;.</returns>
         public static IMsBoxWindow<ButtonResult> GetPromptWindow(string title, string header, string message, Icon icon, PromptType promptType)
+            => CreatePromptWindow(title, header, message, icon, promptType);
+
+        internal static StandardMessageBox CreatePromptWindow(string title, string header, string message, Icon icon, PromptType promptType)
         {
             var buttonEnum = promptType switch
             {

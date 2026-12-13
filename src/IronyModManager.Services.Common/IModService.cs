@@ -180,6 +180,12 @@ namespace IronyModManager.Services.Common
         [GameStateSafety(GameStateSafetyOperation.Mutation, GameStateSafetyRejection.Null, "Install mod descriptors", GameStateSafetyEnforcement.EntryOnly)]
         Task<IReadOnlyCollection<IModInstallationResult>> InstallModsAsync(IEnumerable<IMod> statusToRetain);
 
+        [GameStateSafetyExempt("Reviews concrete descriptor removals and writes inside a dual ownership lease before applying game safety checks.")]
+        Task<IReadOnlyCollection<IModInstallationResult>> RefreshDescriptorsAsync(IEnumerable<IMod> descriptors, IEnumerable<IMod> statusToRetain, bool onlyWhenEnabled = false);
+
+        [GameStateSafetyExempt("Checks the explicit imported game and reports synchronization outcome independently of install results.")]
+        Task<bool> SynchronizeImportedModsAsync(IGame game, IEnumerable<IMod> statusToRetain);
+
         /// <summary>
         /// Synchronizes mod descriptors while an explicit filesystem configuration revalidation owns the game.
         /// </summary>

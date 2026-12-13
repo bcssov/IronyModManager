@@ -1,0 +1,437 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using IronyModManager.Shared;
+
+namespace IronyModManager.IO.Common;
+
+public readonly record struct PatchTarget(string Root, string Leaf, bool OptionalRoot = false, bool InspectTree = false, string GameData = null, bool ProvisionStandard = false)
+{
+    public PatchTarget(string directory) : this(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(directory)),
+        Path.GetFileName(Path.TrimEndingDirectorySeparator(directory))) { }
+}
+
+// Shared scope for a workflow and its lower-level operations on the same physical roots.
+public sealed class PatchCompatibility
+{
+    public const string GameDirectory = ".irony-game-v1";
+    public const string OwnershipDirectory = ".irony-ownership-v1";
+    public const string LockFile = "guard.lock";
+    public const string PendingFile = "pending.json";
+    public const string OwnerFile = "owner.json";
+    public const string EmbeddedFile = ".irony-patch.json";
+    public const string PatchIdentity = "irony-v2-patch";
+
+    private static readonly AsyncLocal<Lease> active = new();
+
+    public IDisposable Acquire(params PatchTarget[] targets)
+    {
+        try
+        {
+            var resolved = targets.Select(Normalize).ToArray();
+            var gameRoots = GetRoots(resolved.Where(target => target.GameData != null).Select(target => target.GameData));
+            var current = active.Value;
+            if (current != null)
+            {
+                if (current.Disposed || gameRoots.Values.Any(identity => !current.GameRoots.ContainsValue(identity)))
+                {
+                    throw new PatchCompatibilityException();
+                }
+                Recheck(resolved, current.Roots, allowHeldAlias: true);
+                return current.Borrow();
+            }
+
+            var lease = new Lease(gameRoots);
+            try
+            {
+                ValidateOverlap(gameRoots, GetRoots(resolved.Where(target => CheckPath(target.Root, target.OptionalRoot || target.ProvisionStandard))
+                    .Select(target => target.Root)), resolved);
+                LockRoots(gameRoots, GameDirectory, lease);
+                foreach (var target in resolved)
+                {
+                    if (target.GameData != null && PatchRootLock.IdentifyDirectory(target.GameData) != gameRoots[target.GameData])
+                    {
+                        throw new PatchCompatibilityException();
+                    }
+                }
+
+                // Verify existing roots and reservations before provisioning an absent standard root.
+                var roots = GetRoots(resolved.Where(target => CheckPath(target.Root, target.OptionalRoot || target.ProvisionStandard))
+                    .Select(target => target.Root));
+                ValidateOverlap(gameRoots, roots, resolved);
+                foreach (var target in resolved.Where(target => roots.ContainsKey(target.Root)))
+                {
+                    InspectExisting(target);
+                }
+
+                foreach (var target in resolved.Where(target => target.ProvisionStandard && !roots.ContainsKey(target.Root)))
+                {
+                    if (PatchRootLock.IdentifyDirectory(target.GameData) != gameRoots[target.GameData])
+                    {
+                        throw new PatchCompatibilityException();
+                    }
+                    Directory.CreateDirectory(target.Root);
+                    CheckPath(target.Root, false);
+                }
+
+                var finalRoots = GetRoots(resolved.Where(target => CheckPath(target.Root, target.OptionalRoot)).Select(target => target.Root));
+                if (roots.Any(pair => !finalRoots.TryGetValue(pair.Key, out var identity) || identity != pair.Value))
+                {
+                    throw new PatchCompatibilityException();
+                }
+                ValidateOverlap(gameRoots, finalRoots, resolved);
+                LockRoots(finalRoots, OwnershipDirectory, lease);
+                if (gameRoots.Any(pair => PatchRootLock.IdentifyDirectory(pair.Key) != pair.Value))
+                {
+                    throw new PatchCompatibilityException();
+                }
+                lease.Roots = finalRoots;
+                Recheck(resolved, finalRoots);
+                active.Value = lease;
+                return lease;
+            }
+            catch
+            {
+                lease.Dispose();
+                throw;
+            }
+        }
+        catch (PatchCompatibilityException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or
+                                   EntryPointNotFoundException or DllNotFoundException or NotSupportedException)
+        {
+            throw new PatchCompatibilityException(ex);
+        }
+    }
+
+    private static SortedDictionary<string, PatchRootLock.Identity> GetRoots(IEnumerable<string> paths)
+    {
+        var roots = new SortedDictionary<string, PatchRootLock.Identity>(StringComparer.Ordinal);
+        foreach (var path in paths.Distinct(StringComparer.Ordinal))
+        {
+            CheckPath(path, false);
+            roots.Add(path, PatchRootLock.IdentifyDirectory(path));
+        }
+        return roots;
+    }
+
+    private static void ValidateOverlap(SortedDictionary<string, PatchRootLock.Identity> gameRoots,
+        SortedDictionary<string, PatchRootLock.Identity> modRoots, IEnumerable<PatchTarget> targets)
+    {
+        if (gameRoots.Values.Intersect(modRoots.Values).Any() ||
+            gameRoots.Keys.Any(game => targets.Any(target => IsBelow(game, target.Root))) ||
+            targets.Any(target => targets.Any(other => IsBelow(target.Root, other.Root))))
+        {
+            throw new PatchCompatibilityException();
+        }
+    }
+
+    private static void LockRoots(SortedDictionary<string, PatchRootLock.Identity> roots, string lockDirectory, Lease lease)
+    {
+        foreach (var (root, identity) in roots.GroupBy(pair => pair.Value).Select(group => group.First()))
+        {
+            if (PatchRootLock.IdentifyDirectory(root) != identity)
+            {
+                throw new PatchCompatibilityException();
+            }
+            var control = Path.Combine(root, lockDirectory);
+            if (!CheckPath(control, true))
+            {
+                Directory.CreateDirectory(control);
+            }
+            CheckPath(control, false);
+            var controlIdentity = PatchRootLock.IdentifyDirectory(control);
+            lease.Locks.Add(new PatchRootLock(control));
+            if (PatchRootLock.IdentifyDirectory(control) != controlIdentity || PatchRootLock.IdentifyDirectory(root) != identity)
+            {
+                throw new PatchCompatibilityException();
+            }
+        }
+    }
+
+    private static void Recheck(IEnumerable<PatchTarget> targets, SortedDictionary<string, PatchRootLock.Identity> roots, bool allowHeldAlias = false)
+    {
+        foreach (var target in targets)
+        {
+            var exists = CheckPath(target.Root, target.OptionalRoot);
+            if (!roots.TryGetValue(target.Root, out var identity))
+            {
+                if (!exists)
+                {
+                    CheckPath(Path.GetDirectoryName(target.Root)!, false);
+                    continue;
+                }
+
+                if (!allowHeldAlias || !roots.ContainsValue(PatchRootLock.IdentifyDirectory(target.Root)))
+                {
+                    throw new PatchCompatibilityException();
+                }
+            }
+            else if (!exists || PatchRootLock.IdentifyDirectory(target.Root) != identity)
+            {
+                throw new PatchCompatibilityException();
+            }
+            InspectExisting(target);
+        }
+    }
+
+    private static PatchTarget Normalize(PatchTarget target)
+    {
+        if (string.IsNullOrWhiteSpace(target.Root) || !Path.IsPathFullyQualified(target.Root) ||
+            target.Leaf == null && target.GameData == null ||
+            target.Leaf != null && (string.IsNullOrWhiteSpace(target.Leaf) || target.Leaf is "." or ".." ||
+             target.Leaf.EndsWith(' ') || target.Leaf.EndsWith('.') || target.Leaf.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+             target.Leaf.Contains('\\') || target.Leaf.Contains('/') || IsReserved(target.Leaf)))
+        {
+            throw new PatchCompatibilityException();
+        }
+
+        if (target.Root.StandardizeDirectorySeparator().Split(Path.DirectorySeparatorChar).Any(segment => segment is "." or ".." || IsReserved(segment)))
+        {
+            throw new PatchCompatibilityException();
+        }
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(target.Root));
+        if (root.Split(Path.DirectorySeparatorChar).Any(IsReserved))
+        {
+            throw new PatchCompatibilityException();
+        }
+        var gameData = target.GameData;
+        if (gameData != null)
+        {
+            if (!Path.IsPathFullyQualified(gameData) || gameData.StandardizeDirectorySeparator().Split(Path.DirectorySeparatorChar)
+                .Any(segment => segment is "." or ".." || IsReserved(segment)))
+            {
+                throw new PatchCompatibilityException();
+            }
+            gameData = Path.TrimEndingDirectorySeparator(Path.GetFullPath(gameData));
+        }
+        if (target.ProvisionStandard && (gameData == null || target.OptionalRoot ||
+            !string.Equals(root, Path.Combine(gameData, Shared.Constants.ModDirectory), PathComparison)))
+        {
+            throw new PatchCompatibilityException();
+        }
+        return target with { Root = root, GameData = gameData };
+    }
+
+    public static bool IsReserved(string segment) =>
+        segment.Equals(GameDirectory, StringComparison.OrdinalIgnoreCase) ||
+        segment.Equals(OwnershipDirectory, StringComparison.OrdinalIgnoreCase) || segment.Equals(EmbeddedFile, StringComparison.OrdinalIgnoreCase);
+
+    private static StringComparison PathComparison => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    private static bool IsBelow(string path, string root) => path.StartsWith(
+        Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar, PathComparison) && path.Length > root.Length;
+
+    private static bool CheckPath(string path, bool optional)
+    {
+        var attributes = Probe(path);
+        if (attributes == null && !optional)
+        {
+            throw new PatchCompatibilityException();
+        }
+        for (var directory = path; directory != null; directory = Path.GetDirectoryName(directory))
+        {
+            var entry = Probe(directory);
+            if (entry.HasValue && (!entry.Value.HasFlag(FileAttributes.Directory) || entry.Value.HasFlag(FileAttributes.ReparsePoint)))
+            {
+                throw new PatchCompatibilityException();
+            }
+        }
+        return attributes.HasValue;
+    }
+
+    private static void InspectExisting(PatchTarget target)
+    {
+        var control = Path.Combine(target.Root, OwnershipDirectory);
+        for (var parent = target.Root; parent != null; parent = Path.GetDirectoryName(parent))
+        {
+            if (Probe(Path.Combine(parent, EmbeddedFile)) != null ||
+                (parent != target.Root && Probe(Path.Combine(parent, OwnershipDirectory)) != null))
+            {
+                throw new PatchCompatibilityException(); // Nested in a protected scope.
+            }
+        }
+        if (CheckPath(control, true) &&
+            (Probe(Path.Combine(control, PendingFile)) != null || target.Leaf != null && HasOwnerSlot(control, target.Leaf)))
+        {
+            throw new PatchCompatibilityException();
+        }
+        if (target.Leaf == null)
+        {
+            return;
+        }
+        var directory = Path.Combine(target.Root, target.Leaf);
+        if (CheckPath(directory, true))
+        {
+            if (HasReservedEntry(directory))
+            {
+                throw new PatchCompatibilityException();
+            }
+            if (target.InspectTree)
+            {
+                InspectDescendants(directory);
+            }
+        }
+    }
+
+    private static bool HasReservedEntry(string directory) => Directory.EnumerateFileSystemEntries(directory)
+        .Any(entry => IsReserved(Path.GetFileName(entry)));
+
+    public void VerifyDescriptorSource(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
+        {
+            return;
+        }
+
+        path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (path.Split(Path.DirectorySeparatorChar).Any(IsReserved))
+        {
+            throw new PatchCompatibilityException();
+        }
+        var attributes = Probe(path);
+        if (attributes?.HasFlag(FileAttributes.ReparsePoint) == true)
+        {
+            throw new PatchCompatibilityException();
+        }
+
+        var directory = attributes?.HasFlag(FileAttributes.Directory) == true ? path : Path.GetDirectoryName(path);
+        for (; directory != null; directory = Path.GetDirectoryName(directory))
+        {
+            if (!CheckPath(directory, true))
+            {
+                continue;
+            }
+
+            if (Probe(Path.Combine(directory, EmbeddedFile)) != null)
+            {
+                throw new PatchCompatibilityException();
+            }
+            var control = Path.Combine(directory, OwnershipDirectory);
+            if (CheckPath(control, true))
+            {
+                var leaf = Path.GetRelativePath(directory, path).Split(Path.DirectorySeparatorChar)[0];
+                if (active.Value?.Roots?.ContainsValue(PatchRootLock.IdentifyDirectory(directory)) != true ||
+                    Probe(Path.Combine(control, PendingFile)) != null || leaf != "." && HasOwnerSlot(control, leaf))
+                {
+                    throw new PatchCompatibilityException();
+                }
+            }
+        }
+
+        if (attributes != null && !attributes.Value.HasFlag(FileAttributes.Directory) &&
+            (Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase) ||
+             Path.GetExtension(path).Equals(".bin", StringComparison.OrdinalIgnoreCase)))
+        {
+            try
+            {
+                using var input = File.OpenRead(path);
+                using var archive = new System.IO.Compression.ZipArchive(input);
+                if (archive.Entries.Any(entry => entry.FullName.Split('/', '\\').Any(IsReserved)))
+                {
+                    throw new PatchCompatibilityException();
+                }
+            }
+            catch (Exception exception) when (exception is InvalidDataException || exception is IOException and not PatchCompatibilityException)
+            {
+                throw new PatchCompatibilityException(exception);
+            }
+        }
+    }
+
+    public void VerifyDetachedDirectory(string root) => InspectDescendants(root);
+
+    private static void InspectDescendants(string root)
+    {
+        var remaining = new Stack<string>();
+        remaining.Push(root);
+        while (remaining.TryPop(out var directory))
+        {
+            foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
+            {
+                var attributes = File.GetAttributes(entry);
+                if (IsReserved(Path.GetFileName(entry)) || attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    throw new PatchCompatibilityException();
+                }
+                if (attributes.HasFlag(FileAttributes.Directory))
+                {
+                    remaining.Push(entry);
+                }
+            }
+        }
+    }
+
+    private static bool HasOwnerSlot(string control, string leaf) => Probe(Path.Combine(control, leaf)) != null ||
+        Directory.EnumerateFileSystemEntries(control)
+            .Any(entry => Path.GetFileName(entry).Equals(leaf, StringComparison.OrdinalIgnoreCase));
+
+    private static FileAttributes? Probe(string path)
+    {
+        try { return File.GetAttributes(path); }
+        catch (DirectoryNotFoundException) { return null; }
+        catch (FileNotFoundException) { return null; }
+    }
+
+    private sealed class BorrowedLease(Lease lease) : IDisposable
+    {
+        private Lease owner = lease;
+        public void Dispose() => Interlocked.Exchange(ref owner, null)?.Release();
+    }
+
+    private sealed class Lease(SortedDictionary<string, PatchRootLock.Identity> gameRoots) : IDisposable
+    {
+        private int references = 1;
+        private int ownerReleased;
+
+        internal SortedDictionary<string, PatchRootLock.Identity> GameRoots => gameRoots;
+        internal SortedDictionary<string, PatchRootLock.Identity> Roots { get; set; }
+        internal List<PatchRootLock> Locks { get; } = [];
+        internal bool Disposed => Volatile.Read(ref references) == 0;
+
+        internal IDisposable Borrow()
+        {
+            int observed;
+            do
+            {
+                observed = Volatile.Read(ref references);
+                if (observed == 0)
+                {
+                    throw new PatchCompatibilityException();
+                }
+            } while (Interlocked.CompareExchange(ref references, observed + 1, observed) != observed);
+
+            return new BorrowedLease(this);
+        }
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref ownerReleased, 1) != 0)
+            {
+                return;
+            }
+            if (ReferenceEquals(active.Value, this))
+            {
+                active.Value = null;
+            }
+            Release();
+        }
+
+        internal void Release()
+        {
+            if (Interlocked.Decrement(ref references) != 0)
+            {
+                return;
+            }
+            for (var i = Locks.Count - 1; i >= 0; i--)
+            {
+                Locks[i].Dispose();
+            }
+        }
+    }
+}

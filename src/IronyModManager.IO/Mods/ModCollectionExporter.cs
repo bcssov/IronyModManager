@@ -175,6 +175,19 @@ namespace IronyModManager.IO.Mods
                 return newMod;
             }
 
+            var patchCompatibility = new PatchCompatibility();
+            foreach (var mod in parameters.ExportMods ?? [])
+            {
+                if (Directory.Exists(mod.FullPath))
+                {
+                    patchCompatibility.VerifyDetachedDirectory(mod.FullPath);
+                }
+                else if (IsArchivedMod(mod.FullPath) && File.Exists(mod.FullPath))
+                {
+                    using var detached = File.OpenRead(mod.FullPath);
+                    InspectDetachedPatchArchive(detached);
+                }
+            }
             var ulimitBypass = DIResolver.Get<IDomainConfiguration>().GetOptions().OSXOptions.UseFileStreams;
             var content = JsonConvert.SerializeObject(parameters.Mod, Newtonsoft.Json.Formatting.None);
             using var dataStream = new MemoryStream(Encoding.UTF8.GetBytes(content));
@@ -471,11 +484,98 @@ namespace IronyModManager.IO.Mods
         private bool ImportInternal(ModCollectionExporterParams parameters, bool importInstance, out ICollectionImportResult collectionImportResult)
         {
             ICollectionImportResult importResult = null;
-            if (importInstance)
+            using var ownedInput = parameters.ArchiveInput == null ? File.OpenRead(parameters.File) : null;
+            var archiveInput = parameters.ArchiveInput ?? ownedInput;
+            InspectDuplicateManifests(archiveInput);
+            archiveInput.Position = 0;
+            using var zip = ZipFile.Read(archiveInput);
+            var entries = zip.Where(entry => !entry.IsDirectory).ToList();
+            // Scan every logical manifest before selecting a legacy entry or touching a destination.
+            var manifestRoot = Path.GetTempPath();
+            var manifestPath = Path.GetFullPath(Path.Combine(manifestRoot, Common.Constants.ExportedModContentId));
+            foreach (var entry in entries)
             {
-                importResult = DIResolver.Get<ICollectionImportResult>();
+                var relative = ZipExtractionOpts.SanitizeArchivePath(entry.FileName);
+                var logicalPath = Path.GetFullPath(Path.Combine(manifestRoot, relative));
+                if (!logicalPath.Equals(manifestPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                using var input = new StreamReader(entry.OpenReader());
+                if (CompatibilityIdentity.Matches(input, "ironyFormat", "irony-v2-collection"))
+                {
+                    throw new IncompatibleCollectionArchiveException();
+                }
             }
 
+            var embeddedPatchPath = Path.GetFullPath(Path.Combine(manifestRoot, PatchCompatibility.EmbeddedFile));
+            foreach (var entry in zip)
+            {
+                var relative = ZipExtractionOpts.SanitizeArchivePath(entry.FileName);
+                var logicalPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(manifestRoot, relative)));
+                if (logicalPath.Equals(embeddedPatchPath, StringComparison.OrdinalIgnoreCase) ||
+                    Path.GetRelativePath(manifestRoot, logicalPath).Split(Path.DirectorySeparatorChar).Any(segment =>
+                        segment.Equals(PatchCompatibility.OwnershipDirectory, StringComparison.OrdinalIgnoreCase) ||
+                        segment.Equals(PatchCompatibility.GameDirectory, StringComparison.OrdinalIgnoreCase)))
+                {
+                    throw new PatchCompatibilityException();
+                }
+                var exportPrefix = Common.Constants.ModExportPath + Path.DirectorySeparatorChar;
+                if (!entry.IsDirectory && Path.GetRelativePath(manifestRoot, logicalPath).StartsWith(exportPrefix, StringComparison.OrdinalIgnoreCase) && IsArchivedMod(logicalPath))
+                {
+                    using var detached = new FileStream(Path.Combine(manifestRoot, Path.GetRandomFileName()), FileMode.CreateNew,
+                        FileAccess.ReadWrite, FileShare.None, 4096, FileOptions.DeleteOnClose);
+                    using var archivedMod = entry.OpenReader();
+                    archivedMod.CopyTo(detached);
+                    detached.Position = 0;
+                    InspectDetachedPatchArchive(detached);
+                }
+            }
+
+            var outputPaths = new Dictionary<ZipEntry, string>();
+            if (!importInstance)
+            {
+                var source = ResolveArchiveSource(archiveInput is FileStream fileStream ? fileStream.Name : parameters.File);
+                var patch = Path.TrimEndingDirectorySeparator(Path.GetFullPath(parameters.ModDirectory));
+                var pathComparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+                if (source.StartsWith(patch + Path.DirectorySeparatorChar, pathComparison))
+                {
+                    throw new PatchCompatibilityException();
+                }
+                foreach (var entry in entries)
+                {
+                    var relative = ZipExtractionOpts.SanitizeArchivePath(entry.FileName);
+                    if (relative.Equals(Common.Constants.ExportedModContentId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    var exportPrefix = Common.Constants.ModExportPath + Path.DirectorySeparatorChar;
+                    var outputRoot = relative.StartsWith(exportPrefix) ? parameters.ExportModDirectory : parameters.ModDirectory;
+                    var output = Path.GetFullPath(Path.Combine(outputRoot, relative.Replace(exportPrefix, string.Empty)));
+                    var local = Path.GetRelativePath(Path.GetFullPath(outputRoot), output);
+                    if (local is "." or ".." || Path.IsPathRooted(local) || local.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                    {
+                        throw new InvalidOperationException("Archive entry escapes its extraction destination.");
+                    }
+                    if (local.Split(Path.DirectorySeparatorChar).Any(segment =>
+                        segment.Equals(PatchCompatibility.EmbeddedFile, StringComparison.OrdinalIgnoreCase) ||
+                        segment.Equals(PatchCompatibility.OwnershipDirectory, StringComparison.OrdinalIgnoreCase) ||
+                        segment.Equals(PatchCompatibility.GameDirectory, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        throw new PatchCompatibilityException();
+                    }
+                    if (output.Equals(source, pathComparison))
+                    {
+                        throw new PatchCompatibilityException();
+                    }
+                    outputPaths.Add(entry, output);
+                }
+            }
+            using var compatibility = importInstance ? null : new PatchCompatibility().Acquire(
+                string.IsNullOrEmpty(parameters.ExportModDirectory)
+                    ? [new PatchTarget(parameters.ModDirectory) with { InspectTree = true }]
+                    : [new PatchTarget(parameters.ModDirectory) with { InspectTree = true }, new PatchTarget(parameters.ExportModDirectory) with { InspectTree = true }]);
             if (!importInstance)
             {
                 if (Directory.Exists(parameters.ModDirectory))
@@ -485,15 +585,12 @@ namespace IronyModManager.IO.Mods
             }
 
             var result = false;
-            using var zip = ZipFile.Read(parameters.File);
-            var entries = zip.Where(entry => !entry.IsDirectory).ToList();
             double total = !importInstance ? entries.Count : 1;
             double processed = 0;
             double previousProgress = 0;
             foreach (var entry in entries)
             {
                 var entryKey = ZipExtractionOpts.SanitizeArchivePath(entry.FileName);
-                var relativePath = entryKey.StandardizeDirectorySeparator().Trim(Path.DirectorySeparatorChar);
                 if (entryKey.Equals(Common.Constants.ExportedModContentId, StringComparison.OrdinalIgnoreCase))
                 {
                     if (importInstance)
@@ -506,6 +603,7 @@ namespace IronyModManager.IO.Mods
                         var text = streamReader.ReadToEnd();
                         streamReader.Close();
                         var model = JsonDISerializer.Deserialize<IModCollection>(text);
+                        importResult = DIResolver.Get<ICollectionImportResult>();
                         mapper.Map(model, importResult);
                         importResult!.ModNames = model.ModNames;
                         importResult.Descriptors = model.Mods;
@@ -516,8 +614,7 @@ namespace IronyModManager.IO.Mods
                 }
                 else if (!importInstance)
                 {
-                    var exportFileName = Path.Combine(relativePath.StartsWith(Common.Constants.ModExportPath + Path.DirectorySeparatorChar) ? parameters.ExportModDirectory : parameters.ModDirectory,
-                        relativePath.Replace(Common.Constants.ModExportPath + Path.DirectorySeparatorChar, string.Empty));
+                    var exportFileName = outputPaths[entry];
                     if (!Directory.Exists(Path.GetDirectoryName(exportFileName)))
                     {
                         Directory.CreateDirectory(Path.GetDirectoryName(exportFileName)!);
@@ -537,6 +634,67 @@ namespace IronyModManager.IO.Mods
 
             collectionImportResult = importResult;
             return !importInstance || result;
+        }
+
+        private static string ResolveArchiveSource(string path)
+        {
+            var fullPath = Path.GetFullPath(path);
+            var current = Path.GetPathRoot(fullPath)!;
+            foreach (var segment in fullPath[current.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+            {
+                current = Path.Combine(current, segment);
+                var attributes = File.GetAttributes(current);
+                if (attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    FileSystemInfo info = attributes.HasFlag(FileAttributes.Directory) ? new DirectoryInfo(current) : new System.IO.FileInfo(current);
+                    current = info.ResolveLinkTarget(true)?.FullName ?? throw new PatchCompatibilityException();
+                }
+            }
+            return current;
+        }
+
+        private static bool IsArchivedMod(string path) => Path.GetExtension(path)?.ToLowerInvariant() is ".zip" or ".bin";
+
+        private static void InspectDetachedPatchArchive(Stream input)
+        {
+            using var archive = new System.IO.Compression.ZipArchive(input, System.IO.Compression.ZipArchiveMode.Read, true);
+            foreach (var entry in archive.Entries)
+            {
+                var relative = ZipExtractionOpts.SanitizeArchivePath(entry.FullName);
+                var temp = Path.GetTempPath();
+                var logicalPath = Path.GetRelativePath(temp, Path.GetFullPath(Path.Combine(temp, relative)));
+                if (logicalPath.Split(Path.DirectorySeparatorChar).Any(segment =>
+                    segment.Equals(PatchCompatibility.EmbeddedFile, StringComparison.OrdinalIgnoreCase) ||
+                    segment.Equals(PatchCompatibility.OwnershipDirectory, StringComparison.OrdinalIgnoreCase) ||
+                        segment.Equals(PatchCompatibility.GameDirectory, StringComparison.OrdinalIgnoreCase)))
+                {
+                    throw new PatchCompatibilityException();
+                }
+            }
+        }
+
+        private static void InspectDuplicateManifests(Stream input)
+        {
+            // DotNetZip may normalize duplicate names. Inspect the original central-directory names
+            // when multiple entries could serve as the canonical native manifest.
+            using var archive = new System.IO.Compression.ZipArchive(input, System.IO.Compression.ZipArchiveMode.Read, true);
+            var temp = Path.GetTempPath();
+            var manifest = Path.GetFullPath(Path.Combine(temp, Common.Constants.ExportedModContentId));
+            var candidates = archive.Entries.Where(entry => !string.IsNullOrEmpty(entry.Name) &&
+                Path.GetFullPath(Path.Combine(temp, ZipExtractionOpts.SanitizeArchivePath(entry.FullName)))
+                    .Equals(manifest, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (candidates.Count < 2)
+            {
+                return;
+            }
+            foreach (var candidate in candidates)
+            {
+                using var reader = new StreamReader(candidate.Open());
+                if (CompatibilityIdentity.Matches(reader, "ironyFormat", "irony-v2-collection"))
+                {
+                    throw new IncompatibleCollectionArchiveException();
+                }
+            }
         }
 
         #endregion Methods

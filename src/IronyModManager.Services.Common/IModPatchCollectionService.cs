@@ -102,6 +102,9 @@ namespace IronyModManager.Services.Common
         [GameStateSafety(GameStateSafetyOperation.Mutation, GameStateSafetyRejection.False, "Clean patch collection", GameStateLockReason.WriteAccessFailure)]
         Task<bool> CleanPatchCollectionAsync(string collectionName);
 
+        [GameStateSafetyExempt("Acquires ownership exclusion. Callers retain operation-specific game safety checks.")]
+        IDisposable ProtectCollectionPatches(string collectionName, string otherCollectionName = null, string mergedFolderName = null, bool requireStandardRoot = false);
+
         /// <summary>
         /// Copies the patch collection asynchronous.
         /// </summary>

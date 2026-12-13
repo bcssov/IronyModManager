@@ -53,7 +53,13 @@ namespace IronyModManager.Storage
         /// <summary>
         /// The storage item
         /// </summary>
-        private static StorageItem storageItem;
+        private StorageItem storageItem;
+
+        private readonly string storeRoot;
+
+        public JsonStore() { }
+
+        internal JsonStore(string storeRoot) => this.storeRoot = storeRoot;
 
         #endregion Fields
 
@@ -103,27 +109,50 @@ namespace IronyModManager.Storage
         /// <returns>IDictionary&lt;System.String, System.Object&gt;.</returns>
         public IDictionary<string, object> GetData(string id)
         {
-            static List<StoreItem> readItems(string path)
+            static string readCandidate(string path)
             {
-                List<StoreItem> items = null;
                 if (File.Exists(path))
                 {
                     try
                     {
-                        var fileContents = File.ReadAllText(path);
-                        items = JsonConvert.DeserializeObject<List<StoreItem>>(fileContents, converters);
+                        var contents = File.ReadAllText(path);
+                        using var reader = new StringReader(contents);
+                        CheckProfileIdentity(reader);
+                        return contents;
                     }
+                    catch (IncompatibleProfileException) { throw; }
                     catch { }
                 }
+                return null;
+            }
 
-                return items ??= [];
+            static List<StoreItem> readItems(string contents)
+            {
+                try
+                {
+                    return contents == null ? [] : JsonConvert.DeserializeObject<List<StoreItem>>(contents, converters) ?? [];
+                }
+                catch
+                {
+                    // Preserve recovery of ordinary malformed legacy input.
+                    return [];
+                }
             }
 
             var filePath = GetFilePath(id, true);
             var tempFilePath = GetTempPath(filePath);
-            var diskItems = readItems(filePath);
-            var tempDiskItems = readItems(tempFilePath);
+            var diskCandidate = readCandidate(filePath);
+            var temporaryCandidate = readCandidate(tempFilePath);
 
+            var writePath = GetFilePath(id);
+            if (!string.Equals(filePath, writePath, StringComparison.Ordinal))
+            {
+                CheckProfileFile(writePath);
+                CheckProfileFile(GetTempPath(writePath));
+            }
+
+            var diskItems = readItems(diskCandidate);
+            var tempDiskItems = readItems(temporaryCandidate);
             var diskDateItem = diskItems.FirstOrDefault(p => p.Type == Store.Constants.StoreDateId);
             var tempDiskDateItem = tempDiskItems.FirstOrDefault(p => p.Type == Store.Constants.StoreDateId);
             var diskDate = diskDateItem != null ? (DateTime)diskDateItem.Value : DateTime.MinValue;
@@ -156,6 +185,9 @@ namespace IronyModManager.Storage
             list.Add(new StoreItem { Name = Store.Constants.StoreDateId, Type = Store.Constants.StoreDateId, Value = DateTime.UtcNow });
             var serialized = JsonConvert.SerializeObject(list, new JsonSerializerSettings { Formatting = Formatting.None, TypeNameHandling = TypeNameHandling.None });
 
+            CheckProfileFile(filePath);
+            CheckProfileFile(tempFilePath);
+
             var directory = Path.GetDirectoryName(filePath);
             if (!Directory.Exists(directory))
             {
@@ -163,6 +195,7 @@ namespace IronyModManager.Storage
             }
 
             File.WriteAllText(tempFilePath, serialized);
+            CheckProfileFile(filePath);
             File.Copy(tempFilePath, filePath, true);
             File.Delete(tempFilePath);
         }
@@ -207,6 +240,25 @@ namespace IronyModManager.Storage
         /// </summary>
         /// <param name="filePath">The file path.</param>
         /// <returns>System.String.</returns>
+        private static void CheckProfileIdentity(TextReader reader)
+        {
+            if (CompatibilityIdentity.Matches(reader, "identity", "irony-v2"))
+            {
+                throw new IncompatibleProfileException();
+            }
+        }
+
+        private static void CheckProfileFile(string path)
+        {
+            try
+            {
+                using var reader = File.OpenText(path);
+                CheckProfileIdentity(reader);
+            }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
+        }
+
         private static string GetTempPath(string filePath)
         {
             return $"{filePath}.tmp";
@@ -241,7 +293,8 @@ namespace IronyModManager.Storage
         private string GetFilePath(string id, bool lookForOlderVersion = false)
         {
             var version = FileVersionInfo.GetVersionInfo(GetType().Assembly.Location);
-            var mainPath = Path.Combine(RootPath, $"{id}_{version.FileMajorPart}.{version.FileMinorPart}{Shared.Constants.JsonExtension}");
+            var directory = storeRoot ?? RootPath;
+            var mainPath = Path.Combine(directory, $"{id}_{version.FileMajorPart}.{version.FileMinorPart}{Shared.Constants.JsonExtension}");
 
             if (File.Exists(mainPath))
             {
@@ -250,10 +303,10 @@ namespace IronyModManager.Storage
 
             if (lookForOlderVersion)
             {
-                if (storageItem == null && Directory.Exists(RootPath))
+                if (storageItem == null && Directory.Exists(directory))
                 {
                     var dbs = new List<StorageItem>();
-                    foreach (var item in Directory.EnumerateFiles(RootPath, $"*{Shared.Constants.JsonExtension}"))
+                    foreach (var item in Directory.EnumerateFiles(directory, $"*{Shared.Constants.JsonExtension}"))
                     {
                         if (item.Contains('_', StringComparison.OrdinalIgnoreCase))
                         {

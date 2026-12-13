@@ -23,6 +23,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AutoMapper;
 using IronyModManager.DI;
+using IronyModManager.IO.Common;
 using IronyModManager.IO.Common.Mods;
 using IronyModManager.IO.Common.Readers;
 using IronyModManager.Models.Common;
@@ -235,8 +236,10 @@ namespace IronyModManager.Services
             var game = GameService.GetSelected();
             if (game != null && mods?.Count() > 0)
             {
+                var targets = mods.ToList();
+                using var compatibility = ProtectDescriptorLocations(game, targets);
                 var tasks = new List<Task>();
-                foreach (var item in mods)
+                foreach (var item in targets)
                 {
                     var task = ModWriter.DeleteDescriptorAsync(new ModWriterParameters { Mod = item, RootDirectory = game.UserDirectory });
                     tasks.Add(task);
@@ -667,11 +670,14 @@ namespace IronyModManager.Services
         /// <param name="ignorePatchMods">if set to <c>true</c> [ignore patch mods].</param>
         /// <returns>IEnumerable&lt;IMod&gt;.</returns>
         /// <exception cref="System.ArgumentNullException"></exception>
-        protected virtual IEnumerable<IMod> GetInstalledModsInternal(IGame game, bool ignorePatchMods)
+        protected virtual IEnumerable<IMod> GetInstalledModsInternal(IGame game, bool ignorePatchMods) =>
+            ReadInstalledModsInternal(game, ignorePatchMods, useCache: true);
+
+        protected IEnumerable<IMod> ReadInstalledModsInternal(IGame game, bool ignorePatchMods, bool useCache)
         {
             ArgumentNullException.ThrowIfNull(game);
 
-            var mods = Cache.Get<IEnumerable<IMod>>(new CacheGetParameters { Region = ModsCacheRegion, Prefix = game.Type, Key = GetModsCacheKey(ignorePatchMods) });
+            var mods = useCache ? Cache.Get<IEnumerable<IMod>>(new CacheGetParameters { Region = ModsCacheRegion, Prefix = game.Type, Key = GetModsCacheKey(ignorePatchMods) }) : null;
             if (mods != null)
             {
                 return mods;
@@ -737,7 +743,10 @@ namespace IronyModManager.Services
                     });
                 }
 
-                Cache.Set(new CacheAddParameters<IEnumerable<IMod>> { Region = ModsCacheRegion, Prefix = game.Type, Key = GetModsCacheKey(ignorePatchMods), Value = [.. result] });
+                if (useCache)
+                {
+                    Cache.Set(new CacheAddParameters<IEnumerable<IMod>> { Region = ModsCacheRegion, Prefix = game.Type, Key = GetModsCacheKey(ignorePatchMods), Value = [.. result] });
+                }
                 return result;
             }
         }
@@ -824,6 +833,86 @@ namespace IronyModManager.Services
         protected virtual string GetPatchModDirectory(IGame game, IModCollection modCollection)
         {
             return GetPatchModDirectory(game, GenerateCollectionPatchName(modCollection.Name));
+        }
+
+        protected IDisposable ProtectDescriptorLocations(IGame game, IEnumerable<IMod> mods, bool requireStandardRoot = false) =>
+            new PatchCompatibility().Acquire([.. GetDescriptorPatchTargets(game, mods, requireStandardRoot)]);
+
+        protected IReadOnlyCollection<PatchTarget> GetDescriptorPatchTargets(IGame game, IEnumerable<IMod> mods, bool requireStandardRoot = false)
+        {
+            var standardRoot = Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory).StandardizeDirectorySeparator();
+            var effectiveRoot = GetModDirectoryRootPath(game).StandardizeDirectorySeparator();
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            var paths = new List<string>();
+            foreach (var mod in mods)
+            {
+                if (!string.IsNullOrWhiteSpace(mod.DescriptorFile))
+                {
+                    var descriptor = mod.DescriptorFile.StandardizeDirectorySeparator();
+                    var parent = Path.GetDirectoryName(descriptor);
+                    if (string.Equals(parent, Shared.Constants.ModDirectory, comparison) ||
+                        string.Equals(parent, Shared.Constants.JsonModDirectory, comparison))
+                    {
+                        paths.Add(GetPatchModDirectory(game, Path.GetFileNameWithoutExtension(descriptor)));
+                    }
+                }
+                if (!string.IsNullOrWhiteSpace(mod.FullPath))
+                {
+                    foreach (var root in new[] { standardRoot, effectiveRoot }.Distinct())
+                    {
+                        var modPath = mod.FullPath.StandardizeDirectorySeparator();
+                        if (!Path.IsPathFullyQualified(modPath))
+                        {
+                            continue;
+                        }
+                        var relative = Path.GetRelativePath(root, modPath);
+                        if (!Path.IsPathRooted(relative) && relative is not ("." or "..") &&
+                            !relative.StartsWith(".." + Path.DirectorySeparatorChar, comparison))
+                        {
+                            var leaf = relative.Split(Path.DirectorySeparatorChar)[0];
+                            var physicalTarget = Path.Combine(root, leaf);
+                            paths.Add(File.Exists(physicalTarget) ? Path.Combine(root, Path.GetFileNameWithoutExtension(leaf)) : physicalTarget);
+                        }
+                    }
+                }
+            }
+            return GetPatchTargets(game, false, requireStandardRoot, [.. paths.Distinct()]);
+        }
+
+        protected IDisposable ProtectPatchLocations(IGame game, params string[] destinations) => ProtectPatchLocations(game, false, destinations);
+
+        protected IDisposable ProtectPatchLocations(IGame game, bool inspectTree, params string[] destinations) =>
+            ProtectPatchLocations(game, inspectTree, false, destinations);
+
+        protected IDisposable ProtectPatchLocations(IGame game, bool inspectTree, bool requireStandardRoot, params string[] destinations) =>
+            new PatchCompatibility().Acquire([.. GetPatchTargets(game, inspectTree, requireStandardRoot, destinations)]);
+
+        protected IReadOnlyCollection<PatchTarget> GetPatchTargets(IGame game, bool inspectTree, bool requireStandardRoot, params string[] destinations)
+        {
+            var standardRoot = Path.TrimEndingDirectorySeparator(Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory).StandardizeDirectorySeparator());
+            var customRoot = string.IsNullOrWhiteSpace(game.CustomModDirectory) ? null : Path.TrimEndingDirectorySeparator(game.CustomModDirectory.StandardizeDirectorySeparator());
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            var targets = new List<PatchTarget>();
+            foreach (var destination in destinations)
+            {
+                var target = new PatchTarget(destination.StandardizeDirectorySeparator()) with { InspectTree = inspectTree };
+                var usesStandardRoot = string.Equals(target.Root, standardRoot, comparison);
+                if (!usesStandardRoot && !string.Equals(target.Root, customRoot, comparison))
+                {
+                    throw new PatchCompatibilityException();
+                }
+                targets.Add(target with { GameData = game.UserDirectory, ProvisionStandard = usesStandardRoot && requireStandardRoot });
+                if (!usesStandardRoot)
+                {
+                    targets.Add(new PatchTarget(standardRoot, target.Leaf, OptionalRoot: !requireStandardRoot, InspectTree: inspectTree,
+                        GameData: game.UserDirectory, ProvisionStandard: requireStandardRoot));
+                }
+                if (customRoot != null && !string.Equals(target.Root, customRoot, comparison))
+                {
+                    targets.Add(new PatchTarget(customRoot, target.Leaf, InspectTree: inspectTree, GameData: game.UserDirectory));
+                }
+            }
+            return targets;
         }
 
         /// <summary>

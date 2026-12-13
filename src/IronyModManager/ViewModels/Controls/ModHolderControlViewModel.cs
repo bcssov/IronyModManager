@@ -643,7 +643,12 @@ namespace IronyModManager.ViewModels.Controls
                         applyResult = await modService.ExportModsAsync([.. CollectionMods.SelectedMods], [.. InstalledMods.AllMods], CollectionMods.SelectedModCollection);
                         await modApplyResultPresenter.ShowAsync(CollectionMods.SelectedModCollection, applyResult, launchingGame);
                     }
-                    catch (Exception ex)
+                    catch (PatchCompatibilityException) when (!launchingGame)
+                    {
+                        interaction.Notify(interaction.GetText(LocalizationResources.Compatibility.Title),
+                            interaction.GetText(LocalizationResources.Compatibility.Patch), NotificationType.Error);
+                    }
+                    catch (Exception ex) when (ex is not PatchCompatibilityException)
                     {
                         interaction.ReportSavingFailure(ex);
                     }
@@ -749,7 +754,18 @@ namespace IronyModManager.ViewModels.Controls
                 await TriggerOverlayAsync(id, true, interaction.GetText(LocalizationResources.App.WaitBackgroundOperationMessage));
                 var game = gameService.GetSelected();
                 var versions = gameService.GetVersions(game);
-                var hasGameDefinitions = await modPatchCollectionService.PatchHasGameDefinitionsAsync(CollectionMods.SelectedModCollection.Name);
+                bool hasGameDefinitions;
+                try
+                {
+                    hasGameDefinitions = await modPatchCollectionService.PatchHasGameDefinitionsAsync(CollectionMods.SelectedModCollection.Name);
+                }
+                catch (PatchCompatibilityException)
+                {
+                    await TriggerOverlayAsync(id, false);
+                    interaction.Notify(interaction.GetText(LocalizationResources.Compatibility.Title),
+                        interaction.GetText(LocalizationResources.Compatibility.Patch), NotificationType.Error);
+                    return;
+                }
                 var shouldAnalyzePatchState = versions != null && versions.Any();
                 var proceed = true;
                 if (hasGameDefinitions && !shouldAnalyzePatchState)
@@ -763,7 +779,13 @@ namespace IronyModManager.ViewModels.Controls
                 {
                     try
                     {
+                        using var compatibility = modPatchCollectionService.ProtectCollectionPatches(CollectionMods.SelectedModCollection.Name);
                         await AnalyzeModsAsync(id, mode, versions);
+                    }
+                    catch (PatchCompatibilityException)
+                    {
+                        interaction.Notify(interaction.GetText(LocalizationResources.Compatibility.Title),
+                            interaction.GetText(LocalizationResources.Compatibility.Patch), NotificationType.Error);
                     }
                     finally
                     {
@@ -861,7 +883,18 @@ namespace IronyModManager.ViewModels.Controls
                     modPatchCollectionService.ResetPatchStateCache();
                     if (game.AdvancedFeatures == GameAdvancedFeatures.Full)
                     {
-                        var mode = await modPatchCollectionService.GetPatchStateModeAsync(CollectionMods.SelectedModCollection.Name);
+                        PatchStateMode mode;
+                        try
+                        {
+                            mode = await modPatchCollectionService.GetPatchStateModeAsync(CollectionMods.SelectedModCollection.Name);
+                        }
+                        catch (PatchCompatibilityException)
+                        {
+                            await TriggerOverlayAsync(id, false);
+                            interaction.Notify(interaction.GetText(LocalizationResources.Compatibility.Title),
+                                interaction.GetText(LocalizationResources.Compatibility.Patch), NotificationType.Error);
+                            return;
+                        }
                         switch (mode)
                         {
                             case PatchStateMode.Default:
@@ -952,15 +985,33 @@ namespace IronyModManager.ViewModels.Controls
                     var args = gameService.GetLaunchSettings(game, continueGame);
                     if (!string.IsNullOrWhiteSpace(args.ExecutableLocation))
                     {
+                        IDisposable compatibility;
+                        try
+                        {
+                            var selection = CollectionMods.SelectedModCollection;
+                            compatibility = selection == null ? null : modPatchCollectionService.ProtectCollectionPatches(selection.Name, requireStandardRoot: true);
+                        }
+                        catch (PatchCompatibilityException)
+                        {
+                            interaction.Notify(interaction.GetText(LocalizationResources.Compatibility.Title),
+                                interaction.GetText(LocalizationResources.Compatibility.Patch), NotificationType.Error);
+                            return;
+                        }
+                        using var protection = compatibility;
                         var id = interaction.BeginOperation();
                         await TriggerOverlayAsync(id, true, interaction.GetText(LocalizationResources.Mod_Actions.LaunchGame.Overlay));
-                        if (game.RefreshDescriptors)
+                        try
                         {
-                            await modService.DeleteDescriptorsAsync(InstalledMods.Mods);
-                            await modService.InstallModsAsync(InstalledMods.Mods);
+                            await modService.RefreshDescriptorsAsync(InstalledMods.Mods, InstalledMods.Mods, onlyWhenEnabled: true);
+                            await ApplyCollectionAsync(id, false, launchingGame: true);
                         }
-
-                        await ApplyCollectionAsync(id, false, launchingGame: true);
+                        catch (PatchCompatibilityException)
+                        {
+                            await TriggerOverlayAsync(id, false);
+                            interaction.Notify(interaction.GetText(LocalizationResources.Compatibility.Title),
+                                interaction.GetText(LocalizationResources.Compatibility.Patch), NotificationType.Error);
+                            return;
+                        }
                         await MessageBus.PublishAsync(new LaunchingGameEvent(game.Type));
                         if (gameService.IsSteamLaunchPath(args))
                         {
@@ -1091,9 +1142,17 @@ namespace IronyModManager.ViewModels.Controls
                 EvalResumeAvailability(s.Game);
             }).DisposeWith(disposables);
 
-            eventCoordinator.SubscribeInstallRefresh(async m =>
+            eventCoordinator.SubscribeInstallRefresh(async request => await InstallModsAsync(request.SkipOverlay)).DisposeWith(disposables);
+            eventCoordinator.SubscribeNativeImportRefresh(async request =>
             {
-                await InstallModsAsync(m.SkipOverlay);
+                var game = gameService.GetSelected();
+                if (!string.Equals(game?.Type, request.ExpectedGame, StringComparison.OrdinalIgnoreCase) || !InstalledMods.IsActivated)
+                {
+                    return false;
+                }
+                var synchronized = await modService.SynchronizeImportedModsAsync(game, InstalledMods.Mods);
+                return synchronized && string.Equals(gameService.GetSelected()?.Type, request.ExpectedGame, StringComparison.OrdinalIgnoreCase) &&
+                    await InstalledMods.RefreshAfterNativeImportAsync(game, request.SkipOverlay);
             }).DisposeWith(disposables);
 
             base.OnActivated(disposables);

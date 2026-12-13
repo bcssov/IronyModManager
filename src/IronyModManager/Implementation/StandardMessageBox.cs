@@ -101,6 +101,14 @@ namespace IronyModManager.Implementation
             return tcs.Task;
         }
 
+        internal void Dismiss()
+        {
+            if (window.IsVisible)
+            {
+                window.Close();
+            }
+        }
+
         #endregion Methods
     }
 }

@@ -1,4 +1,16 @@
 {
+  "Compatibility": {
+    "Title": "Nekompatibilni Irony podaci",
+    "Profile": "Ovaj profil zahtijeva Irony v2. Irony v1 ga ne može otvoriti ni mijenjati.",
+    "Archive": "Ova arhiva kolekcije zahtijeva Irony v2. Irony v1 je ne može uvesti.",
+    "ChangedArchive": "Arhiva ili njezino odredište se promijenilo. Ponovno pregledajte uvoz.",
+    "Patch": "Ova radnja ne može koristiti zakrpu koju štiti Irony v2 ili sigurno provjeriti njezino vlasništvo.",
+    "ImportRefresh": "Arhiva je uvezena, ali Irony nije dovršio osvježavanje odredišne igre ili spremanje konačnog redoslijeda kolekcije. Pregledaj kolekciju prije upotrebe.",
+    "MigrationInProgress": "Migracija na Irony v2 je u tijeku. Pokrenite Irony v1 nakon dovršetka migracije.",
+    "MigrationGateUnavailable": "Irony v1 nije mogao sigurno pristupiti podacima. Pokretanje je zaustavljeno.",
+    "MigrationCloseTitle": "Zatvori Irony radi migracije",
+    "MigrationClosePrompt": "Irony v2 zatražio je zatvaranje ove instance Ironyja v1. Želite li sada zatvoriti Irony v1?"
+  },
   "App": {
     "FontFamily": "Noto Sans",
     "SupportedNameBlock": "",

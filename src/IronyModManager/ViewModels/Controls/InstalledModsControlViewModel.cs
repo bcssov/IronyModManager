@@ -556,6 +556,9 @@ namespace IronyModManager.ViewModels.Controls
             await RefreshModsInternalAsync(skipOverlay);
         }
 
+        public virtual Task<bool> RefreshAfterNativeImportAsync(IGame game, bool skipOverlay) =>
+            RefreshModsInternalAsync(skipOverlay, game: game);
+
         /// <summary>
         /// Synchronizes new mod descriptors while filesystem configuration revalidation owns the game.
         /// </summary>
@@ -841,18 +844,32 @@ namespace IronyModManager.ViewModels.Controls
             {
                 var id = interaction.BeginOperation();
                 await TriggerOverlayAsync(id, true, interaction.GetText(LocalizationResources.Installed_Mods.RefreshingModList));
-                await modService.DeleteDescriptorsAsync(mods);
-                var result = await modService.InstallModsAsync(Mods);
-                if (result != null && result.Any(p => p.Invalid))
+                try
                 {
-                    await ShowInvalidModsNotificationAsync(result.Where(p => p.Invalid).ToList());
-                }
+                    var result = await modService.RefreshDescriptorsAsync(mods, Mods);
+                    if (result == null)
+                    {
+                        return;
+                    }
+                    if (result.Any(p => p.Invalid))
+                    {
+                        await ShowInvalidModsNotificationAsync(result.Where(p => p.Invalid).ToList());
+                    }
 
-                await RefreshModsAsync();
-                var title = interaction.GetText(LocalizationResources.Notifications.DescriptorsRefreshed.Title);
-                var message = interaction.GetText(LocalizationResources.Notifications.DescriptorsRefreshed.Message);
-                interaction.Notify(title, message, NotificationType.Info);
-                await TriggerOverlayAsync(id, false);
+                    await RefreshModsAsync();
+                    var title = interaction.GetText(LocalizationResources.Notifications.DescriptorsRefreshed.Title);
+                    var message = interaction.GetText(LocalizationResources.Notifications.DescriptorsRefreshed.Message);
+                    interaction.Notify(title, message, NotificationType.Info);
+                }
+                catch (PatchCompatibilityException)
+                {
+                    interaction.Notify(interaction.GetText(LocalizationResources.Compatibility.Title),
+                        interaction.GetText(LocalizationResources.Compatibility.Patch), NotificationType.Error);
+                }
+                finally
+                {
+                    await TriggerOverlayAsync(id, false);
+                }
             }
         }
 

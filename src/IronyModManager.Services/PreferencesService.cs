@@ -53,6 +53,8 @@ namespace IronyModManager.Services
             return StorageProvider.GetPreferences();
         }
 
+        public virtual string GetProfileStorageRoot() => StorageProvider.GetRootStoragePath();
+
         /// <summary>
         /// Saves the specified preferences.
         /// </summary>

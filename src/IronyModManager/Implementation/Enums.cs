@@ -39,7 +39,9 @@ namespace IronyModManager.Implementation
         /// <summary>
         /// The not executed
         /// </summary>
-        NotExecuted
+        NotExecuted,
+
+        IncompatiblePatch
     }
 
     /// <summary>

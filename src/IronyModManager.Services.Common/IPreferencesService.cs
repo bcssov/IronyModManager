@@ -34,6 +34,9 @@ namespace IronyModManager.Services.Common
         /// <returns>IPreferences.</returns>
         IPreferences Get();
 
+        /// <summary>Returns the effective profile storage root for host diagnostics.</summary>
+        string GetProfileStorageRoot() => null;
+
         /// <summary>
         /// Saves the specified preferences.
         /// </summary>

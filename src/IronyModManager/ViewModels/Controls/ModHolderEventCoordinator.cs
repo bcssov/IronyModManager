@@ -3,6 +3,7 @@
 // ***********************************************************************
 
 using System;
+using System.Threading.Tasks;
 using IronyModManager.Common.Events;
 using IronyModManager.Implementation.MessageBus;
 using IronyModManager.Implementation.MessageBus.Events;
@@ -26,5 +27,8 @@ namespace IronyModManager.ViewModels.Controls
         /// </summary>
         public virtual IDisposable SubscribeInstallRefresh(Action<ModListInstallRefreshRequestEvent> handler) =>
             installRefreshHandler.Subscribe(handler);
+
+        public virtual IDisposable SubscribeNativeImportRefresh(Func<ModListInstallRefreshRequestEvent, Task<bool>> handler) =>
+            installRefreshHandler.RegisterNativeImportReceiver(handler);
     }
 }

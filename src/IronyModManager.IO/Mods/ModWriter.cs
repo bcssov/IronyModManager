@@ -232,7 +232,7 @@ namespace IronyModManager.IO.Mods
         {
             Task<bool> delete()
             {
-                var fullPath = Path.Combine(parameters.RootDirectory ?? string.Empty, parameters.Mod.DescriptorFile ?? string.Empty);
+                var fullPath = Path.Combine(parameters.RootDirectory ?? string.Empty, parameters.Path ?? parameters.Mod?.DescriptorFile ?? string.Empty);
                 if (File.Exists(fullPath))
                 {
                     DiskOperations.DeleteFile(fullPath);

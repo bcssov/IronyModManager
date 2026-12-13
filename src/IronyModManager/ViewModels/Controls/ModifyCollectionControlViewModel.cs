@@ -465,6 +465,18 @@ namespace IronyModManager.ViewModels.Controls
                 if (ActiveCollection != null)
                 {
                     var copy = CopyCollection(ActiveCollection.Name, out var _);
+                    IDisposable compatibility;
+                    try
+                    {
+                        compatibility = modPatchCollectionService.ProtectCollectionPatches(ActiveCollection.Name, copy.Name);
+                    }
+                    catch (PatchCompatibilityException)
+                    {
+                        notificationAction.ShowNotification(localizationManager.GetResource(LocalizationResources.Compatibility.Title),
+                            localizationManager.GetResource(LocalizationResources.Compatibility.Patch), NotificationType.Error, 10);
+                        return new CommandResult<ModifyAction>(ModifyAction.Duplicate, CommandState.NotExecuted);
+                    }
+                    using var protection = compatibility;
                     if (modCollectionService.Save(copy))
                     {
                         var id = idGenerator.GetNextId();
@@ -518,6 +530,7 @@ namespace IronyModManager.ViewModels.Controls
                             savedCollection = modCollectionService.GetAll().FirstOrDefault(p => p.IsSelected);
                         }
 
+                        using var compatibility = modPatchCollectionService.ProtectCollectionPatches(savedCollection.Name, copy.Name, copy.MergedFolderName, requireStandardRoot: true);
                         SubscribeToProgressReports(id, disposables, MergeType.Basic);
 
                         var overlayProgress = IronyFormatter.Format(localizationManager.GetResource(LocalizationResources.Collection_Mods.MergeCollection.Overlay_Progress),
@@ -547,9 +560,8 @@ namespace IronyModManager.ViewModels.Controls
                             return new CommandResult<ModifyAction>(ModifyAction.Merge, CommandState.Failed);
                         }
 
-                        await modPatchCollectionService.CleanPatchCollectionAsync(copy.Name);
-
-                        var mergeMod = await Task.Run(async () => await modMergeService.MergeCollectionByFilesAsync(copy.Name)).ConfigureAwait(false);
+                        var mergeMod = await Task.Run(() => modMergeService.MergeCollectionByFilesAsync(copy.Name,
+                            () => modPatchCollectionService.CleanPatchCollectionAsync(copy.Name))).ConfigureAwait(false);
                         if (mergeMod == null)
                         {
                             NotifyMergeFailed();
@@ -573,6 +585,12 @@ namespace IronyModManager.ViewModels.Controls
                             NotifyMergeFailed();
                             return new CommandResult<ModifyAction>(ModifyAction.Merge, CommandState.Failed);
                         }
+                    }
+                    catch (PatchCompatibilityException)
+                    {
+                        notificationAction.ShowNotification(localizationManager.GetResource(LocalizationResources.Compatibility.Title),
+                            localizationManager.GetResource(LocalizationResources.Compatibility.Patch), NotificationType.Error, 10);
+                        return new CommandResult<ModifyAction>(ModifyAction.Merge, CommandState.Failed);
                     }
                     finally
                     {
@@ -609,6 +627,7 @@ namespace IronyModManager.ViewModels.Controls
                             savedCollection = modCollectionService.GetAll().FirstOrDefault(p => p.IsSelected);
                         }
 
+                        using var compatibility = modPatchCollectionService.ProtectCollectionPatches(savedCollection.Name, copy.Name, copy.MergedFolderName, requireStandardRoot: true);
                         SubscribeToProgressReports(id, disposables, MergeType.Compress);
 
                         var overlayProgress = IronyFormatter.Format(localizationManager.GetResource(LocalizationResources.Collection_Mods.MergeCollection.Overlay_Progress),
@@ -653,10 +672,8 @@ namespace IronyModManager.ViewModels.Controls
                             return new CommandResult<ModifyAction>(ModifyAction.Merge, CommandState.Failed);
                         }
 
-                        await modPatchCollectionService.CleanPatchCollectionAsync(copy.Name);
-
-                        var mergeMods = await Task.Run(async () => await modMergeService.MergeCompressCollectionAsync(copy.Name,
-                            mergePrefix)).ConfigureAwait(false);
+                        var mergeMods = await Task.Run(() => modMergeService.MergeCompressCollectionAsync(copy.Name,
+                            mergePrefix, () => modPatchCollectionService.CleanPatchCollectionAsync(copy.Name))).ConfigureAwait(false);
                         if (mergeMods == null || !mergeMods.Any())
                         {
                             NotifyMergeFailed();
@@ -691,6 +708,12 @@ namespace IronyModManager.ViewModels.Controls
                         var message = IronyFormatter.Format(localizationManager.GetResource(LocalizationResources.Notifications.CollectionMergeArchiveUnavailable.Message),
                             new { Archives = string.Join(", ", exception.ArchiveNames) });
                         notificationAction.ShowNotification(title, message, NotificationType.Error, 10);
+                        return new CommandResult<ModifyAction>(ModifyAction.Merge, CommandState.Failed);
+                    }
+                    catch (PatchCompatibilityException)
+                    {
+                        notificationAction.ShowNotification(localizationManager.GetResource(LocalizationResources.Compatibility.Title),
+                            localizationManager.GetResource(LocalizationResources.Compatibility.Patch), NotificationType.Error, 10);
                         return new CommandResult<ModifyAction>(ModifyAction.Merge, CommandState.Failed);
                     }
                     finally

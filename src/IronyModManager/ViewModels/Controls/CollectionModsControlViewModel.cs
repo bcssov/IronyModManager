@@ -1198,6 +1198,13 @@ namespace IronyModManager.ViewModels.Controls
                     await Task.Run(async () => await modCollectionService.ExportAsync(path, collection, providerType == ImportProviderType.DefaultOrderOnly, providerType == ImportProviderType.DefaultWithAllMods).ConfigureAwait(false))
                         .ConfigureAwait(false);
                 }
+                catch (PatchCompatibilityException)
+                {
+                    await TriggerOverlayAsync(id, false);
+                    interaction.Notify(interaction.GetText(LocalizationResources.Compatibility.Title),
+                        interaction.GetText(LocalizationResources.Compatibility.Patch), NotificationType.Error);
+                    return;
+                }
                 finally
                 {
                     operationProgressCoordinator.CompleteCollectionTransfer();
@@ -1223,8 +1230,15 @@ namespace IronyModManager.ViewModels.Controls
                 ConflictSolverStateChanged?.Invoke(collection, true);
                 if (!string.IsNullOrWhiteSpace(collection) && currentCollection.Equals(collection, StringComparison.OrdinalIgnoreCase) && SelectedModCollection!.Game.Equals(activeGame.Type))
                 {
-                    var result = await Task.Run(async () => await modPatchCollectionService.PatchModNeedsUpdateAsync(collection, SelectedMods.Select(p => p.DescriptorFile).ToList()));
-                    ConflictSolverStateChanged?.Invoke(collection, !result);
+                    try
+                    {
+                        var result = await Task.Run(async () => await modPatchCollectionService.PatchModNeedsUpdateAsync(collection, SelectedMods.Select(p => p.DescriptorFile).ToList()));
+                        ConflictSolverStateChanged?.Invoke(collection, !result);
+                    }
+                    catch (PatchCompatibilityException)
+                    {
+                        ConflictSolverStateChanged?.Invoke(collection, false);
+                    }
                 }
             }
             else
@@ -1338,31 +1352,12 @@ namespace IronyModManager.ViewModels.Controls
         protected virtual async Task ImportCollectionAsync(string path, ImportProviderType type)
         {
             List<string> modNames = null;
+            NativeCollectionImportReview reviewed = null;
 
-            async Task<IModCollection> importDefault(long messageId)
+            async Task refuse(long operation, string key)
             {
-                operationProgressCoordinator.SubscribeCollectionTransfer(messageId, true, Disposables, TriggerOverlay);
-                IModCollection collection;
-                try
-                {
-                    collection = await Task.Run(async () => await modCollectionService.ImportAsync(path));
-                }
-                finally
-                {
-                    operationProgressCoordinator.CompleteCollectionTransfer();
-                }
-
-                if (collection != null)
-                {
-                    collection.IsSelected = true;
-                    modNames = collection.ModNames.ToList();
-                    if (modCollectionService.Save(collection))
-                    {
-                        return collection;
-                    }
-                }
-
-                return null;
+                await TriggerOverlayAsync(operation, false);
+                interaction.Notify(interaction.GetText(LocalizationResources.Compatibility.Title), interaction.GetText(key), NotificationType.Error);
             }
 
             Task<IModCollection> importInstance(IModCollection importData)
@@ -1383,15 +1378,33 @@ namespace IronyModManager.ViewModels.Controls
             var id = interaction.BeginOperation();
             var overlayProgress = IronyFormatter.Format(interaction.GetText(LocalizationResources.Collection_Mods.Overlay_Import_Export_Progress), new { PercentDone = 0.ToLocalizedPercentage() });
             await TriggerOverlayAsync(id, true, interaction.GetText(LocalizationResources.Collection_Mods.Overlay_Importing_Message), overlayProgress);
-            var importData = type switch
+            IModCollection importData;
+            try
             {
-                ImportProviderType.Paradoxos => await modCollectionService.ImportParadoxosAsync(path),
-                ImportProviderType.Paradox => await modCollectionService.ImportParadoxAsync(),
-                ImportProviderType.ParadoxLauncher => await modCollectionService.ImportParadoxLauncherAsync(),
-                ImportProviderType.ParadoxLauncherBeta => await modCollectionService.ImportParadoxLauncherBetaAsync(),
-                ImportProviderType.ParadoxLauncherJson => await modCollectionService.ImportParadoxLauncherJsonAsync(path),
-                _ => await modCollectionService.GetImportedCollectionDetailsAsync(path)
-            };
+                if (type == ImportProviderType.Default)
+                {
+                    reviewed = await Task.Run(() => modCollectionService.ReviewNativeImportAsync(path));
+                }
+                importData = type switch
+                {
+                    ImportProviderType.Paradoxos => await modCollectionService.ImportParadoxosAsync(path),
+                    ImportProviderType.Paradox => await modCollectionService.ImportParadoxAsync(),
+                    ImportProviderType.ParadoxLauncher => await modCollectionService.ImportParadoxLauncherAsync(),
+                    ImportProviderType.ParadoxLauncherBeta => await modCollectionService.ImportParadoxLauncherBetaAsync(),
+                    ImportProviderType.ParadoxLauncherJson => await modCollectionService.ImportParadoxLauncherJsonAsync(path),
+                    _ => reviewed?.Collection
+                };
+            }
+            catch (IncompatibleCollectionArchiveException)
+            {
+                await refuse(id, LocalizationResources.Compatibility.Archive);
+                return;
+            }
+            catch (PatchCompatibilityException)
+            {
+                await refuse(id, LocalizationResources.Compatibility.Patch);
+                return;
+            }
             if (importData == null)
             {
                 await TriggerOverlayAsync(id, false);
@@ -1399,10 +1412,14 @@ namespace IronyModManager.ViewModels.Controls
             }
 
             bool proceed;
-            if (modCollectionService.Exists(importData.Name))
+            if (reviewed?.Overwrites ?? modCollectionService.Exists(importData.Name))
             {
                 var title = interaction.GetText(LocalizationResources.Collection_Mods.ImportPrompt.Title);
                 var message = interaction.GetText(LocalizationResources.Collection_Mods.ImportPrompt.Message);
+                if (reviewed != null)
+                {
+                    message += $"{Environment.NewLine}{reviewed.Game}{Environment.NewLine}{reviewed.PatchDirectory}{Environment.NewLine}{reviewed.ExportDirectory}";
+                }
                 proceed = await interaction.PromptAsync(title, title, message, NotificationType.Warning);
             }
             else
@@ -1410,118 +1427,194 @@ namespace IronyModManager.ViewModels.Controls
                 proceed = true;
             }
 
-            var endOverlay = true;
-            if (proceed)
+            string missingModsTitle = null;
+            string missingModsMessage = null;
+            async Task completeImport(IModCollection result)
             {
-                var result = type switch
+                modNames = result.ModNames?.ToList() ?? [];
+                var game = gameService.Get().FirstOrDefault(p => p.Type.Equals(result.Game, StringComparison.OrdinalIgnoreCase));
+                if (reviewed == null)
                 {
-                    ImportProviderType.Default => await importDefault(id),
-                    _ => await importInstance(importData)
-                };
-                if (result != null)
-                {
-                    var game = gameService.Get().FirstOrDefault(p => p.Type.Equals(result.Game, StringComparison.OrdinalIgnoreCase));
                     await MessageBus.PublishAsync(new ActiveGameRequestEvent(game));
                     await MessageBus.PublishAsync(new ModListInstallRefreshRequestEvent(true));
-                    var hasMods = result.Mods?.Any() == true;
-                    var hasMergedModNames = hasMods && modNames?.Count == result.Mods.Count();
-                    var mods = game != null ? await modService.GetAvailableModsAsync(game) ?? [] : [];
-                    if (hasMergedModNames && !string.IsNullOrWhiteSpace(result.MergedFolderName))
+                }
+                else
+                {
+                    var activated = await Dispatcher.UIThread.SafeInvokeAsync(async () =>
                     {
-                        var importedMods = new List<string>();
-                        var descriptors = result.Mods.ToList();
-                        var paths = result.ModPaths != null ? result.ModPaths.ToList() : [];
-                        for (var i = 0; i < descriptors.Count; i++)
+                        await MessageBus.PublishAsync(new ActiveGameRequestEvent(game));
+                        return string.Equals(gameService.GetSelected()?.Type, reviewed.Game, StringComparison.OrdinalIgnoreCase);
+                    });
+                    if (!activated)
+                    {
+                        await refuse(id, LocalizationResources.Compatibility.ImportRefresh);
+                        return;
+                    }
+
+                    var refresh = new ModListInstallRefreshRequestEvent(true, reviewed.Game);
+                    await MessageBus.PublishAsync(refresh);
+                    if (refresh.ImportRefreshFailure is OperationCanceledException canceled)
+                    {
+                        System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(canceled).Throw();
+                    }
+                    if (!refresh.ImportRefreshSucceeded)
+                    {
+                        await refuse(id, LocalizationResources.Compatibility.ImportRefresh);
+                        return;
+                    }
+                }
+                var hasMods = result.Mods?.Any() == true;
+                var hasMergedModNames = hasMods && modNames?.Count == result.Mods.Count();
+                var mods = game != null ? await modService.GetAvailableModsAsync(game) ?? [] : [];
+                if (reviewed != null && (game == null || !string.Equals(gameService.GetSelected()?.Type, reviewed.Game, StringComparison.OrdinalIgnoreCase) ||
+                    !modReconciliationCoordinator.CanReconcile(game)))
+                {
+                    await refuse(id, LocalizationResources.Compatibility.ImportRefresh);
+                    return;
+                }
+                if (hasMergedModNames && !string.IsNullOrWhiteSpace(result.MergedFolderName))
+                {
+                    var importedMods = new List<string>();
+                    var descriptors = result.Mods.ToList();
+                    var paths = result.ModPaths != null ? result.ModPaths.ToList() : [];
+                    for (var i = 0; i < descriptors.Count; i++)
+                    {
+                        var descriptor = descriptors[i];
+                        var name = modNames[i];
+                        var mod = mods.FirstOrDefault(p => p.Name.Equals(name) && System.IO.Path.GetDirectoryName(p.FullPath)?.EndsWith(System.IO.Path.DirectorySeparatorChar + result.MergedFolderName) == true);
+                        if (mod != null)
                         {
-                            var descriptor = descriptors[i];
-                            var name = modNames[i];
-                            var mod = mods.FirstOrDefault(p => p.Name.Equals(name) && System.IO.Path.GetDirectoryName(p.FullPath)?.EndsWith(System.IO.Path.DirectorySeparatorChar + result.MergedFolderName) == true);
-                            if (mod != null)
+                            importedMods.Add(mod.DescriptorFile);
+                        }
+                        else
+                        {
+                            if (descriptors.Count == paths.Count)
                             {
-                                importedMods.Add(mod.DescriptorFile);
+                                var existingMod = mods.FirstOrDefault(p => p.DescriptorFile.Equals(descriptor, StringComparison.OrdinalIgnoreCase));
+                                existingMod ??= mods.FirstOrDefault(p => p.FullPath?.Equals(paths[i], StringComparison.OrdinalIgnoreCase) == true);
+                                importedMods.Add(existingMod != null ? existingMod.DescriptorFile : descriptor);
                             }
                             else
                             {
-                                if (descriptors.Count == paths.Count)
-                                {
-                                    var existingMod = mods.FirstOrDefault(p => p.DescriptorFile.Equals(descriptor, StringComparison.OrdinalIgnoreCase));
-                                    existingMod ??= mods.FirstOrDefault(p => p.FullPath?.Equals(paths[i], StringComparison.OrdinalIgnoreCase) == true);
-                                    importedMods.Add(existingMod != null ? existingMod.DescriptorFile : descriptor);
-                                }
-                                else
-                                {
-                                    importedMods.Add(descriptor);
-                                }
+                                importedMods.Add(descriptor);
                             }
                         }
-
-                        result.Mods = importedMods;
-                        modCollectionService.Save(result);
                     }
 
-                    var modDescriptorPaths = result.Mods != null ? result.Mods.ToList() : [];
-                    var modPaths = result.ModPaths != null ? result.ModPaths.ToList() : [];
-                    restoreCollectionSelection = result.Name;
-                    modReconciliationCoordinator.BeginImport(game, result.Name);
-
-                    LoadModCollections();
-                    var showImportNotification = true;
-
-                    // Check if any mods do not exist
-                    if (hasMods && modReconciliationCoordinator.CanReconcile(game))
+                    var previousOrder = result.Mods;
+                    result.Mods = importedMods;
+                    if (!modCollectionService.Save(result) && reviewed != null)
                     {
-                        var nonExistingModPaths = modDescriptorPaths.Where(p => !mods.Any(m => m.DescriptorFile.Equals(p, StringComparison.OrdinalIgnoreCase)));
-                        if (nonExistingModPaths.Any())
+                        result.Mods = previousOrder;
+                        await refuse(id, LocalizationResources.Compatibility.ImportRefresh);
+                        return;
+                    }
+                }
+
+                var modDescriptorPaths = result.Mods != null ? result.Mods.ToList() : [];
+                var modPaths = result.ModPaths != null ? result.ModPaths.ToList() : [];
+                restoreCollectionSelection = result.Name;
+                modReconciliationCoordinator.BeginImport(game, result.Name);
+
+                LoadModCollections();
+                var showImportNotification = true;
+
+                // Check if any mods do not exist
+                if (hasMods && modReconciliationCoordinator.CanReconcile(game))
+                {
+                    var nonExistingModPaths = modDescriptorPaths.Where(p => !mods.Any(m => m.DescriptorFile.Equals(p, StringComparison.OrdinalIgnoreCase)));
+                    if (nonExistingModPaths.Any())
+                    {
+                        var nonExistingModNames = new List<string>();
+                        var hasModNames = modNames != null && modNames.Count != 0 && modDescriptorPaths.Count == modNames.Count;
+                        foreach (var item in nonExistingModPaths)
                         {
-                            var nonExistingModNames = new List<string>();
-                            var hasModNames = modNames != null && modNames.Count != 0 && modDescriptorPaths.Count == modNames.Count;
-                            foreach (var item in nonExistingModPaths)
+                            var index = modDescriptorPaths.IndexOf(item);
+                            var isInvalid = true;
+                            if (modPaths.Count == modDescriptorPaths.Count)
                             {
-                                var index = modDescriptorPaths.IndexOf(item);
-                                var isInvalid = true;
-                                if (modPaths.Count == modDescriptorPaths.Count)
+                                var modPath = modPaths[index];
+                                if (mods.Any(p => p.FullPath?.Equals(modPath, StringComparison.OrdinalIgnoreCase) == true))
                                 {
-                                    var modPath = modPaths[index];
-                                    if (mods.Any(p => p.FullPath?.Equals(modPath, StringComparison.OrdinalIgnoreCase) == true))
-                                    {
-                                        isInvalid = false;
-                                    }
-                                }
-
-                                if (isInvalid)
-                                {
-                                    nonExistingModNames.Add(hasModNames ? $"{modNames[index]} ({item})" : item);
+                                    isInvalid = false;
                                 }
                             }
 
-                            if (nonExistingModNames.Count != 0)
+                            if (isInvalid)
                             {
-                                var notExistingModTitle = interaction.GetText(LocalizationResources.Collection_Mods.ImportNonExistingMods.Title);
-                                var nonExistingModMessage = IronyFormatter.Format(interaction.GetText(LocalizationResources.Collection_Mods.ImportNonExistingMods.Message),
-                                    new { Environment.NewLine, Mods = string.Join(Environment.NewLine, nonExistingModNames) });
-                                endOverlay = false;
-                                showImportNotification = false;
-                                var title = interaction.GetText(LocalizationResources.Notifications.CollectionImported.Title);
-                                var message = IronyFormatter.Format(interaction.GetText(LocalizationResources.Notifications.CollectionImported.Message), new { CollectionName = result.Name });
-                                interaction.Notify(title, message, NotificationType.Warning);
-                                await TriggerOverlayAsync(id, false);
-                                await interaction.PromptAsync(notExistingModTitle, notExistingModTitle, nonExistingModMessage, NotificationType.Warning, PromptType.OK);
+                                nonExistingModNames.Add(hasModNames ? $"{modNames[index]} ({item})" : item);
                             }
                         }
-                    }
 
-                    if (showImportNotification)
-                    {
-                        var title = interaction.GetText(LocalizationResources.Notifications.CollectionImported.Title);
-                        var message = IronyFormatter.Format(interaction.GetText(LocalizationResources.Notifications.CollectionImported.Message), new { CollectionName = result.Name });
-                        interaction.Notify(title, message, NotificationType.Success);
+                        if (nonExistingModNames.Count != 0)
+                        {
+                            missingModsTitle = interaction.GetText(LocalizationResources.Collection_Mods.ImportNonExistingMods.Title);
+                            missingModsMessage = IronyFormatter.Format(interaction.GetText(LocalizationResources.Collection_Mods.ImportNonExistingMods.Message),
+                                new { Environment.NewLine, Mods = string.Join(Environment.NewLine, nonExistingModNames) });
+
+                            showImportNotification = false;
+                            var title = interaction.GetText(LocalizationResources.Notifications.CollectionImported.Title);
+                            var message = IronyFormatter.Format(interaction.GetText(LocalizationResources.Notifications.CollectionImported.Message), new { CollectionName = result.Name });
+                            interaction.Notify(title, message, NotificationType.Warning);
+                        }
                     }
+                }
+
+                if (showImportNotification)
+                {
+                    var title = interaction.GetText(LocalizationResources.Notifications.CollectionImported.Title);
+                    var message = IronyFormatter.Format(interaction.GetText(LocalizationResources.Notifications.CollectionImported.Message), new { CollectionName = result.Name });
+                    interaction.Notify(title, message, NotificationType.Success);
                 }
             }
 
-            if (endOverlay)
+            if (proceed)
             {
-                await TriggerOverlayAsync(id, false);
+                try
+                {
+                    if (type == ImportProviderType.Default)
+                    {
+                        operationProgressCoordinator.SubscribeCollectionTransfer(id, true, Disposables, TriggerOverlay);
+                        try
+                        {
+                            await modCollectionService.ImportReviewedAsync(path, reviewed, completeImport);
+                        }
+                        finally
+                        {
+                            operationProgressCoordinator.CompleteCollectionTransfer();
+                        }
+                    }
+                    else if (await importInstance(importData) is { } result)
+                    {
+                        await completeImport(result);
+                    }
+                }
+                catch (IncompatibleCollectionArchiveException)
+                {
+                    await refuse(id, LocalizationResources.Compatibility.Archive);
+                    return;
+                }
+                catch (PatchCompatibilityException)
+                {
+                    await refuse(id, LocalizationResources.Compatibility.Patch);
+                    return;
+                }
+                catch (CollectionImportChangedException)
+                {
+                    await refuse(id, LocalizationResources.Compatibility.ChangedArchive);
+                    return;
+                }
+                catch (OperationCanceledException)
+                {
+                    await TriggerOverlayAsync(id, false);
+                    throw;
+                }
+            }
+
+            await TriggerOverlayAsync(id, false);
+            if (missingModsTitle != null)
+            {
+                await interaction.PromptAsync(missingModsTitle, missingModsTitle, missingModsMessage, NotificationType.Warning, PromptType.OK);
             }
         }
 
@@ -1680,31 +1773,10 @@ namespace IronyModManager.ViewModels.Controls
                             string successMessage;
                             if (AddNewCollection.RenamingCollection != null)
                             {
-                                async Task handleRenamePatchCollection()
-                                {
-                                    await TriggerOverlayAsync(id, true, interaction.GetText(LocalizationResources.Collection_Mods.Overlay_Rename_Message));
-                                    IDisposable renameProgress = null;
-                                    try
-                                    {
-                                        renameProgress = operationProgressCoordinator.SubscribePatchRename(id, TriggerOverlay);
-                                        await Task.Run(async () =>
-                                        {
-                                            await modPatchCollectionService.RenamePatchCollectionAsync(AddNewCollection.RenamingCollection.Name, result.Result).ConfigureAwait(false);
-                                        }).ConfigureAwait(false);
-                                    }
-                                    finally
-                                    {
-                                        renameProgress?.Dispose();
-                                        await TriggerOverlayAsync(id, false);
-                                    }
-
-                                    successTitle = interaction.GetText(LocalizationResources.Notifications.CollectionRenamed.Title);
-                                    successMessage = interaction.GetText(LocalizationResources.Notifications.CollectionRenamed.Message);
-                                    interaction.Notify(successTitle, successMessage, NotificationType.Success);
-                                    PatchMod.SetParameters(SelectedModCollection);
-                                }
-
-                                handleRenamePatchCollection().ConfigureAwait(true);
+                                successTitle = interaction.GetText(LocalizationResources.Notifications.CollectionRenamed.Title);
+                                successMessage = interaction.GetText(LocalizationResources.Notifications.CollectionRenamed.Message);
+                                interaction.Notify(successTitle, successMessage, NotificationType.Success);
+                                PatchMod.SetParameters(SelectedModCollection);
                             }
                             else
                             {
@@ -1714,6 +1786,11 @@ namespace IronyModManager.ViewModels.Controls
                                 interaction.Notify(successTitle, successMessage, NotificationType.Success);
                             }
 
+                            break;
+
+                        case CommandState.IncompatiblePatch:
+                            interaction.Notify(interaction.GetText(LocalizationResources.Compatibility.Title),
+                                interaction.GetText(LocalizationResources.Compatibility.Patch), NotificationType.Error);
                             break;
 
                         case CommandState.Exists:
@@ -1743,17 +1820,24 @@ namespace IronyModManager.ViewModels.Controls
                         ExportCollection.ImportOtherParadoxLauncherJsonCommand.Select(p => Tuple.Create(ImportActionType.Import, p, ImportProviderType.ParadoxLauncherJson)),
                         ExportCollection.ExportParadoxLauncherJsonCommand.Select(p => Tuple.Create(ImportActionType.Export, p, ImportProviderType.ParadoxLauncherJson)),
                         ExportCollection.ExportParadoxLauncherJson202110Command.Select(p => Tuple.Create(ImportActionType.Export, p, ImportProviderType.ParadoxLauncherJson202110)))
-                    .Subscribe(s =>
+                    .Subscribe(async s =>
                     {
                         if (s.Item2.State == CommandState.Success)
                         {
                             if (s.Item1 == ImportActionType.Export)
                             {
-                                ExportCollectionAsync(s.Item2.Result, s.Item3).ConfigureAwait(true);
+                                await ExportCollectionAsync(s.Item2.Result, s.Item3);
                             }
                             else
                             {
-                                ImportCollectionAsync(s.Item2.Result, s.Item3).ConfigureAwait(true);
+                                try
+                                {
+                                    await ImportCollectionAsync(s.Item2.Result, s.Item3);
+                                }
+                                catch (OperationCanceledException)
+                                {
+                                    // The import owns overlay cleanup and does not report success on cancellation.
+                                }
                             }
                         }
                     }).DisposeWith(disposables);
@@ -2403,6 +2487,19 @@ namespace IronyModManager.ViewModels.Controls
                         interaction.GetText(LocalizationResources.Collection_Mods.DeleteMerge.DeleteMessage), NotificationType.Info);
                 }
 
+                IDisposable compatibility;
+                try
+                {
+                    compatibility = modPatchCollectionService.ProtectCollectionPatches(collectionName, mergedFolderName: deleteMergedMod ? collection!.MergedFolderName : null);
+                }
+                catch (PatchCompatibilityException)
+                {
+                    await TriggerOverlayAsync(id, false);
+                    interaction.Notify(interaction.GetText(LocalizationResources.Compatibility.Title),
+                        interaction.GetText(LocalizationResources.Compatibility.Patch), NotificationType.Error);
+                    return;
+                }
+                using var protection = compatibility;
                 if (modCollectionService.Delete(collectionName))
                 {
                     modPatchCollectionService.InvalidatePatchModState(collectionName);

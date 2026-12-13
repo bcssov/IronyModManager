@@ -2,6 +2,7 @@
 // Assembly         : IronyModManager.Tests
 // ***********************************************************************
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reactive.Disposables;
@@ -272,6 +273,57 @@ namespace IronyModManager.Tests.ViewModels.Controls
 
             directoryCount.Should().Be(1);
             refreshCount.Should().Be(1);
+        }
+
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public async Task Native_import_refresh_should_await_the_destination_and_report_the_outcome(bool protectedPatch, bool cancel)
+        {
+            var handler = new ModListInstallRefreshRequestHandler();
+            var coordinator = new ModHolderEventCoordinator(new GameUserDirectoryChangedHandler(), handler);
+            var unqualifiedRefreshes = 0;
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var legacy = coordinator.SubscribeInstallRefresh(_ => unqualifiedRefreshes++);
+            using var subscription = coordinator.SubscribeNativeImportRefresh(async request =>
+            {
+                request.ExpectedGame.Should().Be("destination");
+                await release.Task;
+                if (protectedPatch)
+                {
+                    throw new PatchCompatibilityException();
+                }
+                if (cancel)
+                {
+                    throw new OperationCanceledException();
+                }
+                return true;
+            });
+            var refresh = new ModListInstallRefreshRequestEvent(true, "destination");
+
+            var dispatch = handler.OnHandle(refresh);
+            dispatch.IsCompleted.Should().BeFalse();
+            refresh.ImportRefreshSucceeded.Should().BeFalse();
+            release.SetResult();
+            await dispatch.WaitAsync(TimeSpan.FromSeconds(5));
+
+            refresh.ImportRefreshSucceeded.Should().Be(!protectedPatch && !cancel);
+            if (protectedPatch)
+            {
+                refresh.ImportRefreshFailure.Should().BeOfType<PatchCompatibilityException>();
+            }
+            else if (cancel)
+            {
+                refresh.ImportRefreshFailure.Should().BeOfType<OperationCanceledException>();
+            }
+            else
+            {
+                refresh.ImportRefreshFailure.Should().BeNull();
+            }
+
+            await handler.OnHandle(new ModListInstallRefreshRequestEvent(false));
+            unqualifiedRefreshes.Should().Be(1);
         }
 
         [Fact]

@@ -231,7 +231,7 @@ namespace IronyModManager.Services
         /// </summary>
         /// <param name="collectionName">Name of the collection.</param>
         /// <returns>Task&lt;IMod&gt;.</returns>
-        public virtual async Task<IMod> MergeCollectionByFilesAsync(string collectionName)
+        public virtual async Task<IMod> MergeCollectionByFilesAsync(string collectionName, Func<Task> prepareDestinationPatch = null)
         {
             var game = GameService.GetSelected();
             if (game == null || string.IsNullOrWhiteSpace(collectionName) || gameStateSafetyService.IsLocked(game))
@@ -261,6 +261,14 @@ namespace IronyModManager.Services
 
             var mergeCollectionPath = collectionName.GenerateValidFileName();
             var modDirPath = GetPatchModDirectory(game, mergeCollectionPath);
+            var collection = GetAllModCollectionsInternal().FirstOrDefault(p => p.IsSelected);
+            var patchName = GenerateCollectionPatchName(collection!.Name);
+            using var compatibility = new PatchCompatibility().Acquire([.. GetPatchTargets(game, true, true, modDirPath, GetPatchModDirectory(game, patchName)),
+                .. GetDescriptorPatchTargets(game, collectionMods)]);
+            if (prepareDestinationPatch != null)
+            {
+                await prepareDestinationPatch();
+            }
             try
             {
                 await ModWriter.PurgeModDirectoryAsync(new ModWriterParameters { Path = modDirPath }, true);
@@ -328,8 +336,6 @@ namespace IronyModManager.Services
             }
             Cache.Invalidate(new CacheInvalidateParameters { Region = ModsCacheRegion, Prefix = game.Type, Keys = [GetModsCacheKey(true), GetModsCacheKey(false)] });
 
-            var collection = GetAllModCollectionsInternal().FirstOrDefault(p => p.IsSelected);
-            var patchName = GenerateCollectionPatchName(collection!.Name);
             var patchMod = allMods.FirstOrDefault(p => p.Name.Equals(patchName));
             if (patchMod == null)
             {
@@ -411,7 +417,7 @@ namespace IronyModManager.Services
         /// <param name="collectionName">Name of the collection.</param>
         /// <param name="copiedNamePrefix">The copied name prefix.</param>
         /// <returns>IEnumerable&lt;IMod&gt;.</returns>
-        public virtual async Task<IEnumerable<IMod>> MergeCompressCollectionAsync(string collectionName, string copiedNamePrefix)
+        public virtual async Task<IEnumerable<IMod>> MergeCompressCollectionAsync(string collectionName, string copiedNamePrefix, Func<Task> prepareDestinationPatch = null)
         {
             var game = GameService.GetSelected();
             if (game == null || string.IsNullOrWhiteSpace(collectionName) || gameStateSafetyService.IsLocked(game))
@@ -486,6 +492,11 @@ namespace IronyModManager.Services
             var mergeCollectionPath = collectionName.GenerateValidFileName();
             var modDirPath = GetPatchModDirectory(game, mergeCollectionPath);
             var modDirRootPath = GetModDirectoryRootPath(game);
+            var collection = GetAllModCollectionsInternal().FirstOrDefault(p => p.IsSelected);
+            var patchName = GenerateCollectionPatchName(collection!.Name);
+            var newPatchName = GenerateCollectionPatchName(collectionName);
+            using var compatibility = new PatchCompatibility().Acquire([.. GetPatchTargets(game, true, true, modDirPath, Path.Combine(modDirRootPath, mergeCollectionPath),
+                GetPatchModDirectory(game, patchName), GetPatchModDirectory(game, newPatchName)), .. GetDescriptorPatchTargets(game, collectionMods)]);
             MergeCompressPreflightResult preflight;
             try
             {
@@ -500,6 +511,10 @@ namespace IronyModManager.Services
             if (!preflight.CanProceed)
             {
                 throw new MergeCompressArchiveUnavailableException(preflight.UnavailableArchiveNames);
+            }
+            if (prepareDestinationPatch != null)
+            {
+                await prepareDestinationPatch();
             }
             try
             {
@@ -517,9 +532,6 @@ namespace IronyModManager.Services
                 return null;
             }
 
-            var collection = GetAllModCollectionsInternal().FirstOrDefault(p => p.IsSelected);
-            var patchName = GenerateCollectionPatchName(collection!.Name);
-
             await messageBus.PublishAsync(new ModCompressMergeProgressEvent(1, 0));
             try
             {
@@ -532,7 +544,6 @@ namespace IronyModManager.Services
             }
             await messageBus.PublishAsync(new ModCompressMergeProgressEvent(1, 100));
 
-            var newPatchName = GenerateCollectionPatchName(collectionName);
             var renamePairs = new List<KeyValuePair<string, string>> { new(patchName, newPatchName) };
 
             var totalFiles = (collectionMods.Where(p => p.Files != null).SelectMany(p => p.Files.Where(f => game.GameFolders.Any(s => f.StartsWith(s, StringComparison.OrdinalIgnoreCase)))).Count() * 2) + collectionMods.Count;

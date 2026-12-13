@@ -120,6 +120,12 @@ namespace IronyModManager.Services.Common
         [GameStateSafetyExempt("Uses import-specific validation and result semantics.")]
         Task<IModCollection> ImportAsync(string file);
 
+        [GameStateSafetyExempt("Inspects an archive and resolves its target without modifying game state.")]
+        Task<NativeCollectionImportReview> ReviewNativeImportAsync(string file);
+
+        [GameStateSafetyExempt("Checks both selected and actual destination game before filesystem changes.")]
+        Task<IModCollection> ImportReviewedAsync(string file, NativeCollectionImportReview reviewed, Func<IModCollection, Task> completeImport = null);
+
         /// <summary>
         /// Imports the hash report asynchronous.
         /// </summary>

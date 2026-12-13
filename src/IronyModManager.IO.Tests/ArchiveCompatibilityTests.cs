@@ -288,6 +288,237 @@ namespace IronyModManager.IO.Tests
         }
 
         /// <inheritdoc />
+        [Theory]
+        [InlineData("exported.json", "{\"ironyFormat\":\"irony-v2-collection\",\"ironyFormatVersion\":1}")]
+        [InlineData("EXPORTED.JSON", "{\"ironyFormat\":\"irony-v2-collection\",\"ironyFormatVersion\":99}")]
+        [InlineData("./exported.json", "{\"ironyFormat\":\"irony-v2-collection\"")]
+        public async Task Should_refuse_marked_collection_before_any_destination_effect(string name, string content)
+        {
+            var archivePath = Path.Combine(testDirectory, "incompatible.zip");
+            using (var zip = System.IO.Compression.ZipFile.Open(archivePath, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                if (name.StartsWith("./", StringComparison.Ordinal))
+                {
+                    using var unmarked = new StreamWriter(zip.CreateEntry("exported.json").Open());
+                    unmarked.Write("{}");
+                }
+                using var marked = new StreamWriter(zip.CreateEntry(name).Open());
+                marked.Write(content);
+            }
+            var bytes = File.ReadAllBytes(archivePath);
+            var modDirectory = Directory.CreateDirectory(Path.Combine(testDirectory, "mod")).FullName;
+            var patch = Path.Combine(modDirectory, "state.irony");
+            File.WriteAllText(patch, "original patch");
+            var exported = Path.Combine(testDirectory, "exported");
+            var exporter = CreateCollectionExporter();
+            var parameters = new ModCollectionExporterParams
+            {
+                File = archivePath,
+                ModDirectory = modDirectory,
+                ExportModDirectory = exported
+            };
+            Func<Task> preview = () => exporter.ImportAsync(parameters);
+            Func<Task> extract = () => exporter.ImportModDirectoryAsync(parameters);
+
+            await preview.Should().ThrowAsync<IncompatibleCollectionArchiveException>();
+            await extract.Should().ThrowAsync<IncompatibleCollectionArchiveException>();
+            File.ReadAllText(patch).Should().Be("original patch");
+            File.ReadAllBytes(archivePath).Should().Equal(bytes);
+            Directory.Exists(exported).Should().BeFalse();
+        }
+
+        [Theory]
+        [InlineData("pending.json")]
+        [InlineData("mod/owner.json")]
+        [InlineData("mod/")]
+        [InlineData("../mod/.irony-patch.json")]
+        [InlineData("../mod/nested/.irony-ownership-v1/owner.json")]
+        public async Task Should_preserve_destinations_when_patch_ownership_is_present(string evidence)
+        {
+            var archive = CreateArchive("legacy.zip", zip => zip.AddEntry("common/new.txt", "incoming"));
+            var archiveBytes = File.ReadAllBytes(archive);
+            var patch = Directory.CreateDirectory(Path.Combine(testDirectory, "mod")).FullName;
+            var oldFile = Path.Combine(patch, "state.irony");
+            var exported = Directory.CreateDirectory(Path.Combine(testDirectory, "exported")).FullName;
+            File.WriteAllText(oldFile, "existing state");
+            File.WriteAllText(Path.Combine(exported, "mod.txt"), "existing export");
+            var control = Directory.CreateDirectory(Path.Combine(testDirectory, PatchCompatibility.OwnershipDirectory)).FullName;
+            var evidencePath = Path.GetFullPath(Path.Combine(control, evidence));
+            if (evidence.EndsWith('/'))
+            {
+                Directory.CreateDirectory(evidencePath);
+            }
+            else
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(evidencePath)!);
+                File.WriteAllText(evidencePath, "{ malformed evidence");
+            }
+            var before = SnapshotTree(testDirectory);
+            var exporter = CreateCollectionExporter();
+            Func<Task> extract = () => exporter.ImportModDirectoryAsync(new ModCollectionExporterParams
+            {
+                File = archive, ModDirectory = patch, ExportModDirectory = exported
+            });
+            await extract.Should().ThrowAsync<PatchCompatibilityException>();
+            SnapshotTree(testDirectory).Should().Equal(before);
+            File.ReadAllBytes(archive).Should().Equal(archiveBytes);
+        }
+
+        [Theory]
+        [InlineData(".irony-patch.json")]
+        [InlineData("irony_exported_mods/new-mod/.irony-patch.json")]
+        [InlineData("folder/.irony-ownership-v1/owner.json")]
+        public async Task Should_preserve_destination_for_reserved_archive_entry(string entryPath)
+        {
+            var archive = CreateArchive("legacy.zip", zip => zip.AddEntry(entryPath, "{ malformed evidence"));
+            var patch = Directory.CreateDirectory(Path.Combine(testDirectory, "mod")).FullName;
+            File.WriteAllText(Path.Combine(patch, "state.irony"), "existing state");
+            var before = SnapshotTree(testDirectory);
+            var exporter = CreateCollectionExporter();
+            Func<Task> extract = () => exporter.ImportModDirectoryAsync(new ModCollectionExporterParams
+            {
+                File = archive, ModDirectory = patch, ExportModDirectory = Path.Combine(testDirectory, "exported")
+            });
+            await extract.Should().ThrowAsync<PatchCompatibilityException>();
+            SnapshotTree(testDirectory).Should().Equal(before);
+        }
+
+        private static string[] SnapshotTree(string root, string excluded = null) =>
+            Directory.EnumerateFileSystemEntries(root, "*", SearchOption.AllDirectories)
+                .Where(path => path != excluded)
+                .OrderBy(path => path, StringComparer.Ordinal)
+                .Select(path => Path.GetRelativePath(root, path) + (File.Exists(path) ? "|" + Convert.ToHexString(File.ReadAllBytes(path)) : "/"))
+                .ToArray();
+
+
+        [Fact]
+        public async Task Should_refuse_nested_portable_patch_before_touching_destinations()
+        {
+            var nested = CreateArchive("detached.zip", zip => zip.AddEntry(".irony-patch.json",
+                """{"ironyFormat":"irony-v2-patch","ironyFormatVersion":1}"""));
+            var archive = CreateArchive("legacy-with-attachment.zip", zip =>
+                zip.AddEntry("irony_exported_mods/detached.zip", File.ReadAllBytes(nested)));
+            var patch = Directory.CreateDirectory(Path.Combine(testDirectory, "mod")).FullName;
+            File.WriteAllText(Path.Combine(patch, "state.irony"), "existing patch");
+            var before = SnapshotTree(testDirectory);
+            var exporter = CreateCollectionExporter();
+            Func<Task> extract = () => exporter.ImportModDirectoryAsync(new ModCollectionExporterParams
+            {
+                File = archive, ModDirectory = patch, ExportModDirectory = Path.Combine(testDirectory, "exported")
+            });
+            await extract.Should().ThrowAsync<PatchCompatibilityException>();
+            SnapshotTree(testDirectory).Should().Equal(before);
+        }
+
+        [Fact]
+        public async Task Should_preserve_archive_if_its_location_would_be_purged()
+        {
+            var patch = Directory.CreateDirectory(Path.Combine(testDirectory, "mod")).FullName;
+            var archive = CreateArchive("mod/source.zip", zip => zip.AddEntry("common/new.txt", "incoming"));
+            File.WriteAllText(Path.Combine(patch, "state.irony"), "existing patch");
+            var before = SnapshotTree(testDirectory);
+            var exporter = CreateCollectionExporter();
+            Func<Task> extract = () => exporter.ImportModDirectoryAsync(new ModCollectionExporterParams
+            {
+                File = archive, ModDirectory = patch, ExportModDirectory = Path.Combine(testDirectory, "exported")
+            });
+            await extract.Should().ThrowAsync<PatchCompatibilityException>();
+            SnapshotTree(testDirectory).Should().Equal(before);
+        }
+
+        [Fact]
+        public async Task Dual_lease_deduplicates_a_shared_custom_root_and_keeps_both_lock_classes_until_nested_release()
+        {
+            var firstData = Directory.CreateDirectory(Path.Combine(testDirectory, "first")).FullName;
+            var secondData = Directory.CreateDirectory(Path.Combine(testDirectory, "second")).FullName;
+            var custom = Directory.CreateDirectory(Path.Combine(testDirectory, "custom")).FullName;
+            var standard = Path.Combine(firstData, "mod");
+            var first = new PatchTarget(custom, "one", GameData: firstData);
+            var second = new PatchTarget(custom, "two", GameData: secondData);
+            var bootstrap = new PatchTarget(standard, "one", GameData: firstData, ProvisionStandard: true);
+
+            var guard = new PatchCompatibility();
+            using var outer = guard.Acquire(second, bootstrap, first);
+            using var nested = guard.Acquire(first, second, bootstrap);
+            outer.Dispose();
+            Directory.Exists(standard).Should().BeTrue();
+            Task verifyExcluded;
+            using (System.Threading.ExecutionContext.SuppressFlow())
+            {
+                verifyExcluded = Task.Run(() =>
+                {
+                    Assert.Throws<PatchCompatibilityException>(() => guard.Acquire(first).Dispose());
+                    Assert.Throws<PatchCompatibilityException>(() => guard.Acquire(second).Dispose());
+                    // An independent caller with only the physical root still contends on the inner lock.
+                    Assert.Throws<PatchCompatibilityException>(() => guard.Acquire(new PatchTarget(custom, "one")).Dispose());
+                });
+            }
+            await verifyExcluded;
+
+            nested.Dispose();
+            using var released = guard.Acquire(first, bootstrap, second);
+            File.Exists(Path.Combine(firstData, PatchCompatibility.GameDirectory, PatchCompatibility.LockFile)).Should().BeTrue();
+            File.Exists(Path.Combine(secondData, PatchCompatibility.GameDirectory, PatchCompatibility.LockFile)).Should().BeTrue();
+            File.Exists(Path.Combine(custom, PatchCompatibility.OwnershipDirectory, PatchCompatibility.LockFile)).Should().BeTrue();
+        }
+
+        [WindowsTheory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Should_refuse_patch_writes_while_another_process_holds_a_shared_lock(bool holdMain)
+        {
+            var modRoot = Path.Combine(testDirectory, "mod");
+            var target = new PatchTarget(modRoot, "patch", GameData: testDirectory, ProvisionStandard: true);
+            var main = Directory.CreateDirectory(Path.Combine(testDirectory, PatchCompatibility.GameDirectory));
+            var directory = holdMain ? main : Directory.CreateDirectory(Path.Combine(modRoot, PatchCompatibility.OwnershipDirectory));
+            if (!holdMain)
+            {
+                File.WriteAllBytes(Path.Combine(main.FullName, PatchCompatibility.LockFile), []);
+            }
+            var lockPath = Path.Combine(directory.FullName, PatchCompatibility.LockFile);
+            const string script = "$file = [IO.File]::Open($env:IRONY_TEST_LOCK, 'OpenOrCreate', 'ReadWrite', 'None'); try { [Console]::WriteLine('held'); [Console]::ReadLine() | Out-Null } finally { $file.Dispose() }";
+            var startup = new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardInput = true
+            };
+            foreach (var argument in new[] { "-NoLogo", "-NoProfile", "-Command", script })
+            {
+                startup.ArgumentList.Add(argument);
+            }
+            startup.Environment["IRONY_TEST_LOCK"] = lockPath;
+            using var child = System.Diagnostics.Process.Start(startup)!;
+            try
+            {
+                (await child.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(15))).Should().Be("held");
+                var before = SnapshotTree(testDirectory, lockPath);
+                Action takeLock = () => new PatchCompatibility().Acquire(target).Dispose();
+                takeLock.Should().Throw<PatchCompatibilityException>();
+                SnapshotTree(testDirectory, lockPath).Should().Equal(before);
+                Directory.Exists(modRoot).Should().Be(!holdMain);
+                child.StandardInput.Close();
+                await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
+                child.ExitCode.Should().Be(0);
+                takeLock.Should().NotThrow();
+            }
+            finally
+            {
+                if (!child.HasExited)
+                {
+                    child.Kill();
+                    await child.WaitForExitAsync();
+                }
+            }
+        }
+
+        public sealed class WindowsTheoryAttribute : TheoryAttribute
+        {
+            public WindowsTheoryAttribute()
+            {
+                Skip = OperatingSystem.IsWindows() ? null : "Exercises Windows exclusive open interoperability.";
+            }
+        }
+
+
         public void Dispose()
         {
             if (Directory.Exists(testDirectory))

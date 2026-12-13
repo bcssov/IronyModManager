@@ -1,4 +1,16 @@
 {
+  "Compatibility": {
+    "Title": "不兼容的 Irony 数据",
+    "Profile": "此配置文件需要 Irony v2。Irony v1 无法打开或修改它。",
+    "Archive": "此合集归档需要 Irony v2。Irony v1 无法导入它。",
+    "ChangedArchive": "归档或其目标位置已更改。请重新检查导入。",
+    "Patch": "此操作无法使用受 Irony v2 保护的补丁，或无法安全验证其归属。",
+    "ImportRefresh": "存档已导入，但 Irony 未能完成目标游戏的刷新或保存合集的最终顺序。请先检查合集再使用。",
+    "MigrationInProgress": "正在迁移到 Irony v2。请在迁移结束后启动 Irony v1。",
+    "MigrationGateUnavailable": "Irony v1 无法安全访问其数据，启动已停止。",
+    "MigrationCloseTitle": "关闭 Irony 以进行迁移",
+    "MigrationClosePrompt": "Irony v2 请求关闭此 Irony v1 实例。是否立即关闭 Irony v1？"
+  },
   "App": {
     "FontFamily": "Noto Sans SC",
     "SupportedNameBlock": "IsCJKUnifiedIdeographs",

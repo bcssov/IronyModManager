@@ -8,6 +8,20 @@ namespace IronyModManager.Shared
 {
     public static class LocalizationResources
     {
+        public static class Compatibility
+        {
+            public const string Prefix = "Compatibility.";
+            public const string Title = Prefix + "Title";
+            public const string Profile = Prefix + "Profile";
+            public const string Archive = Prefix + "Archive";
+            public const string ChangedArchive = Prefix + "ChangedArchive";
+            public const string Patch = Prefix + "Patch";
+            public const string ImportRefresh = Prefix + "ImportRefresh";
+            public const string MigrationInProgress = Prefix + "MigrationInProgress";
+            public const string MigrationGateUnavailable = Prefix + "MigrationGateUnavailable";
+            public const string MigrationCloseTitle = Prefix + "MigrationCloseTitle";
+            public const string MigrationClosePrompt = Prefix + "MigrationClosePrompt";
+        }
         public static class App
         {
             public const string Prefix = "App.";

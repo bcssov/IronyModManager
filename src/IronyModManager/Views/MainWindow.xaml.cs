@@ -76,12 +76,46 @@ namespace IronyModManager.Views
         /// <summary>
         /// The prevention shutdown flag
         /// </summary>
-        private bool preventShutdown;
+        private volatile bool preventShutdown;
 
         /// <summary>
         /// The shutdown requested
         /// </summary>
         private bool shutdownRequested;
+        private bool migrationCloseRequested;
+        private Exception migrationSaveFailure;
+
+        internal bool CanCloseForMigration => IsVisible && !preventShutdown && !shutdownRequested;
+
+        internal string TryCloseForMigration(Action<Exception> onFailure)
+        {
+            if (!CanCloseForMigration)
+            {
+                return "busy";
+            }
+            var closed = false;
+            void ObserveClose(object sender, EventArgs args) => closed = true;
+
+            migrationCloseRequested = true;
+            migrationSaveFailure = null;
+            Closed += ObserveClose;
+            try
+            {
+                Close();
+                if (migrationSaveFailure != null)
+                {
+                    onFailure(migrationSaveFailure);
+                    return "persistenceFailure";
+                }
+                return closed ? "closingUnconfirmed" : "busy";
+            }
+            finally
+            {
+                Closed -= ObserveClose;
+                migrationCloseRequested = false;
+                migrationSaveFailure = null;
+            }
+        }
 
         /// <summary>
         /// The shut-down state
@@ -352,6 +386,30 @@ namespace IronyModManager.Views
         /// <see cref="E:Avalonia.Controls.Window.Closing" /> event needs to be raised.</remarks>
         protected override void OnClosing(CancelEventArgs e)
         {
+            if (migrationCloseRequested)
+            {
+                try
+                {
+                    base.OnClosing(e);
+                    if (e.Cancel || preventShutdown)
+                    {
+                        e.Cancel = true;
+                        return;
+                    }
+                    if (!SaveWindowState())
+                    {
+                        migrationSaveFailure = new InvalidOperationException("The migration close window-state save was refused.");
+                        e.Cancel = true;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    migrationSaveFailure = ex;
+                    e.Cancel = true;
+                }
+                return;
+            }
+
             if (preventShutdown)
             {
                 e.Cancel = true;
@@ -425,7 +483,7 @@ namespace IronyModManager.Views
         /// <summary>
         /// Saves the state of the window.
         /// </summary>
-        private void SaveWindowState()
+        private bool SaveWindowState()
         {
             var service = DIResolver.Get<IWindowStateService>();
             var state = service.Get();
@@ -456,7 +514,7 @@ namespace IronyModManager.Views
                 state.LocationY = Convert.ToInt32(locY);
             }
 
-            service.Save(state);
+            return service.Save(state);
         }
 
         #endregion Methods

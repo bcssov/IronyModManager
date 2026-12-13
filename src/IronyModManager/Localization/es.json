@@ -1,4 +1,16 @@
 {
+  "Compatibility": {
+    "Title": "Datos de Irony incompatibles",
+    "Profile": "Este perfil requiere Irony v2. Irony v1 no puede abrirlo ni modificarlo.",
+    "Archive": "Este archivo de colección requiere Irony v2. Irony v1 no puede importarlo.",
+    "ChangedArchive": "El archivo o su destino ha cambiado. Revisa la importación de nuevo.",
+    "Patch": "Esta operación no puede usar un parche protegido por Irony v2 ni comprobar su titularidad de forma segura.",
+    "ImportRefresh": "El archivo se importó, pero Irony no pudo terminar de actualizar el juego de destino o guardar el orden final de la colección. Revisa la colección antes de usarla.",
+    "MigrationInProgress": "Hay una migración de Irony v2 en curso. Inicia Irony v1 cuando termine.",
+    "MigrationGateUnavailable": "Irony v1 no pudo acceder a sus datos de forma segura. Se detuvo el inicio.",
+    "MigrationCloseTitle": "Cerrar Irony para la migración",
+    "MigrationClosePrompt": "Irony v2 ha solicitado cerrar esta instancia de Irony v1. ¿Quieres cerrar Irony v1 ahora?"
+  },
   "App": {
     "FontFamily": "Noto Sans",
     "SupportedNameBlock": "",

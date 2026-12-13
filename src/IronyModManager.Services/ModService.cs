@@ -19,6 +19,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using AutoMapper;
+using IronyModManager.IO.Common;
 using IronyModManager.IO.Common.Mods;
 using IronyModManager.IO.Common.FileSystem;
 using IronyModManager.IO.Common.Readers;
@@ -275,6 +276,7 @@ namespace IronyModManager.Services
                 return false;
             }
 
+            using var compatibility = ProtectPatchLocations(game, false, true, GetPatchModDirectory(game, modCollection));
             enabledMods = [.. enabledMods.Where(p => !p.IsVirtual)];
             regularMods = [.. regularMods.Where(p => !p.IsVirtual)];
 
@@ -825,8 +827,109 @@ namespace IronyModManager.Services
             return gameStateSafetyService.IsCurrentRevalidation(game, revalidationLock);
         }
 
+        public virtual async Task<bool> SynchronizeImportedModsAsync(IGame game, IEnumerable<IMod> statusToRetain)
+        {
+            bool canSynchronize() => game != null && !gameStateSafetyService.IsLocked(game) &&
+                string.Equals(GameService.GetSelected()?.Type, game.Type, StringComparison.OrdinalIgnoreCase);
+
+            if (!canSynchronize())
+            {
+                return false;
+            }
+            await InstallModsInternalAsync(game, statusToRetain, requireDescriptorWrites: true);
+            return canSynchronize();
+        }
+
+        public async Task<IReadOnlyCollection<IModInstallationResult>> RefreshDescriptorsAsync(IEnumerable<IMod> descriptors, IEnumerable<IMod> statusToRetain, bool onlyWhenEnabled = false)
+        {
+            var game = GameService.GetSelected();
+            if (game == null || onlyWhenEnabled && !game.RefreshDescriptors || gameStateSafetyService.IsLocked(game))
+            {
+                return null;
+            }
+
+            var requested = descriptors?.ToArray() ?? [];
+            if (requested.Any(mod => !string.IsNullOrWhiteSpace(mod.Game) && !string.Equals(mod.Game, game.Type, StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new PatchCompatibilityException();
+            }
+            // The legacy delete path declines a batch containing a virtual mod.
+            var deletions = requested.Any(mod => mod.IsVirtual) ? [] : requested;
+            var standardRoot = Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory);
+            var roots = new List<PatchTarget> { new(standardRoot, null, GameData: game.UserDirectory, ProvisionStandard: true) };
+            if (!string.IsNullOrWhiteSpace(game.CustomModDirectory))
+            {
+                roots.Add(new PatchTarget(game.CustomModDirectory, null, GameData: game.UserDirectory));
+            }
+            using var compatibility = new PatchCompatibility().Acquire([.. roots]);
+            return await InstallModsInternalAsync(game, statusToRetain, requireDescriptorWrites: true, refreshDeletions: deletions);
+        }
+
+        private void VerifyRefreshSources(IGame game, IEnumerable<IMod> mods)
+        {
+            var guard = new PatchCompatibility();
+            foreach (var mod in mods)
+            {
+                if (!string.IsNullOrWhiteSpace(mod.FullPath))
+                {
+                    guard.VerifyDescriptorSource(mod.FullPath);
+                    continue;
+                }
+
+                if (!string.IsNullOrWhiteSpace(mod.FileName))
+                {
+                    var path = mod.FileName.StandardizeDirectorySeparator();
+                    if (Path.IsPathFullyQualified(path))
+                    {
+                        guard.VerifyDescriptorSource(path);
+                    }
+                    else
+                    {
+                        guard.VerifyDescriptorSource(Path.Combine(game.UserDirectory, path));
+                        if (!string.IsNullOrWhiteSpace(game.CustomModDirectory))
+                        {
+                            guard.VerifyDescriptorSource(Path.Combine(game.CustomModDirectory, path));
+                        }
+                    }
+                }
+            }
+        }
+
+        private string ResolveRefreshDescriptor(IGame game, IMod mod)
+        {
+            var descriptor = mod.DescriptorFile?.StandardizeDirectorySeparator();
+            var parts = descriptor?.Split(Path.DirectorySeparatorChar);
+            var directory = game.ModDescriptorType == ModDescriptorType.DescriptorMod ? Shared.Constants.ModDirectory : Shared.Constants.JsonModDirectory;
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (parts?.Length != 2 || !string.Equals(parts[0], directory, comparison) ||
+                string.IsNullOrWhiteSpace(parts[1]) || parts[1] is "." or ".." || parts[1].EndsWith(' ') ||
+                parts[1].EndsWith('.') || parts[1].IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            {
+                throw new PatchCompatibilityException();
+            }
+
+            var path = Path.Combine(game.UserDirectory, descriptor);
+            // The writer uses this exact relative path, so check both its directory and existing entry.
+            var parent = Path.GetDirectoryName(path)!;
+            foreach (var target in new[] { parent, path })
+            {
+                try
+                {
+                    var attributes = File.GetAttributes(target);
+                    if (attributes.HasFlag(FileAttributes.ReparsePoint) ||
+                        attributes.HasFlag(FileAttributes.Directory) != (target == parent))
+                    {
+                        throw new PatchCompatibilityException();
+                    }
+                }
+                catch (FileNotFoundException) { }
+                catch (DirectoryNotFoundException) { }
+            }
+            return path;
+        }
+
         private async Task<IReadOnlyCollection<IModInstallationResult>> InstallModsInternalAsync(IGame game,
-            IEnumerable<IMod> statusToRetain, GameStateLockInfo revalidationLock = null)
+            IEnumerable<IMod> statusToRetain, GameStateLockInfo revalidationLock = null, bool requireDescriptorWrites = false, IReadOnlyCollection<IMod> refreshDeletions = null)
         {
             using var mutex = await modReadLock.LockAsync();
             if (game == null)
@@ -846,38 +949,45 @@ namespace IronyModManager.Services
                 return null;
             }
 
-            bool canWrite;
-            try
+            async Task<bool> canWriteDescriptorsAsync()
             {
-                async Task<bool> validateOutput()
+                bool canWrite;
+                try
                 {
-                    return ownsRevalidation() &&
-                           await ModWriter.CanWriteToModDirectoryAsync(new ModWriterParameters { RootDirectory = game.UserDirectory, Path = Shared.Constants.ModDirectory }) &&
-                           (game.ModDescriptorType is not (ModDescriptorType.JsonMetadata or ModDescriptorType.JsonMetadataV2) ||
-                            await ModWriter.CanWriteToModDirectoryAsync(new ModWriterParameters { RootDirectory = game.UserDirectory, Path = Shared.Constants.JsonModDirectory }));
+                    async Task<bool> validateOutput()
+                    {
+                        return ownsRevalidation() &&
+                               await ModWriter.CanWriteToModDirectoryAsync(new ModWriterParameters { RootDirectory = game.UserDirectory, Path = Shared.Constants.ModDirectory }) &&
+                               (game.ModDescriptorType is not (ModDescriptorType.JsonMetadata or ModDescriptorType.JsonMetadataV2) ||
+                                await ModWriter.CanWriteToModDirectoryAsync(new ModWriterParameters { RootDirectory = game.UserDirectory, Path = Shared.Constants.JsonModDirectory }));
+                    }
+
+                    canWrite = revalidationLock != null
+                        ? await validateOutput()
+                        : await gameStateSafetyService.ExecuteMutationAsync(game, validateOutput, false, "Validate mod descriptor output");
                 }
-
-                canWrite = revalidationLock != null
-                    ? await validateOutput()
-                    : await gameStateSafetyService.ExecuteMutationAsync(game, validateOutput, false, "Validate mod descriptor output");
-            }
-            catch (Exception exception) when (fileSystemStateProbe.IsFileSystemAccessFailure(exception))
-            {
-                LockFileSystemFailure(game, revalidationLock, GameStateLockReason.WriteAccessFailure,
-                    "Validate mod descriptor output", exception);
-                return null;
-            }
-
-            if (!canWrite)
-            {
-                if (ownsRevalidation())
+                catch (Exception exception) when (fileSystemStateProbe.IsFileSystemAccessFailure(exception))
                 {
                     LockFileSystemFailure(game, revalidationLock, GameStateLockReason.WriteAccessFailure,
-                        revalidationLock != null ? "Validate mod descriptor output" : GetModDirectoryRootPath(game));
+                        "Validate mod descriptor output", exception);
+                    return false;
                 }
 
-                // ReSharper disable once DisposeOnUsingVariable
-                mutex.Dispose();
+                if (!canWrite)
+                {
+                    if (ownsRevalidation())
+                    {
+                        LockFileSystemFailure(game, revalidationLock, GameStateLockReason.WriteAccessFailure,
+                            revalidationLock != null ? "Validate mod descriptor output" : GetModDirectoryRootPath(game));
+                    }
+
+                    return false;
+                }
+                return true;
+            }
+
+            if (refreshDeletions == null && !await canWriteDescriptorsAsync())
+            {
                 return null;
             }
 
@@ -891,9 +1001,14 @@ namespace IronyModManager.Services
                 }
 
                 var args = new ModParserArgs { BaseSteamDirectory = game.BaseSteamGameDirectory, IsProton = !string.IsNullOrWhiteSpace(game.LinuxProtonVersion), SteamAppId = game.SteamAppId };
-                mods = GetInstalledModsInternal(game, false);
+                if (refreshDeletions != null && (game.WorkshopDirectory ?? []).Where(path => !string.IsNullOrWhiteSpace(path))
+                    .Any(path => fileSystemStateProbe.CheckDirectory(path).State != FileSystemPathState.Available))
+                {
+                    throw new PatchCompatibilityException();
+                }
+                mods = refreshDeletions == null ? GetInstalledModsInternal(game, false) : ReadInstalledModsInternal(game, false, useCache: false);
                 var descriptors = new List<IModInstallationResult>();
-                var userDirectoryMods = GetAllModDescriptors(Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory), ModSource.Local, game.ModDescriptorType, game.Type, args);
+                var userDirectoryMods = GetAllModDescriptors(Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory), ModSource.Local, game.ModDescriptorType, game.Type, args, requireReadableSources: refreshDeletions != null);
                 if (userDirectoryMods?.Count() > 0)
                 {
                     descriptors.AddRange(userDirectoryMods);
@@ -901,14 +1016,15 @@ namespace IronyModManager.Services
 
                 if (!string.IsNullOrWhiteSpace(game.CustomModDirectory))
                 {
-                    var customMods = GetAllModDescriptors(GetModDirectoryRootPath(game), ModSource.Local, game.ModDescriptorType, game.Type, args);
+                    var customMods = GetAllModDescriptors(GetModDirectoryRootPath(game), ModSource.Local, game.ModDescriptorType, game.Type, args, requireReadableSources: refreshDeletions != null);
                     if (customMods != null && customMods.Any())
                     {
                         descriptors.AddRange(customMods);
                     }
                 }
 
-                var workshopDirectoryMods = game.WorkshopDirectory.SelectMany(p => GetAllModDescriptors(p, ModSource.Steam, game.ModDescriptorType, game.Type, args));
+                var workshopDirectoryMods = (game.WorkshopDirectory ?? []).Where(path => !string.IsNullOrWhiteSpace(path)).SelectMany(p =>
+                    GetAllModDescriptors(p, ModSource.Steam, game.ModDescriptorType, game.Type, args, requireReadableSources: refreshDeletions != null));
                 if (workshopDirectoryMods.Any())
                 {
                     descriptors.AddRange(workshopDirectoryMods);
@@ -936,8 +1052,75 @@ namespace IronyModManager.Services
                 return null;
             }
 
-            var diffs = filteredDescriptors.Where(p => p.Mod != null && !mods.Any(m => AreModDefinitionsEquivalent(m, p.Mod))).ToList();
-            if (diffs.Count > 0)
+            var descriptorComparison = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+            var deletionPaths = refreshDeletions?.Select(mod => ResolveRefreshDescriptor(game, mod)).ToHashSet(descriptorComparison);
+            var allDeletions = refreshDeletions?.ToList();
+            if (deletionPaths != null)
+            {
+                var remainingMods = new List<IMod>();
+                foreach (var mod in mods)
+                {
+                    if (!string.IsNullOrEmpty(mod.DescriptorFile) && deletionPaths.Contains(Path.GetFullPath(
+                        Path.Combine(game.UserDirectory, mod.DescriptorFile.StandardizeDirectorySeparator()))))
+                    {
+                        allDeletions!.Add(mod);
+                    }
+                    else
+                    {
+                        remainingMods.Add(mod);
+                    }
+                }
+                mods = remainingMods;
+            }
+
+            var installPlan = filteredDescriptors.Where(result => result.Mod != null && !mods.Any(mod => AreModDefinitionsEquivalent(mod, result.Mod)))
+                .GroupBy(result => result.Mod.DescriptorFile)
+                .Select(group => group.FirstOrDefault(result => game.WorkshopDirectory?.FirstOrDefault() is { } workshop &&
+                    result.Path.StartsWith(workshop)) ?? group.First())
+                .Where(result => !IsPatchModInternal(result.Mod)).ToList();
+            var affectedMods = (allDeletions ?? []).Concat(installPlan.Select(item => item.Mod)).ToList();
+            using var compatibility = ProtectDescriptorLocations(game, affectedMods, requireStandardRoot: installPlan.Count > 0);
+            if (refreshDeletions != null)
+            {
+                VerifyRefreshSources(game, affectedMods);
+            }
+            var refreshWrites = refreshDeletions == null ? null : installPlan.ToDictionary(item => item, item => ResolveRefreshDescriptor(game, item.Mod));
+            if (deletionPaths != null)
+            {
+                var dataDirectory = game.UserDirectory;
+                var customDirectory = game.CustomModDirectory;
+                var descriptorType = game.ModDescriptorType;
+                bool ownsRefresh() => GameService.GetSelected() is { } selected &&
+                    string.Equals(selected.Type, game.Type, StringComparison.OrdinalIgnoreCase) &&
+                    descriptorComparison.Equals(selected.UserDirectory, dataDirectory) &&
+                    descriptorComparison.Equals(selected.CustomModDirectory, customDirectory) && selected.ModDescriptorType == descriptorType;
+                if (!ownsRefresh() || !await canWriteDescriptorsAsync() || !ownsRefresh() || gameStateSafetyService.IsLocked(game))
+                {
+                    return null;
+                }
+                if (deletionPaths.Count > 0)
+                {
+                    // These exact paths were checked before the writer's probe or any descriptor mutation.
+                    var existing = deletionPaths.Where(File.Exists).ToList();
+                    try
+                    {
+                        var deleted = await Task.WhenAll(existing.Select(path => ModWriter.DeleteDescriptorAsync(new ModWriterParameters { Path = path })));
+                        Cache.Invalidate(new CacheInvalidateParameters { Region = ModsCacheRegion, Prefix = game.Type, Keys = [GetModsCacheKey(true), GetModsCacheKey(false)] });
+                        if (deleted.Any(success => !success))
+                        {
+                            LockFileSystemFailure(game, revalidationLock, GameStateLockReason.WriteAccessFailure, "Delete descriptors for launch refresh");
+                            return null;
+                        }
+                    }
+                    catch (Exception exception) when (fileSystemStateProbe.IsFileSystemAccessFailure(exception))
+                    {
+                        LockFileSystemFailure(game, revalidationLock, GameStateLockReason.WriteAccessFailure, "Delete descriptors for launch refresh", exception);
+                        return null;
+                    }
+                }
+            }
+
+            if (installPlan.Count > 0)
             {
                 var result = new List<IModInstallationResult>();
                 try
@@ -965,21 +1148,9 @@ namespace IronyModManager.Services
                     }
 
                     var tasks = new List<Task<bool>>();
-                    foreach (var diff in diffs.GroupBy(p => p.Mod.DescriptorFile))
+                    foreach (var installResult in installPlan)
                     {
-                        var installResult = diff.FirstOrDefault();
-                        if (game.WorkshopDirectory.Any() && diff.Any(p => p.Path.StartsWith(game.WorkshopDirectory.FirstOrDefault() ?? string.Empty)))
-                        {
-                            installResult = diff.FirstOrDefault(p => p.Path.StartsWith(game.WorkshopDirectory.FirstOrDefault() ?? string.Empty));
-                        }
-
-                        // ReSharper disable once PossibleNullReferenceException
                         var localDiff = installResult.Mod;
-                        if (IsPatchModInternal(localDiff))
-                        {
-                            continue;
-                        }
-
                         tasks.Add(Task.Run(async () =>
                         {
                             if (!ownsRevalidation())
@@ -1001,7 +1172,7 @@ namespace IronyModManager.Services
                             {
                                 Mod = localDiff,
                                 RootDirectory = game.UserDirectory,
-                                Path = localDiff.DescriptorFile,
+                                Path = refreshWrites == null ? localDiff.DescriptorFile : refreshWrites[installResult],
                                 LockDescriptor = shouldLock,
                                 DescriptorType = MapDescriptorType(game.ModDescriptorType)
                             }, IsPatchModInternal(localDiff));
@@ -1018,7 +1189,7 @@ namespace IronyModManager.Services
                             return null;
                         }
 
-                        if (revalidationLock != null && writes.Any(p => !p))
+                        if ((revalidationLock != null || requireDescriptorWrites) && writes.Any(p => !p))
                         {
                             LockFileSystemFailure(game, revalidationLock, GameStateLockReason.WriteAccessFailure,
                                 "Write mod descriptors");
@@ -1054,7 +1225,7 @@ namespace IronyModManager.Services
 
             // ReSharper disable once DisposeOnUsingVariable
             mutex.Dispose();
-            return null;
+            return refreshDeletions == null ? null : [];
         }
 
         private void LockFileSystemFailure(IGame game, GameStateLockInfo revalidationLock,
@@ -1082,6 +1253,7 @@ namespace IronyModManager.Services
             if (game != null && mods?.Count() > 0 && !mods.Any(p => p.IsVirtual))
             {
                 var writableMods = mods.Where(item => !CheckIfModShouldBeLocked(game, item)).ToList();
+                using var compatibility = ProtectDescriptorLocations(game, writableMods);
                 var tasks = writableMods.Select(item => ModWriter.SetDescriptorLockAsync(
                     new ModWriterParameters { Mod = item, RootDirectory = game.UserDirectory }, isLocked));
                 await Task.WhenAll(tasks);
@@ -1159,21 +1331,18 @@ namespace IronyModManager.Services
                 fullPath = Path.Combine(GetModDirectoryRootPath(game), folder);
             }
 
+            using var compatibility = ProtectPatchLocations(game, true, fullPath);
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            var destination = Path.TrimEndingDirectorySeparator(fullPath.StandardizeDirectorySeparator());
+            var mods = GetInstalledModsInternal(game, false).Where(mod => !string.IsNullOrWhiteSpace(mod.FullPath))
+                .Where(mod => mod.FullPath.StandardizeDirectorySeparator().Equals(destination, comparison) ||
+                    mod.FullPath.StandardizeDirectorySeparator().StartsWith(destination + Path.DirectorySeparatorChar, comparison)).ToList();
+            using var descriptors = ProtectDescriptorLocations(game, mods);
             var result = await ModWriter.PurgeModDirectoryAsync(new ModWriterParameters { RootDirectory = fullPath }, true);
-            if (!result)
+            if (result && mods.Count > 0)
             {
-                return false;
+                await DeleteDescriptorsInternalAsync(mods);
             }
-            var mods = GetInstalledModsInternal(game, false);
-            if (mods.Any(p => !string.IsNullOrWhiteSpace(p.FullPath) && p.FullPath.Contains(fullPath)))
-            {
-                var mod = mods.Where(p => p.FullPath.Contains(fullPath));
-                if (mod.Any())
-                {
-                    await DeleteDescriptorsInternalAsync(mod);
-                }
-            }
-
             return result;
         }
 
@@ -1277,7 +1446,7 @@ namespace IronyModManager.Services
         /// <param name="gameType">Type of the game.</param>
         /// <param name="args">The arguments.</param>
         /// <returns>IEnumerable&lt;IModInstallationResult&gt;.</returns>
-        protected virtual IEnumerable<IModInstallationResult> GetAllModDescriptors(string path, ModSource modSource, ModDescriptorType modDescriptorType, string gameType, ModParserArgs args)
+        protected virtual IEnumerable<IModInstallationResult> GetAllModDescriptors(string path, ModSource modSource, ModDescriptorType modDescriptorType, string gameType, ModParserArgs args, bool requireReadableSources = false)
         {
             static bool IsSubPath(string path, string potentialParent)
             {
@@ -1288,7 +1457,10 @@ namespace IronyModManager.Services
             var files = Directory.Exists(path) && modDescriptorType == ModDescriptorType.DescriptorMod
                 ? Directory.EnumerateFiles(path, $"*{Shared.Constants.ZipExtension}").Union(Directory.EnumerateFiles(path, $"*{Shared.Constants.BinExtension}"))
                 : [];
-            var directories = Directory.Exists(path) ? Directory.EnumerateDirectories(path) : [];
+            var directories = Directory.Exists(path)
+                ? Directory.EnumerateDirectories(path).Where(directory =>
+                    !PatchCompatibility.IsReserved(Path.GetFileName(directory)))
+                : [];
             var mods = new ConcurrentBag<IModInstallationResult>();
 
             static void setDescriptorPath(IMod mod, string desiredPath, string localPath)
@@ -1413,7 +1585,7 @@ namespace IronyModManager.Services
 
                     result.Mod = mod;
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (!requireReadableSources || !fileSystemStateProbe.IsFileSystemAccessFailure(ex))
                 {
                     logger.Error(ex);
                     result.Invalid = true;
@@ -1455,8 +1627,9 @@ namespace IronyModManager.Services
                         }
                     }
 
-                    var subdirectories = Directory.GetDirectories(directory);
-                    if (subdirectories.Length != 0)
+                    var subdirectories = Directory.EnumerateDirectories(directory).Where(subdirectory =>
+                        !PatchCompatibility.IsReserved(Path.GetFileName(subdirectory)));
+                    if (subdirectories.Any())
                     {
                         foreach (var subdirectory in subdirectories)
                         {

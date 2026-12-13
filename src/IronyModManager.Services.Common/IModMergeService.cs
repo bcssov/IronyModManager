@@ -73,7 +73,7 @@ namespace IronyModManager.Services.Common
         /// <param name="collectionName">Name of the collection.</param>
         /// <returns>Task&lt;IMod&gt;.</returns>
         [GameStateSafety(GameStateSafetyOperation.Mutation, GameStateSafetyRejection.Null, "Merge collection by files", GameStateSafetyEnforcement.EntryOnly)]
-        Task<IMod> MergeCollectionByFilesAsync(string collectionName);
+        Task<IMod> MergeCollectionByFilesAsync(string collectionName, Func<Task> prepareDestinationPatch = null);
 
         /// <summary>
         /// Merges the compress collection asynchronous.
@@ -82,7 +82,7 @@ namespace IronyModManager.Services.Common
         /// <param name="copiedNamePrefix">The copied name prefix.</param>
         /// <returns>Task&lt;IEnumerable&lt;IMod&gt;&gt;.</returns>
         [GameStateSafety(GameStateSafetyOperation.Mutation, GameStateSafetyRejection.Null, "Merge and compress collection", GameStateSafetyEnforcement.EntryOnly)]
-        Task<IEnumerable<IMod>> MergeCompressCollectionAsync(string collectionName, string copiedNamePrefix);
+        Task<IEnumerable<IMod>> MergeCompressCollectionAsync(string collectionName, string copiedNamePrefix, Func<Task> prepareDestinationPatch = null);
 
         /// <summary>
         /// Saves a merge collection mod name teplate.

@@ -156,6 +156,7 @@ namespace IronyModManager.Tests.ViewModels.Controls
         private sealed class Fixture : IDisposable
         {
             private readonly CompositeDisposable disposables;
+            private readonly System.IO.DirectoryInfo profile = System.IO.Directory.CreateTempSubdirectory("irony-merge-guard-test-");
             public readonly Mock<IModWriter> Writer = new();
             public readonly Mock<IReader> Reader = new();
             public readonly Mock<IModMergeCompressExporter> Compressor = new();
@@ -177,7 +178,8 @@ namespace IronyModManager.Tests.ViewModels.Controls
                 var config = new Mock<IDomainConfiguration>();
                 config.Setup(p => p.GetOptions()).Returns(new DomainConfigurationOptions());
                 DISetup.Container.RegisterInstance(config.Object);
-                var game = new Game { Type = "merge-regression", UserDirectory = "user", GameFolders = ["common"], SupportedMergeTypes = SupportedMergeTypes.Basic | SupportedMergeTypes.Zip };
+                profile.CreateSubdirectory("mod");
+                var game = new Game { Type = "merge-regression", UserDirectory = profile.FullName, GameFolders = ["common"], SupportedMergeTypes = SupportedMergeTypes.Basic | SupportedMergeTypes.Zip };
                 var gameService = new Mock<IGameService>();
                 gameService.Setup(p => p.GetSelected()).Returns(game);
                 foreach (var name in new[] { "A", "B", "C", "D", "E" })
@@ -245,7 +247,11 @@ namespace IronyModManager.Tests.ViewModels.Controls
                 if (count > 1) prompt.Should().Contain("D (mod/D.mod)");
             }
 
-            public void Dispose() => disposables.Dispose();
+            public void Dispose()
+            {
+                disposables.Dispose();
+                profile.Delete(true);
+            }
         }
 
         private sealed class TestViewModel(IGameService game, IModMergeService merge, IModCollectionService collections,

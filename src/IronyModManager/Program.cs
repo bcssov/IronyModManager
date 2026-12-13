@@ -41,23 +41,30 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Media;
 using Avalonia.OpenGL;
 using Avalonia.Threading;
 using CommandLine;
 using IronyModManager.Common;
 using IronyModManager.Controls.Dialogs;
 using IronyModManager.DI;
+using IronyModManager.Implementation;
 using IronyModManager.Implementation.Actions;
 using IronyModManager.Implementation.AvaloniaEdit;
+using IronyModManager.Implementation.Migration;
 using IronyModManager.Implementation.SingleInstance;
+using IronyModManager.IO.Common;
 using IronyModManager.Localization;
 using IronyModManager.Platform;
 using IronyModManager.Platform.Configuration;
+using IronyModManager.Services.Common;
 using IronyModManager.Shared;
 using IronyModManager.Views;
 using NLog;
@@ -77,6 +84,9 @@ namespace IronyModManager
         /// The external notification shown
         /// </summary>
         private static bool externalNotificationShown;
+
+        // The OS releases this lease at process exit, after every possible desktop writer.
+        private static MigrationUserGate migrationGate;
 
         #endregion Fields
 
@@ -118,13 +128,23 @@ namespace IronyModManager
         {
             Environment.CurrentDirectory = AppDomain.CurrentDomain.BaseDirectory;
 
-            InitDefaultCulture();
-            InitAppEvents();
-            InitDI();
-            InitLogging();
-
             try
             {
+                migrationGate = MigrationUserGate.AcquireShared();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException or System.Security.SecurityException)
+            {
+                ReportMigrationGateFailure(ex is IOException io && MigrationUserGate.IsContended(io));
+                return;
+            }
+
+            InitDefaultCulture();
+            InitAppEvents();
+            var desktopStarting = false;
+            try
+            {
+                InitDI();
+                InitLogging();
                 ParseArguments(args);
                 var canInitialize = true;
                 if (!StaticResources.CommandLineOptions.ShowFatalErrorNotification)
@@ -137,14 +157,41 @@ namespace IronyModManager
                     return;
                 }
 
+                // Read the profile through Services before Avalonia can activate the workspace.
+                var preferences = DIResolver.Get<IPreferencesService>();
+                _ = preferences.Get();
+                using var migrationEndpoint = StartMigrationEndpoint(preferences);
+                desktopStarting = true;
                 var app = BuildAvaloniaApp();
                 InitAvaloniaOptions(app);
                 Bootstrap.PostStartup();
                 app.StartWithClassicDesktopLifetime(args);
             }
+            catch (Exception ex) when (IsIncompatibleProfile(ex))
+            {
+                ReportIncompatibleProfile(!desktopStarting);
+            }
             catch (Exception ex)
             {
                 LogError(ex);
+            }
+        }
+
+        private static MigrationCoordinationEndpoint StartMigrationEndpoint(IPreferencesService preferences)
+        {
+            var logger = DIResolver.Get<ILogger>();
+            void ReportFailure(Exception ex) => logger.Error(ex, "Migration coordination endpoint failure.");
+            try
+            {
+                var profileIdentity = migrationGate.DescribeProfile(preferences.GetProfileStorageRoot());
+                var close = new MigrationCloseCoordinator(DIResolver.Get<ILocalizationManager>(), ReportFailure);
+                return new MigrationCoordinationEndpoint(migrationGate.DirectoryPath, profileIdentity, close, ReportFailure);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or PlatformNotSupportedException or System.Net.Sockets.SocketException)
+            {
+                // The lifetime lease still protects the profile if discovery is unavailable.
+                logger.Error(ex, "Migration coordination endpoint could not start.");
+                return null;
             }
         }
 
@@ -343,8 +390,84 @@ namespace IronyModManager
         /// Logs the error.
         /// </summary>
         /// <param name="e">The e.</param>
+        private static bool IsIncompatibleProfile(Exception exception) => exception switch
+        {
+            IncompatibleProfileException => true,
+            AggregateException aggregate => aggregate.InnerExceptions.Any(IsIncompatibleProfile),
+            { InnerException: { } inner } => IsIncompatibleProfile(inner),
+            _ => false
+        };
+
+        private static void ReportIncompatibleProfile(bool canStartNotice)
+        {
+            Environment.ExitCode = 1;
+            var title = "Irony Mod Manager";
+            var message = new IncompatibleProfileException().Message;
+            try
+            {
+                var localization = DIResolver.Get<ILocalizationManager>();
+                title = localization.GetResource(LocalizationResources.Compatibility.Title) ?? title;
+                message = localization.GetResource(LocalizationResources.Compatibility.Profile) ?? message;
+            }
+            catch
+            {
+                // The blocked startup may not have finished composing localization.
+            }
+            ShowStartupNotice(title, message, canStartNotice);
+        }
+
+        private static void ReportMigrationGateFailure(bool contended)
+        {
+            var title = "Irony Mod Manager";
+            var message = contended
+                ? "An Irony v2 migration is in progress. Start Irony v1 after it has finished."
+                : "Irony v1 could not establish safe access to its data. Startup was stopped.";
+            try
+            {
+                var localization = new LocalizationManager([new LocalizationResourceProvider()], new Shared.Cache.Cache());
+                var locale = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+                var key = contended ? LocalizationResources.Compatibility.MigrationInProgress : LocalizationResources.Compatibility.MigrationGateUnavailable;
+                message = localization.GetResource(locale, key) ?? localization.GetResource("en", key) ?? message;
+            }
+            catch
+            {
+                // The independent startup notice must remain available if resources cannot be read.
+            }
+
+            ShowStartupNotice(title, message, true);
+        }
+
+        private static void ShowStartupNotice(string title, string message, bool canStartNotice)
+        {
+            Environment.ExitCode = 1;
+            Console.Error.WriteLine(message);
+            if (canStartNotice)
+            {
+                AppBuilder.Configure<Application>().UseIronyPlatformDetect().AfterSetup(builder =>
+                {
+                    if (builder.Instance.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+                    {
+                        desktop.MainWindow = new Window
+                        {
+                            Title = title,
+                            Width = 480,
+                            SizeToContent = SizeToContent.Height,
+                            WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                            Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(24) }
+                        };
+                    }
+                }).StartWithClassicDesktopLifetime([]);
+                Environment.ExitCode = 1;
+            }
+        }
+
         private static async void LogError(Exception e)
         {
+            if (IsIncompatibleProfile(e))
+            {
+                ReportIncompatibleProfile(false);
+                return;
+            }
             if (e != null)
             {
                 var logger = DIResolver.Get<ILogger>();

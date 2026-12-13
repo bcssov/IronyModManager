@@ -12,6 +12,7 @@
 // <summary></summary>
 // ***********************************************************************
 using System;
+using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reactive;
@@ -131,7 +132,7 @@ namespace IronyModManager.ViewModels.Controls
         {
             var createEnabled = this.WhenAnyValue(v => v.NewCollectionName, v => !string.IsNullOrWhiteSpace(v));
 
-            CreateCommand = ReactiveCommand.Create(() =>
+            CreateCommand = ReactiveCommand.CreateFromTask(async () =>
             {
                 if (!string.IsNullOrWhiteSpace(NewCollectionName))
                 {
@@ -147,6 +148,17 @@ namespace IronyModManager.ViewModels.Controls
                             return new CommandResult<string>(colName, CommandState.Exists);
                         }
                     }
+                    var renaming = RenamingCollection;
+                    IDisposable compatibility;
+                    try
+                    {
+                        compatibility = renaming == null ? null : modPatchCollectionService.ProtectCollectionPatches(renaming.Name, colName);
+                    }
+                    catch (PatchCompatibilityException)
+                    {
+                        return new CommandResult<string>(colName, CommandState.IncompatiblePatch);
+                    }
+                    using var protection = compatibility;
                     var collection = modCollectionService.Create();
                     collection.Name = colName;
                     collection.IsSelected = true;
@@ -160,6 +172,10 @@ namespace IronyModManager.ViewModels.Controls
                     }
                     if (modCollectionService.Save(collection))
                     {
+                        if (renaming != null)
+                        {
+                            await Task.Run(() => modPatchCollectionService.RenamePatchCollectionAsync(renaming.Name, colName));
+                        }
                         NewCollectionName = string.Empty;
                         return new CommandResult<string>(collection.Name, CommandState.Success);
                     }

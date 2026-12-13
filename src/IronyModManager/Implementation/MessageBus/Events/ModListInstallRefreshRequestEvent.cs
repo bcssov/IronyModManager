@@ -31,10 +31,17 @@ namespace IronyModManager.Implementation.MessageBus.Events
         /// Initializes a new instance of the <see cref="ModListRefreshRequestEvent" /> class.
         /// </summary>
         /// <param name="skipOverlay">if set to <c>true</c> [skip overlay].</param>
-        public ModListInstallRefreshRequestEvent(bool skipOverlay)
+        public ModListInstallRefreshRequestEvent(bool skipOverlay, string expectedGame = null)
         {
             SkipOverlay = skipOverlay;
+            ExpectedGame = expectedGame;
         }
+
+        public string ExpectedGame { get; }
+
+        public bool ImportRefreshSucceeded { get; set; }
+
+        public Exception ImportRefreshFailure { get; set; }
 
         #endregion Constructors
 

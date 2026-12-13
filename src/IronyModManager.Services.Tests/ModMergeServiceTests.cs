@@ -51,7 +51,7 @@ namespace IronyModManager.Services.Tests
     public class ModMergeServiceTests
     {
         private static (ModMergeService Service, GameStateSafetyService Safety, IGame Game, Mock<IModWriter> Writer)
-            CreateFileMergeSafetyFixture(Exception sourceFailure = null, Exception destinationFailure = null)
+            CreateFileMergeSafetyFixture(Exception sourceFailure = null, Exception destinationFailure = null, string profileRoot = null)
         {
             var messageBus = new Mock<IMessageBus>();
             messageBus.Setup(p => p.PublishAsync(It.IsAny<IMessageBusEvent>()));
@@ -64,7 +64,7 @@ namespace IronyModManager.Services.Tests
             var mapper = new Mock<IMapper>();
             var game = new Game
             {
-                Type = "merge-phase", UserDirectory = "user", WorkshopDirectory = ["workshop"],
+                Type = "merge-phase", UserDirectory = profileRoot ?? "user", WorkshopDirectory = ["workshop"],
                 CustomModDirectory = string.Empty
             };
             gameService.Setup(p => p.GetSelected()).Returns(game);
@@ -121,7 +121,8 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task File_merge_destination_failure_should_lock_as_write_access_failure()
         {
-            var fixture = CreateFileMergeSafetyFixture(destinationFailure: new UnauthorizedAccessException());
+            using var patchProfile = new PatchGameProfile();
+            var fixture = CreateFileMergeSafetyFixture(destinationFailure: new UnauthorizedAccessException(), profileRoot: patchProfile.Root);
 
             var result = await fixture.Service.MergeCollectionByFilesAsync("collection");
 
@@ -135,6 +136,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_not_start_merge_compress_when_any_archive_is_unavailable()
         {
+            using var patchProfile = new PatchGameProfile();
             var messageBus = new Mock<IMessageBus>();
             var storageProvider = new Mock<IStorageProvider>();
             var modParser = new Mock<IModParser>();
@@ -148,7 +150,7 @@ namespace IronyModManager.Services.Tests
             var compressExporter = new Mock<IModMergeCompressExporter>();
             var preferencesService = new Mock<IPreferencesService>();
             preferencesService.Setup(p => p.Get()).Returns(new Preferences());
-            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "preflight", UserDirectory = Path.GetTempPath(), WorkshopDirectory = [Path.GetTempPath()], CustomModDirectory = string.Empty });
+            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "preflight", UserDirectory = patchProfile.Root, WorkshopDirectory = [Path.GetTempPath()], CustomModDirectory = string.Empty });
             storageProvider.Setup(p => p.GetModCollections()).Returns([new ModCollection
             {
                 IsSelected = true,
@@ -239,6 +241,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_create_file_merge_mod()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var messageBus = new Mock<IMessageBus>();
@@ -255,7 +258,7 @@ namespace IronyModManager.Services.Tests
             var infoProvider = new Mock<IDefinitionInfoProvider>();
 
             modMergeExporter.Setup(p => p.ExportFilesAsync(It.IsAny<ModMergeFileExporterParameters>())).Returns(Task.FromResult(true));
-            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "Should_create_file_merge_mod", UserDirectory = "C:\\Users\\Fake", WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty });
+            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "Should_create_file_merge_mod", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty });
             var collections = new List<IModCollection> { new ModCollection { IsSelected = true, Mods = new List<string> { "mod/fakemod.mod" }, Name = "test", Game = "Should_create_file_merge_mod" } };
             storageProvider.Setup(s => s.GetModCollections()).Returns(() =>
             {
@@ -349,6 +352,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_create_merge_compress_mods()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var messageBus = new Mock<IMessageBus>();
@@ -389,7 +393,7 @@ namespace IronyModManager.Services.Tests
                 exportPath = path;
                 return true;
             });
-            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "Should_create_file_merge_mod", UserDirectory = "C:\\Users\\Fake", WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty });
+            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "Should_create_file_merge_mod", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty });
             var collections = new List<IModCollection> { new ModCollection { IsSelected = true, Mods = new List<string> { "mod/fakemod.mod" }, Name = "test", Game = "Should_create_file_merge_mod" } };
             storageProvider.Setup(s => s.GetModCollections()).Returns(() =>
             {
@@ -433,6 +437,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_create_merge_compress_mods_with_template()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var messageBus = new Mock<IMessageBus>();
@@ -473,7 +478,7 @@ namespace IronyModManager.Services.Tests
                 exportPath = path;
                 return true;
             });
-            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "Should_create_file_merge_mod", UserDirectory = "C:\\Users\\Fake", WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = "C:\\CustomMods" });
+            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "Should_create_file_merge_mod", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = patchProfile.CustomModDirectory });
             var collections = new List<IModCollection> { new ModCollection { IsSelected = true, Mods = new List<string> { "mod/fakemod.mod" }, Name = "test", Game = "Should_create_file_merge_mod" } };
             storageProvider.Setup(s => s.GetModCollections()).Returns(() =>
             {
@@ -508,7 +513,7 @@ namespace IronyModManager.Services.Tests
             preflightPaths.Should().ContainSingle();
             preflightPaths.Single().Should().Be(exportPath);
             Path.GetFileName(exportPath).Should().Be("a_test_test.zip");
-            exportPath.Should().StartWith("C:\\CustomMods");
+            exportPath.Should().StartWith(patchProfile.CustomModDirectory);
         }
 
         /// <summary>
