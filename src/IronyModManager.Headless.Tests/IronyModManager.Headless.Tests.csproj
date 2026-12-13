@@ -11,7 +11,11 @@
     <PackageReference Include="Nerdbank.GitVersioning" Version="3.10.94" PrivateAssets="all" />
     <Compile Include="../IronyModManager.Headless/Ipc/PendingRequest.cs" Link="Ipc/PendingRequest.cs" />
     <Compile Include="../IronyModManager.Headless/Ipc/RpcContract.cs" Link="Ipc/RpcContract.cs" />
+    <Compile Include="../IronyModManager.Headless/Migration/OwnershipEvidence.cs" Link="Migration/OwnershipEvidence.cs" />
+    <Compile Include="../IronyModManager.Headless/Migration/OwnershipTransaction.cs" Link="Migration/OwnershipTransaction.cs" />
+    <ProjectReference Include="../IronyModManager.Shared/IronyModManager.Shared.csproj" />
     <HeadlessTestHostProject Include="../IronyModManager.Headless/IronyModManager.Headless.csproj" />
+    <ProjectReference Include="../IronyModManager.IO.Common/IronyModManager.IO.Common.csproj" />
     <ProjectReference Include="@(HeadlessTestHostProject)" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <Target Name="CopyHeadlessTestHost" AfterTargets="Build">

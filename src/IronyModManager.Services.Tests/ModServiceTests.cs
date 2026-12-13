@@ -21,6 +21,7 @@ using System.Threading.Tasks;
 using AutoMapper;
 using AwesomeAssertions;
 using Castle.DynamicProxy;
+using IronyModManager.IO.Common;
 using IronyModManager.IO.Common.Mods;
 using IronyModManager.IO.Common.FileSystem;
 using IronyModManager.IO.Common.Readers;
@@ -358,6 +359,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_export_mods()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var storageProvider = new Mock<IStorageProvider>();
@@ -370,7 +372,7 @@ namespace IronyModManager.Services.Tests
             {
                 return new Mod { FileName = o.FileName };
             });
-            gameService.Setup(s => s.GetSelected()).Returns(new Game { Type = "test", UserDirectory = "C:\\users\\fake" });
+            gameService.Setup(s => s.GetSelected()).Returns(new Game { Type = "test", UserDirectory = patchProfile.Root });
             modWriter.Setup(p => p.DescriptorExistsAsync(It.IsAny<ModWriterParameters>())).Returns((ModWriterParameters p) =>
             {
                 return Task.FromResult(true);
@@ -397,11 +399,12 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_skip_virtual_mods_when_applying_without_mutating_collection_membership()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var modWriter = new Mock<IModWriter>();
             var gameService = new Mock<IGameService>();
-            var game = new Game { Type = "test", UserDirectory = "C:\\users\\fake" };
+            var game = new Game { Type = "test", UserDirectory = patchProfile.Root };
             gameService.Setup(p => p.GetSelected()).Returns(game);
             modWriter.Setup(p => p.ModDirectoryExistsAsync(It.IsAny<ModWriterParameters>())).ReturnsAsync(false);
             ModWriterParameters applied = null;
@@ -451,6 +454,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_export_mods_without_patch_mod()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var storageProvider = new Mock<IStorageProvider>();
@@ -464,7 +468,7 @@ namespace IronyModManager.Services.Tests
             {
                 return new Mod { FileName = o.FileName };
             });
-            gameService.Setup(s => s.GetSelected()).Returns(new Game { Type = "test", UserDirectory = "C:\\users\\fake" });
+            gameService.Setup(s => s.GetSelected()).Returns(new Game { Type = "test", UserDirectory = patchProfile.Root });
             modWriter.Setup(p => p.DescriptorExistsAsync(It.IsAny<ModWriterParameters>())).Returns((ModWriterParameters p) =>
             {
                 return Task.FromResult(true);
@@ -744,6 +748,8 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_install_lockable_mods()
         {
+            using var profile = new PatchGameProfile();
+            Directory.CreateDirectory(Path.Combine(profile.Root, "mod", "fake"));
             DISetup.SetupContainer();
 
             var storageProvider = new Mock<IStorageProvider>();
@@ -1273,6 +1279,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Mod_directory_should_purge()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var storageProvider = new Mock<IStorageProvider>();
@@ -1282,7 +1289,7 @@ namespace IronyModManager.Services.Tests
             var gameService = new Mock<IGameService>();
             var mapper = new Mock<IMapper>();
 
-            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "Mod_directory_should_purge", UserDirectory = "C:\\Users\\Fake", WorkshopDirectory = new List<string> { "C:\\workshop" } });
+            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "Mod_directory_should_purge", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\workshop" } });
             modWriter.Setup(p => p.PurgeModDirectoryAsync(It.IsAny<ModWriterParameters>(), It.IsAny<bool>())).Returns(Task.FromResult(true));
             var service = GetService(storageProvider, modParser, reader, mapper, modWriter, gameService);
 
@@ -1319,6 +1326,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Patch_mod_directory_should_purge()
         {
+            using var patchProfile = new PatchGameProfile();
             DISetup.SetupContainer();
 
             var storageProvider = new Mock<IStorageProvider>();
@@ -1328,7 +1336,7 @@ namespace IronyModManager.Services.Tests
             var gameService = new Mock<IGameService>();
             var mapper = new Mock<IMapper>();
 
-            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "Patch_mod_directory_should_purge", UserDirectory = "C:\\Users\\Fake", WorkshopDirectory = new List<string> { "C:\\workshop" } });
+            gameService.Setup(p => p.GetSelected()).Returns(new Game { Type = "Patch_mod_directory_should_purge", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\workshop" } });
             modWriter.Setup(p => p.PurgeModDirectoryAsync(It.IsAny<ModWriterParameters>(), It.IsAny<bool>())).Returns(Task.FromResult(true));
             var service = GetService(storageProvider, modParser, reader, mapper, modWriter, gameService);
 
@@ -2208,6 +2216,8 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Install_destination_failure_should_lock_as_write_access_failure()
         {
+            using var profile = new PatchGameProfile();
+            Directory.CreateDirectory(Path.Combine(profile.Root, "mod", "fake"));
             DISetup.SetupContainer();
 
             var storageProvider = new Mock<IStorageProvider>();
@@ -2229,7 +2239,7 @@ namespace IronyModManager.Services.Tests
             var gameService = new Mock<IGameService>();
             var game = new Game
             {
-                Type = "install-write-failure", UserDirectory = AppDomain.CurrentDomain.BaseDirectory,
+                Type = "install-write-failure", UserDirectory = profile.Root,
                 WorkshopDirectory = ["workshop"], CustomModDirectory = string.Empty
             };
             gameService.Setup(p => p.GetSelected()).Returns(game);
@@ -2249,7 +2259,8 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Controlled_custom_directory_synchronization_should_write_then_refresh_new_descriptors()
         {
-            var (service, game, reader, writer, safety, _) = GetControlledInstallService("controlled-install");
+            using var profile = new PatchGameProfile();
+            var (service, game, reader, writer, safety, _) = GetControlledInstallService("controlled-install", profile);
             var notifications = 0;
             safety.GameLocked += _ => notifications++;
             var revalidationLock = safety.BeginRevalidation(game, "custom directory changed");
@@ -2285,10 +2296,199 @@ namespace IronyModManager.Services.Tests
             writer.Verify(p => p.WriteDescriptorAsync(It.IsAny<ModWriterParameters>(), It.IsAny<bool>()), Times.Never);
         }
 
+        [Theory]
+        [InlineData("disabled")]
+        [InlineData("deletion")]
+        [InlineData("installation")]
+        [InlineData("nested")]
+        [InlineData("zip")]
+        [InlineData("stale")]
+        [InlineData("wrong-game")]
+        [InlineData("contention")]
+        [InlineData("pending")]
+        [InlineData("compatible")]
+        [InlineData("manual")]
+        [InlineData("cancelled")]
+        public async Task Launch_refresh_reviews_the_whole_descriptor_batch_before_writing(string scenario)
+        {
+            using var profile = new PatchGameProfile();
+            var (service, game, reader, writer, _, _) = GetControlledInstallService("launch-refresh", profile);
+            game.ModDescriptorType = ModDescriptorType.DescriptorMod;
+            game.RefreshDescriptors = scenario is not ("disabled" or "manual");
+            var standard = Path.Combine(profile.Root, "mod");
+            var oldPath = Path.Combine(standard, "old.mod");
+            var newPath = Path.Combine(standard, "fake.mod");
+            var original = new byte[] { 10, 20, 30 };
+            File.WriteAllBytes(oldPath, original);
+            File.WriteAllBytes(Path.Combine(profile.CustomModDirectory, "fake", "payload.txt"), original);
+            string evidence = null;
+
+            if (scenario is "deletion" or "installation" or "pending")
+            {
+                var controlRoot = Path.Combine(scenario == "deletion" ? standard : profile.CustomModDirectory, ".irony-ownership-v1");
+                var directory = scenario == "pending" ? controlRoot : Path.Combine(controlRoot, scenario == "deletion" ? "old" : "fake");
+                Directory.CreateDirectory(directory);
+                evidence = Path.Combine(directory, scenario == "pending" ? "pending.json" : "owner.json");
+                File.WriteAllBytes(evidence, original);
+            }
+
+            if (scenario == "nested")
+            {
+                var pack = Directory.CreateDirectory(Path.Combine(standard, "pack"));
+                var child = pack.CreateSubdirectory("child");
+                reader.Setup(p => p.GetFileInfo(pack.FullName, It.IsAny<string>())).Returns((IFileInfo)null);
+                evidence = Path.Combine(child.FullName, PatchCompatibility.EmbeddedFile);
+                File.WriteAllBytes(evidence, original);
+            }
+            else if (scenario == "zip")
+            {
+                evidence = Path.Combine(standard, "detached.zip");
+                using var archive = System.IO.Compression.ZipFile.Open(evidence, System.IO.Compression.ZipArchiveMode.Create);
+                archive.CreateEntry(PatchCompatibility.EmbeddedFile);
+            }
+            else if (scenario == "stale")
+            {
+                var actual = Directory.CreateDirectory(Path.Combine(standard, "actual"));
+                reader.Setup(p => p.GetFileInfo(actual.FullName, It.IsAny<string>())).Returns((IFileInfo)null);
+                evidence = Path.Combine(actual.FullName, PatchCompatibility.EmbeddedFile);
+                File.WriteAllBytes(evidence, original);
+                reader.Setup(p => p.Read(It.IsAny<string>(), It.IsAny<IEnumerable<string>>(), It.IsAny<bool>())).Returns([
+                    new FileInfo { FileName = "old.mod", Content = [actual.FullName] }
+                ]);
+            }
+            var previousEvidence = evidence == null ? null : File.ReadAllBytes(evidence);
+
+            var effects = new List<string>();
+            void assertLocksHeld()
+            {
+                if (OperatingSystem.IsWindows())
+                {
+                    foreach (var lockFile in new[]
+                    {
+                        Path.Combine(profile.Root, ".irony-game-v1", "guard.lock"),
+                        Path.Combine(standard, ".irony-ownership-v1", "guard.lock"),
+                        Path.Combine(profile.CustomModDirectory, ".irony-ownership-v1", "guard.lock")
+                    })
+                    {
+                        Assert.Throws<IOException>(() => File.Open(lockFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose());
+                    }
+                }
+            }
+
+            writer.Setup(p => p.DeleteDescriptorAsync(It.IsAny<ModWriterParameters>())).Returns((ModWriterParameters parameters) =>
+            {
+                assertLocksHeld();
+                effects.Add("delete");
+                File.Delete(parameters.Path);
+                return Task.FromResult(true);
+            });
+            writer.Setup(p => p.WriteDescriptorAsync(It.IsAny<ModWriterParameters>(), false))
+                .Returns((ModWriterParameters parameters, bool _) =>
+                {
+                    assertLocksHeld();
+                    effects.Add("write");
+                    File.WriteAllBytes(Path.Combine(parameters.RootDirectory, parameters.Path), original);
+                    return Task.FromResult(true);
+                });
+
+            var deletion = new Mod { Game = scenario == "wrong-game" ? "other" : game.Type, DescriptorFile = "mod/old.mod" };
+            if (scenario == "cancelled")
+            {
+                writer.Setup(p => p.CanWriteToModDirectoryAsync(It.IsAny<ModWriterParameters>())).ThrowsAsync(new OperationCanceledException());
+                await Assert.ThrowsAsync<OperationCanceledException>(() => service.RefreshDescriptorsAsync([deletion], [], onlyWhenEnabled: true));
+            }
+            else if (scenario == "contention")
+            {
+                using var holder = new PatchCompatibility().Acquire(new PatchTarget(standard, "old", GameData: profile.Root));
+                Task attempt;
+                using (System.Threading.ExecutionContext.SuppressFlow())
+                {
+                    attempt = Task.Run(() => Assert.ThrowsAsync<PatchCompatibilityException>(
+                        () => service.RefreshDescriptorsAsync([deletion], [], onlyWhenEnabled: true)));
+                }
+                await attempt;
+                writer.Verify(p => p.CanWriteToModDirectoryAsync(It.IsAny<ModWriterParameters>()), Times.Never);
+            }
+            else if (evidence != null || scenario == "wrong-game")
+            {
+                await Assert.ThrowsAsync<PatchCompatibilityException>(() => service.RefreshDescriptorsAsync([deletion], [], onlyWhenEnabled: true));
+                if (evidence != null)
+                {
+                    File.ReadAllBytes(evidence).Should().Equal(previousEvidence);
+                }
+                writer.Verify(p => p.CanWriteToModDirectoryAsync(It.IsAny<ModWriterParameters>()), Times.Never);
+            }
+            else
+            {
+                var result = await service.RefreshDescriptorsAsync([deletion], [], onlyWhenEnabled: scenario != "manual");
+                if (scenario is "compatible" or "manual")
+                {
+                    result.Should().ContainSingle(item => item.Installed);
+                }
+                else
+                {
+                    result.Should().BeNull();
+                    Directory.Exists(Path.Combine(profile.Root, ".irony-game-v1")).Should().BeFalse();
+                    writer.Verify(p => p.CanWriteToModDirectoryAsync(It.IsAny<ModWriterParameters>()), Times.Never);
+                }
+            }
+
+            if (scenario is "compatible" or "manual")
+            {
+                effects.Should().Equal("delete", "write");
+                File.Exists(oldPath).Should().BeFalse();
+                File.ReadAllBytes(newPath).Should().Equal(original);
+            }
+            else
+            {
+                effects.Should().BeEmpty();
+                File.ReadAllBytes(oldPath).Should().Equal(original);
+                File.Exists(newPath).Should().BeFalse();
+            }
+
+            if (scenario is "compatible" or "manual" or "cancelled")
+            {
+                using var lease = new PatchCompatibility().Acquire(
+                    new PatchTarget(standard, "old", GameData: profile.Root),
+                    new PatchTarget(profile.CustomModDirectory, "fake", GameData: profile.Root));
+            }
+            File.ReadAllBytes(Path.Combine(profile.CustomModDirectory, "fake", "payload.txt")).Should().Equal(original);
+        }
+
+        [Theory]
+        [InlineData("no-differences")]
+        [InlineData("patch-only")]
+        [InlineData("write-failure")]
+        public async Task Native_import_descriptor_sync_distinguishes_no_op_from_write_failure(string scenario)
+        {
+            using var profile = new PatchGameProfile();
+            var (service, game, _, writer, safety, _) = GetControlledInstallService("native-import", profile);
+            if (scenario == "no-differences")
+            {
+                Directory.Delete(Path.Combine(profile.CustomModDirectory, "fake"));
+            }
+            else if (scenario == "patch-only")
+            {
+                writer.Setup(p => p.FormatPrefixModName(It.IsAny<string>(), It.IsAny<string>())).Returns("IronyModManager_Patch");
+            }
+            else
+            {
+                writer.Setup(p => p.WriteDescriptorAsync(It.IsAny<ModWriterParameters>(), It.IsAny<bool>())).ReturnsAsync(false);
+            }
+
+            var succeeded = await service.SynchronizeImportedModsAsync(game, []);
+
+            (scenario == "write-failure").Should().Be(safety.IsLocked(game));
+            succeeded.Should().Be(scenario != "write-failure");
+            writer.Verify(p => p.WriteDescriptorAsync(It.IsAny<ModWriterParameters>(), It.IsAny<bool>()),
+                scenario == "write-failure" ? Times.Once() : Times.Never());
+        }
+
         [Fact]
         public async Task Controlled_descriptor_write_failure_should_leave_write_failure_lock()
         {
-            var (service, game, _, writer, safety, _) = GetControlledInstallService("controlled-write-failure");
+            using var profile = new PatchGameProfile();
+            var (service, game, _, writer, safety, _) = GetControlledInstallService("controlled-write-failure", profile);
             writer.Setup(p => p.WriteDescriptorAsync(It.IsAny<ModWriterParameters>(), It.IsAny<bool>())).ReturnsAsync(false);
             var notifications = 0;
             safety.GameLocked += _ => notifications++;
@@ -2655,9 +2855,13 @@ namespace IronyModManager.Services.Tests
         }
 
         private static (ModService Service, IGame Game, Mock<IReader> Reader, Mock<IModWriter> Writer,
-            GameStateSafetyService Safety, Mock<IFileSystemStateProbe> Probe) GetControlledInstallService(string gameType)
+            GameStateSafetyService Safety, Mock<IFileSystemStateProbe> Probe) GetControlledInstallService(string gameType, PatchGameProfile profile = null)
         {
             DISetup.SetupContainer();
+            if (profile != null)
+            {
+                Directory.CreateDirectory(Path.Combine(profile.CustomModDirectory, "fake"));
+            }
             var storageProvider = new Mock<IStorageProvider>();
             var modParser = new Mock<IModParser>();
             var reader = new Mock<IReader>();
@@ -2677,9 +2881,9 @@ namespace IronyModManager.Services.Tests
             var game = new Game
             {
                 Type = gameType,
-                UserDirectory = AppDomain.CurrentDomain.BaseDirectory,
+                UserDirectory = profile?.Root ?? AppDomain.CurrentDomain.BaseDirectory,
                 WorkshopDirectory = [],
-                CustomModDirectory = AppDomain.CurrentDomain.BaseDirectory
+                CustomModDirectory = profile?.CustomModDirectory ?? AppDomain.CurrentDomain.BaseDirectory
             };
             var gameService = new Mock<IGameService>();
             gameService.Setup(p => p.GetSelected()).Returns(game);

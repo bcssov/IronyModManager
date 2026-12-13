@@ -58,7 +58,7 @@ internal sealed class LegacyFiles
 
     public JsonDocument ReadJson(string path, bool compressed = false) => ReadJson(path, out _, compressed);
 
-    public JsonDocument ReadJson(string path, out string contentHash, bool compressed = false)
+    public JsonDocument ReadJson(string path, out string contentHash, bool compressed = false, bool legacyStore = false)
     {
         if (GetUnlinkedAttributes(path).HasFlag(FileAttributes.Directory))
         {
@@ -91,6 +91,13 @@ internal sealed class LegacyFiles
         {
             bytes = bytes[3..];
         }
+        if (legacyStore && !bytes.IsEmpty)
+        {
+            data.Position = 0;
+            using var input = new StreamReader(data, System.Text.Encoding.UTF8, true, leaveOpen: true);
+            if (Shared.CompatibilityIdentity.Matches(input, "identity", "irony-v2"))
+                throw new IncompatibleSnapshotException();
+        }
         return JsonDocument.Parse(bytes);
     }
 
@@ -110,3 +117,5 @@ internal sealed class LegacyFiles
         return attributes;
     }
 }
+
+internal sealed class IncompatibleSnapshotException : IOException;

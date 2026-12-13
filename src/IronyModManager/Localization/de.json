@@ -931,6 +931,13 @@
     "LocaleUnavailable": "Die Sprachauswahl erfordert eine kompatible, verbundene Engine."
   },
   "Onboarding": {
+    "CloseLegacy": "Irony v1 zum Schließen auffordern",
+    "ActiveLegacy": "Alle Irony-v1-Fenster dieses Kontos schließen. In jedem Fenster bestätigen oder manuell schließen.",
+    "CheckLegacy": "Nach dem Schließen erneut prüfen und die gespeicherten Daten kontrollieren.",
+    "CloseDeclined": "Schließen abgelehnt oder abgebrochen.",
+    "CloseUnavailable": "Schließen oder Speichern unbestätigt. Bitte v1 prüfen und erneut versuchen.",
+    "OneWay": "Offline-Prüfung · Physische Patches: {Count}. Die Migration ist endgültig. Irony v1 kann migrierte Sammlungen und Patches nicht mehr verwalten.",
+    "OwnershipRecovery": "Wiederherstellung nötig. Profil und Patches behalten, ursprüngliche Laufwerke verbinden und erneut versuchen.",
     "Welcome": "Irony Mod Manager einrichten",
     "FreshIntro": "Wählen Sie zum Start Ihre Sprache und das Erscheinungsbild.",
     "InvalidIdentity": "Das v1-Profil kann nicht importiert werden. In Zeile {Row} fehlt {Field}. Schließe Irony und versuche es mit einer gültigen v1-Sicherung oder einer korrigierten Kopie erneut.",

@@ -6,7 +6,7 @@ namespace IronyModManager.Headless.Migration;
 
 internal sealed class ProfileMigrationCommand
 {
-    public const string Usage = "migrate-profile SOURCE --profile-root DESTINATION_PARENT --expect TOKEN --confirm [--schema MAJOR.MINOR]";
+    public const string Usage = "migrate-profile SOURCE --profile-root DESTINATION_PARENT --expect TOKEN --confirm [--schema MAJOR.MINOR] [--steam-root DIRECTORY]";
 
     public int Execute(string[] args)
     {
@@ -20,6 +20,7 @@ internal sealed class ProfileMigrationCommand
             throw new ArgumentException(Usage);
         }
 
+        string steam = null;
         string schema = null;
         string parent = null;
         string token = null;
@@ -28,6 +29,9 @@ internal sealed class ProfileMigrationCommand
         {
             switch (args[index])
             {
+                case "--steam-root" when steam == null && index + 1 < args.Length:
+                    steam = args[++index];
+                    break;
                 case "--schema" when schema == null && index + 1 < args.Length:
                     schema = args[++index];
                     break;
@@ -49,7 +53,16 @@ internal sealed class ProfileMigrationCommand
             throw new ArgumentException(Usage);
         }
 
-        var result = new ProfileMigration().Execute(new(args[0], schema, parent, token, confirmed));
+        using var gate = IO.Common.MigrationUserGate.AcquireExclusive();
+        var result = new ProfileMigration().Execute(new(args[0], schema, parent, token, confirmed), steamRoot: steam, confirm: plan =>
+        {
+            Console.Error.WriteLine(JsonSerializer.Serialize(new
+            {
+                review = plan.Digest, source = plan.SourceDigest, collections = plan.Rows.Length, patches = plan.Slots.Length,
+                warning = "One-way migration. Irony v1 can no longer manage converted collections and patches. Enter the review digest to confirm."
+            }));
+            return Console.ReadLine() == plan.Digest;
+        });
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
         Console.WriteLine(JsonSerializer.Serialize(result, options));

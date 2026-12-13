@@ -61,7 +61,7 @@ public sealed partial class EngineProcessTests : IDisposable
         Assert.Single(Directory.GetFiles(gameData, "*", SearchOption.AllDirectories));
         using var store = JsonDocument.Parse(File.ReadAllText(StoreFile));
         Assert.Equal("irony-v2", store.RootElement.GetProperty("identity").GetString());
-        Assert.Equal(3, store.RootElement.GetProperty("schema").GetInt32());
+        Assert.Equal(4, store.RootElement.GetProperty("schema").GetInt32());
         Assert.Equal(JsonValueKind.Array, store.RootElement.GetProperty("items").ValueKind);
 
         // A second process can reopen the same profile after the first one has disposed its lock and container.
@@ -276,6 +276,7 @@ public sealed partial class EngineProcessTests : IDisposable
         {
             WorkingDirectory = root,
             UseShellExecute = false,
+            RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             CreateNoWindow = true
@@ -286,10 +287,30 @@ public sealed partial class EngineProcessTests : IDisposable
             startInfo.ArgumentList.Add(arg);
         }
 
+        if (args.FirstOrDefault() == "migrate-profile")
+        {
+            startInfo.ArgumentList.Add("--steam-root");
+            startInfo.ArgumentList.Add(Path.Combine(root, "fixture-steam"));
+        }
+        startInfo.Environment["IRONY_GAME_DATA_PARENT"] = Path.Combine(root, "fixture-games");
         startInfo.Environment["IRONY_ENGINE_DIAGNOSTICS_ROOT"] = DiagnosticsRoot;
         using var process = Process.Start(startInfo)!;
         var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
+        async Task<string> ReadDiagnostics()
+        {
+            var lines = new System.Text.StringBuilder();
+            while (await process.StandardError.ReadLineAsync() is { } line)
+            {
+                lines.AppendLine(line);
+                if (line.StartsWith("{\"review\":", StringComparison.Ordinal))
+                {
+                    using var review = JsonDocument.Parse(line);
+                    await process.StandardInput.WriteLineAsync(review.RootElement.GetProperty("review").GetString());
+                }
+            }
+            return lines.ToString();
+        }
+        var error = ReadDiagnostics();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         try
         {

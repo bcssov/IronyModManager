@@ -429,6 +429,21 @@ namespace IronyModManager.Services
             return CleanPatchCollectionInternalAsync(collectionName);
         }
 
+        public IDisposable ProtectCollectionPatches(string collectionName, string otherCollectionName = null, string mergedFolderName = null, bool requireStandardRoot = false)
+        {
+            var game = GameService.GetSelected() ?? throw new PatchCompatibilityException();
+            var paths = new List<string> { GetPatchModDirectory(game, GenerateCollectionPatchName(collectionName)) };
+            if (otherCollectionName != null)
+            {
+                paths.Add(GetPatchModDirectory(game, GenerateCollectionPatchName(otherCollectionName)));
+            }
+            if (mergedFolderName != null)
+            {
+                paths.Add(GetPatchModDirectory(game, mergedFolderName));
+            }
+            return ProtectPatchLocations(game, true, requireStandardRoot, [.. paths]);
+        }
+
         private async Task<bool> CleanPatchCollectionInternalAsync(string collectionName)
         {
             var game = GameService.GetSelected();
@@ -437,6 +452,7 @@ namespace IronyModManager.Services
                 return false;
             }
 
+            using var compatibility = ProtectCollectionPatches(collectionName);
             var patchName = GenerateCollectionPatchName(collectionName);
             var allMods = GetInstalledModsInternal(game, false).ToList();
             var mod = allMods.FirstOrDefault(p => p.Name.Equals(patchName));
@@ -467,6 +483,7 @@ namespace IronyModManager.Services
                 return false;
             }
 
+            using var compatibility = ProtectCollectionPatches(collectionName, newCollectionName);
             var modDirRootPath = GetModDirectoryRootPath(game);
             var oldPatchName = GenerateCollectionPatchName(collectionName);
             var newPatchName = GenerateCollectionPatchName(newCollectionName);
@@ -1745,6 +1762,7 @@ namespace IronyModManager.Services
         public virtual async Task<IConflictResult> InitializePatchStateAsync(IConflictResult conflictResult, string collectionName)
         {
             var game = GameService.GetSelected();
+            using var compatibility = game == null ? null : ProtectCollectionPatches(collectionName);
             double previousProgress = 0;
             var allowCleanup = conflictResult != null && conflictResult.Mode != PatchStateMode.ReadOnly && conflictResult.Mode != PatchStateMode.ReadOnlyWithoutLocalization;
 
@@ -2426,6 +2444,7 @@ namespace IronyModManager.Services
                 return false;
             }
 
+            using var compatibility = ProtectCollectionPatches(collectionName, newCollectionName);
             var oldPatchName = GenerateCollectionPatchName(collectionName);
             var newPatchName = GenerateCollectionPatchName(newCollectionName);
             var parameters = new ModPatchExporterParameters
@@ -3179,6 +3198,7 @@ namespace IronyModManager.Services
                 return false;
             }
 
+            using var compatibility = ProtectCollectionPatches(collectionName, requireStandardRoot: true);
             var patchName = GenerateCollectionPatchName(collectionName);
             var sourceAvailable = await gameStateSafetyService.ExecuteReadAsync(game, async () =>
             {
@@ -4189,6 +4209,7 @@ namespace IronyModManager.Services
             var patchName = GenerateCollectionPatchName(collectionName);
             if (conflictResult != null && game != null)
             {
+                using var compatibility = ProtectCollectionPatches(collectionName);
                 var purgeFiles = true;
                 IIndexedDefinitions indexed;
                 switch (exportType)

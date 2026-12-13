@@ -1,3 +1,4 @@
+using IronyModManager.IO.Common;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -585,15 +586,27 @@ public sealed partial class EngineProcessTests
         var id = new string('A', 64);
         const string key = "IronyModManager_Frontier";
         var journal = Path.Combine(Profile, "collection-work.json");
-        var marker = JsonSerializer.SerializeToUtf8Bytes(new { Token = token, Game = "Stellaris", Root = mod.FullName, Key = key, Id = id, Delete = true });
-        File.WriteAllBytes(journal, marker);
+        var owner = Guid.NewGuid();
+        var binding = new PhysicalRoot(data.FullName, PatchCompatibility.DirectoryId(data.FullName), mod.FullName, PatchCompatibility.DirectoryId(mod.FullName));
         var stage = mod.CreateSubdirectory(".irony-stage-" + token.ToString("N"));
+        var marker = JsonSerializer.SerializeToUtf8Bytes(new { Token = token, Game = "Stellaris", Root = mod.FullName,
+            Key = key, Id = id, Delete = true, Owner = owner, RootId = binding.Id, OwnerTransaction = token, DirectoryId = PatchCompatibility.DirectoryId(stage.FullName) });
+        File.WriteAllBytes(journal, marker);
         File.WriteAllText(Path.Combine(stage.FullName, "payload"), "original");
+        var authority = new PatchOwnership();
+        using (authority.Acquire([binding]))
+        {
+            var slot = new OwnershipSlot(binding, key, owner, null);
+            authority.Reserve(slot, token);
+            PatchOwnership.Create(Path.Combine(stage.FullName, PatchCompatibility.EmbeddedFile), authority.Marker);
+            authority.Commit(slot, token);
+        }
+        using var fresh = JsonDocument.Parse(File.ReadAllBytes(StoreFile));
         object[] rows = committed ? [] : [new { Game = "Stellaris", Name = "Frontier", CollectionId = id,
-            PatchDirectoryName = key, Members = Array.Empty<object>() }];
+            PatchDirectoryName = key, OwnershipId = owner, OwnershipRoot = binding.Id, Members = Array.Empty<object>() }];
         File.WriteAllText(StoreFile, JsonSerializer.Serialize(new
         {
-            identity = "irony-v2", schema = 3,
+            identity = "irony-v2", schema = 4, migrationReceipt = fresh.RootElement.GetProperty("migrationReceipt"),
             collectionCommit = committed ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(marker)) : null,
             items = new object[]
             {
@@ -651,7 +664,7 @@ public sealed partial class EngineProcessTests
         Assert.Equal(original + " ", File.ReadAllText(Assert.Single(Directory.GetFiles(Profile, "*.schema2.bak"))));
         var bytes = File.ReadAllBytes(StoreFile);
         using var upgraded = JsonDocument.Parse(bytes);
-        Assert.Equal(3, upgraded.RootElement.GetProperty("schema").GetInt32());
+        Assert.Equal(4, upgraded.RootElement.GetProperty("schema").GetInt32());
         var rows = ItemsByName(upgraded.RootElement.GetProperty("items"))["ModCollection"];
         Assert.Equal("2024-01-01T10:00:00Z", rows[0].GetProperty("Name").GetString());
         Assert.Equal("IronyModManager_Two_Words", rows[1].GetProperty("PatchDirectoryName").GetString());
@@ -716,6 +729,7 @@ public sealed partial class EngineProcessTests
             "--profile-root", profileParent ?? root, "--steam-root", steam];
         foreach (var argument in data == null ? args : [.. args, "--game-data", game, data])
             startInfo.ArgumentList.Add(argument);
+        startInfo.Environment["IRONY_GAME_DATA_PARENT"] = Path.Combine(root, "fixture-games");
         startInfo.Environment["IRONY_ENGINE_DIAGNOSTICS_ROOT"] = DiagnosticsRoot;
         startInfo.Environment["IRONY_LEGACY_PROFILE_ROOT"] = legacyRoot ?? Path.Combine(root, "no-legacy-profile");
         return new IpcChild(Process.Start(startInfo)!);

@@ -13,13 +13,23 @@ internal sealed record Personalization(string Locale, string Appearance);
 
 internal sealed class StagedProfileStore
 {
-    public string WriteAndValidate(string stagingPath, LegacyProfile profile, MappedPreferences mapped, Personalization choices = null)
+    public string WriteAndValidate(string stagingPath, LegacyProfile profile, MappedPreferences mapped, Personalization choices = null, OwnershipPlan plan = null)
     {
         string expected;
-        using (var host = new EngineHost(stagingPath, null, runPostStartup: false))
+        using (var host = new EngineHost(stagingPath, null, runPostStartup: false, receipt: plan?.Receipt))
         {
             var storage = host.Get<IStorageProvider>();
             var collections = (profile?.ModCollection ?? []).Select(collection => CreateCollection(host, collection)).ToArray();
+            if (plan != null)
+            {
+                var ids = plan.Identities;
+                for (var i = 0; i < collections.Length; i++)
+                {
+                    collections[i].CollectionId = ids[i].CollectionId;
+                    collections[i].OwnershipId = ids[i].OwnershipId;
+                    collections[i].OwnershipRoot = ids[i].OwnershipRoot;
+                }
+            }
             var aliases = (profile?.ModAliases ?? []).Select(alias =>
             {
                 var model = host.Get<IModAlias>();

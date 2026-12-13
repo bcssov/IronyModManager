@@ -14,6 +14,16 @@ namespace IronyModManager.Application.Tests;
 
 public sealed class GameWorkspaceTests
 {
+    [Fact]
+    public void Workspace_depends_on_service_contracts_without_lower_layer_assemblies()
+    {
+        var references = typeof(GameWorkspace).Assembly.GetReferencedAssemblies().Select(a => a.Name).ToArray();
+        Assert.Contains("IronyModManager.Services.Common", references);
+        Assert.DoesNotContain(references, name =>
+            new[] { "IO", "Parser", "Storage" }.Any(layer => name == "IronyModManager." + layer ||
+                name.StartsWith("IronyModManager." + layer + ".", StringComparison.Ordinal)));
+    }
+
     private readonly Mock<IGameService> games = new();
     private readonly Mock<IModService> mods = new();
     private readonly Mock<IGameStateSafetyService> safety = new();

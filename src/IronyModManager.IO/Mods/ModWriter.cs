@@ -232,7 +232,7 @@ namespace IronyModManager.IO.Mods
         {
             Task<bool> delete()
             {
-                var fullPath = Path.Combine(parameters.RootDirectory ?? string.Empty, parameters.Mod.DescriptorFile ?? string.Empty);
+                var fullPath = Path.Combine(parameters.RootDirectory ?? string.Empty, parameters.Path ?? parameters.Mod?.DescriptorFile ?? string.Empty);
                 if (File.Exists(fullPath))
                 {
                     DiskOperations.DeleteFile(fullPath);
@@ -276,7 +276,7 @@ namespace IronyModManager.IO.Mods
         public virtual bool ModDirectoryExists(ModWriterParameters parameters)
         {
             var fullPath = Path.Combine(parameters.RootDirectory ?? string.Empty, parameters.Path ?? string.Empty);
-            return Directory.Exists(fullPath) && Directory.EnumerateFiles(fullPath, "*", SearchOption.AllDirectories).Any();
+            return Directory.Exists(fullPath) && Directory.EnumerateFiles(fullPath, "*", SearchOption.AllDirectories).Any(p => !PatchCompatibility.IsReserved(Path.GetFileName(p)));
         }
 
         /// <summary>
@@ -302,12 +302,13 @@ namespace IronyModManager.IO.Mods
                 var fullPath = Path.Combine(parameters.RootDirectory ?? string.Empty, parameters.Path ?? string.Empty);
                 if (Directory.Exists(fullPath))
                 {
+                    if (deleteAll) new PatchCompatibility().VerifyDetachedDirectory(fullPath);
                     if (!deleteAll)
                     {
                         var files = Directory.EnumerateFiles(fullPath, "*", SearchOption.TopDirectoryOnly);
                         foreach (var item in files)
                         {
-                            DiskOperations.DeleteFile(item);
+                            if (!PatchCompatibility.IsReserved(Path.GetFileName(item))) DiskOperations.DeleteFile(item);
                         }
                     }
                     else

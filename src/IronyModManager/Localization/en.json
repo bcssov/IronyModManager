@@ -931,6 +931,13 @@
     "LocaleUnavailable": "Language selection requires a compatible connected engine."
   },
   "Onboarding": {
+    "CloseLegacy": "Ask Irony v1 to close",
+    "ActiveLegacy": "Close all Irony v1 windows for this account. Confirm closure in each window or close it yourself.",
+    "CheckLegacy": "After closing v1, check again and review the saved data.",
+    "CloseDeclined": "Closure was declined or cancelled.",
+    "CloseUnavailable": "Irony could not confirm closure or saving. Check v1 and try again.",
+    "OneWay": "Offline review · Physical patches: {Count}. Migration is one-way. Irony v1 can no longer manage migrated collections or patches.",
+    "OwnershipRecovery": "Migration needs recovery. Keep the profile and patch files, reconnect the original drives and retry.",
     "Welcome": "Set up Irony Mod Manager",
     "FreshIntro": "Choose your language and appearance to get started.",
     "InvalidIdentity": "Cannot import the v1 profile. Row {Row} is missing {Field}. Close Irony and retry with a valid v1 backup or a corrected copy.",

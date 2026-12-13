@@ -158,6 +158,12 @@ namespace IronyModManager.Services
                 settings.FirstOrDefault(item => item.Type == game.Type))).ToArray());
         }
 
+        public virtual IGame ResolveMigrationGame(string type, IGameSettings settings)
+        {
+            var definition = StorageProvider.GetGames().SingleOrDefault(g => g.Name == type);
+            return definition == null ? null : InitModel(definition, settings, null);
+        }
+
         public virtual IGame RegisteredDefaults(IGame game) =>
             InitModel(StorageProvider.GetGames().Single(g => g.Name == game.Type), null, null);
 

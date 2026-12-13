@@ -931,6 +931,13 @@
     "LocaleUnavailable": "Za odabir jezika potreban je povezan i kompatibilan pogon."
   },
   "Onboarding": {
+    "CloseLegacy": "Zatraži zatvaranje Ironyja v1",
+    "ActiveLegacy": "Zatvori sve prozore Ironyja v1 ovog računa. Potvrdi zatvaranje u svakom prozoru ili ga zatvori ručno.",
+    "CheckLegacy": "Nakon zatvaranja v1 ponovi provjeru i pregledaj spremljene podatke.",
+    "CloseDeclined": "Zatvaranje je odbijeno ili otkazano.",
+    "CloseUnavailable": "Zatvaranje ili spremanje nije potvrđeno. Provjeri v1 i pokušaj ponovno.",
+    "OneWay": "Pregled nakon zatvaranja · Fizičke zakrpe: {Count}. Migracija je jednosmjerna. Irony v1 više ne može upravljati prenesenim kolekcijama i zakrpama.",
+    "OwnershipRecovery": "Potreban je oporavak migracije. Sačuvaj profil i zakrpe, spoji izvorne diskove i pokušaj ponovno.",
     "Welcome": "Postavite Irony Mod Manager",
     "FreshIntro": "Za početak odaberite jezik i izgled.",
     "InvalidIdentity": "Uvoz profila v1 nije moguć. U retku {Row} nedostaje {Field}. Zatvorite Irony i pokušajte ponovno s valjanom sigurnosnom kopijom profila v1 ili ispravljenom kopijom.",

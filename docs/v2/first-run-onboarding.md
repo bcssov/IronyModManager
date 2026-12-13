@@ -10,13 +10,13 @@ An unreadable or unsupported legacy store is surfaced as an explicit choice to s
 
 ## Destination inspection and handoff
 
-The engine reports a destination state separately from the legacy setup plan. Inspection never creates the destination, lock file or store. For an existing directory Headless uses a short-lived read-only host with game startup disabled. It acquires an existing lock exclusively and releases it after inspecting the real store. A backup without a lock file can be read without creating one. Only the authorized open creates a missing lock and rechecks the fingerprint under exclusive ownership.
+The engine reports a destination state separately from the legacy setup plan. Ordinary inspection leaves the profile and game trees untouched. A pending ownership journal first requires locked recovery. Legacy and upgrade review register games to resolve effective paths. It acquires an existing lock exclusively and releases it after inspecting the real store. A backup without a lock file can be read without creating one. Only the authorized open creates a missing lock and rechecks the fingerprint under exclusive ownership.
 
 | destination | kind | Meaning and action |
 | --- | --- | --- |
 | absent | fresh, legacy or unavailableLegacy | The normal first-run choices apply. Only a reviewed legacy snapshot has an import token. |
-| valid | upgrade | A convertible schema 2 store requires confirmation bound to its fingerprint. |
-| valid | existing | A current schema 3 store loaded successfully and passed essential identity checks. Collection count is available. The onboarding marker is optional. |
+| valid | upgrade | A schema 2 or 3 store requires explicit confirmation bound to the reviewed plan. |
+| valid | existing | A current schema 4 store loaded successfully and passed essential identity checks. Collection count is available. The onboarding marker is optional. |
 | occupied | blocked | Includes an empty directory, unrelated content, a marker alone, a missing store or an unsafe path. Keep the existing content. Use a separate root or check again after external resolution. |
 | locked | blocked | The engine could not acquire the existing lock. Close the other instance and try again. |
 | unreadable | blocked | The store cannot be loaded, including a JSON null in place of a required list. Preserve the bytes and use a separate known-good backup. |
@@ -46,7 +46,7 @@ The main process forwards a named completion operation after the user confirms t
 
 The separate `onboarding.json` marker records completed setup in the staged profile. `legacy-migration.json` continues to record an application-store migration and is written only on an import. Neither an appearance field nor a directory alone proves migration. Older initialized profiles bypass the wizard without needing either new metadata or replacement preferences.
 
-Closing the wizard before confirmation leaves the destination uncreated. Save, validation or revalidation failure before publication leaves the source intact and the active destination unpublished. Recoverable errors re-run inspection; a new snapshot requires reviewing a fresh preview. An interrupted writer may leave its isolated sibling stage, which a retry ignores. A successful move already contains the validated choices and completion evidence, even if Electron disconnects before receiving the result. If the engine cannot subsequently open the completed profile, retry opens the published profile and does not run migration again. There is no separate post-publication preference transaction or cancel control during the synchronous save. Closing Electron during a save may interrupt the process, so the next launch inspects again.
+Closing the wizard before confirmation leaves the destination uncreated. Save, validation or revalidation failure before publication leaves the source intact and the active destination unpublished. Recoverable errors re-run inspection; a new snapshot requires reviewing a fresh preview. An interrupted writer may leave an unjournaled sibling stage. A pending journal must be reconciled before retry. A successful move already contains the validated choices and completion evidence, even if Electron disconnects before receiving the result. If the engine cannot subsequently open the completed profile, retry opens the published profile and does not run migration again. There is no separate post-publication preference transaction or cancel control during the synchronous save. Closing Electron during a save may interrupt the process, so the next launch inspects again.
 
 ## Personalization
 
@@ -71,7 +71,7 @@ Request framing, process ownership and serialized execution remain as documented
 
 ## Design and limitations
 
-The wizard runs in the existing desktop window and uses the approved Midnight enamel monogram. Personalization and preview panels wrap their text and controls, include visible focus and use native radio and select inputs. A language change stays local until a staged profile is accepted. Unexpected process failure uses the existing connection diagnostics and retry path. Source selection from renderer paths, an application settings page, nonstandard OS theme controls and game-side migration are outside this milestone.
+The wizard runs in the existing desktop window and uses the approved Midnight enamel monogram. Personalization and preview panels wrap their text and controls, include visible focus and use native radio and select inputs. A language change stays local until a staged profile is accepted. Unexpected process failure uses the existing connection diagnostics and retry path. Source selection from renderer paths, an application settings page, nonstandard OS theme controls and general game-side management are outside this milestone.
 
 See [legacy migration](legacy-migration.md) for recovery guarantees, [localization](localization-infrastructure.md) for catalog tooling, and [application layer](application-layer.md) for state and service ownership.
 
@@ -130,6 +130,9 @@ The frontend projection matches all seven authoritative catalogs, including the 
 
 The packaged tests verify real Light and Dark rendering, native System selection and restoration, changed-source retry, authoritative discovery and safety locking after setup. Playwright's default Light emulation is disabled in the appearance tests so Chromium's measured scheme follows Electron. The screenshots were inspected in the actual packaged wizard. Linux, macOS, live game installations, OS appearance toggles and abrupt power-loss recovery at publication remain unqualified.
 
-## Existing schema 2
+## Existing schema 2 or 3
 
-An upgrade inspection requires profile.upgrade.v3 and an explicit desktop decision bound to the reviewed fingerprint. Closing leaves the input intact. Send upgradeToken on session.initialize for that input only. Do not send onboarding.complete or adopt an occupied path as new. A changed input, missing confirmation or lost response requires another inspection. A schema 3 store follows normal existing-profile validation, including markerless stores. See [profile persistence](profile-persistence.md#collection-schema-3).
+An upgrade inspection requires profile.upgrade.v4 and migration.close and an explicit desktop decision bound to the reviewed plan. Closing leaves the input intact. Send upgradeToken on session.initialize for that input only. Do not send onboarding.complete or adopt an occupied path as new. A changed input, missing confirmation or lost response requires another inspection. A schema 3 store follows normal existing-profile validation, including markerless stores. See [profile persistence](profile-persistence.md#collection-schema-3).
+
+
+During coordination, close all guarded v1 instances for this OS account. The user can decline locally or close setup. Reinspect after closure. Only a new offline review and confirmation on the same connection authorizes migration. A response to a close request never attests persistence. See [the ownership protocol](compatibility-reconciliation.md).

@@ -33,6 +33,8 @@ namespace IronyModManager.Services.Registrations
         /// <returns>System.String.</returns>
         public static string GetDirectory()
         {
+            var configured = Environment.GetEnvironmentVariable("IRONY_GAME_DATA_PARENT");
+            if (!string.IsNullOrEmpty(configured) && Path.IsPathFullyQualified(configured)) return configured;
             string rootUserDirectory = string.Empty;
             if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
             {

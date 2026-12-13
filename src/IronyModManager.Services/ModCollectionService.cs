@@ -15,12 +15,15 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
 using System.Linq;
 using NaturalSort.Extension;
+using System.Threading;
 using System.Threading.Tasks;
 using AutoMapper;
 using IronyModManager.DI;
 using IronyModManager.IO.Common.Models;
+using IronyModManager.IO.Common;
 using IronyModManager.IO.Common.Mods;
 using IronyModManager.IO.Common.Readers;
 using IronyModManager.Models.Common;
@@ -185,17 +188,17 @@ namespace IronyModManager.Services
         /// <param name="exportOrderOnly">if set to <c>true</c> [export order only].</param>
         /// <param name="exportMods">if set to <c>true</c> [export mods].</param>
         /// <returns>Task&lt;System.Boolean&gt;.</returns>
-        public virtual Task<bool> ExportAsync(string file, IModCollection modCollection, bool exportOrderOnly = false, bool exportMods = false)
+        public virtual async Task<bool> ExportAsync(string file, IModCollection modCollection, bool exportOrderOnly = false, bool exportMods = false)
         {
             if (exportMods && gameStateSafetyService?.IsLocked(GameService.GetSelected()) == true)
             {
-                return Task.FromResult(false);
+                return false;
             }
 
             var game = GameService.GetSelected();
             if (game == null || modCollection == null)
             {
-                return Task.FromResult(false);
+                return false;
             }
 
             var collection = Mapper.Map<IModCollection>(modCollection);
@@ -205,6 +208,9 @@ namespace IronyModManager.Services
             }
 
             var path = GetPatchModDirectory(game, modCollection);
+            var protectedPaths = GetNativeExportTargets(file, game);
+            IReadOnlyCollection<PatchTarget> sources = exportOrderOnly ? [] : GetPatchTargets(game, true, false, path);
+            protectedPaths.AddRange(sources.Select(target => target with { Leaf = null }));
             var modNameOverride = $"({collection.Name}) ";
             var parameters = new ModCollectionExporterParams
             {
@@ -223,9 +229,77 @@ namespace IronyModManager.Services
                 collection.ModNames = prefixModNames;
             }
 
+            if (parameters.ExportMods != null)
+            {
+                protectedPaths.AddRange(GetDescriptorPatchTargets(game, parameters.ExportMods));
+            }
+            using var compatibility = new PatchCompatibility().Acquire([.. protectedPaths]);
+            if (!exportOrderOnly) parameters.ModDirectory = ResolveExportSource(game, modCollection, sources);
             // Privacy
             collection.ModPaths = null;
-            return modCollectionExporter.ExportAsync(parameters);
+            return await modCollectionExporter.ExportAsync(parameters);
+        }
+
+        private string ResolveExportSource(IGame game, IModCollection model, IReadOnlyCollection<PatchTarget> targets)
+        {
+            // The marker is deliberately invisible to ModDirectoryExists. Resolve even
+            // an empty patch from its stored physical binding under the whole lease.
+            string verified = null;
+            var ownership = new PatchOwnership();
+            foreach (var target in targets)
+            {
+                if (!PatchOwnership.Exists(target.Root, true)) continue;
+                var root = new PhysicalRoot(game.UserDirectory, PatchCompatibility.DirectoryId(game.UserDirectory),
+                    target.Root, PatchCompatibility.DirectoryId(target.Root));
+                var slot = new OwnershipSlot(root, target.Leaf, model.OwnershipId, null);
+                if (model.OwnershipRoot != root.Id)
+                {
+                    if (PatchOwnership.Exists(slot.Patch, true)) throw new PatchCompatibilityException();
+                    using var unowned = new PatchCompatibility().Acquire(target);
+                    continue;
+                }
+
+                var rows = StorageProvider.GetModCollections().Where(c => c.CollectionId == model.CollectionId).ToArray();
+                if (rows.Length != 1 || rows[0].Game != game.Type || rows[0].OwnershipId != model.OwnershipId ||
+                    rows[0].OwnershipRoot != root.Id || rows[0].PatchDirectoryName != target.Leaf ||
+                    !PatchOwnership.Exists(slot.Patch, true)) throw new PatchCompatibilityException();
+                ownership.VerifyCommitted(slot);
+                verified = slot.Patch;
+            }
+
+            if (model.OwnershipRoot != null && verified == null) throw new PatchCompatibilityException();
+            return verified;
+        }
+
+        private List<PatchTarget> GetNativeExportTargets(string file, IGame selected)
+        {
+            var output = Path.GetFullPath(file);
+            if (output.Split(Path.DirectorySeparatorChar).Any(PatchCompatibility.IsReserved))
+            {
+                throw new PatchCompatibilityException();
+            }
+
+            var targets = new List<PatchTarget>();
+            foreach (var game in (GameService.Get() ?? []).Append(selected).Distinct())
+            {
+                if (string.IsNullOrWhiteSpace(game.UserDirectory))
+                {
+                    continue;
+                }
+                var standardRoot = Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory);
+                foreach (var root in new[] { standardRoot, GetModDirectoryRootPath(game) }.Distinct())
+                {
+                    var relative = Path.GetRelativePath(root, output);
+                    if (Path.IsPathRooted(relative) || relative is "." or ".." ||
+                        relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+                    var segments = relative.Split(Path.DirectorySeparatorChar);
+                    targets.Add(new PatchTarget(root, segments.Length == 1 ? Path.GetFileNameWithoutExtension(segments[0]) : segments[0], GameData: game.UserDirectory));
+                }
+            }
+            return GuardStoredPatchLeaves(targets).ToList();
         }
 
         /// <summary>
@@ -355,7 +429,9 @@ namespace IronyModManager.Services
         /// </summary>
         /// <param name="file">The file.</param>
         /// <returns>Task&lt;IModCollection&gt;.</returns>
-        public virtual async Task<IModCollection> GetImportedCollectionDetailsAsync(string file)
+        public virtual Task<IModCollection> GetImportedCollectionDetailsAsync(string file) => ReadNativeImportAsync(file, null);
+
+        private async Task<IModCollection> ReadNativeImportAsync(string file, Stream archive)
         {
             var game = GameService.GetSelected();
             if (game == null)
@@ -364,7 +440,7 @@ namespace IronyModManager.Services
             }
 
             var instance = GetModelInstance<IModCollection>();
-            var result = await modCollectionExporter.ImportAsync(new ModCollectionExporterParams { File = file, Mod = instance, DescriptorType = MapDescriptorType(game.ModDescriptorType) });
+            var result = await modCollectionExporter.ImportAsync(new ModCollectionExporterParams { File = file, ArchiveInput = archive, Mod = instance, DescriptorType = MapDescriptorType(game.ModDescriptorType) });
             if (result != null)
             {
                 MapImportResult(instance, result, false);
@@ -379,40 +455,114 @@ namespace IronyModManager.Services
         /// </summary>
         /// <param name="file">The file.</param>
         /// <returns>Task&lt;IModCollection&gt;.</returns>
-        public async Task<IModCollection> ImportAsync(string file)
+        public Task<IModCollection> ImportAsync(string file) => ExecuteNativeImportAsync(file, null);
+
+        public async Task<NativeCollectionImportReview> ReviewNativeImportAsync(string file)
         {
-            var game = GameService.GetSelected();
+            using var archive = File.OpenRead(file);
+            return await InspectNativeImportAsync(file, archive);
+        }
+
+        public Task<IModCollection> ImportReviewedAsync(string file, NativeCollectionImportReview reviewed, Func<IModCollection, Task> completeImport = null) =>
+            ExecuteNativeImportAsync(file, reviewed ?? throw new ArgumentNullException(nameof(reviewed)), completeImport);
+
+        private async Task<NativeCollectionImportReview> InspectNativeImportAsync(string file, Stream archive, NativeCollectionImportReview reviewed = null)
+        {
+            var hash = Convert.ToHexString(await SHA256.HashDataAsync(archive));
+            archive.Position = 0;
+            var collection = await ReadNativeImportAsync(file, archive);
+            if (collection == null)
+            {
+                return null;
+            }
+
+            var game = GameService.Get().FirstOrDefault(candidate => candidate.Type.Equals(collection.Game, StringComparison.OrdinalIgnoreCase));
             if (game == null)
             {
                 return null;
             }
 
-            var instance = await GetImportedCollectionDetailsAsync(file);
-            if (instance != null)
+            // The archive never supplies local identities. Reuse the locally allocated
+            // destination across review and execution, even when the name collides.
+            if (reviewed != null)
             {
-                // Incase selected game != imported collection game
-                if (!game.Type.Equals(instance.Game))
-                {
-                    game = GameService.Get().FirstOrDefault(p => p.Type.Equals(instance.Game));
-                }
+                var leaf = Path.GetFileName(reviewed.PatchDirectory);
+                if (!leaf.StartsWith(CollectionPatch.Prefix, StringComparison.Ordinal) ||
+                    !Guid.TryParseExact(leaf[CollectionPatch.Prefix.Length..], "N", out _)) throw new CollectionImportChangedException();
+                collection.PatchDirectoryName = leaf;
+            }
+            var patch = GetPatchModDirectory(game, collection);
+            var exported = GetPatchModDirectory(game, !string.IsNullOrWhiteSpace(collection.MergedFolderName)
+                ? collection.MergedFolderName : collection.Name);
+            var overwrites = StorageProvider.GetModCollections().Any(candidate => candidate.Game.Equals(game.Type, StringComparison.OrdinalIgnoreCase)
+                && candidate.Name.Equals(collection.Name, StringComparison.OrdinalIgnoreCase));
+            return new NativeCollectionImportReview(collection, hash, game.Type, collection.Name, patch, exported, overwrites);
+        }
 
-                var path = GetPatchModDirectory(game, instance);
-                var exportPath = GetPatchModDirectory(game, !string.IsNullOrWhiteSpace(instance.MergedFolderName) ? instance.MergedFolderName : instance.Name);
-                var result = await modCollectionExporter.ImportModDirectoryAsync(new ModCollectionExporterParams
-                {
-                    File = file,
-                    ModDirectory = path,
-                    Mod = instance,
-                    ExportModDirectory = exportPath,
-                    DescriptorType = MapDescriptorType(game!.ModDescriptorType)
-                });
-                if (result)
-                {
-                    return instance;
-                }
+        private async Task<IModCollection> ExecuteNativeImportAsync(string file, NativeCollectionImportReview reviewed, Func<IModCollection, Task> completeImport = null)
+        {
+            if (GameService.GetSelected() == null)
+            {
+                return null;
             }
 
-            return null;
+            using var archive = File.OpenRead(file);
+            var actual = await Task.Run(() => InspectNativeImportAsync(file, archive, reviewed));
+            if (reviewed != null && (actual == null || (actual with { Collection = reviewed.Collection }) != reviewed))
+            {
+                throw new CollectionImportChangedException();
+            }
+            if (actual == null)
+            {
+                return null;
+            }
+
+            var game = GameService.Get().First(candidate => candidate.Type.Equals(actual.Game, StringComparison.OrdinalIgnoreCase));
+            if (gameStateSafetyService?.IsLocked(game) == true || gameStateSafetyService?.IsLocked(GameService.GetSelected()) == true)
+            {
+                return null;
+            }
+            using var compatibility = ProtectPatchLocations(game, true, actual.PatchDirectory, actual.ExportDirectory);
+            if (GetPatchModDirectory(game, actual.Collection) != actual.PatchDirectory ||
+                GetPatchModDirectory(game, !string.IsNullOrWhiteSpace(actual.Collection.MergedFolderName)
+                    ? actual.Collection.MergedFolderName : actual.Collection.Name) != actual.ExportDirectory)
+            {
+                throw new CollectionImportChangedException();
+            }
+            if (actual.Overwrites && reviewed != null)
+            {
+                var matches = StorageProvider.GetModCollections().Where(c => c.Game.Equals(actual.Game, StringComparison.OrdinalIgnoreCase) &&
+                    c.Name.Equals(actual.Collection.Name, StringComparison.OrdinalIgnoreCase)).ToArray();
+                if (matches.Length != 1 || matches[0].OwnershipRoot != null ||
+                    matches[0].Game != actual.Collection.Game) throw new CollectionImportChangedException();
+            }
+            if (Directory.Exists(actual.PatchDirectory) || File.Exists(actual.PatchDirectory))
+                throw new CollectionImportChangedException();
+            archive.Position = 0;
+            var extracted = await Task.Run(() => modCollectionExporter.ImportModDirectoryAsync(new ModCollectionExporterParams
+            {
+                File = file,
+                ArchiveInput = archive,
+                ProfileOnly = true,
+                ModDirectory = actual.PatchDirectory,
+                Mod = actual.Collection,
+                ExportModDirectory = actual.ExportDirectory,
+                DescriptorType = MapDescriptorType(game.ModDescriptorType)
+            }));
+            if (!extracted || reviewed == null)
+            {
+                return extracted ? actual.Collection : null;
+            }
+            actual.Collection.IsSelected = true;
+            if (!Save(actual.Collection))
+            {
+                return null;
+            }
+            if (completeImport != null)
+            {
+                await completeImport(actual.Collection);
+            }
+            return actual.Collection;
         }
 
         /// <summary>
@@ -549,26 +699,131 @@ namespace IronyModManager.Services
         }
 
         /// <inheritdoc />
-        public virtual IReadOnlyList<(string Game, string Name, string Id, string Patch, string Merge)> CollectionLinks() =>
-            StorageProvider.CollectionLinks();
+        public virtual void RecoverCollectionWork(string profile)
+        {
+            var work = new CollectionPatchWork(profile);
+            if (!work.Pending) return;
+            var game = GameService.GetSelected();
+            if (game == null || gameStateSafetyService?.IsLocked(game) != false)
+                throw new IOException("Collection recovery requires the original game.");
+            work.Recover(game, GetAll(), (id, key, path) => ExclusivePatch(game, id, key, path));
+        }
+
+        private bool ExclusivePatch(IGame game, string id, string key, string path)
+        {
+            var owners = StorageProvider.CollectionLinks().Where(c =>
+                (c.Id != id || c.Game != game.Type) && string.Equals(c.Patch, key, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(c.Merge, key, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (owners.Length == 0) return true;
+            var catalog = GameService.GetWorkspaceGames();
+            foreach (var owner in owners)
+            {
+                if (owner.Game == game.Type) return false;
+                var other = catalog.Games.FirstOrDefault(e => e.Game.Type == owner.Game)?.Game;
+                if (other == null || string.IsNullOrEmpty(other.UserDirectory)) return false;
+                var parent = Path.GetDirectoryName(path);
+                foreach (var root in new[] { Path.Combine(other.UserDirectory, "mod"), other.CustomModDirectory })
+                {
+                    if (string.IsNullOrWhiteSpace(root)) continue;
+                    if (!Path.IsPathFullyQualified(root)) return false;
+                    var directory = new DirectoryInfo(root);
+                    if (string.Equals(Path.TrimEndingDirectorySeparator(directory.FullName), parent, StringComparison.OrdinalIgnoreCase))
+                        return false;
+                    for (var current = directory; current != null; current = current.Parent)
+                        if (current.LinkTarget != null) return false;
+                }
+            }
+            return true;
+        }
 
         /// <inheritdoc />
-        public virtual IModCollection[] EditStoredCollections(string game, IReadOnlyList<(string Id, string Name, bool Selected)> expected,
-            int index, string operation, string name, string newId, string newPatch, Action admit)
+        public virtual CollectionEditOutcome EditStoredCollections(IGame game, IReadOnlyList<(string Id, string Name, bool Selected)> expected,
+            int index, string operation, string name, string profile, bool diagnosticRoot, Func<bool> isCurrent,
+            Action beginCommit, CancellationToken token)
         {
-            lock (serviceLock)
+            var work = new CollectionPatchWork(profile);
+            var committed = false;
+            var recovery = false;
+            IDisposable lease = null;
+            CollectionEditOutcome result;
+            try
             {
-                if (GameService.GetSelected()?.Type != game) return null;
+                lock (serviceLock) result = Execute();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+            {
+                result = new(work.Admitted ? "failed" : "unavailable");
+            }
+            catch (OperationCanceledException)
+            {
+                if (!work.Prepared) throw;
+                result = null;
+            }
+            finally
+            {
+                try { recovery = !work.Finish(committed); }
+                finally { lease?.Dispose(); }
+            }
+
+            if (result == null)
+            {
+                if (recovery) return new("recovery", RecoveryRequired: true);
+                throw new OperationCanceledException(token);
+            }
+            return recovery ? result with { RecoveryRequired = true } : result;
+
+            CollectionEditOutcome Execute()
+            {
+                if (GameService.GetSelected()?.Type != game.Type) return new("stale");
                 var all = StorageProvider.GetModCollections().ToList();
                 var comparer = StringComparer.OrdinalIgnoreCase.WithNaturalSort();
-                var catalog = all.Where(c => c.Game == game).OrderBy(c => c.Name, comparer).ToArray();
-                if (catalog.Length != expected.Count) return null;
+                var catalog = all.Where(c => c.Game == game.Type).OrderBy(c => c.Name, comparer).ToArray();
+                if (catalog.Length != expected.Count) return new("stale");
                 for (var i = 0; i < catalog.Length; i++)
                 {
                     var row = catalog[i];
                     var before = expected[i];
                     if (row.Name != before.Name || row.IsSelected != before.Selected ||
-                        row.CollectionId != before.Id) return null;
+                        row.CollectionId != before.Id) return new("stale");
+                }
+
+
+                if (operation is not ("create" or "duplicate" or "rename" or "delete") ||
+                    (operation != "create" && (index < 0 || index >= catalog.Length))) return new("stale");
+                var source = operation == "create" ? null : catalog[index];
+                var newOwner = Guid.Empty;
+                string newId = null;
+                string newPatch = null;
+                if (operation is "create" or "duplicate")
+                {
+                    newOwner = SequentialGuidGenerator.Shared.Next();
+                    newId = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+                    newPatch = CollectionPatch.Prefix + SequentialGuidGenerator.Shared.Next().ToString("N");
+                    if (all.Any(row => row.OwnershipId == newOwner || row.CollectionId == newId ||
+                        string.Equals(row.PatchDirectoryName, newPatch, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(row.MergedFolderName, newPatch, StringComparison.OrdinalIgnoreCase)))
+                        return new("collision");
+                }
+
+                string checkedKey = null;
+                string location = null;
+                if (operation != "rename" && !diagnosticRoot)
+                    lease = work.Lock(game, operation == "create");
+                bool CanModify() => gameStateSafetyService?.IsLocked(game) == false &&
+                    ExclusivePatch(game, source.CollectionId, checkedKey, location);
+                if (operation is "duplicate" or "delete")
+                {
+                    checkedKey = CollectionPatch.Leaf(source);
+                    if (catalog.Any(row => row != source && string.Equals(CollectionPatch.Leaf(row), checkedKey,
+                        StringComparison.OrdinalIgnoreCase))) return new("blocked");
+                    if (diagnosticRoot) return new("unavailable");
+                    location = work.Find(game, checkedKey);
+                    if (location != null)
+                    {
+                        if (!CanModify()) return new("blocked");
+                        work.Prepare(game, source, newOwner, location, newPatch, newId ?? source.CollectionId, token);
+                    }
+                    else if (source.OwnershipRoot != null) return new("blocked");
                 }
 
                 if (operation == "delete") all.Remove(catalog[index]);
@@ -576,8 +831,10 @@ namespace IronyModManager.Services
                 else
                 {
                     var created = operation == "duplicate" ? Mapper.Map<IModCollection>(catalog[index]) : Create();
-                    if (created == null || created.Game != game) return null;
+                    if (created == null || created.Game != game.Type) return new("stale");
                     created.CollectionId = newId;
+                    created.OwnershipId = newOwner;
+                    created.OwnershipRoot = work.NewBinding;
                     created.PatchDirectoryName = newPatch;
                     created.MergedFolderName = null;
                     created.Name = name;
@@ -586,9 +843,15 @@ namespace IronyModManager.Services
                     created.IsSelected = true;
                     all.Add(created);
                 }
-                var next = all.Where(c => c.Game == game).OrderBy(c => c.Name, comparer).ToArray();
-                admit();
-                return StorageProvider.SetModCollections(all) ? next : null;
+                var next = all.Where(c => c.Game == game.Type).OrderBy(c => c.Name, comparer).ToArray();
+                token.ThrowIfCancellationRequested();
+                if (!isCurrent()) return new("stale");
+                if (checkedKey != null && work.Find(game, checkedKey) != location || work.Prepared && !CanModify())
+                    return new("unavailable");
+                beginCommit();
+                work.Publish();
+                committed = StorageProvider.SetModCollections(all);
+                return committed ? new("changed", next, newId) : new("stale");
             }
         }
 
@@ -616,6 +879,8 @@ namespace IronyModManager.Services
                     {
                         collections.Remove(existing);
                         collection.CollectionId = existing.CollectionId;
+                        collection.OwnershipId = existing.OwnershipId;
+                        collection.OwnershipRoot = existing.OwnershipRoot;
                         collection.PatchDirectoryName = existing.PatchDirectoryName;
                     }
 

@@ -261,6 +261,10 @@ namespace IronyModManager.Services
 
             var mergeCollectionPath = collectionName.GenerateValidFileName();
             var modDirPath = GetPatchModDirectory(game, mergeCollectionPath);
+            var collection = GetAllModCollectionsInternal().FirstOrDefault(p => p.IsSelected);
+            var patchName = CollectionPatch.Leaf(collection!);
+            using var compatibility = new PatchCompatibility().Acquire([.. GetPatchTargets(game, true, true, modDirPath, GetPatchModDirectory(game, patchName)),
+                .. GetDescriptorPatchTargets(game, collectionMods)]);
             try
             {
                 await ModWriter.PurgeModDirectoryAsync(new ModWriterParameters { Path = modDirPath }, true);
@@ -328,8 +332,6 @@ namespace IronyModManager.Services
             }
             Cache.Invalidate(new CacheInvalidateParameters { Region = ModsCacheRegion, Prefix = game.Type, Keys = [GetModsCacheKey(true), GetModsCacheKey(false)] });
 
-            var collection = GetAllModCollectionsInternal().FirstOrDefault(p => p.IsSelected);
-            var patchName = CollectionPatch.Leaf(collection!);
             var patchMod = allMods.FirstOrDefault(p => p.Name.Equals(patchName));
             if (patchMod == null)
             {
@@ -503,7 +505,11 @@ namespace IronyModManager.Services
             }
 
             // Resolve the reserved destination before touching any existing output.
+            var collection = GetAllModCollectionsInternal().FirstOrDefault(p => p.IsSelected);
+            var patchName = CollectionPatch.Leaf(collection!);
             var newPatchName = GenerateCollectionPatchName(collectionName);
+            using var compatibility = new PatchCompatibility().Acquire([.. GetPatchTargets(game, true, true, modDirPath, Path.Combine(modDirRootPath, mergeCollectionPath),
+                GetPatchModDirectory(game, patchName), GetPatchModDirectory(game, newPatchName)), .. GetDescriptorPatchTargets(game, collectionMods)]);
             try
             {
                 await ModWriter.PurgeModDirectoryAsync(new ModWriterParameters { Path = modDirPath }, true);
@@ -520,8 +526,6 @@ namespace IronyModManager.Services
                 return null;
             }
 
-            var collection = GetAllModCollectionsInternal().FirstOrDefault(p => p.IsSelected);
-            var patchName = CollectionPatch.Leaf(collection!);
 
             await messageBus.PublishAsync(new ModCompressMergeProgressEvent(1, 0));
             try

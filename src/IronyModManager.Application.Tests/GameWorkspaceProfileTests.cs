@@ -1,3 +1,4 @@
+using IronyModManager.IO.Common;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -1114,6 +1115,18 @@ public sealed class GameWorkspaceProfileTests : IDisposable
         Assert.All(storage.GetModCollections(), c => Assert.False(c.IsSelected));
     }
 
+    private static void OwnFixture(IModCollection row, string data, string mod, string patch, Guid transaction, bool pending = false)
+    {
+        var root = new PhysicalRoot(data, PatchCompatibility.DirectoryId(data), mod, PatchCompatibility.DirectoryId(mod));
+        var authority = new PatchOwnership();
+        using var lease = authority.Acquire([root]);
+        var slot = new OwnershipSlot(root, row.PatchDirectoryName, row.OwnershipId, null);
+        authority.Reserve(slot, transaction);
+        PatchOwnership.Create(Path.Combine(patch, PatchCompatibility.EmbeddedFile), authority.Marker);
+        if (!pending) authority.Commit(slot, transaction);
+        row.OwnershipRoot = root.Id;
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -1144,6 +1157,7 @@ public sealed class GameWorkspaceProfileTests : IDisposable
                 row.Game = i == 4 ? "Other" : "Fixture";
                 row.Name = i == 0 ? "Original" : i == 1 ? "B" : i == 2 ? "b" : "Other";
                 if (i == 0) row.PatchDirectoryName = leaf;
+                if (i == 0 && physical) OwnFixture(row, root, mod, patch, Guid.NewGuid());
                 row.IsSelected = i == 1 || i == 4;
                 row.Mods = Enumerable.Repeat("mod/offline.mod", 551).ToList();
                 row.ModNames = [null, "Two"];
@@ -1209,7 +1223,7 @@ public sealed class GameWorkspaceProfileTests : IDisposable
             }
             Assert.Equal(previous, File.ReadAllBytes(path));
             Assert.Equal(physical, Directory.Exists(patch));
-            Assert.Equal(physical ? 2 : 1, Directory.GetDirectories(mod).Length);
+            Assert.Equal(physical ? 2 : 1, Directory.GetDirectories(mod).Count(p => Path.GetFileName(p) != PatchCompatibility.OwnershipDirectory));
             Assert.False(File.Exists(Path.Combine(root, "collection-work.json")));
             var copied = Edit(duplicate);
             Assert.Equal("changed", copied.Status);
@@ -1295,6 +1309,7 @@ public sealed class GameWorkspaceProfileTests : IDisposable
             row.Game = game;
             row.Name = "Frontier";
             row.PatchDirectoryName = key;
+            if (game == "Fixture") OwnFixture(row, data.FullName, mod.FullName, Path.GetDirectoryName(sentinel), Guid.NewGuid());
             return row;
         }).ToArray();
         storage.SetModCollections(rows);
@@ -1332,18 +1347,19 @@ public sealed class GameWorkspaceProfileTests : IDisposable
         row.Game = "Fixture";
         row.Name = "Original";
         row.PatchDirectoryName = "IronyModManager_Original";
-        storage.SetModCollections(delete ? [row] : []);
         var token = Guid.NewGuid();
         var marker = Path.Combine(profile.FullName, "collection-work.json");
         var live = Path.Combine(mod.FullName, row.PatchDirectoryName);
         var stage = Path.Combine(mod.FullName, ".irony-stage-" + token.ToString("N"));
         var atCrash = delete ? stage : live;
         Directory.CreateDirectory(atCrash);
+        OwnFixture(row, data.FullName, mod.FullName, atCrash, token, !delete);
+        storage.SetModCollections(delete ? [row] : []);
         File.WriteAllText(Path.Combine(atCrash, "payload"), "original data");
         var proof = Path.Combine(live, ".irony-copy-" + token.ToString("N"));
         if (!delete) File.WriteAllText(proof, "");
         var record = JsonSerializer.Serialize(new { Token = token, row.Game, Root = mod.FullName,
-            Key = row.PatchDirectoryName, Id = row.CollectionId, Delete = delete });
+            Key = row.PatchDirectoryName, Id = row.CollectionId, Delete = delete, Owner = row.OwnershipId, RootId = row.OwnershipRoot, OwnerTransaction = token, DirectoryId = PatchCompatibility.DirectoryId(atCrash) });
         File.WriteAllText(marker, record);
         var ws = container.GetInstance<GameWorkspace>();
         if (committed)
@@ -1355,6 +1371,18 @@ public sealed class GameWorkspaceProfileTests : IDisposable
             File.WriteAllText(marker, record);
         }
         var bytes = File.ReadAllBytes(StoreFile);
+        var originalDirectory = atCrash + "-original";
+        Directory.Move(atCrash, originalDirectory);
+        Directory.CreateDirectory(atCrash);
+        foreach (var item in Directory.GetFiles(originalDirectory))
+            File.Copy(item, Path.Combine(atCrash, Path.GetFileName(item)));
+        var foreign = Path.Combine(atCrash, "foreign.txt");
+        File.WriteAllText(foreign, "keep");
+        Assert.Throws<IOException>(() => ws.RecoverCollectionWork(profile.FullName));
+        Assert.Equal("keep", File.ReadAllText(foreign));
+        Assert.Equal(record, File.ReadAllText(marker));
+        Directory.Move(atCrash, atCrash + "-clone");
+        Directory.Move(originalDirectory, atCrash);
         ws.RecoverCollectionWork(profile.FullName);
         ws.RecoverCollectionWork(profile.FullName);
         Assert.Equal(bytes, File.ReadAllBytes(StoreFile));

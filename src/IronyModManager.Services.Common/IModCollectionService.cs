@@ -13,6 +13,7 @@
 // ***********************************************************************
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using IronyModManager.Models.Common;
 
@@ -120,6 +121,12 @@ namespace IronyModManager.Services.Common
         [GameStateSafetyExempt("Uses import-specific validation and result semantics.")]
         Task<IModCollection> ImportAsync(string file);
 
+        [GameStateSafetyExempt("Inspects an archive and resolves its target without modifying game state.")]
+        Task<NativeCollectionImportReview> ReviewNativeImportAsync(string file);
+
+        [GameStateSafetyExempt("Checks both selected and actual destination game before filesystem changes.")]
+        Task<IModCollection> ImportReviewedAsync(string file, NativeCollectionImportReview reviewed, Func<IModCollection, Task> completeImport = null);
+
         /// <summary>
         /// Imports the hash report asynchronous.
         /// </summary>
@@ -186,15 +193,18 @@ namespace IronyModManager.Services.Common
         [GameStateSafetyExempt("Explicit profile selection never derives membership from discovery or modifies game state.")]
         bool SelectStoredCollection(string game, IReadOnlyList<(string Id, string Name, bool Selected)> expected, int target, Action beginCommit);
 
-        /// <summary>Read physical references without retaining a second membership graph.</summary>
-        [GameStateSafetyExempt("Read-only profile metadata.")]
-        IReadOnlyList<(string Game, string Name, string Id, string Patch, string Merge)> CollectionLinks();
+        /// <summary>Reconcile a pending physical edit under the original safety and ownership checks.</summary>
+        [GameStateSafetyExempt("Recovery verifies the original game and safety state before touching a patch.")]
+        void RecoverCollectionWork(string profile);
 
-        /// <summary>Commit one reviewed, detached catalog edit. The callback admits any staged physical effect.</summary>
-        [GameStateSafetyExempt("Profile-only edits do not depend on discovery. Application separately gates physical work.")]
-        IModCollection[] EditStoredCollections(string game, IReadOnlyList<(string Id, string Name, bool Selected)> expected,
-            int index, string operation, string name, string newId, string newPatch, Action admit);
+        /// <summary>Commit one reviewed edit, including any associated patch work.</summary>
+        [GameStateSafetyExempt("Profile-only edits do not depend on discovery. The service gates physical work separately.")]
+        CollectionEditOutcome EditStoredCollections(IGame game, IReadOnlyList<(string Id, string Name, bool Selected)> expected,
+            int index, string operation, string name, string profile, bool diagnosticRoot, Func<bool> isCurrent,
+            Action beginCommit, CancellationToken token);
 
         #endregion Methods
     }
+
+    public sealed record CollectionEditOutcome(string Status, IModCollection[] Rows = null, string CreatedId = null, bool RecoveryRequired = false);
 }

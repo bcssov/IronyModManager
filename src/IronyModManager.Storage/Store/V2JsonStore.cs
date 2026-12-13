@@ -1,4 +1,5 @@
 using System;
+using IronyModManager.Shared;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -27,7 +28,24 @@ internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters
 
     private const string Identity = "irony-v2";
     private const int LegacySchema = 2;
-    private const int CollectionSchema = 3;
+    private const int CollectionSchema = 4;
+    private MigrationReceipt receipt = existing?.Receipt;
+
+    private static JObject Receipt(MigrationReceipt value) => JObject.FromObject(value, JsonSerializer.Create(
+        new JsonSerializerSettings { ContractResolver = new Newtonsoft.Json.Serialization.CamelCasePropertyNamesContractResolver() }));
+
+    private static MigrationReceipt ReadReceipt(JObject document)
+    {
+        static bool Digest(string value) => value is { Length: 64 } && value.All(char.IsAsciiHexDigitUpper);
+        if (document["migrationReceipt"] is not JObject data || data.Count != 5 ||
+            data["ownershipEpoch"]?.Type != JTokenType.Integer || (int)data["ownershipEpoch"] != 1 ||
+            !Guid.TryParseExact((string)data["transactionId"], "D", out var transaction) || transaction == Guid.Empty ||
+            data["sourceKind"]?.Type != JTokenType.String || (string)data["sourceKind"] is not ("fresh" or "v1" or "schema2" or "schema3") ||
+            !Digest((string)data["planDigest"]) ||
+            ((string)data["sourceKind"] == "fresh" ? data["sourceDigest"]?.Type != JTokenType.Null : !Digest((string)data["sourceDigest"])))
+            throw new InvalidDataException("This is not a supported Irony v2 store. Invalid ownership receipt.");
+        return data.ToObject<MigrationReceipt>();
+    }
 
     public IDictionary<string, object> GetData(string id)
     {
@@ -44,6 +62,7 @@ internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters
 
     private IDictionary<string, object> ReadStore(string id)
     {
+        if (existing?.PreviewOnly == true) return new Dictionary<string, object>();
         var path = GetPath(id);
         if (!File.Exists(path))
         {
@@ -67,24 +86,37 @@ internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters
         var document = JObject.Load(json, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
         if (json.Read()) throw new InvalidDataException("Unexpected trailing data.");
         if (document.Value<string>("identity") != Identity ||
-            document["schema"]?.Type != JTokenType.Integer || document.Value<int>("schema") is not (LegacySchema or CollectionSchema) ||
+            document["schema"]?.Type != JTokenType.Integer || document.Value<int>("schema") is not (LegacySchema or 3 or CollectionSchema) ||
             document["items"] is not JArray items)
         {
             throw new InvalidDataException("This is not a supported Irony v2 store.");
         }
 
-        var upgrade = document.Value<int>("schema") == LegacySchema;
-        new CollectionSchemaMigration().Prepare(items, upgrade);
+        var schema = document.Value<int>("schema");
+        var upgrade = schema != CollectionSchema;
+        if (existing != null) existing.Schema = schema;
+        if (!upgrade)
+        {
+            receipt = ReadReceipt(document);
+            if (existing != null) existing.Receipt = receipt;
+        }
+        else if (document["migrationReceipt"] != null || File.Exists(Path.Combine(profilePath, "collection-work.json")))
+            throw new InvalidDataException("Resolve prior collection work before enrollment.");
+        new CollectionSchemaMigration().Prepare(items, schema == LegacySchema, upgrade, existing?.Enrollment);
         var serializer = JsonSerializer.Create(new JsonSerializerSettings { Converters = converters });
         var loaded = items.ToObject<List<StoreItem>>(serializer)!;
         Validate(loaded);
         if (existing != null) existing.UpgradeRequired = upgrade;
         if (upgrade && existing?.ReadOnly != true)
         {
-            if (existing == null) throw new InvalidDataException("Schema migration requires a locked profile.");
+            if (existing?.CommitUpgrade == null || existing.Enrollment == null || receipt?.SourceDigest != existing.Fingerprint ||
+                receipt.SourceKind != "schema" + schema) throw new InvalidDataException("Explicit enrollment required.");
+            document["migrationReceipt"] = Receipt(receipt);
+            ReadReceipt(document);
             document["schema"] = CollectionSchema;
             var expected = existing.Fingerprint;
-            existing.PublishMigration = () => Publish(path, document.ToString(Newtonsoft.Json.Formatting.None), expected);
+            var content = document.ToString(Newtonsoft.Json.Formatting.None);
+            existing.PublishMigration = () => existing.CommitUpgrade(path, content, () => Publish(path, content, expected));
         }
         return loaded
             .Where(item => item.Type != Constants.StoreDateId)
@@ -100,9 +132,10 @@ internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters
         // The journal exists only during a physical collection edit under the profile lock.
         // Bind the receipt to the same replacement as the collection set.
         var journal = Path.Combine(profilePath, "collection-work.json");
+        receipt ??= new MigrationReceipt(1, SequentialGuidGenerator.Shared.Next(), "fresh", null, Convert.ToHexString(SHA256.HashData("[]"u8)));
         var document = new
         {
-            identity = Identity, schema = CollectionSchema, items,
+            identity = Identity, schema = CollectionSchema, migrationReceipt = Receipt(receipt), items,
             collectionCommit = File.Exists(journal) ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(journal))) : null
         };
         Publish(path, JsonConvert.SerializeObject(document, new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.None, ContractResolver = Contracts }));
@@ -110,11 +143,13 @@ internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters
 
     private void Publish(string path, string content, string expected = null)
     {
+        var created = false;
         var temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
             using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
+                created = true;
                 using var writer = new StreamWriter(stream);
                 writer.Write(content);
                 writer.Flush();
@@ -132,25 +167,26 @@ internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters
                 using var original = File.OpenRead(path);
                 if (Convert.ToHexString(SHA256.HashData(original)) != expected) throw new IOException("Profile changed during upgrade.");
                 original.Close();
-                File.Replace(temporaryPath, path, path + "." + Guid.NewGuid().ToString("N") + ".schema2.bak");
+                File.Replace(temporaryPath, path, path + "." + Guid.NewGuid().ToString("N") + ".schema" + existing.Schema + ".bak");
             }
             else File.Move(temporaryPath, path, overwrite: true);
         }
         catch
         {
-            File.Delete(temporaryPath);
+            if (created) File.Delete(temporaryPath);
             throw;
         }
     }
 
     private void Validate(IEnumerable<StoreItem> items)
     {
+        var owners = new HashSet<Guid>();
         var ids = new HashSet<(string Game, string Id)>();
         foreach (var row in items.Select(i => i.Value).OfType<IEnumerable<IModCollection>>().SelectMany(rows => rows))
         {
             if (row?.CollectionId is not { Length: 64 } ||
                 !row.CollectionId.All(char.IsAsciiHexDigitUpper) || !ids.Add((row.Game, row.CollectionId)) ||
-                !CollectionPatch.Valid(row.PatchDirectoryName))
+                row.OwnershipId == Guid.Empty || !owners.Add(row.OwnershipId) || !CollectionPatch.Valid(row.PatchDirectoryName))
                 throw new InvalidDataException("Invalid stored collection identity.");
             var remaining = (MemberFields)15;
             foreach (var slot in row.Members)

@@ -44,10 +44,12 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
             case "session.describe":
                 RequireNoParameters(request.Parameters);
                 return DescribeSession();
+            case "migration.close":
             case "onboarding.inspect":
                 RequireNoParameters(request.Parameters);
-                onboarding ??= new OnboardingProfile(profilePath, Catalog);
-                var plan = onboarding.Inspect();
+                onboarding ??= new OnboardingProfile(profilePath, Catalog, steamRoot);
+                if (operations != null || request.Method == "migration.close" && !onboarding.CanClose) throw InvalidParameters();
+                var plan = await onboarding.InspectAsync(request.Method == "migration.close", token, work.BeginCommit);
                 token.ThrowIfCancellationRequested();
                 return plan;
             case "onboarding.complete":
@@ -198,7 +200,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
             // the inspected store or the validated publication may be opened.
             if (onboarding == null && new LegacyFiles().Probe(profilePath, directory: true) != ArtifactStatus.Missing)
             {
-                onboarding = new OnboardingProfile(profilePath, Catalog);
+                onboarding = new OnboardingProfile(profilePath, Catalog, steamRoot);
                 onboarding.Inspect();
             }
             candidate = onboarding == null ? new EngineHost(profilePath, steamRoot) : onboarding.Open(steamRoot, request.UpgradeToken);
@@ -232,7 +234,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
             ["engine.info", "games.list", "game.context", "game.detect", "game.select", "game.configure", "workspace.recheck",
                 "workspace.inspect", "mods.page", "collections.page", "collections.select", "collections.edit", "collections.result", "mods.discover", "preferences.locale.get", "preferences.locale.set",
                 "preferences.appearance.get", "session.shutdown", "$/cancelRequest", "onboarding.inspect",
-                "onboarding.complete", "profile.lifecycle.v1", "profile.upgrade.v3"],
+                "onboarding.complete", "profile.lifecycle.v1", "profile.upgrade.v4", "migration.close"],
             RpcFrames.MaximumPayloadBytes, Catalog.Revision);
 
     private async Task<DiscoverModsResult> DiscoverAsync(DiscoverModsParameters request, CancellationToken token)
@@ -311,5 +313,9 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
 
     private RpcMethodException InvalidParameters() => new(new(-32602, "Invalid parameters."));
 
-    public void Dispose() => host?.Dispose();
+    public void Dispose()
+    {
+        onboarding?.Dispose();
+        host?.Dispose();
+    }
 }

@@ -3,6 +3,7 @@
 // ***********************************************************************
 
 using System;
+using IronyModManager.Shared.Configuration;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -83,12 +84,51 @@ namespace IronyModManager.IO.Tests
             Directory.Exists(source).Should().BeTrue();
         }
 
+        [Fact]
+        public async Task Should_refuse_owned_patch_before_accessing_cached_state_or_writing_files()
+        {
+            var patch = Directory.CreateDirectory(Path.Combine(testDirectory, "old")).FullName;
+            var state = Path.Combine(patch, "state.irony");
+            var original = new byte[] { 1, 2, 3 };
+            File.WriteAllBytes(state, original);
+            var ownership = Directory.CreateDirectory(Path.Combine(testDirectory, ".irony-ownership-v1", "old")).FullName;
+            var owner = Path.Combine(ownership, "owner.json");
+            var evidence = """{"ironyFormat":"irony-v2-patch","ironyFormatVersion":1,"state":"committed","ownershipId":"7798570d-7536-4b1f-adc2-d099cd5ecb2d","transactionId":"7798570d-7536-4b1f-adc2-d099cd5ecb2d","patchDirectoryName":"old"}""";
+            File.WriteAllText(owner, evidence);
+
+            var cache = new Mock<ICache>();
+            var exporter = new ModPatchExporter(Mock.Of<IObjectClone>(), cache.Object, Mock.Of<IReader>(), [], Mock.Of<IMessageBus>(), Mock.Of<IDomainConfiguration>(c => c.GetOptions() == new DomainConfigurationOptions()));
+            await Assert.ThrowsAsync<PatchCompatibilityException>(() => exporter.GetPatchStateAsync(CreateParameters("old", "old")));
+            await Assert.ThrowsAsync<PatchCompatibilityException>(() => exporter.SaveStateAsync(CreateParameters("old", "old")));
+            await Assert.ThrowsAsync<PatchCompatibilityException>(() => exporter.RenamePatchModAsync(CreateParameters("old", "new")));
+
+            cache.Invocations.Should().BeEmpty();
+            File.ReadAllBytes(state).Should().Equal(original);
+            File.ReadAllText(owner).Should().Be(evidence);
+            Directory.Exists(Path.Combine(testDirectory, "new")).Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task Profile_path_alone_cannot_authorize_returned_patch_or_cached_state()
+        {
+            var options = new DomainConfigurationOptions { App = { V2ProfilePath = testDirectory } };
+            var cache = new Mock<ICache>();
+            var exporter = new ModPatchExporter(Mock.Of<IObjectClone>(), cache.Object, Mock.Of<IReader>(), [],
+                Mock.Of<IMessageBus>(), Mock.Of<IDomainConfiguration>(c => c.GetOptions() == options));
+            var state = Path.Combine(Directory.CreateDirectory(Path.Combine(testDirectory, "old")).FullName, "state.irony");
+            File.WriteAllText(state, "legacy");
+            await Assert.ThrowsAsync<PatchCompatibilityException>(() => exporter.GetPatchStateAsync(CreateParameters("old", "old")));
+            await Assert.ThrowsAsync<PatchCompatibilityException>(() => exporter.SaveStateAsync(CreateParameters("old", "old")));
+            Assert.Empty(cache.Invocations);
+            Assert.Equal("legacy", File.ReadAllText(state));
+        }
+
         private ModPatchExporter CreateExporter(List<double> progress)
         {
             var messageBus = new Mock<IMessageBus>();
             messageBus.Setup(p => p.Publish(It.IsAny<PatchModRenameProgressEvent>()))
                 .Callback<PatchModRenameProgressEvent>(e => progress.Add(e.Percentage));
-            return new ModPatchExporter(Mock.Of<IObjectClone>(), Mock.Of<ICache>(), Mock.Of<IReader>(), Array.Empty<IDefinitionInfoProvider>(), messageBus.Object);
+            return new ModPatchExporter(Mock.Of<IObjectClone>(), Mock.Of<ICache>(), Mock.Of<IReader>(), Array.Empty<IDefinitionInfoProvider>(), messageBus.Object, Mock.Of<IDomainConfiguration>(c => c.GetOptions() == new DomainConfigurationOptions()));
         }
 
         private ModPatchExporterParameters CreateParameters(string source, string destination)

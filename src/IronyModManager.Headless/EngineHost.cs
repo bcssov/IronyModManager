@@ -24,8 +24,11 @@ internal sealed class EngineHost : IDisposable
     private readonly FileStream profileLock;
 
     public EngineHost(string profilePath, string steamRoot, bool runPostStartup = true,
-        V2ProfileOpen existing = null, string expectedFingerprint = null)
+        V2ProfileOpen existing = null, string expectedFingerprint = null, MigrationReceipt receipt = null,
+        Action<EngineHost> validateUpgrade = null)
     {
+        if (existing?.PreviewOnly != true && existing?.ReadOnly != true && receipt == null &&
+            new OwnershipTransaction(profilePath).Pending) throw new ProfileAccessException("recovery");
         if (existing == null)
             Directory.CreateDirectory(profilePath);
         var lockPath = Path.Combine(profilePath, "profile.lock");
@@ -39,7 +42,7 @@ internal sealed class EngineHost : IDisposable
         try
         {
             // A markerless backup may also lack a lock file. Never create it on inspection.
-            profileLock = new FileStream(lockPath, inspect ? FileMode.Open : FileMode.OpenOrCreate,
+            if (existing?.PreviewOnly != true) profileLock = new FileStream(lockPath, inspect ? FileMode.Open : FileMode.OpenOrCreate,
                 inspect ? FileAccess.Read : FileAccess.ReadWrite, FileShare.None);
         }
         catch (FileNotFoundException) when (inspect)
@@ -52,7 +55,7 @@ internal sealed class EngineHost : IDisposable
         }
         try
         {
-            var opening = existing ?? new V2ProfileOpen { AllowCreate = true };
+            var opening = existing ?? new V2ProfileOpen { AllowCreate = true, Receipt = receipt };
             container.RegisterInstance<IDomainConfiguration>(new EngineConfiguration(profilePath, steamRoot, opening));
             container.Register<ILogger, EngineLogger>(Lifestyle.Singleton);
             container.Register<ICache, Cache>(Lifestyle.Singleton);
@@ -69,17 +72,20 @@ internal sealed class EngineHost : IDisposable
             if (problem != null)
                 throw new ProfileIdentityException(problem);
 
-            if (existing != null && (existing.Fingerprint == null ||
+            if (existing != null && !existing.PreviewOnly && (existing.Fingerprint == null ||
                 expectedFingerprint != null && expectedFingerprint != existing.Fingerprint))
                 throw new ProfileAccessException("changed");
 
+            if (opening.UpgradeRequired && opening.ReadOnly || opening.CommitUpgrade != null) Bootstrap.PostStartup();
+            validateUpgrade?.Invoke(this);
             opening.PublishMigration?.Invoke();
             opening.PublishMigration = null;
-            if (runPostStartup)
+            if (opening.PreviewOnly) Bootstrap.PostStartup();
+            else if (runPostStartup)
             {
                 Preferences = Get<ApplicationPreferences>();
                 Preferences.RestoreLocale();
-                Bootstrap.PostStartup();
+                if (opening.CommitUpgrade == null) Bootstrap.PostStartup();
                 // GameRegistration supplies the authoritative roots for physical recovery.
                 Get<GameWorkspace>().RecoverCollectionWork(profilePath);
             }

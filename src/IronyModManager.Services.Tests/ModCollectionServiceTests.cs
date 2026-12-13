@@ -14,11 +14,14 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
+using FileInfo = IronyModManager.IO.FileInfo;
 using System.Linq;
 using System.Threading.Tasks;
 using AutoMapper;
 using AwesomeAssertions;
 using IronyModManager.IO;
+using IronyModManager.IO.Common;
 using IronyModManager.IO.Common.Models;
 using IronyModManager.IO.Common.Mods;
 using IronyModManager.IO.Common.Readers;
@@ -48,6 +51,100 @@ namespace IronyModManager.Services.Tests
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0017:Simplify object initialization", Justification = "It's a unit test")]
     public class ModCollectionServiceTests
     {
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        [InlineData(false, false)]
+        public async Task Native_import_does_not_run_activation_after_lock_or_failed_save(bool lockSelected, bool lockDestination)
+        {
+            using var selectedProfile = new PatchGameProfile();
+            using var destinationProfile = new PatchGameProfile();
+            var selected = new Game { Type = "selected", UserDirectory = selectedProfile.Root };
+            var destination = new Game { Type = "destination", UserDirectory = destinationProfile.Root };
+            var gameService = new Mock<IGameService>();
+            gameService.Setup(x => x.GetSelected()).Returns(selected);
+            gameService.Setup(x => x.Get()).Returns([selected, destination]);
+            var safety = new Mock<IGameStateSafetyService>();
+            safety.Setup(x => x.IsLocked(It.Is<IGame>(game => game.Type == selected.Type))).Returns(lockSelected);
+            safety.Setup(x => x.IsLocked(It.Is<IGame>(game => game.Type == destination.Type))).Returns(lockDestination);
+            var storage = new Mock<IStorageProvider>();
+            storage.Setup(x => x.GetModCollections()).Returns([]);
+            var exporter = new Mock<IModCollectionExporter>();
+            exporter.Setup(x => x.ImportAsync(It.IsAny<ModCollectionExporterParams>())).ReturnsAsync(new CollectionImportResult
+            {
+                Name = "collection", Game = destination.Type, Descriptors = [], ModNames = []
+            });
+            exporter.Setup(x => x.ImportModDirectoryAsync(It.IsAny<ModCollectionExporterParams>())).ReturnsAsync(true);
+            DISetup.SetupContainer();
+            var service = new ModCollectionService(null, null, new Cache(), null, Mock.Of<IReader>(), Mock.Of<IModWriter>(), Mock.Of<IModParser>(),
+                gameService.Object, exporter.Object, storage.Object, Mock.Of<IMapper>(), safety.Object);
+            var path = Path.Combine(selectedProfile.Root, "collection.zip");
+            var contents = new byte[] { 1, 2, 3 };
+            await File.WriteAllBytesAsync(path, contents);
+            var reviewed = await service.ReviewNativeImportAsync(path);
+            var activated = false;
+
+            var result = await service.ImportReviewedAsync(path, reviewed, _ =>
+            {
+                activated = true;
+                return Task.CompletedTask;
+            });
+
+            result.Should().BeNull();
+            activated.Should().BeFalse();
+            File.ReadAllBytes(path).Should().Equal(contents);
+            exporter.Verify(x => x.ImportModDirectoryAsync(It.IsAny<ModCollectionExporterParams>()),
+                lockSelected || lockDestination ? Times.Never() : Times.Once());
+        }
+
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public async Task Native_review_uses_actual_game_collision_and_rejects_replaced_archive(bool selectedCollision, bool destinationCollision)
+        {
+            using var selectedProfile = new PatchGameProfile();
+            using var destinationProfile = new PatchGameProfile();
+            var selected = new Game { Type = "selected", UserDirectory = selectedProfile.Root };
+            var destination = new Game { Type = "destination", UserDirectory = destinationProfile.Root };
+            var gameService = new Mock<IGameService>();
+            gameService.Setup(x => x.GetSelected()).Returns(selected);
+            gameService.Setup(x => x.Get()).Returns([selected, destination]);
+            var storage = new Mock<IStorageProvider>();
+            var collections = new List<IModCollection>();
+            if (selectedCollision)
+            {
+                collections.Add(new ModCollection { Game = selected.Type, Name = "collection" });
+            }
+            if (destinationCollision)
+            {
+                collections.Add(new ModCollection { Game = destination.Type, Name = "collection" });
+            }
+            storage.Setup(x => x.GetModCollections()).Returns(collections);
+            var exporter = new Mock<IModCollectionExporter>();
+            exporter.Setup(x => x.ImportAsync(It.IsAny<ModCollectionExporterParams>())).ReturnsAsync(new CollectionImportResult
+            {
+                Name = "collection", Game = destination.Type, Descriptors = [], ModNames = []
+            });
+            DISetup.SetupContainer();
+            var service = new ModCollectionService(null, null, new Cache(), null, Mock.Of<IReader>(), Mock.Of<IModWriter>(), Mock.Of<IModParser>(),
+                gameService.Object, exporter.Object, storage.Object, Mock.Of<IMapper>());
+            var path = Path.Combine(selectedProfile.Root, "collection.zip");
+            await File.WriteAllTextAsync(path, "old");
+            var reviewed = await service.ReviewNativeImportAsync(path);
+            reviewed.Overwrites.Should().Be(destinationCollision);
+            reviewed.Game.Should().Be(destination.Type);
+            reviewed.PatchDirectory.Should().StartWith(destinationProfile.Root);
+
+            await File.WriteAllTextAsync(path, "new"); // Same path and length, different contents.
+            await Assert.ThrowsAsync<CollectionImportChangedException>(() => service.ImportReviewedAsync(path, reviewed));
+            await File.WriteAllTextAsync(path, "old");
+            destination.CustomModDirectory = destinationProfile.CustomModDirectory;
+            await Assert.ThrowsAsync<CollectionImportChangedException>(() => service.ImportReviewedAsync(path, reviewed));
+
+            exporter.Verify(x => x.ImportModDirectoryAsync(It.IsAny<ModCollectionExporterParams>()), Times.Never);
+            Directory.GetFileSystemEntries(Path.Combine(destinationProfile.Root, "mod")).Should().BeEmpty();
+        }
+
         /// <summary>
         /// Setups the mock case.
         /// </summary>
@@ -459,14 +556,58 @@ namespace IronyModManager.Services.Tests
         /// Defines the test method Should_export_mod.
         /// </summary>
         [Fact]
+        public async Task Native_export_reads_only_the_stored_physical_binding_including_empty_patches()
+        {
+            using var profile = new PatchGameProfile();
+            var game = new Game { Type = "Stellaris", UserDirectory = profile.Root, CustomModDirectory = profile.CustomModDirectory };
+            var standard = Path.Combine(profile.Root, "mod");
+            var root = new PhysicalRoot(profile.Root, PatchCompatibility.DirectoryId(profile.Root), standard, PatchCompatibility.DirectoryId(standard));
+            var model = new ModCollection { Game = game.Type, Name = "Renamed", OwnershipRoot = root.Id,
+                OwnershipId = Guid.NewGuid(), CollectionId = new string('A', 64), PatchDirectoryName = "IronyModManager_Original" };
+            var slot = new OwnershipSlot(root, model.PatchDirectoryName, model.OwnershipId, null);
+            var ownership = new PatchOwnership();
+            var ownershipTransaction = Guid.NewGuid();
+            using (ownership.Acquire([root]))
+            {
+                Directory.CreateDirectory(slot.Patch);
+                var transaction = ownershipTransaction;
+                ownership.Reserve(slot, transaction);
+                File.WriteAllBytes(slot.Marker, ownership.Marker);
+                ownership.Commit(slot, transaction);
+            }
+
+            var games = new Mock<IGameService>();
+            games.Setup(s => s.GetSelected()).Returns(game);
+            var exporter = new Mock<IModCollectionExporter>();
+            exporter.Setup(s => s.ExportAsync(It.Is<ModCollectionExporterParams>(p => p.ModDirectory == slot.Patch))).ReturnsAsync(true);
+            var storage = new Mock<IStorageProvider>();
+            storage.Setup(s => s.GetModCollections()).Returns([model]);
+            var mapper = new Mock<IMapper>();
+            mapper.Setup(s => s.Map<IModCollection>(model)).Returns(model);
+            var service = new ModCollectionService(null, null, new Cache(), null, null, Mock.Of<IModWriter>(), null,
+                games.Object, exporter.Object, storage.Object, mapper.Object);
+            var file = Path.Combine(profile.Root, "example.zip");
+            Assert.True(await service.ExportAsync(file, model));
+            File.Delete(slot.Marker);
+            using (ownership.Acquire([root]))
+                ownership.Release(slot, ownershipTransaction, false);
+            var output = Path.Combine(slot.Patch, "backup.zip");
+            storage.Setup(s => s.CollectionLinks()).Returns([(game.Type, model.Name, model.CollectionId, model.PatchDirectoryName, null)]);
+            await Assert.ThrowsAsync<IronyModManager.Shared.PatchCompatibilityException>(() => service.ExportAsync(output, model, true));
+            await Assert.ThrowsAsync<IronyModManager.Shared.PatchCompatibilityException>(() => service.ExportAsync(file, model));
+            exporter.Verify(s => s.ExportAsync(It.IsAny<ModCollectionExporterParams>()), Times.Once);
+        }
+
+        [Fact]
         public async Task Should_export_mod()
         {
+            using var patchProfile = new PatchGameProfile();
             var storageProvider = new Mock<IStorageProvider>();
             var mapper = new Mock<IMapper>();
             var gameService = new Mock<IGameService>();
             var modExport = new Mock<IModCollectionExporter>();
             var isValid = false;
-            gameService.Setup(s => s.GetSelected()).Returns(new Game { Type = "no-items", UserDirectory = "C:\\fake" });
+            gameService.Setup(s => s.GetSelected()).Returns(new Game { Type = "no-items", UserDirectory = patchProfile.Root });
             modExport.Setup(p => p.ExportAsync(It.IsAny<ModCollectionExporterParams>())).Callback((ModCollectionExporterParams p) =>
             {
                 if (p.File.Equals("file") && p.Mod.Name.Equals("fake"))
@@ -529,6 +670,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_export_whole_mod_collection()
         {
+            using var patchProfile = new PatchGameProfile();
             var storageProvider = new Mock<IStorageProvider>();
             var mapper = new Mock<IMapper>();
             var gameService = new Mock<IGameService>();
@@ -536,7 +678,7 @@ namespace IronyModManager.Services.Tests
             var reader = new Mock<IReader>();
             var modParser = new Mock<IModParser>();
             var isValid = false;
-            gameService.Setup(s => s.GetSelected()).Returns(new Game { Type = "no-items", UserDirectory = "C:\\fake", WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty });
+            gameService.Setup(s => s.GetSelected()).Returns(new Game { Type = "no-items", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty });
             modExport.Setup(p => p.ExportAsync(It.IsAny<ModCollectionExporterParams>())).Callback((ModCollectionExporterParams p) =>
             {
                 if (p.File.Equals("file") && p.Mod.Name.Equals("fake") && p.ExportMods.Any())
@@ -682,6 +824,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_import_mod()
         {
+            using var patchProfile = new PatchGameProfile();
             var storageProvider = new Mock<IStorageProvider>();
             var mapper = new Mock<IMapper>();
             var gameService = new Mock<IGameService>();
@@ -689,8 +832,8 @@ namespace IronyModManager.Services.Tests
             var reader = new Mock<IReader>();
             var modParser = new Mock<IModParser>();
             DISetup.SetupContainer();
-            gameService.Setup(s => s.GetSelected()).Returns(new Game { Type = "no-items", WorkshopDirectory = new List<string> { "C:\\fake" }, UserDirectory = "C:\\fake", CustomModDirectory = string.Empty });
-            gameService.Setup(s => s.Get()).Returns(new List<IGame> { new Game { Type = "no-items", UserDirectory = "C:\\fake", WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty } });
+            gameService.Setup(s => s.GetSelected()).Returns(new Game { Type = "no-items", WorkshopDirectory = new List<string> { "C:\\fake" }, UserDirectory = patchProfile.Root, CustomModDirectory = string.Empty });
+            gameService.Setup(s => s.Get()).Returns(new List<IGame> { new Game { Type = "no-items", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty } });
             modExport.Setup(p => p.ImportAsync(It.IsAny<ModCollectionExporterParams>())).Returns((ModCollectionExporterParams p) =>
             {
                 ICollectionImportResult result = new CollectionImportResult { Name = "fake", Game = "no-items", Descriptors = new List<string> { "desc1" } };
@@ -726,8 +869,13 @@ namespace IronyModManager.Services.Tests
             });
 
             var service = new ModCollectionService(null, null, new Cache(), null, reader.Object, modWriter.Object, modParser.Object, gameService.Object, modExport.Object, storageProvider.Object, mapper.Object);
-            var result = await service.ImportAsync("file");
-            result.Name.Should().Be("fake");
+            var file = Path.GetTempFileName();
+            try
+            {
+                var result = await service.ImportAsync(file);
+                result.Name.Should().Be("fake");
+            }
+            finally { File.Delete(file); }
         }
 
         /// <summary>
@@ -736,6 +884,7 @@ namespace IronyModManager.Services.Tests
         [Fact]
         public async Task Should_not_import_mod()
         {
+            using var patchProfile = new PatchGameProfile();
             var storageProvider = new Mock<IStorageProvider>();
             var mapper = new Mock<IMapper>();
             var gameService = new Mock<IGameService>();
@@ -743,8 +892,8 @@ namespace IronyModManager.Services.Tests
             var reader = new Mock<IReader>();
             var modParser = new Mock<IModParser>();
             DISetup.SetupContainer();
-            gameService.Setup(s => s.GetSelected()).Returns(new Game { Type = "no-items", UserDirectory = "C:\\fake", WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty });
-            gameService.Setup(s => s.Get()).Returns(new List<IGame> { new Game { Type = "no-items", UserDirectory = "C:\\fake", WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty } });
+            gameService.Setup(s => s.GetSelected()).Returns(new Game { Type = "no-items", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty });
+            gameService.Setup(s => s.Get()).Returns(new List<IGame> { new Game { Type = "no-items", UserDirectory = patchProfile.Root, WorkshopDirectory = new List<string> { "C:\\fake" }, CustomModDirectory = string.Empty } });
             modExport.Setup(p => p.ImportAsync(It.IsAny<ModCollectionExporterParams>())).Returns((ModCollectionExporterParams p) =>
             {
                 ICollectionImportResult result = new CollectionImportResult { Name = "fake", Game = "no-items" };
@@ -780,8 +929,13 @@ namespace IronyModManager.Services.Tests
             });
 
             var service = new ModCollectionService(null, null, new Cache(), null, reader.Object, modWriter.Object, modParser.Object, gameService.Object, modExport.Object, storageProvider.Object, mapper.Object);
-            var result = await service.ImportAsync("file");
-            result.Should().BeNull();
+            var file = Path.GetTempFileName();
+            try
+            {
+                var result = await service.ImportAsync(file);
+                result.Should().BeNull();
+            }
+            finally { File.Delete(file); }
         }
 
         /// <summary>

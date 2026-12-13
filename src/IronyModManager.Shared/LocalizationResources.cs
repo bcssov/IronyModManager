@@ -1191,6 +1191,13 @@ namespace IronyModManager.Shared
         public static class Onboarding
         {
             public const string Prefix = "Onboarding.";
+            public const string CloseLegacy = Prefix + "CloseLegacy";
+            public const string ActiveLegacy = Prefix + "ActiveLegacy";
+            public const string CheckLegacy = Prefix + "CheckLegacy";
+            public const string CloseDeclined = Prefix + "CloseDeclined";
+            public const string CloseUnavailable = Prefix + "CloseUnavailable";
+            public const string OneWay = Prefix + "OneWay";
+            public const string OwnershipRecovery = Prefix + "OwnershipRecovery";
             public const string Welcome = Prefix + "Welcome";
             public const string FreshIntro = Prefix + "FreshIntro";
             public const string InvalidIdentity = Prefix + "InvalidIdentity";

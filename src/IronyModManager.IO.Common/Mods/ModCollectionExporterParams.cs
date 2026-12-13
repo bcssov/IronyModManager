@@ -1,4 +1,4 @@
-﻿// ***********************************************************************
+// ***********************************************************************
 // Assembly         : IronyModManager.IO.Common
 // Author           : Mario
 // Created          : 04-02-2020
@@ -13,6 +13,7 @@
 // ***********************************************************************
 using System;
 using System.Collections.Generic;
+using System.IO;
 using IronyModManager.Models.Common;
 using IronyModManager.Shared;
 
@@ -55,6 +56,12 @@ namespace IronyModManager.IO.Common.Mods
         /// </summary>
         /// <value>The file.</value>
         public string File { get; set; }
+
+        // The importer borrows this seekable input when the caller has reviewed its bytes.
+        public Stream ArchiveInput { get; set; }
+
+        // Profile-only execution cannot publish files without an ownership transaction.
+        public bool ProfileOnly { get; set; }
 
         /// <summary>
         /// Gets or sets the game.

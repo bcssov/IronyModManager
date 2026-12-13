@@ -1,8 +1,10 @@
 using System;
+using IronyModManager.Shared;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using IronyModManager.IO.Common;
 
 namespace IronyModManager.Headless.Migration;
 
@@ -21,11 +23,12 @@ internal sealed class ProfileMigration
     public string PublishedFingerprint { get; private set; }
 
     public MigrationResult Execute(MigrationRequest request, Personalization choices = null, string protectedSource = null,
-        Action beginCommit = null)
+        Action beginCommit = null, OwnershipPlan plan = null, string steamRoot = null, Func<OwnershipPlan, bool> confirm = null)
     {
         MigrationPreview preview = null;
         string destination = null;
         string staging = null;
+        string stagingId = null;
         string parent = null;
         var phase = "InvalidSelection";
         try
@@ -52,6 +55,7 @@ internal sealed class ProfileMigration
                 return Result(MigrationStatus.Rejected, "DestinationExists", "The v2 profile destination is already occupied or inaccessible.");
             }
 
+            if (new OwnershipTransaction(destination).Pending) return Result(MigrationStatus.Rejected, "RecoveryRequired", "Migration recovery is pending.");
             if (!fresh)
             {
                 preview = reader.InspectStore(source, request.Schema);
@@ -75,15 +79,26 @@ internal sealed class ProfileMigration
                 }
             }
 
+            if (!fresh)
+            {
+                if (plan == null)
+                {
+                    if (confirm == null) return Result(MigrationStatus.Rejected, "ConfirmationRequired", "Review the offline plan.");
+                    plan = OwnershipPlan.Legacy(preview, parent, steamRoot);
+                    if (!confirm(plan)) return Result(MigrationStatus.Rejected, "ConfirmationRequired", "Confirm the offline plan.");
+                }
+                if (plan.SourceDigest != preview.SnapshotToken) return Result(MigrationStatus.Rejected, "SourceChanged", "Review the changed snapshot.");
+            }
             phase = "StagingFailed";
-            var candidate = files.Child(parent, ".irony-v2-migration-" + Guid.NewGuid().ToString("N"));
+            var candidate = files.Child(parent, ".irony-v2-migration-" + (plan?.Transaction ?? SequentialGuidGenerator.Shared.Next()).ToString("N"));
             if (files.Probe(candidate, directory: true) != ArtifactStatus.Missing)
             {
                 throw new IOException("The temporary staging name is occupied.");
             }
             Directory.CreateDirectory(candidate);
             staging = candidate;
-            var fingerprint = new StagedProfileStore().WriteAndValidate(staging, preview?.Profile, preview?.MappedPreferences, choices);
+            stagingId = PatchCompatibility.DirectoryId(staging);
+            var fingerprint = new StagedProfileStore().WriteAndValidate(staging, preview?.Profile, preview?.MappedPreferences, choices, plan);
             if (choices != null)
             {
                 WriteMarker(staging, "onboarding.json", new { format = 1, mode = fresh ? "fresh" : "migrated" });
@@ -105,8 +120,29 @@ internal sealed class ProfileMigration
             {
                 return Result(MigrationStatus.Rejected, "DestinationExists", "The staging or destination path changed before publication.");
             }
-            beginCommit?.Invoke();
-            Directory.Move(staging, destination);
+            var store = Directory.GetFiles(staging, "irony-v2-*.json").Single();
+            void Publish()
+            {
+                if (PatchCompatibility.DirectoryId(staging) != stagingId || !PatchOwnership.Exists(store, false) ||
+                    OwnershipPlan.Hash(File.ReadAllBytes(store)) != fingerprint)
+                    throw new InvalidDataException("Staged profile changed.");
+                Directory.Move(staging, destination);
+            }
+            if (plan == null)
+            {
+                beginCommit?.Invoke();
+                Publish();
+            }
+            else
+            {
+                new OwnershipTransaction(destination).Execute(plan, store, fingerprint, staging, () =>
+                {
+                    var current = reader.InspectStore(source, request.Schema);
+                    if (current.SnapshotToken != plan.SourceDigest || OwnershipPlan.Legacy(current, parent, steamRoot, plan).Digest != plan.Digest)
+                        throw new InvalidDataException("The reviewed migration plan changed.");
+                    beginCommit?.Invoke();
+                }, Publish);
+            }
             PublishedFingerprint = fingerprint;
             staging = null;
             return Result(MigrationStatus.Completed, null, fresh ? "The v2 profile was created." : "The v2 application store was migrated.");
@@ -118,11 +154,11 @@ internal sealed class ProfileMigration
         }
         finally
         {
-            if (staging != null && IsWithin(staging, parent) && files.Probe(staging, directory: true) == ArtifactStatus.Present)
+            if (staging != null && !new OwnershipTransaction(destination).Pending && IsWithin(staging, parent) && files.Probe(staging, directory: true) == ArtifactStatus.Present)
             {
                 try
                 {
-                    Directory.Delete(staging, recursive: true);
+                    if (PatchCompatibility.DirectoryId(staging) == stagingId) Directory.Delete(staging, recursive: true);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {

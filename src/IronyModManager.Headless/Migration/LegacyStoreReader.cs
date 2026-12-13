@@ -44,8 +44,23 @@ internal sealed class LegacyStoreReader(LegacyFiles files)
 
     public Snapshot Read(StoreCandidate store, List<PreviewIssue> issues)
     {
-        var main = ReadSnapshot(store.Main, issues);
-        var temporary = ReadSnapshot(store.Temporary, issues);
+        Snapshot main, temporary;
+        string mainHash, temporaryHash;
+        try
+        {
+            main = ReadSnapshot(store.Main, issues, out mainHash);
+            temporary = ReadSnapshot(store.Temporary, issues, out temporaryHash);
+        }
+        catch (IncompatibleSnapshotException)
+        {
+            issues.Add(new("IncompatibleSnapshot", store.Main ?? store.Temporary, "This snapshot belongs to Irony v2."));
+            return null;
+        }
+        // Bind review to both candidates, even when changing the losing one
+        // does not change which file wins recovery arbitration.
+        var candidates = System.Text.Json.JsonSerializer.Serialize(new { store.Main, mainHash, store.Temporary, temporaryHash });
+        if (main != null) main = main with { Candidates = candidates };
+        if (temporary != null) temporary = temporary with { Candidates = candidates };
         if (temporary == null)
         {
             return main;
@@ -72,15 +87,16 @@ internal sealed class LegacyStoreReader(LegacyFiles files)
         return main;
     }
 
-    private Snapshot ReadSnapshot(string path, List<PreviewIssue> issues)
+    private Snapshot ReadSnapshot(string path, List<PreviewIssue> issues, out string contentHash)
     {
+        contentHash = null;
         if (path == null)
         {
             return null;
         }
         try
         {
-            using var document = files.ReadJson(path, out var contentHash);
+            using var document = files.ReadJson(path, out contentHash, legacyStore: true);
             var items = new Dictionary<string, (string Type, JsonElement Value)>(StringComparer.Ordinal);
             foreach (var item in document.RootElement.EnumerateArray())
             {
@@ -111,6 +127,7 @@ internal sealed class LegacyStoreReader(LegacyFiles files)
             var profile = Project(items);
             return new Snapshot(path, date, contentHash, profile);
         }
+        catch (IncompatibleSnapshotException) { throw; }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or
             InvalidOperationException or KeyNotFoundException)
         {
@@ -191,5 +208,5 @@ internal sealed class LegacyStoreReader(LegacyFiles files)
     private string ReadText(JsonElement value, string name) =>
         value.TryGetProperty(name, out var property) ? property.GetString() : null;
 
-    internal sealed record Snapshot(string Path, DateTimeOffset? Date, string ContentHash, LegacyProfile Profile);
+    internal sealed record Snapshot(string Path, DateTimeOffset? Date, string ContentHash, LegacyProfile Profile, string Candidates = null);
 }

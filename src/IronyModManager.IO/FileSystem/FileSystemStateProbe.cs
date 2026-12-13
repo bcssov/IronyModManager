@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Security;
 using IronyModManager.IO.Common.FileSystem;
+using IronyModManager.Shared;
 
 namespace IronyModManager.IO.FileSystem
 {
@@ -42,7 +43,7 @@ namespace IronyModManager.IO.FileSystem
         /// <inheritdoc />
         public virtual bool IsFileSystemAccessFailure(Exception exception)
         {
-            if (exception == null)
+            if (exception is null or PatchCompatibilityException)
             {
                 return false;
             }

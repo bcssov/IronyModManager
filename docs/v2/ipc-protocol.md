@@ -229,4 +229,7 @@ Result fields are command, status, revision, activeId and targetId. Changed supp
 
 BeginCommit precedes the directory move, if any, and single setter. Earlier preparation is reversible. The session retains only its latest edit outcome. collections.result compares the entire command including attempt. Main allows one 30-second request and one bounded FIFO receipt lookup on the original connection. A transport ID is never an operation key. Do not repeat a mutation on timeout. A restart loses the receipt. Inspect persistent state before a new decision. An unresolved journal blocks ordinary commands.
 
-Separately, profile.upgrade.v3 denotes the explicit [schema 2 upgrade](first-run-onboarding.md#existing-schema-2). Inspection reports kind upgrade and a token. Only session.initialize with the matching upgradeToken may authorize the conversion.
+Separately, profile.upgrade.v4 together with migration.close denotes explicit [schema 2/3 enrollment](first-run-onboarding.md#existing-schema-2-or-3) and guarded legacy migration. Inspection reports kind upgrade and a token. Only session.initialize with the matching upgradeToken may authorize the conversion.
+
+
+Before initialization, onboarding.inspect may report coordination. The parameterless migration.close is allowed only after that result. Both return inspection plans. Only a new legacy or upgrade result gives a current plan token and physical patch count. Inspection with pending recovery crosses its last cancellation checkpoint before recovery. Legacy publication closes cancellation before the journal and external effects. Recovery conflicts report blocked/recovery. See [migration admission](compatibility-reconciliation.md).

@@ -432,7 +432,8 @@ namespace IronyModManager.Storage
         // Compare the canonical slots once, including absence and explicit nulls.
         private readonly IEqualityComparer<IModCollection> collectionComparer = EqualityComparer<IModCollection>.Create(
             (left, right) => ReferenceEquals(left, right) || left != null && right != null &&
-                left.CollectionId == right.CollectionId && left.Game == right.Game && left.Name == right.Name &&
+                left.CollectionId == right.CollectionId && left.OwnershipId == right.OwnershipId &&
+                left.OwnershipRoot == right.OwnershipRoot && left.Game == right.Game && left.Name == right.Name &&
                 left.PatchDirectoryName == right.PatchDirectoryName && left.PatchModEnabled == right.PatchModEnabled &&
                 left.MergedFolderName == right.MergedFolderName && left.IsSelected == right.IsSelected &&
                 left.Members.SequenceEqual(right.Members, memberComparer));

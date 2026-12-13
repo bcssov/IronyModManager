@@ -13,6 +13,7 @@
 // ***********************************************************************
 
 using System;
+using IronyModManager.Shared.Configuration;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -41,7 +42,8 @@ namespace IronyModManager.IO.Mods
     /// </summary>
     /// <seealso cref="IronyModManager.IO.Common.Mods.IModPatchExporter" />
     [ExcludeFromCoverage("Skipping testing IO logic.")]
-    public class ModPatchExporter(IObjectClone objectClone, ICache cache, IReader reader, IEnumerable<IDefinitionInfoProvider> definitionInfoProviders, IMessageBus messageBus) : IModPatchExporter
+    public class ModPatchExporter(IObjectClone objectClone, ICache cache, IReader reader, IEnumerable<IDefinitionInfoProvider> definitionInfoProviders, IMessageBus messageBus,
+        IDomainConfiguration configuration) : IModPatchExporter
     {
         #region Fields
 
@@ -179,10 +181,11 @@ namespace IronyModManager.IO.Mods
         /// </summary>
         /// <param name="parameters">The parameters.</param>
         /// <returns>Task&lt;System.Boolean&gt;.</returns>
-        public Task<bool> CopyPatchModAsync(ModPatchExporterParameters parameters)
+        public async Task<bool> CopyPatchModAsync(ModPatchExporterParameters parameters)
         {
+            using var compatibility = ProtectPatch(parameters, includeSource: true);
             var retry = new RetryStrategy();
-            return retry.RetryActionAsync(() => CopyPatchModInternalAsync(parameters));
+            return await retry.RetryActionAsync(() => CopyPatchModInternalAsync(parameters));
         }
 
         /// <summary>
@@ -194,6 +197,7 @@ namespace IronyModManager.IO.Mods
         /// <exception cref="ArgumentNullException">nameof(parameters), Definitions.</exception>
         public async Task<bool> ExportDefinitionAsync(ModPatchExporterParameters parameters)
         {
+            using var compatibility = ProtectPatch(parameters);
             async Task<bool> export()
             {
                 if (string.IsNullOrWhiteSpace(parameters.Game))
@@ -254,6 +258,7 @@ namespace IronyModManager.IO.Mods
         public async Task<IReadOnlyCollection<string>> GetAllowedLanguagesAsync(ModPatchExporterParameters parameters)
         {
             var rootPath = GetPatchRootPath(parameters.RootPath, parameters.PatchPath);
+            using var compatibility = ProtectPatch(parameters);
             var filename = Path.Combine(rootPath, AllowedLanguagesFileName);
             if (File.Exists(filename))
             {
@@ -278,6 +283,7 @@ namespace IronyModManager.IO.Mods
         public IEnumerable<string> GetPatchFiles(ModPatchExporterParameters parameters)
         {
             var path = GetPatchRootPath(parameters.RootPath, parameters.PatchPath);
+            using var compatibility = ProtectPatch(parameters);
             var files = new List<string>();
             if (Directory.Exists(path))
             {
@@ -302,6 +308,7 @@ namespace IronyModManager.IO.Mods
         /// <returns>Task&lt;IPatchState&gt;.</returns>
         public async Task<IPatchState> GetPatchStateAsync(ModPatchExporterParameters parameters, bool loadExternalCode = true)
         {
+            using var compatibility = ProtectPatch(parameters);
             return await GetPatchStateInternalAsync(parameters, loadExternalCode);
         }
 
@@ -313,6 +320,7 @@ namespace IronyModManager.IO.Mods
         public async Task<PatchStateMode?> GetPatchStateModeAsync(ModPatchExporterParameters parameters)
         {
             var rootPath = GetPatchRootPath(parameters.RootPath, parameters.PatchPath);
+            using var compatibility = ProtectPatch(parameters);
             var modeFileName = Path.Combine(rootPath, ModeFileName);
             if (File.Exists(modeFileName))
             {
@@ -354,6 +362,7 @@ namespace IronyModManager.IO.Mods
         /// <returns>Task&lt;System.Boolean&gt;.</returns>
         public async Task<bool> RenamePatchModAsync(ModPatchExporterParameters parameters)
         {
+            using var compatibility = ProtectPatch(parameters, includeSource: true);
             double lastPercentage = 0;
 
             void reportProgress(double percentage)
@@ -405,6 +414,7 @@ namespace IronyModManager.IO.Mods
         /// <returns>Task&lt;System.Boolean&gt;.</returns>
         public async Task<bool> SaveStateAsync(ModPatchExporterParameters parameters)
         {
+            using var compatibility = ProtectPatch(parameters);
             var state = await GetPatchStateInternalAsync(parameters, true);
             state ??= DIResolver.Get<IPatchState>();
             var modifiedHistory = new ConcurrentDictionary<string, IDefinition>();
@@ -472,7 +482,7 @@ namespace IronyModManager.IO.Mods
                 cache.Set(new CacheAddParameters<HashSet<string>> { Key = CacheExternalCodeKey, Value = externallyLoadedCode, Region = CacheStateRegion });
             }
 
-            return StoreState(state, modifiedHistory.Select(p => p.Value), externallyLoadedCode, path);
+            return await StoreStateAsync(state, modifiedHistory.Select(p => p.Value), externallyLoadedCode, path);
         }
 
         /// <summary>
@@ -903,7 +913,7 @@ namespace IronyModManager.IO.Mods
         /// <param name="externalCode">The external code.</param>
         /// <param name="path">The path.</param>
         /// <returns><c>true</c> if XXXX, <c>false</c> otherwise.</returns>
-        private bool StoreState(IPatchState model, IEnumerable<IDefinition> modifiedHistory, HashSet<string> externalCode, string path)
+        private async Task<bool> StoreStateAsync(IPatchState model, IEnumerable<IDefinition> modifiedHistory, HashSet<string> externalCode, string path)
         {
             var statePath = Path.Combine(path, StateName);
 
@@ -915,7 +925,8 @@ namespace IronyModManager.IO.Mods
 
             savingToken?.Cancel();
             savingToken = new CancellationTokenSource();
-            WriteStateInBackground(model, modifiedHistory, externalCode, path, savingToken.Token).ConfigureAwait(false);
+            // Keep the ownership lock until the last filesystem write completes.
+            await WriteStateInBackground(model, modifiedHistory, externalCode, path, savingToken.Token);
             return true;
         }
 
@@ -1148,6 +1159,18 @@ namespace IronyModManager.IO.Mods
                 await messageBus.PublishAsync(new WritingStateOperationEvent(writeCounter <= 0));
                 mutex.Dispose();
             }, CancellationToken.None).ConfigureAwait(false);
+        }
+
+        private IDisposable ProtectPatch(ModPatchExporterParameters parameters, bool includeSource = false)
+        {
+            // The legacy parameters carry paths, never a v2 ownership proof. Do
+            // not consult cache or create state for a returned, unclaimed tree.
+            // Solver integration must supply a verified binding and full lease.
+            if (configuration.GetOptions().App.V2ProfilePath != null) throw new PatchCompatibilityException();
+            var destination = new PatchTarget(GetPatchRootPath(parameters.RootPath, parameters.PatchPath)) with { InspectTree = includeSource };
+            return includeSource
+                ? new PatchCompatibility().Acquire(destination, new PatchTarget(Path.Combine(parameters.RootPath, parameters.ModPath)) with { InspectTree = true })
+                : new PatchCompatibility().Acquire(destination);
         }
 
         #endregion Methods

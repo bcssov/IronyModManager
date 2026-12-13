@@ -101,7 +101,7 @@ internal sealed class MigrationPreviewReader
         return new(issues.Count > 0 ? PreviewStatus.NeedsReview : PreviewStatus.Ready, root, snapshot.Path,
             stores, profile, collections, Plan(profile), issues)
         {
-            SnapshotToken = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(snapshot.Path + "\n" + snapshot.ContentHash))),
+            SnapshotToken = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(snapshot.Path + "\n" + snapshot.ContentHash + "\n" + snapshot.Candidates))),
             MappedPreferences = mappedPreferences,
             Fields = new ProfileFieldPolicy().Describe(profile, mappedPreferences)
         };

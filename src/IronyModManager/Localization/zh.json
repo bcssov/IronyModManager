@@ -930,6 +930,13 @@
     "LocaleUnavailable": "选择语言需要连接兼容的引擎。"
   },
   "Onboarding": {
+    "CloseLegacy": "请求关闭 Irony v1",
+    "ActiveLegacy": "请关闭此账户的所有 Irony v1 窗口。逐个确认关闭或手动关闭。",
+    "CheckLegacy": "关闭后请重新检查并查看已保存的数据。",
+    "CloseDeclined": "关闭请求已拒绝或取消。",
+    "CloseUnavailable": "无法确认关闭或保存。请检查 v1 后重试。",
+    "OneWay": "离线检查 · 磁盘上的补丁数：{Count}。迁移不可逆。Irony v1 将无法再管理已迁移的合集和补丁。",
+    "OwnershipRecovery": "需要恢复迁移。请保留配置和补丁文件，重新连接原来的驱动器后重试。",
     "Welcome": "设置 Irony Mod Manager",
     "FreshIntro": "请选择语言和外观以开始使用。",
     "InvalidIdentity": "无法导入 v1 配置文件。第 {Row} 行缺少 {Field}。请关闭 Irony，然后使用有效的 v1 备份或修正后的副本重试。",

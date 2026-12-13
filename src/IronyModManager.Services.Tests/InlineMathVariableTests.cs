@@ -1,4 +1,5 @@
 using System;
+using IronyModManager.Shared.Configuration;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -350,7 +351,7 @@ namespace IronyModManager.Services.Tests
             try
             {
                 var exporter = new ModPatchExporter(new ObjectClone(), new Cache(), Mock.Of<IReader>(),
-                    [new StellarisDefinitionInfoProvider()], Mock.Of<IMessageBus>());
+                    [new StellarisDefinitionInfoProvider()], Mock.Of<IMessageBus>(), Mock.Of<IDomainConfiguration>(c => c.GetOptions() == new DomainConfigurationOptions()));
                 Assert.True(await exporter.ExportDefinitionAsync(new ModPatchExporterParameters
                 {
                     Game = Shared.Constants.GamesTypes.Stellaris.Id,

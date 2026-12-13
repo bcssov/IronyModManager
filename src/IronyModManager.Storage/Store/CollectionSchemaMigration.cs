@@ -1,4 +1,5 @@
 using System;
+using IronyModManager.Shared;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -16,8 +17,9 @@ internal sealed class CollectionSchemaMigration
         ("ModPaths", "Path", MemberFields.Path), ("ModIds", "Source", MemberFields.Source)
     ];
 
-    public void Prepare(JArray items, bool legacy)
+    public void Prepare(JArray items, bool legacy, bool enroll = false, Shared.Configuration.EnrolledCollection[] identities = null)
     {
+        var index = 0;
         // StoreConverter consumes the envelope positionally. Canonicalize by key first.
         foreach (var item in items)
         {
@@ -65,6 +67,20 @@ internal sealed class CollectionSchemaMigration
                     row["CollectionId"] = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
                     row["PatchDirectoryName"] = CollectionPatch.Legacy((string)row["Name"]);
                 }
+                if (enroll)
+                {
+                    if (row["OwnershipId"] != null || row["OwnershipRoot"] != null)
+                        throw new InvalidDataException("Mixed ownership epochs.");
+                    var reviewed = identities == null ? null : identities[index];
+                    if (reviewed != null && !legacy && (string)row["CollectionId"] != reviewed.CollectionId)
+                        throw new InvalidDataException("Changed collection identity.");
+                    if (reviewed != null) row["CollectionId"] = reviewed.CollectionId;
+                    row["OwnershipId"] = (reviewed?.OwnershipId ?? SequentialGuidGenerator.Shared.Next()).ToString("D");
+                    row["OwnershipRoot"] = reviewed?.OwnershipRoot;
+                    index++;
+                }
+                if (!Guid.TryParseExact((string)row["OwnershipId"], "D", out var owner) || owner == Guid.Empty)
+                    throw new InvalidDataException("Missing ownership identity.");
                 if (row["Members"] is not JArray slots || row["CollectionId"]?.Type != JTokenType.String ||
                     row["PatchDirectoryName"]?.Type != JTokenType.String ||
                     fields.Any(f => row.GetValue(f.Old, StringComparison.OrdinalIgnoreCase) != null))
@@ -78,5 +94,6 @@ internal sealed class CollectionSchemaMigration
                 }
             }
         }
+        if (identities != null && index != identities.Length) throw new InvalidDataException("Changed collection count.");
     }
 }

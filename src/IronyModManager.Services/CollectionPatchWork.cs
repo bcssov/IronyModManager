@@ -1,4 +1,5 @@
 using System;
+using IronyModManager.Shared;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -8,13 +9,27 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using IronyModManager.Models.Common;
+using IronyModManager.IO.Common;
 
-namespace IronyModManager.Application;
+namespace IronyModManager.Services;
 
 // One outstanding directory effect under the profile lock. The atomic profile is the commit record.
 internal sealed class CollectionPatchWork(string profile)
 {
-    private sealed record Plan(Guid Token, string Game, string Root, string Key, string Id, bool Delete);
+    private sealed record Plan(Guid Token, string Game, string Root, string Key, string Id, bool Delete,
+        Guid Owner, string RootId, Guid OwnerTransaction, string DirectoryId);
+    private readonly PatchOwnership ownership = new();
+    private PhysicalRoot[] locked = [];
+    private OwnershipSlot slot;
+    public string NewBinding => plan?.Delete == false ? plan.RootId : null;
+
+    public IDisposable Lock(IGame game, bool optional = false)
+    {
+        if (optional && (string.IsNullOrEmpty(game.UserDirectory) || !Directory.Exists(game.UserDirectory))) return null;
+        var dataId = PatchCompatibility.DirectoryId(game.UserDirectory);
+        locked = Roots(game).Select(r => new PhysicalRoot(game.UserDirectory, dataId, r, PatchCompatibility.DirectoryId(r))).ToArray();
+        return ownership.Acquire(locked);
+    }
     private readonly string journal = Path.Combine(profile, "collection-work.json");
     private Plan plan;
     private bool published;
@@ -74,44 +89,67 @@ internal sealed class CollectionPatchWork(string profile)
         return result;
     }
 
-    public void Prepare(IGame game, string source, string destinationKey, string id, CancellationToken token)
+    public void Prepare(IGame game, IModCollection model, Guid newOwner, string source, string destinationKey, string id, CancellationToken token)
     {
         var root = Path.GetDirectoryName(source);
-        var pending = new Plan(Guid.NewGuid(), game.Type, root, destinationKey ?? Path.GetFileName(source), id, destinationKey == null);
+        var binding = locked.Single(r => r.Path == root);
+        if (model.OwnershipRoot != binding.Id) throw new IOException("Unverified patch location.");
+        var original = new OwnershipSlot(binding, Path.GetFileName(source), model.OwnershipId, null);
+        var previous = ownership.VerifyCommitted(original);
+        var transaction = SequentialGuidGenerator.Shared.Next();
+        slot = destinationKey == null ? original : new OwnershipSlot(binding, destinationKey, newOwner, null);
+        if (destinationKey != null) ownership.CheckSlot(slot, true);
+        var pending = new Plan(transaction, game.Type, root, slot.Leaf, id, destinationKey == null,
+            slot.Owner, binding.Id, destinationKey == null ? previous : transaction, null);
         if (Exists(Path.Combine(root, ".irony-stage-" + pending.Token.ToString("N")), true)) throw new IOException("Occupied staging path.");
         if (Path.GetFullPath(profile).StartsWith(Path.TrimEndingDirectorySeparator(source) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(profile)), source, StringComparison.OrdinalIgnoreCase))
             throw new IOException("Patch overlaps the profile.");
+        var created = false;
         var temp = journal + "." + pending.Token.ToString("N");
         try
         {
+            // Bind the empty staging directory before writing any payload. A crash
+            // before journal publication can leave only an inert empty directory.
+            var directory = source;
+            if (!pending.Delete)
+            {
+                directory = Path.Combine(root, ".irony-stage-" + transaction.ToString("N"));
+                Directory.CreateDirectory(directory);
+            }
+            pending = pending with { DirectoryId = PatchCompatibility.DirectoryId(directory) };
             using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
+                created = true;
                 JsonSerializer.Serialize(stream, pending);
                 stream.Flush(true);
             }
             File.Move(temp, journal);
         }
-        finally { File.Delete(temp); }
+        finally { if (created) File.Delete(temp); }
         plan = pending;
         if (!plan.Delete)
         {
-            if (Exists(Live, true)) throw new IOException("Occupied copy destination.");
-            Directory.CreateDirectory(Stage);
             stagedCopy = true;
+            VerifyDirectory(Stage);
+            if (Exists(Live, true)) throw new IOException("Occupied copy destination.");
+            ownership.Reserve(slot, plan.Token);
             Copy(source, Stage, source, token);
             using var proof = new FileStream(Path.Combine(Stage, Proof), FileMode.CreateNew);
         }
         else CheckTree(source, token);
     }
 
-    private void CheckTree(string root, CancellationToken token)
+    private void CheckTree(string root, CancellationToken token, bool top = true)
     {
         foreach (var item in new DirectoryInfo(root).EnumerateFileSystemInfos())
         {
             token.ThrowIfCancellationRequested();
             if ((item.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("Linked patch content.");
-            if (item is DirectoryInfo) CheckTree(item.FullName, token);
+            if (PatchCompatibility.IsReserved(item.Name) &&
+                !(top && item is FileInfo && (item.Name == PatchCompatibility.EmbeddedFile || item.Name == Proof)))
+                throw new IOException("Protected child.");
+            if (item is DirectoryInfo) CheckTree(item.FullName, token, false);
         }
     }
 
@@ -121,6 +159,8 @@ internal sealed class CollectionPatchWork(string profile)
         {
             token.ThrowIfCancellationRequested();
             if ((entry.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("Linked patch content.");
+            if (PatchCompatibility.IsReserved(entry.Name) && !(source == original && entry.Name == PatchCompatibility.EmbeddedFile))
+                throw new IOException("Reserved patch entry.");
             var output = Path.Combine(target, entry.Name);
             if (entry is DirectoryInfo)
             {
@@ -168,21 +208,34 @@ internal sealed class CollectionPatchWork(string profile)
     {
         Admitted = true;
         if (!Prepared) return;
+        VerifyDirectory(plan.Delete ? Live : Stage);
         if (plan.Delete) Directory.Move(Live, Stage);
         else Directory.Move(Stage, Live);
         published = true;
+        VerifyDirectory(plan.Delete ? Stage : Live);
+    }
+
+    private void VerifyDirectory(string path)
+    {
+        if (string.IsNullOrEmpty(plan.DirectoryId) || PatchCompatibility.DirectoryId(path) != plan.DirectoryId)
+            throw new IOException("Patch directory was replaced.");
     }
 
     public void Recover(IGame game, IEnumerable<IModCollection> rows, Func<string, string, string, bool> exclusive)
     {
+        using var held = Lock(game);
         plan = JsonSerializer.Deserialize<Plan>(File.ReadAllBytes(journal)) ?? throw new InvalidDataException();
         if (plan.Token == Guid.Empty || plan.Game != game.Type || !Roots(game).Contains(plan.Root) ||
             !CollectionPatch.Valid(plan.Key) || plan.Key.Length == CollectionPatch.Prefix.Length || plan.Key.EndsWith('.') ||
             !exclusive(plan.Id, plan.Key, Live) || plan.Id is not { Length: 64 } || !plan.Id.All(char.IsAsciiHexDigitUpper))
             throw new IOException("Cannot verify collection recovery.");
+        var binding = locked.SingleOrDefault(r => r.Path == plan.Root && r.Id == plan.RootId);
+        if (binding == null || plan.Owner == Guid.Empty || plan.OwnerTransaction == Guid.Empty) throw new IOException("Ownership proof missing.");
+        slot = new OwnershipSlot(binding, plan.Key, plan.Owner, null);
+        ownership.CheckSlot(slot, false);
         var owners = rows.Where(c => c.CollectionId == plan.Id ||
             string.Equals(c.PatchDirectoryName, plan.Key, StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (owners.Length > 1 || owners.Any(c => c.CollectionId != plan.Id || c.PatchDirectoryName != plan.Key))
+        if (owners.Length > 1 || owners.Any(c => c.CollectionId != plan.Id || c.PatchDirectoryName != plan.Key || c.OwnershipId != plan.Owner || c.OwnershipRoot != plan.RootId))
             throw new IOException("Changed patch ownership.");
         using var store = JsonDocument.Parse(File.ReadAllBytes(Directory.GetFiles(profile, "irony-v2-*.json").Single()));
         var committed = store.RootElement.TryGetProperty("collectionCommit", out var receipt) &&
@@ -193,6 +246,13 @@ internal sealed class CollectionPatchWork(string profile)
         var live = Exists(Live, true);
         if (live && staged || committed && live == plan.Delete || !committed && plan.Delete && !live && !staged)
             throw new IOException("Uncertain patch location.");
+        if (live || staged) VerifyDirectory(live ? Live : Stage);
+        if ((live || staged && plan.Delete) && !PatchOwnership.Matches(Path.Combine(live ? Live : Stage, PatchCompatibility.EmbeddedFile), ownership.Marker))
+            throw new IOException("Patch marker missing.");
+        var released = !live && (!staged || !plan.Delete) && plan.Delete == committed && !PatchOwnership.Exists(slot.Slot, true);
+        if (!released && !PatchOwnership.Matches(slot.OwnerPath, ownership.Record(slot, plan.OwnerTransaction, false)) &&
+            (plan.Delete || !PatchOwnership.Matches(slot.OwnerPath, ownership.Record(slot, plan.Token, true))))
+            throw new IOException("Ownership record changed.");
         published = plan.Delete ? staged : live;
         stagedCopy = !plan.Delete && (staged || live);
         if (!Finish(committed)) throw new IOException("Patch recovery pending.");
@@ -203,6 +263,7 @@ internal sealed class CollectionPatchWork(string profile)
         if (!Prepared) return true;
         try
         {
+            if (published || stagedCopy) VerifyDirectory(published != plan.Delete ? Live : Stage);
             if (published && !committed)
             {
                 if (plan.Delete) Directory.Move(Stage, Live);
@@ -212,12 +273,18 @@ internal sealed class CollectionPatchWork(string profile)
                     Directory.Move(Live, Stage);
                 }
             }
-            if (!plan.Delete && committed) File.Delete(Path.Combine(Live, Proof));
+            if (!plan.Delete && committed)
+            {
+                ownership.Commit(slot, plan.Token);
+                File.Delete(Path.Combine(Live, Proof));
+            }
             if ((plan.Delete ? published && committed : stagedCopy && !committed) && Exists(Stage, true))
             {
                 CheckTree(Stage, CancellationToken.None);
+                VerifyDirectory(Stage);
                 Directory.Delete(Stage, true);
             }
+            if (plan.Delete == committed) ownership.Release(slot, plan.OwnerTransaction, !plan.Delete);
             File.Delete(journal);
             return true;
         }

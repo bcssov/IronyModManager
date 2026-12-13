@@ -18,10 +18,18 @@ using System.Linq;
 
 namespace IronyModManager.Shared.Configuration
 {
+    public sealed record MigrationReceipt(int OwnershipEpoch, Guid TransactionId, string SourceKind, string SourceDigest, string PlanDigest);
+    public sealed record EnrolledCollection(string CollectionId, Guid OwnershipId, string OwnershipRoot);
+
     // Optional existing-store contract for a single Headless host.
     public sealed class V2ProfileOpen
     {
         public bool ReadOnly { get; init; }
+        public bool PreviewOnly { get; init; }
+        public int Schema { get; set; }
+        public MigrationReceipt Receipt { get; set; }
+        public EnrolledCollection[] Enrollment { get; init; }
+        public Action<string, string, Action> CommitUpgrade { get; init; }
         public bool UpgradeRequired { get; set; }
         public bool AllowCreate { get; init; }
         public Action PublishMigration { get; set; }

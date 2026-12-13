@@ -288,6 +288,80 @@ namespace IronyModManager.IO.Tests
         }
 
         /// <inheritdoc />
+        [Theory]
+        [InlineData("future")]
+        [InlineData("alias")]
+        [InlineData("versionMissing")]
+        [InlineData("unmarkedPayload")]
+        [InlineData("markerOnly")]
+        public async Task Refuse_ambiguous_native_archive_before_destination_changes(string example)
+        {
+            const string valid = """{"ironyFormat":"irony-v2-collection","ironyFormatVersion":1}""";
+            var archive = CreateArchive("invalid.zip", zip =>
+            {
+                if (example != "markerOnly")
+                    zip.AddEntry("exported.json", example switch
+                    {
+                        "future" => valid.Replace(":1", ":2"),
+                        "versionMissing" => """{"ironyFormat":"irony-v2-collection"}""",
+                        "alias" => "{}",
+                        _ => valid
+                    });
+                if (example == "alias") zip.AddEntry("EXPORTED.JSON", valid);
+                if (example == "markerOnly") zip.AddEntry(".irony-patch.json", """{"ironyFormat":"irony-v2-patch","ironyFormatVersion":1}""");
+                if (example == "unmarkedPayload") zip.AddEntry("payload.txt", "data");
+            });
+            var target = Directory.CreateDirectory(Path.Combine(testDirectory, "target")).FullName;
+            var sentinel = Path.Combine(target, "old.txt");
+            File.WriteAllText(sentinel, "old");
+            var parameters = new ModCollectionExporterParams { File = archive, ModDirectory = target };
+            var exporter = CreateCollectionExporter();
+            await Assert.ThrowsAsync<IncompatibleCollectionArchiveException>(() => exporter.ImportModDirectoryAsync(parameters));
+            File.ReadAllText(sentinel).Should().Be("old");
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Native_writer_separates_portable_markers_from_local_ownership(bool orderOnly)
+        {
+            var output = Path.Combine(testDirectory, orderOnly ? "order.zip" : "full.zip");
+            var patch = Directory.CreateDirectory(Path.Combine(testDirectory, "patch")).FullName;
+            File.WriteAllBytes(Path.Combine(patch, PatchCompatibility.EmbeddedFile), new PatchOwnership().Marker);
+            File.WriteAllText(Path.Combine(patch, "payload.txt"), "test");
+            var row = new Mock<IronyModManager.Models.Common.IModCollection>();
+            row.SetupAllProperties();
+            row.Object.Name = "Example";
+            row.Object.Game = "Stellaris";
+            row.Object.CollectionId = new string('A', 64);
+            row.Object.OwnershipId = Guid.NewGuid();
+            row.Object.Mods = new[] { "mod/a.mod", "mod/a.mod" };
+            var parameters = new ModCollectionExporterParams
+            {
+                File = output, ModDirectory = patch, Mod = row.Object,
+                ExportModOrderOnly = orderOnly, DescriptorType = DescriptorType.DescriptorMod
+            };
+            Assert.True(await CreateCollectionExporter().ExportAsync(parameters));
+            var destination = Directory.CreateDirectory(Path.Combine(testDirectory, "existing")).FullName;
+            var sentinel = Path.Combine(destination, "keep.txt");
+            File.WriteAllText(sentinel, "retained");
+            var request = new ModCollectionExporterParams { File = output, ModDirectory = destination, ProfileOnly = true };
+            if (orderOnly) Assert.True(await CreateCollectionExporter().ImportModDirectoryAsync(request));
+            else await Assert.ThrowsAsync<PatchCompatibilityException>(() => CreateCollectionExporter().ImportModDirectoryAsync(request));
+            Assert.Equal("retained", File.ReadAllText(sentinel));
+            using var zip = System.IO.Compression.ZipFile.OpenRead(output);
+            using var stream = zip.GetEntry("exported.json").Open();
+            using var doc = System.Text.Json.JsonDocument.Parse(stream);
+            var manifest = doc.RootElement;
+            Assert.Equal("irony-v2-collection", manifest.GetProperty("ironyFormat").GetString());
+            Assert.Equal(1, manifest.GetProperty("ironyFormatVersion").GetInt32());
+            Assert.Equal(2, manifest.GetProperty("Mods").GetArrayLength());
+            Assert.False(manifest.TryGetProperty("OwnershipId", out _));
+            Assert.False(manifest.TryGetProperty("CollectionId", out _));
+            Assert.Equal(orderOnly ? 0 : 1, zip.Entries.Count(e => e.FullName == PatchCompatibility.EmbeddedFile));
+            Assert.Equal(orderOnly ? 1 : 3, zip.Entries.Count);
+        }
+
         public void Dispose()
         {
             if (Directory.Exists(testDirectory))

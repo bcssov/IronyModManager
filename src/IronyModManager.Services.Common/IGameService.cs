@@ -50,6 +50,8 @@ namespace IronyModManager.Services.Common
         /// <summary>Resolve the stored identity and detached effective games together.</summary>
         GameCatalog GetWorkspaceGames();
 
+        IGame ResolveMigrationGame(string type, IGameSettings settings);
+
         IGame RegisteredDefaults(IGame game);
 
         bool SaveActivePreference(IGame game);

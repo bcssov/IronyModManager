@@ -48,6 +48,10 @@ namespace IronyModManager.Models.Common
         /// <summary>Stable v2 catalog identity. Null on legacy rows until their first lifecycle edit.</summary>
         string CollectionId { get; set; }
 
+        Guid OwnershipId { get; set; }
+
+        string OwnershipRoot { get; set; }
+
         /// <summary>Single physical patch leaf, independent of display name and Apply preference.</summary>
         string PatchDirectoryName { get; set; }
 

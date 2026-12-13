@@ -931,6 +931,13 @@
     "LocaleUnavailable": "Le choix de la langue nécessite un moteur compatible et connecté."
   },
   "Onboarding": {
+    "CloseLegacy": "Demander la fermeture de Irony v1",
+    "ActiveLegacy": "Fermez toutes les fenêtres de Irony v1 de ce compte. Confirmez dans chaque fenêtre ou fermez-la vous-même.",
+    "CheckLegacy": "Après la fermeture, vérifiez à nouveau les données enregistrées.",
+    "CloseDeclined": "Fermeture refusée ou annulée.",
+    "CloseUnavailable": "Fermeture ou enregistrement non confirmé. Vérifiez v1 et réessayez.",
+    "OneWay": "Vérification hors ligne · Correctifs physiques : {Count}. La migration est définitive. Irony v1 ne peut plus gérer les collections et correctifs migrés.",
+    "OwnershipRecovery": "Récupération requise. Conservez le profil et les correctifs, reconnectez les disques d’origine et réessayez.",
     "Welcome": "Configurer Irony Mod Manager",
     "FreshIntro": "Choisissez la langue et l’apparence pour commencer.",
     "InvalidIdentity": "Impossible d’importer le profil v1. Le champ {Field} manque à la ligne {Row}. Fermez Irony et réessayez avec une sauvegarde v1 valide ou une copie corrigée.",

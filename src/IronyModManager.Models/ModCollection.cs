@@ -12,6 +12,7 @@
 // <summary></summary>
 // ***********************************************************************
 using System;
+using IronyModManager.Shared;
 using System.Collections.Generic;
 using System.Linq;
 using IronyModManager.Models.Common;
@@ -35,7 +36,7 @@ namespace IronyModManager.Models
         public ModCollection()
         {
             CollectionId = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
-            PatchDirectoryName = CollectionPatch.Prefix + Guid.NewGuid().ToString("N");
+            PatchDirectoryName = CollectionPatch.Prefix + SequentialGuidGenerator.Shared.Next().ToString("N");
         }
 
         #endregion Constructors
@@ -62,6 +63,10 @@ namespace IronyModManager.Models
 
         /// <summary>Stable v2 catalog identity. Null on legacy rows until their first lifecycle edit.</summary>
         public virtual string CollectionId { get; set; }
+
+        public virtual Guid OwnershipId { get; set; } = SequentialGuidGenerator.Shared.Next();
+
+        public virtual string OwnershipRoot { get; set; }
 
         /// <summary>Single physical patch leaf, independent of display name and Apply preference.</summary>
         public virtual string PatchDirectoryName { get; set; }
