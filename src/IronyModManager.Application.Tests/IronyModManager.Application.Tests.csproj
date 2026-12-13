@@ -22,6 +22,7 @@
     <ProjectReference Include="../IronyModManager.Storage.Common/IronyModManager.Storage.Common.csproj" />
     <!-- Build the actual modules for the isolated v2 profile integration test. -->
     <ProjectReference Include="../IronyModManager.IO/IronyModManager.IO.csproj" Aliases="RuntimeModule" />
+    <ProjectReference Include="../IronyModManager.Parser.Common/IronyModManager.Parser.Common.csproj" />
     <ProjectReference Include="../IronyModManager.Parser/IronyModManager.Parser.csproj" Aliases="RuntimeModule" />
     <ProjectReference Include="../IronyModManager.Services/IronyModManager.Services.csproj" Aliases="RuntimeModule" />
     <ProjectReference Include="../IronyModManager.Storage/IronyModManager.Storage.csproj" Aliases="RuntimeModule" />

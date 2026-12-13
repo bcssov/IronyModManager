@@ -38,6 +38,7 @@ The engine process starts in a waiting state. Call `session.initialize` before e
 | `game.configure` | { stamp, gameId, draft } | Save active game settings only. |
 | `workspace.recheck` | Same as workspace.inspect | Use refresh true with a game for guarded read-only source verification. |
 | `workspace.inspect` | `{ "gameId": "Stellaris", "refresh": false }` | Optional [workspace observation](#optional-workspace-inspection). |
+| `collections.page` | Game stamp, revisions, inspection, windows and visible keys | Optional [collection pages](#collection-pages). |
 | `mods.page` | Scan key, search, ordering and window | Optional [installed pages](#optional-installed-pages). |
 | `mods.discover` | `{ "gameId": "stellaris" }` | `{ gameId, authoritative, locked, mods }`, where each row is `{ name, descriptorFile }`. |
 | `session.shutdown` | None | `null`. The engine stops acceptance, finishes previously accepted requests, writes the acknowledgment and releases the profile. It is also valid before initialization. |
@@ -117,6 +118,18 @@ Each preview contains at most 50 names with descriptor fallback, each at most 25
 
 Cancellation is cooperative before and after synchronous probes and the non-interruptible service read. The usual queued cancellation and -32800 behavior applies. A client timeout cannot preempt engine IO or release a FIFO worker immediately. Discard superseded replies even when the underlying scan finished.
 
+### Collection pages
+
+Optional `collections.page` under RPC 1.0 and profile.lifecycle.v1. Requires initialization. Desktop requires matching catalogs, workspace, installed paging, game transitions and collection support at both qualification and initialization. Absent capability leaves the corresponding earlier workspace intact.
+
+Send workspaceId, stamp, active gameId, scan (zero for unverified membership or a current installed revision), revision (null for initial read), collectionId (null follows active), catalogOffset (-1 locates the target window), search (up to 256 UTF-16 units), sort (order or name), descending, offset, limit (1–80) and installedIds (up to 80 distinct uppercase hex SHA-256 keys). All 13 fields must be present, including explicit null revision and collectionId when applicable. Zero scan, zero offsets and false descending are values. Omission fails with -32602. Repeated installed identity across separate member positions remains legal. Return context, library revision, selection, active and inspected summaries, catalogOffset, count and up to 80 choices, offset, filtered count, ordered rows, included installed keys, authority and lockReason. See [identity and availability](application-layer.md#collection-reads).
+
+Display strings are bounded before serialization. Per row allow 512 UTF-16 units of descriptor, 256 each of name and alias, 64 each for version and source and 32 for the remote ID. At six escaped bytes per unit, 80 rows plus 80 catalog labels of 256 units and two context names of up to 8,192 units consume at most 789,504 bytes of label text. Fixed fields, numeric bounds, ASCII keys and envelope fit the remaining 1 MiB frame budget. No full paths for correlation or unbounded nested lists travel with a row.
+
+Main verifies the observation lock and scan authority, visibility intersection, catalog count, distinct keys, selection flags, matching summaries and row availability. Only a current authoritative scan can assert available, invalid or missing. A cached match reports cached. A row carries an installed ID only for a matched available, invalid or cached model. Unknown and ambiguous placeholders carry no installed ID. Count and selection checks account for entries outside this catalog window. See [wire validation](task-26-1-validation.md).
+
+Invalid parameters or windows return -32602, stale context -32018, unavailable library -32019, unknown collection -32021 and accepted cancellation -32800. Capability absence prevents dispatch. Desktop maps broken transport to failed or stale reads. Supersession retires the previous collection ticket. Bound the request to 30 seconds. Cancellation is cooperative around resolution, filtering and ordering. Synchronous service work can outlive a deadline. An explicit new read is safe. No mutation receipt, automatic recovery write or polling.
+
 ### Optional installed pages
 
 RPC 1.0 adds the optional `mods.page` capability. Require it and `workspace.inspect` at both qualification and initialization with matching catalogs for desktop paging. Without paging use the bounded workspace preview. Without workspace support keep the qualified discovery-only fallback. Never assemble pages from independent discoveries.
@@ -151,9 +164,10 @@ Error responses contain `jsonrpc`, `id`, and `error` with numeric `code`, string
 | `-32015` | Catalog revision mismatch. |
 | `-32016` | Profile recovery required during initialization. `data` contains only `field` and one-based `row`. The host releases its lock and the session stays uninitialized. See [recovery](legacy-migration.md#recovering-an-affected-profile). |
 | `-32017` | Initialization cannot open the selected destination. Only `data.state` is returned (occupied, locked, unreadable, absent or changed). Inspect again before retrying. |
-| `-32018` | Expired installed scan or mismatched workspace or game. |
-| `-32019` | No browsable installed dataset. |
+| `-32018` | Expired scan or collection revision, or mismatched workspace or game. |
+| `-32019` | No browsable installed dataset or collection state. |
 | `-32020` | This filter needs collection membership. |
+| `-32021` | Unknown collection in this game context. |
 | `-32800` | Cancellation accepted before any requested durable effect. |
 
 At most **16 requests** may be outstanding, including the active call. The reader accepts frames and cancellation notifications while one worker executes accepted requests in FIFO order. Only that worker invokes engine services. Responses must be matched by ID because intake errors may be written ahead of worker responses. Writes hold one frame lock. The authoritative C# engine owns the state, caches and safety locks within the session.

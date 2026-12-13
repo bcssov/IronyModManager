@@ -8,6 +8,37 @@ namespace IronyModManager.Shared
 {
     public static class LocalizationResources
     {
+        public static class CollectionBrowser
+        {
+            public const string Prefix = "CollectionBrowser.";
+            public const string Title = Prefix + "Title";
+            public const string Active = Prefix + "Active";
+            public const string Inspect = Prefix + "Inspect";
+            public const string Inspected = Prefix + "Inspected";
+            public const string Checking = Prefix + "Checking";
+            public const string MembershipUnavailable = Prefix + "MembershipUnavailable";
+            public const string None = Prefix + "None";
+            public const string Unset = Prefix + "Unset";
+            public const string Ambiguous = Prefix + "Ambiguous";
+            public const string Empty = Prefix + "Empty";
+            public const string Search = Prefix + "Search";
+            public const string Order = Prefix + "Order";
+            public const string State = Prefix + "State";
+            public const string Unknown = Prefix + "Unknown";
+            public const string Missing = Prefix + "Missing";
+            public const string Cached = Prefix + "Cached";
+            public const string Member = Prefix + "Member";
+            public const string ReadOnly = Prefix + "ReadOnly";
+            public const string Failed = Prefix + "Failed";
+            public const string Stale = Prefix + "Stale";
+            public const string Patch = Prefix + "Patch";
+            public const string Count = Prefix + "Count";
+            public const string Choose = Prefix + "Choose";
+            public const string Invalid = Prefix + "Invalid";
+            public const string Loading = Prefix + "Loading";
+            public const string More = Prefix + "More";
+            public const string Back = Prefix + "Back";
+        }
         public static class App
         {
             public const string Prefix = "App.";

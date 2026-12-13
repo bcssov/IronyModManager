@@ -32,7 +32,11 @@ public sealed partial class GameWorkspace
         {
             catalog = games.GetWorkspaceGames();
             observation = ++revision;
-            if (refresh || installed != null && !installed.IsGame(gameId)) installed = null;
+            if (refresh || installed != null && (!installed.IsGame(gameId) || installed.Root != root))
+            {
+                installed = null;
+                projection = null;
+            }
             generation = ++inspectionGeneration;
         }
 
@@ -66,6 +70,7 @@ public sealed partial class GameWorkspace
         InstalledModsResult scanned = null;
         if (refresh && eligible)
         {
+            PrepareDiscovery(game);
             var result = scanned = recheck ? await mods.RecheckSourcesAsync(game) : await mods.RefreshInstalledModsReadOnlyAsync(game);
             token.ThrowIfCancellationRequested();
             // The service returns a materialized collection. Bound both the row count
@@ -84,7 +89,7 @@ public sealed partial class GameWorkspace
         lock (selectionLock)
         {
             if (generation == inspectionGeneration && scanned != null && (scanned.IsAuthoritative || scanned.FromCache))
-                installed = new InstalledDataset(game, observation, scanned, discovery.Total, reason, mods);
+                installed = new InstalledDataset(game, observation, scanned, discovery.Total, reason, mods, root, SourceKey(game));
         }
         return new(workspaceId, observation, active, selection, game.Abrv, configuration, reason, discovery);
     }

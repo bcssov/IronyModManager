@@ -19,6 +19,8 @@ using IronyModManager.Models.Common;
 
 namespace IronyModManager.Services.Common
 {
+    public sealed record CollectionMember(IMod Mod, bool Ambiguous);
+
     public sealed record DiscoverySources(string Data, string Descriptors, string Workshop, string Custom);
 
     /// <summary>
@@ -176,9 +178,13 @@ namespace IronyModManager.Services.Common
         [GameStateSafetyExempt("Owns controlled revalidation generation and unlock ordering.")]
         Task<InstalledModsResult> RevalidateInstalledModsAsync(IGame game, GameStateLockInfo revalidationLock);
 
-        /// <summary>
-        /// Resolves a stored collection against an authoritative installed-mod set, creating virtual placeholders for missing entries.
-        /// </summary>
+        [GameStateSafetyExempt("Read-only correlation never sets selection on installed models.")]
+        IReadOnlyList<CollectionMember> InspectMembers(IEnumerable<IMod> installed, IModCollection collection, System.Threading.CancellationToken token);
+
+        [GameStateSafetyExempt("Search within the complete inspected membership.")]
+        IEnumerable<IMod> FilterMembers(IEnumerable<IMod> members, string text, System.Func<IMod, AchievementStatus> achievement);
+
+        /// <summary>Resolve stored membership for legacy reconciliation, marking matches selected.</summary>
         [GameStateSafetyExempt("In-memory collection resolution.")]
         IReadOnlyCollection<IMod> ResolveCollectionMods(IEnumerable<IMod> installedMods, IModCollection collection, IEnumerable<IMod> previousMods = null);
 

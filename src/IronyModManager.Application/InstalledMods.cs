@@ -20,6 +20,39 @@ public sealed record InstalledPage(Guid WorkspaceId, long Revision, string GameI
 
 public sealed partial class GameWorkspace
 {
+    private static string DescriptorId(string game, string descriptor) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(game.ToUpperInvariant() + "\0" + descriptor.ToUpperInvariant())));
+
+    // The service fallback is keyed by game. Keep its provenance even when the displayed scan is retired.
+    private readonly Dictionary<string, string> cacheSources = new(StringComparer.Ordinal);
+
+    private string SourceKey(IGame game) => System.Text.Json.JsonSerializer.Serialize(new
+    {
+        game.Type, game.UserDirectory, game.ModDescriptorType, game.WorkshopDirectory, game.CustomModDirectory
+    });
+
+    private void PrepareDiscovery(IGame game)
+    {
+        lock (selectionLock)
+        {
+            var key = SourceKey(game);
+            if (cacheSources.TryGetValue(game.Type, out var previous) && previous != key)
+                mods.InvalidateInstalledMods(game);
+            cacheSources[game.Type] = key;
+        }
+    }
+
+    private void RequireCurrentSources(InstalledDataset dataset, IGame current, DiscoveryRoot root)
+    {
+        if (current != null)
+        {
+            ApplyRoot(current, root);
+            if (dataset.Sources == SourceKey(current) && dataset.LockReason == safety.GetLock(current)?.Reason.ToString()) return;
+        }
+        InvalidateInstalled();
+        throw new DiscoveryException("expired", "Discovery sources changed.");
+    }
+
     private InstalledDataset installed;
     private long inspectionGeneration;
 
@@ -28,6 +61,7 @@ public sealed partial class GameWorkspace
         lock (selectionLock)
         {
             installed = null;
+            projection = null;
             inspectionGeneration++;
         }
     }
@@ -48,6 +82,7 @@ public sealed partial class GameWorkspace
                 throw new DiscoveryException("expired", "Discovery changed.");
             if (dataset == null)
                 throw new DiscoveryException("unavailable", "Discovery is unavailable.");
+            RequireCurrentSources(dataset, games.GetWorkspaceGames().Games.FirstOrDefault(e => dataset.IsGame(e.Game.Abrv))?.Game, dataset.Root);
         }
 
         var page = dataset.Query(query, token);
@@ -62,7 +97,7 @@ public sealed partial class GameWorkspace
 
     // One discovery result, one replaceable ordering of references, no retained DTO pages.
     private sealed class InstalledDataset(IGame game, long generation, InstalledModsResult result, int total,
-        string lockReason, IModService service)
+        string lockReason, IModService service, DiscoveryRoot root, string sources)
     {
         private readonly Lock queryLock = new();
         private readonly Dictionary<IMod, AchievementStatus> achievements = new(ReferenceEqualityComparer.Instance);
@@ -70,22 +105,32 @@ public sealed partial class GameWorkspace
         private (string Search, string Sort, bool Descending, string Locale) last;
         private IMod[] ordered;
 
+        public DiscoveryRoot Root => root;
+        public string Sources => sources;
+        public string LockReason => lockReason;
         public bool IsGame(string id) => game.Abrv.Equals(id, StringComparison.OrdinalIgnoreCase);
 
         public bool Matches(InstalledQuery query) => generation == query.Revision && game.Abrv == query.GameId;
 
-        public InstalledPage Query(InstalledQuery query, CancellationToken token)
+        public long Revision => generation;
+        public IEnumerable<IMod> Mods => result.Mods;
+        public bool Authoritative => result.IsAuthoritative;
+
+        public AchievementStatus Achievement(IMod mod, CancellationToken token)
         {
-            AchievementStatus Achievement(IMod mod)
+            token.ThrowIfCancellationRequested();
+            lock (queryLock)
             {
-                token.ThrowIfCancellationRequested();
-                if (mod.AchievementStatus != AchievementStatus.NotEvaluated || !result.IsAuthoritative || lockReason != null)
+                if (mod.IsVirtual || mod.AchievementStatus != AchievementStatus.NotEvaluated || !result.IsAuthoritative || lockReason != null)
                     return mod.AchievementStatus;
                 if (!achievements.TryGetValue(mod, out var value))
                     achievements[mod] = value = service.InspectAchievements(game, mod);
                 return value;
             }
+        }
 
+        public InstalledPage Query(InstalledQuery query, CancellationToken token)
+        {
             lock (queryLock)
             {
                 token.ThrowIfCancellationRequested();
@@ -94,7 +139,7 @@ public sealed partial class GameWorkspace
                 if (ordered == null || last != key)
                 {
                     var matches = string.IsNullOrWhiteSpace(query.Search) ? result.Mods :
-                        service.FilterInstalledMods(result.Mods, query.Search, Achievement)
+                        service.FilterInstalledMods(result.Mods, query.Search, mod => Achievement(mod, token))
                         ?? throw new DiscoveryException("membership", "Collection membership unavailable.");
                     token.ThrowIfCancellationRequested();
                     var sorted = query.Sort == "version"
@@ -117,10 +162,10 @@ public sealed partial class GameWorkspace
                     var mod = ordered[i + query.Offset];
                     var descriptor = mod.DescriptorFile;
                     var id = string.IsNullOrWhiteSpace(descriptor) || collisions.Contains(descriptor) ? null :
-                        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(game.Type.ToUpperInvariant() + "\0" + descriptor.ToUpperInvariant())));
+                        DescriptorId(game.Type, descriptor);
                     rows[i] = new(id, Label(descriptor, 512), Label(mod.Name, 256), Label(mod.NameOverride, 256),
                         Label(mod.Version, 64), mod.Source.ToString(), mod.RemoteId?.ToString(CultureInfo.InvariantCulture),
-                        mod.IsValid, mod.IsLocked, Achievement(mod).ToString());
+                        mod.IsValid, mod.IsLocked, Achievement(mod, token).ToString());
                 }
                 return new(query.WorkspaceId, generation, game.Abrv, query.Offset, total, ordered.Length,
                     result.IsAuthoritative, result.FromCache, lockReason, rows);

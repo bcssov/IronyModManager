@@ -1,0 +1,190 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json.Serialization;
+using System.Threading;
+using IronyModManager.Models.Common;
+using IronyModManager.Services.Common;
+
+namespace IronyModManager.Application;
+
+public sealed record CollectionQuery(
+    [property: JsonRequired] Guid WorkspaceId,
+    [property: JsonRequired] string Stamp,
+    [property: JsonRequired] string GameId,
+    [property: JsonRequired] long Scan,
+    [property: JsonRequired] Guid? Revision,
+    [property: JsonRequired] string CollectionId,
+    [property: JsonRequired] int CatalogOffset,
+    [property: JsonRequired] string Search,
+    [property: JsonRequired] string Sort,
+    [property: JsonRequired] bool Descending,
+    [property: JsonRequired] int Offset,
+    [property: JsonRequired] int Limit,
+    [property: JsonRequired] string[] InstalledIds);
+
+public sealed record CollectionInfo(string Id, string Name, int Count, bool Selected, bool PatchEnabled, bool Collision);
+
+public sealed record MemberRow(int Position, string Descriptor, string Name, string Alias, string Version,
+    string Source, string RemoteId, string InstalledId, string Availability);
+
+public sealed record CollectionPage(Guid WorkspaceId, string Stamp, string GameId, long Scan, Guid Revision,
+    string Selection, CollectionInfo Active, CollectionInfo Inspected, int CatalogOffset, int Count, CollectionInfo[] Choices,
+    int Offset, int Filtered, MemberRow[] Rows, string[] Included, string Authority, string LockReason);
+
+public sealed partial class GameWorkspace
+{
+    // One profile owner. No collection writes exist in this session. Discard on game transitions.
+    private Library library;
+    private Projection projection;
+    private sealed record Entry(CollectionInfo Info, IModCollection Model);
+    private sealed record Library(Guid Revision, string Stamp, Entry[] Entries, Entry Active, string Selection);
+    private sealed record Occurrence(int Position, string Descriptor, IMod Mod, string Id, string Availability);
+
+    public CollectionPage BrowseCollections(CollectionQuery query, DiscoveryRoot root, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (query == null || query.WorkspaceId == Guid.Empty || query.GameId is not { Length: > 0 and <= 64 } ||
+            !ValidId(query.Stamp) || query.Scan < 0 || query.CatalogOffset < -1 ||
+            query.Offset < 0 || query.Limit is < 1 or > 80 || query.Search is null or { Length: > 256 } ||
+            query.Sort is not ("order" or "name") || query.InstalledIds is null or { Length: > 80 } ||
+            query.InstalledIds.Any(id => !ValidId(id)) || query.InstalledIds.Distinct(StringComparer.Ordinal).Count() != query.InstalledIds.Length ||
+            query.CollectionId != null && !ValidId(query.CollectionId))
+            throw new DiscoveryException("invalid", "Invalid collection query.");
+
+        lock (selectionLock)
+        {
+            var context = Context(root, out var game);
+            if (workspaceId != query.WorkspaceId || game == null || game.Abrv != query.GameId || context.Stamp != query.Stamp ||
+                query.Scan != 0 && (installed?.Revision != query.Scan || !installed.IsGame(query.GameId)))
+                throw new DiscoveryException("expired", "Workspace changed.");
+
+            if (query.Scan != 0) RequireCurrentSources(installed, game, root);
+
+            if (library?.Stamp != query.Stamp)
+            {
+                library = ReadLibrary(query.Stamp, token);
+                projection = null;
+            }
+            if (query.Revision != null && query.Revision != library.Revision)
+                throw new DiscoveryException("expired", "Collection revision changed.");
+
+            var entries = library.Entries;
+            var target = query.CollectionId == null ? library.Active :
+                entries.FirstOrDefault(e => e.Info.Id == query.CollectionId) ??
+                throw new DiscoveryException("unknown", "Unknown collection.");
+            var start = query.CatalogOffset < 0 ? Math.Max(0, Array.IndexOf(entries, target)) / 80 * 80 : query.CatalogOffset;
+            if (start > 0 && start >= entries.Length) throw new DiscoveryException("invalid", "Invalid catalog window.");
+            var dataset = query.Scan == 0 ? null : installed;
+            var authority = dataset == null ? "unknown" : dataset.Authoritative ? "current" : "cached";
+            var restriction = safety.GetLock(game)?.Reason.ToString();
+            Occurrence[] ordered = [];
+            string[] included = [];
+            if (target == null) projection = null;
+            else
+            {
+                if (projection?.Id != target.Info.Id || projection.Scan != query.Scan)
+                    projection = Resolve(target, dataset, authority, token);
+                ordered = projection.Order(query, mods, dataset, restriction, token);
+                included = query.InstalledIds.Where(projection.Included.Contains).ToArray();
+            }
+            if (query.Offset > 0 && query.Offset >= ordered.Length)
+                throw new DiscoveryException("invalid", "Invalid collection window.");
+            var rows = ordered.Skip(query.Offset).Take(query.Limit).Select(o => new MemberRow(o.Position,
+                Display(o.Descriptor, 512), Display(o.Mod.Name), Display(o.Mod.NameOverride), Display(o.Mod.Version, 64),
+                o.Mod.Source.ToString(), o.Mod.RemoteId?.ToString(CultureInfo.InvariantCulture), o.Id, o.Availability)).ToArray();
+            token.ThrowIfCancellationRequested();
+            return new(workspaceId, query.Stamp, query.GameId, query.Scan, library.Revision, library.Selection,
+                Detail(library.Active), Detail(target), start, entries.Length, entries.Skip(start).Take(80).Select(e => e.Info).ToArray(),
+                query.Offset, ordered.Length, rows, included, authority, restriction);
+        }
+    }
+
+    // Only the two context labels can expand beyond the bounded picker previews.
+    private CollectionInfo Detail(Entry entry) => entry?.Model.Name.Length > 256
+        ? entry.Info with { Name = Display(entry.Model.Name, 8192) } : entry?.Info;
+
+    private static bool ValidId(string id) => id is { Length: 64 } && id.All(char.IsAsciiHexDigitUpper);
+
+    private static string Display(string value, int limit = 256) => value == null || value.Length <= limit ? value :
+        value[..(char.IsHighSurrogate(value[limit - 2]) ? limit - 2 : limit - 1)] + "…";
+
+    private Library ReadLibrary(string stamp, CancellationToken token)
+    {
+        var all = collections.GetAll()?.ToArray() ?? throw new DiscoveryException("unavailable", "Collection state unavailable.");
+        var groups = all.ToLookup(c => c.Name, StringComparer.OrdinalIgnoreCase);
+        var entries = all.Select((c, i) =>
+        {
+            token.ThrowIfCancellationRequested();
+            var collision = groups[c.Name].Skip(1).Any();
+            var id = DescriptorId(c.Game, c.Name);
+            if (collision) id = DescriptorId(id, i.ToString(CultureInfo.InvariantCulture));
+            return new Entry(new(id, Display(c.Name), c.Mods?.Count() ?? 0, c.IsSelected, c.PatchModEnabled, collision), c);
+        }).ToArray();
+        var selected = entries.Where(e => e.Info.Selected).Take(2).ToArray();
+        return new(Guid.NewGuid(), stamp, entries, selected.Length == 1 ? selected[0] : null,
+            selected.Length == 1 ? "active" : selected.Length > 1 ? "ambiguous" : entries.Length == 0 ? "empty" : "unset");
+    }
+
+    private Projection Resolve(Entry entry, InstalledDataset dataset, string authority, CancellationToken token)
+    {
+        var members = mods.InspectMembers(dataset?.Mods ?? [], entry.Model, token);
+        var included = new HashSet<string>(StringComparer.Ordinal);
+        var rows = (entry.Model.Mods ?? []).Select((descriptor, index) =>
+        {
+            token.ThrowIfCancellationRequested();
+            var member = members[index];
+            var mod = member.Mod;
+            var id = mod.IsVirtual ? null : DescriptorId(entry.Model.Game, mod.DescriptorFile);
+            if (id != null) included.Add(id);
+            var state = member.Ambiguous ? "ambiguous" : mod.IsVirtual ? authority == "current" ? "missing" : "unknown" :
+                authority == "cached" ? "cached" : mod.IsValid ? "available" : "invalid";
+            return new Occurrence(index + 1, descriptor, mod, id, state);
+        }).ToArray();
+        return new(entry.Info.Id, dataset?.Revision ?? 0, rows, included);
+    }
+
+    private sealed record Projection(string Id, long Scan, Occurrence[] Rows, HashSet<string> Included)
+    {
+        private (string Search, string Sort, bool Descending, string Locale, string Restriction) last;
+        private Occurrence[] ordered;
+
+        public Occurrence[] Order(CollectionQuery query, IModService service, InstalledDataset dataset, string restriction, CancellationToken token)
+        {
+            var key = (query.Search, query.Sort, query.Descending, CultureInfo.CurrentUICulture.Name, restriction);
+            if (ordered != null && key == last) return ordered;
+            IEnumerable<Occurrence> matches = Rows;
+            if (!string.IsNullOrWhiteSpace(query.Search))
+            {
+                AchievementStatus Achievement(IMod mod)
+                {
+                    token.ThrowIfCancellationRequested();
+                    return restriction == null && dataset != null ? dataset.Achievement(mod, token) : mod.AchievementStatus;
+                }
+                IMod Candidate(Occurrence occurrence)
+                {
+                    token.ThrowIfCancellationRequested();
+                    return occurrence.Mod;
+                }
+                var found = service.FilterMembers(Rows.Select(Candidate), query.Search, Achievement)
+                    .ToHashSet(ReferenceEqualityComparer.Instance);
+                matches = Rows.Where(o => found.Contains(Candidate(o)));
+            }
+            token.ThrowIfCancellationRequested();
+            string Name(Occurrence occurrence)
+            {
+                token.ThrowIfCancellationRequested();
+                return occurrence.Mod.Name;
+            }
+            if (query.Sort == "name")
+                matches = (query.Descending ? matches.OrderByDescending(Name, StringComparer.OrdinalIgnoreCase) :
+                    matches.OrderBy(Name, StringComparer.OrdinalIgnoreCase)).ThenBy(o => o.Position);
+            else if (query.Descending) matches = matches.Reverse();
+            var result = matches as Occurrence[] ?? matches.ToArray();
+            token.ThrowIfCancellationRequested();
+            last = key;
+            return ordered = result;
+        }
+    }
+}

@@ -30,7 +30,7 @@ public sealed class DiscoveryException(string code, string message) : ArgumentEx
 }
 
 /// <summary>Coordinates the game workspace for one application host.</summary>
-public sealed partial class GameWorkspace(IGameService games, IModService mods, IGameStateSafetyService safety)
+public sealed partial class GameWorkspace(IGameService games, IModService mods, IGameStateSafetyService safety, IModCollectionService collections)
 {
     private readonly Lock selectionLock = new();
 
@@ -95,6 +95,7 @@ public sealed partial class GameWorkspace(IGameService games, IModService mods, 
 
         cancellationToken.ThrowIfCancellationRequested();
         InvalidateInstalled();
+        PrepareDiscovery(selected);
         var result = await mods.RefreshInstalledModsReadOnlyAsync(selected);
         cancellationToken.ThrowIfCancellationRequested();
         return new(selected.Abrv, result.IsAuthoritative, safety.IsLocked(selected), result.Mods.ToArray());

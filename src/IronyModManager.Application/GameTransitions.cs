@@ -99,6 +99,8 @@ public sealed partial class GameWorkspace
             }
 
             transition++;
+            library = null;
+            projection = null;
             if (selecting || sourcesChanged) InvalidateInstalled();
             if (sourcesChanged)
             {

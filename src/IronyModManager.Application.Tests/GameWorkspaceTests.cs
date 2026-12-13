@@ -47,7 +47,7 @@ public sealed class GameWorkspaceTests
         orderedGames.InSequence(sequence).Setup(service => service.GetSelected()).Returns(stellaris);
         orderedGames.InSequence(sequence).Setup(service => service.SetSelected(available, hoi4)).Returns(true);
         orderedGames.InSequence(sequence).Setup(service => service.GetSelected()).Returns(hoi4);
-        var workspace = new GameWorkspace(orderedGames.Object, mods.Object, safety.Object);
+        var workspace = new GameWorkspace(orderedGames.Object, mods.Object, safety.Object, Mock.Of<IModCollectionService>());
 
         var result = workspace.SelectGame("HOI4");
 
@@ -284,7 +284,7 @@ public sealed class GameWorkspaceTests
         mods.Verify(m => m.RefreshInstalledModsReadOnlyAsync(hoi4), Times.Once);
     }
 
-    private GameWorkspace CreateWorkspace() => new(games.Object, mods.Object, safety.Object);
+    private GameWorkspace CreateWorkspace() => new(games.Object, mods.Object, safety.Object, Mock.Of<IModCollectionService>());
 
     private void VerifyNoSelection() =>
         games.Verify(service => service.SetSelected(It.IsAny<IGame[]>(), It.IsAny<IGame>()), Times.Never);

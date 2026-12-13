@@ -44,6 +44,93 @@ public sealed partial class EngineProcessTests
         await StopIpc(ipc);
     }
 
+    [Fact]
+    public async Task Ipc_collection_requires_explicit_fields_and_bounds_the_full_escaped_response()
+    {
+        var source = NewDirectory("legacy");
+        var data = NewDirectory("data");
+        var mods = Directory.CreateDirectory(Path.Combine(data, "mod")).FullName;
+        var file = Path.Combine(source, "Database_1.28.json");
+        WriteExecutionFixture(file, "Keep", "2026-01-01T00:00:00Z", data);
+        var items = JsonNode.Parse(File.ReadAllText(file));
+        items.AsArray().Single(i => (string)i["Name"] == "Preferences")["Value"]["Game"] = "Stellaris";
+        var collections = IdentityRows(items, "ModCollection");
+        var aliases = IdentityRows(items, "ModAliases");
+        collections.Clear();
+        aliases.Clear();
+        var label = new string('漢', 256);
+        var descriptors = Enumerable.Range(0, 80).Select(i => new string('界', 510) + i.ToString("D2")).ToArray();
+        for (var i = 0; i < 80; i++)
+        {
+            var name = new string('名', 8190) + i.ToString("D2");
+            collections.Add(JsonSerializer.SerializeToNode(new { Game = "Stellaris", Name = name, IsSelected = i == 0,
+                Mods = i == 0 ? descriptors : i == 1 ? Enumerable.Range(0, 80).Select(n => $"mod/{n}.mod").ToArray() : [],
+                ModNames = i == 0 ? Enumerable.Repeat(label, 80).ToArray() : [],
+                ModIds = i == 0 ? Enumerable.Repeat(new { SteamId = 1234567890123456789L }, 80).ToArray() : [] }));
+            aliases.Add(JsonSerializer.SerializeToNode(new { Game = "Stellaris", DescriptorFile = descriptors[i], NameOverride = label }));
+            File.WriteAllText(Path.Combine(mods, i + ".mod"), $"name=\"Test {i}\"\npath=\"mod/fixture\"");
+        }
+        File.WriteAllText(file, items.ToJsonString());
+        await using var ipc = StartIpc(data, legacyRoot: source);
+        var review = await InspectOnboarding(ipc);
+        Assert.Equal("Completed", await CompleteOnboarding(ipc, review, "migrate", review.GetProperty("token").GetString(), "hr", "light"));
+        await InitializeIpc(ipc);
+        var bytes = File.ReadAllBytes(StoreFile);
+        async Task<JsonElement> Call(string method, object parameters)
+        {
+            await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 987654321, method, @params = parameters }));
+            return await ipc.ReceiveAsync();
+        }
+        var context = (await Call("game.context", new { })).GetProperty("result").GetProperty("context");
+        var gameId = context.GetProperty("activeGameId").GetString();
+        var scan = (await Call("workspace.inspect", new { gameId, refresh = true })).GetProperty("result");
+        var workspaceId = scan.GetProperty("workspaceId");
+        var installed = (await Call("mods.page", new { workspaceId, gameId, revision = scan.GetProperty("revision"),
+            search = "", sort = "name", descending = false, offset = 0, limit = 80 })).GetProperty("result");
+        var installedIds = installed.GetProperty("rows").EnumerateArray().Select(r => r.GetProperty("id").GetString()).ToArray();
+        Assert.Equal(80, installedIds.Length);
+        var query = JsonSerializer.SerializeToNode(new { workspaceId, gameId, stamp = context.GetProperty("stamp"),
+            scan = 0, revision = (string)null, collectionId = (string)null, catalogOffset = 0, search = "",
+            sort = "order", descending = false, offset = 0, limit = 80, installedIds = Array.Empty<string>() }).AsObject();
+        Assert.Equal("unknown", (await Call("collections.page", query)).GetProperty("result").GetProperty("authority").GetString());
+        foreach (var key in query.Select(k => k.Key))
+        {
+            var missing = query.DeepClone().AsObject();
+            missing.Remove(key);
+            AssertError(await Call("collections.page", missing), -32602, 987654321);
+        }
+        query["scan"] = scan.GetProperty("revision").GetInt64();
+        query["installedIds"] = JsonSerializer.SerializeToNode(new[] { installedIds[0], installedIds[0] });
+        AssertError(await Call("collections.page", query), -32602, 987654321);
+        query["installedIds"] = JsonSerializer.SerializeToNode(installedIds);
+        query["search"] = "odabran:da && izvor:steam";
+        var envelope = await Call("collections.page", query);
+        var page = envelope.GetProperty("result");
+        Assert.Equal(80, page.GetProperty("choices").GetArrayLength());
+        var rows = page.GetProperty("rows");
+        Assert.Equal(80, rows.GetArrayLength());
+        Assert.Equal(label, rows[79].GetProperty("alias").GetString());
+        Assert.Equal("1234567890123456789", rows[79].GetProperty("remoteId").GetString());
+        Assert.Equal(80, rows[79].GetProperty("position").GetInt32());
+        var size = Encoding.UTF8.GetByteCount(envelope.GetRawText());
+        Console.WriteLine($"Collection wire envelope {size} bytes");
+        Assert.InRange(size, 1, 1024 * 1024);
+        Assert.Equal(8192, page.GetProperty("active").GetProperty("name").GetString().Length);
+        query["revision"] = Guid.NewGuid();
+        AssertError(await Call("collections.page", query), -32018, 987654321);
+        query["revision"] = null;
+        query["search"] = "";
+        query["collectionId"] = page.GetProperty("choices").EnumerateArray().Single(c =>
+            !c.GetProperty("selected").GetBoolean() && c.GetProperty("count").GetInt32() == 80).GetProperty("id").GetString();
+        var correlated = await Call("collections.page", query);
+        Assert.Equal(80, correlated.GetProperty("result").GetProperty("included").GetArrayLength());
+        var correlatedSize = Encoding.UTF8.GetByteCount(correlated.GetRawText());
+        Console.WriteLine($"Correlated wire envelope {correlatedSize} bytes");
+        Assert.InRange(correlatedSize, 1, 1024 * 1024);
+        Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
+        await StopIpc(ipc);
+    }
+
     private async Task<JsonElement> DescribeSession(IpcChild ipc)
     {
         await ipc.SendAsync("""{"jsonrpc":"2.0","id":8,"method":"session.describe"}""");

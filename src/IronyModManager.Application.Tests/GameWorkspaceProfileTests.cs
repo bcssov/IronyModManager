@@ -512,6 +512,424 @@ public sealed class GameWorkspaceProfileTests : IDisposable
         Assert.True(Assert.Single(store.GetGameSettings()).RefreshDescriptors);
     }
 
+    [Fact]
+    public async Task Collection_windows_preserve_occurrences_aliases_and_profile_across_scans()
+    {
+        var data = Directory.CreateDirectory(Path.Combine(profile.FullName, "data")).FullName;
+        var mod = Directory.CreateDirectory(Path.Combine(data, "mod")).FullName;
+        File.WriteAllText(Path.Combine(mod, "one.mod"), "name=\"One\"\npath=\"mod/one\"");
+        using var container = Open();
+        var storage = container.GetInstance<IStorageProvider>();
+        RegisterGame(container, storage, "Fixture One", "one", data);
+        RegisterGame(container, storage, "Fixture Two", "two", data);
+        var prefs = storage.GetPreferences();
+        prefs.Game = "Fixture One";
+        prefs.Locale = "en";
+        storage.SetPreferences(prefs);
+        IModCollection Create(string game, string name, bool selected)
+        {
+            var c = container.GetInstance<IModCollection>();
+            c.Game = game;
+            c.Name = name;
+            c.IsSelected = selected;
+            c.Mods = [];
+            return c;
+        }
+        var active = Create("Fixture One", "Alpha", true);
+        var refs = Enumerable.Range(1, 551).Select(i => $"mod/{i}.mod").ToArray();
+        refs[0] = "MOD/ONE.MOD";
+        refs[550] = "mod/one.mod";
+        active.Mods = refs;
+        active.ModNames = refs.Select((_, i) => $"Member {i + 1}").ToArray();
+        active.PatchModEnabled = true;
+        var alias = container.GetInstance<IModAlias>();
+        alias.Game = active.Game;
+        alias.DescriptorFile = refs[520];
+        alias.NameOverride = "Faraway";
+        Assert.True(storage.SetModAliases([alias]));
+        Assert.True(storage.SetModCollections([active, Create(active.Game, "Beta", false), Create("Fixture Two", "Alpha", true)]));
+        var before = File.ReadAllBytes(StoreFile);
+        var ws = container.GetInstance<GameWorkspace>();
+        var context = ws.ReadContext(null).Context;
+        var query = new CollectionQuery(context.WorkspaceId, context.Stamp, "one", 0, null, null, -1, "", "order", false, 0, 80, []);
+        CollectionPage Read(CollectionQuery q) => ws.BrowseCollections(q, null, default);
+        var start = Read(query);
+        Assert.Equal(2, start.Count);
+        Assert.True(start.Active.PatchEnabled);
+        Assert.Equal("unknown", start.Rows[0].Availability);
+        Assert.Empty(Read(query with { CollectionId = start.Choices.Single(c => c.Name == "Beta").Id }).Rows);
+        var scan = await ws.InspectAsync("one", true, null, default);
+        var row = Assert.Single(ws.BrowseInstalled(new(scan.WorkspaceId, scan.Revision, "one", "", "name", false, 0, 80), default).Rows);
+        query = query with { Scan = scan.Revision, Revision = start.Revision, InstalledIds = [row.Id] };
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        var allocated = GC.GetAllocatedBytesForCurrentThread();
+        var first = Read(query);
+        var cost = GC.GetAllocatedBytesForCurrentThread() - allocated;
+        var elapsed = timer.Elapsed.TotalMilliseconds;
+        Assert.Equal(row.Id, Assert.Single(first.Included));
+        Assert.Equal(row.Id, first.Rows[0].InstalledId);
+        Assert.Equal("missing", first.Rows[1].Availability);
+        var all = Enumerable.Range(0, 7).SelectMany(i => Read(query with { Offset = i * 80 }).Rows).ToArray();
+        Assert.Equal(refs, all.Select(r => r.Descriptor));
+        Assert.Equal(Enumerable.Range(1, 551), all.Select(r => r.Position));
+        Assert.Equal(row.Id, all[^1].InstalledId);
+        // This fixture deliberately omits game/provider startup. Register the search syntax only.
+        RegisterSearch(container);
+        timer.Restart();
+        var result = Read(query with { Search = "Faraway" });
+        var search = timer.Elapsed.TotalMilliseconds;
+        Assert.Equal(521, Assert.Single(result.Rows).Position);
+        Assert.Equal(row.Id, Assert.Single(result.Included));
+        timer.Restart();
+        var sorted = Read(query with { Sort = "name", Descending = true });
+        var sort = timer.Elapsed.TotalMilliseconds;
+        timer.Restart();
+        var size = JsonSerializer.SerializeToUtf8Bytes(sorted).Length;
+        Console.WriteLine($"551 members: correlation {elapsed:F2}ms {cost} bytes allocated, search {search:F2}ms, sort {sort:F2}ms, serialization {timer.Elapsed.TotalMilliseconds:F2}ms {size} bytes");
+        Assert.True(size < 1024 * 1024);
+        var sortedPositions = Enumerable.Range(0, 7).SelectMany(i =>
+            Read(query with { Sort = "name", Descending = true, Offset = i * 80 }).Rows).Select(r => r.Position).ToArray();
+        Assert.Equal(Enumerable.Range(1, 551), sortedPositions.Order());
+        Assert.True(Array.IndexOf(sortedPositions, 1) < Array.IndexOf(sortedPositions, 551));
+        Assert.Equal(refs[0], Read(query).Rows[0].Descriptor);
+        Assert.Throws<DiscoveryException>(() => Read(query with { Offset = 551 }));
+        Assert.Throws<DiscoveryException>(() => Read(query with { Revision = Guid.NewGuid() }));
+        Assert.Throws<DiscoveryException>(() => Read(query with { GameId = "two" }));
+        Assert.Throws<DiscoveryException>(() => Read(query with { CollectionId = new string('A', 64) }));
+        Assert.Throws<OperationCanceledException>(() => ws.BrowseCollections(query, null, new System.Threading.CancellationToken(true)));
+        await ws.InspectAsync("one", true, null, default);
+        Assert.Throws<DiscoveryException>(() => Read(query));
+        Assert.Equal(before, File.ReadAllBytes(StoreFile));
+    }
+
+    [Fact]
+    public void Ambiguous_members_never_set_installed_selection_or_pick_a_first_match()
+    {
+        using var container = Open();
+        var service = container.GetInstance<IModService>();
+        var collection = container.GetInstance<IModCollection>();
+        collection.Game = "Fixture";
+        collection.Mods = ["mod/A.mod", "mod/old.mod", "mod/no.mod"];
+        collection.ModPaths = ["", "c:/mods/one", "c:/mods/same"];
+        IMod Mod(string descriptor, string path)
+        {
+            var m = container.GetInstance<IMod>();
+            m.DescriptorFile = descriptor;
+            m.FullPath = path;
+            return m;
+        }
+        var renamed = Mod("mod/new.mod", "C:/mods/one");
+        var rows = service.InspectMembers([Mod("mod/a.mod", "c:/mods/same"), Mod("mod/A.mod", "c:/mods/same"), renamed], collection, default);
+        Assert.True(rows[0].Ambiguous);
+        Assert.True(rows[0].Mod.IsVirtual);
+        Assert.Same(renamed, rows[1].Mod);
+        Assert.False(renamed.IsSelected);
+        Assert.True(rows[2].Ambiguous);
+
+        // The legacy edit path takes the first match and marks installed models selected.
+        var first = Mod("mod/a.mod", "c:/mods/same");
+        var legacy = service.ResolveCollectionMods([first, Mod("mod/A.mod", "c:/mods/same"), renamed], collection).ToArray();
+        Assert.Same(first, legacy[0]);
+        Assert.Same(rows[1].Mod, legacy[1]);
+        Assert.Same(first, legacy[2]);
+        Assert.True(renamed.IsSelected);
+    }
+
+    [Theory]
+    [InlineData(0, "empty")]
+    [InlineData(1, "unset")]
+    [InlineData(82, "ambiguous")]
+    public void Collection_catalog_preserves_absent_or_conflicting_selection(int count, string expected)
+    {
+        using var container = Open();
+        var storage = container.GetInstance<IStorageProvider>();
+        RegisterGame(container, storage, "Fixture", "test", profile.FullName);
+        var prefs = storage.GetPreferences();
+        prefs.Game = "Fixture";
+        storage.SetPreferences(prefs);
+        var models = Enumerable.Range(0, count).Select(i =>
+        {
+            var c = container.GetInstance<IModCollection>();
+            c.Game = "Fixture";
+            c.Name = i switch { 0 => "Same", 1 => "same", _ => new string('漢', 300) + i };
+            c.IsSelected = count > 1 && i < 2;
+            c.Mods = Enumerable.Repeat(new string('界', 700), 80).ToArray();
+            c.ModNames = Enumerable.Repeat(new string('模', 400), 80).ToArray();
+            return c;
+        }).ToArray();
+        if (count > 0) Assert.True(storage.SetModCollections(models));
+        var bytes = File.ReadAllBytes(StoreFile);
+        var workspace = container.GetInstance<GameWorkspace>();
+        var context = workspace.ReadContext(null).Context;
+        var query = new CollectionQuery(context.WorkspaceId, context.Stamp, "test", 0, null, null, 0, "", "order", false, 0, 80, []);
+        var first = workspace.BrowseCollections(query, null, default);
+        Assert.Equal(expected, first.Selection);
+        Assert.Null(first.Active);
+        Assert.Null(first.Inspected);
+        Assert.Equal(count, first.Count);
+        if (count > 80)
+        {
+            var last = workspace.BrowseCollections(query with { CatalogOffset = 80 }, null, default);
+            var all = first.Choices.Concat(last.Choices).ToList();
+            Assert.Equal(82, all.Select(c => c.Id).Distinct().Count());
+            Assert.Equal(2, all.Count(c => c.Collision));
+            var selected = workspace.BrowseCollections(query with { CollectionId = all[0].Id }, null, default);
+            Assert.Equal(80, selected.Rows.Length);
+            Assert.All(selected.Rows, r => Assert.True(r.Descriptor.Length <= 512));
+            Assert.True(JsonSerializer.SerializeToUtf8Bytes(selected).Length < 1024 * 1024);
+        }
+        Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
+    }
+
+    [Fact]
+    public void Old_descriptor_only_collections_and_misaligned_optional_lists_keep_the_original_slots()
+    {
+        using var container = Open();
+        var service = container.GetInstance<IModService>();
+        var c = container.GetInstance<IModCollection>();
+        c.Game = "Fixture";
+        c.Mods = ["mod/old.mod", null, "mod/missing.mod", "mod/old.mod"];
+        var one = container.GetInstance<IMod>();
+        one.DescriptorFile = "mod/renamed.mod";
+        one.FullPath = "shared";
+        var legacy = service.InspectMembers([one], c, default);
+        Assert.Equal(4, legacy.Count);
+        Assert.All(legacy, item => Assert.True(item.Mod.IsVirtual));
+        Assert.Equal("", legacy[1].Mod.DescriptorFile);
+        var id = container.GetInstance<IModCollectionSourceInfo>();
+        id.SteamId = 987654;
+        c.ModPaths = ["shared"];
+        c.ModNames = ["wrong"];
+        c.ModIds = [id];
+        var partial = service.InspectMembers([one], c, default);
+        Assert.All(partial, item => Assert.True(item.Mod.IsVirtual));
+        Assert.Equal("mod/old.mod", partial[0].Mod.Name);
+        Assert.Null(partial[0].Mod.RemoteId);
+        c.ModIds = [null, null, id, null];
+        var aligned = service.InspectMembers([one], c, default);
+        Assert.Equal(987654, aligned[2].Mod.RemoteId);
+        Assert.Null(aligned[3].Mod.RemoteId);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Launcher_change_retires_pages_and_cached_members_even_for_the_same_game(bool membersFirst)
+    {
+        var root = profile.FullName;
+        string Source(string name)
+        {
+            var dir = Directory.CreateDirectory(Path.Combine(root, name, "mod")).FullName;
+            File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(dir, name)).FullName, "fixture.txt"), "fixture");
+            File.WriteAllText(Path.Combine(dir, name + ".mod"), $"name=\"{name}\"\npath=\"mod/{name}\"");
+            return Path.GetDirectoryName(dir);
+        }
+        var a = Source("Alpha");
+        var b = Source("Beta");
+        void Launcher(string data) => File.WriteAllText(Path.Combine(root, "launcher-settings.json"),
+            JsonSerializer.Serialize(new { gameDataPath = data, exePath = "game.exe", exeArgs = Array.Empty<string>() }));
+        Launcher(a);
+        using var container = Open();
+        var storage = container.GetInstance<IStorageProvider>();
+        var type = container.GetInstance<IGameType>();
+        type.Name = "Fixture";
+        type.Abrv = "test";
+        type.LauncherSettingsFileName = "launcher-settings.json";
+        type.WorkshopDirectory = [];
+        type.SupportedOperatingSystems = SupportedOperatingSystems.Windows | SupportedOperatingSystems.Linux | SupportedOperatingSystems.OSX;
+        Assert.True(storage.RegisterGame(type));
+        var settings = container.GetInstance<IGameSettings>();
+        settings.Type = type.Name;
+        settings.ExecutableLocation = Path.Combine(root, "game.exe");
+        Assert.True(storage.SetGameSettings([settings]));
+        var prefs = storage.GetPreferences();
+        prefs.Game = type.Name;
+        Assert.True(storage.SetPreferences(prefs));
+        var collection = container.GetInstance<IModCollection>();
+        collection.Game = type.Name;
+        collection.Name = "Both";
+        collection.Mods = ["mod/Alpha.mod", "mod/Beta.mod"];
+        collection.IsSelected = true;
+        Assert.True(storage.SetModCollections([collection]));
+        var bytes = File.ReadAllBytes(StoreFile);
+        var ws = container.GetInstance<GameWorkspace>();
+        var start = ws.ReadContext(null).Context;
+        Assert.Equal(a, start.Effective.Data);
+        var scan = await ws.InspectAsync("test", true, null, default);
+        var q = new InstalledQuery(scan.WorkspaceId, scan.Revision, "test", "", "name", false, 0, 80);
+        Assert.Equal("Alpha", Assert.Single(ws.BrowseInstalled(q, default).Rows).Name);
+        var launchOnly = ws.ChangeGame(start.Stamp, "test", start.Draft with { Arguments = "-test" }, null, () => { });
+        Assert.Equal("changed", launchOnly.Status);
+        Assert.False(launchOnly.Rescan);
+        Assert.Equal("Alpha", Assert.Single(ws.BrowseInstalled(q, default).Rows).Name);
+        bytes = File.ReadAllBytes(StoreFile);
+        start = launchOnly.Context;
+        Launcher(b);
+        var next = ws.ReadContext(null).Context;
+        Assert.Equal(b, next.Effective.Data);
+        Assert.NotEqual(start.Stamp, next.Stamp);
+        var request = new CollectionQuery(scan.WorkspaceId, next.Stamp, "test", scan.Revision, null, null, 0, "", "order", false, 0, 80, []);
+        Assert.Throws<DiscoveryException>(() => ws.BrowseCollections(request with { Stamp = start.Stamp }, null, default));
+        void OldMembers() => ws.BrowseCollections(request, null, default);
+        void OldInstalled() => ws.BrowseInstalled(q, default);
+        var firstFailure = Assert.Throws<DiscoveryException>(membersFirst ? OldMembers : OldInstalled);
+        Assert.Equal("expired", firstFailure.Code);
+        Assert.Throws<DiscoveryException>(membersFirst ? OldInstalled : OldMembers);
+        Directory.Move(b, b + "-offline");
+        var missing = await ws.InspectAsync("test", true, null, default);
+        Assert.False(missing.Discovery.Cached);
+        Assert.Empty(missing.Discovery.Preview);
+        Assert.NotNull(missing.LockReason);
+        Directory.Move(b + "-offline", b);
+        var recovered = await ws.InspectAsync("test", true, null, default, true);
+        Assert.True(recovered.Discovery.Authoritative);
+        Assert.Equal(missing.LockReason, recovered.LockReason);
+        Assert.Equal("Beta", Assert.Single(ws.BrowseInstalled(q with { Revision = recovered.Revision }, default).Rows).Name);
+        var rows = ws.BrowseCollections(request with { Scan = recovered.Revision }, null, default).Rows;
+        Assert.Equal("missing", rows[0].Availability);
+        Assert.Equal("available", rows[1].Availability);
+        Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
+    }
+
+    [Fact]
+    public void Collection_search_preserves_service_predicates_and_unknown_achievements()
+    {
+        using var container = Open();
+        RegisterSearch(container);
+        var storage = container.GetInstance<IStorageProvider>();
+        var prefs = storage.GetPreferences();
+        prefs.Locale = "en";
+        storage.SetPreferences(prefs);
+        var service = container.GetInstance<IModService>();
+        var collection = container.GetInstance<IModCollection>();
+        collection.Game = "Fixture";
+        collection.Mods = ["mod/one.mod", "mod/two.mod", "mod/lost.mod", "mod/one.mod", "mod/new.mod"];
+        var source = container.GetInstance<IModCollectionSourceInfo>();
+        source.SteamId = 987654321;
+        collection.ModIds = [null, null, source, null, null];
+        IMod Entry(string name, AchievementStatus status)
+        {
+            var mod = container.GetInstance<IMod>();
+            mod.DescriptorFile = $"mod/{name}.mod";
+            mod.Name = name;
+            mod.Version = "4.6";
+            mod.IsValid = true;
+            mod.AchievementStatus = status;
+            return mod;
+        }
+        var installed = new[] { Entry("one", AchievementStatus.Compatible), Entry("two", AchievementStatus.NotCompatible),
+            Entry("new", AchievementStatus.NotEvaluated) };
+        var inspected = service.InspectMembers(installed, collection, default).Select(m => m.Mod).ToArray();
+        void Check(string query, params int[] positions)
+        {
+            var result = service.FilterMembers(inspected, query, m => m.AchievementStatus).ToArray();
+            Assert.Equal(positions.Select(i => inspected[i - 1].DescriptorFile), result.Select(m => m.DescriptorFile));
+            foreach (var m in installed) m.IsSelected = true;
+            var legacy = service.FilterMods(inspected, query).ToArray();
+            Assert.Equal(legacy, result);
+            foreach (var m in installed) m.IsSelected = false;
+        }
+        Check("selected:--no", 1, 2, 3, 4, 5);
+        Check("selected:--yes");
+        Check("one||two && source:local", 1, 2, 4);
+        Check("987654321 && source:steam", 3);
+        Check("achievements:yes", 1, 4);
+        Check("achievements:no", 2);
+        // The legacy predicate excludes an unavailable member with no version here.
+        Check("version:4.6", 1, 2, 4, 5);
+    }
+
+    private void RegisterSearch(Container container)
+    {
+        var registry = container.GetInstance<IronyModManager.Parser.Common.Mod.Search.ILocalizationRegistry>();
+        registry.RegisterTranslation("en", LocalizationResources.FilterOperators.ValueSeparator, ":");
+        registry.RegisterTranslation("en", LocalizationResources.FilterOperators.StatementSeparator, "&&");
+        registry.RegisterTranslation("en", LocalizationResources.FilterOperators.OrStatementSeparator, "||");
+        registry.RegisterTranslation("en", LocalizationResources.FilterOperators.Negate, "--");
+        foreach (var key in new[] { LocalizationResources.FilterCommands.Yes, LocalizationResources.FilterCommands.No,
+            LocalizationResources.FilterCommands.True, LocalizationResources.FilterCommands.False,
+            LocalizationResources.FilterCommands.Selected, LocalizationResources.FilterCommands.Achievements,
+            LocalizationResources.FilterCommands.Source, LocalizationResources.FilterCommands.Version,
+            LocalizationResources.FilterCommands.Steam, LocalizationResources.FilterCommands.Local })
+            registry.RegisterTranslation("en", key, key.Split('.').Last().ToLowerInvariant());
+    }
+
+    [Theory]
+    [InlineData("filter")]
+    [InlineData("sort")]
+    [InlineData("files")]
+    public async Task Cancellation_inside_collection_work_allows_the_next_read(string phase)
+    {
+        using var container = Open();
+        RegisterSearch(container);
+        var real = container.GetInstance<IModService>();
+        var store = container.GetInstance<IStorageProvider>();
+        var prefs = store.GetPreferences();
+        prefs.Game = "Fixture";
+        prefs.Locale = "en";
+        store.SetPreferences(prefs);
+        RegisterGame(container, store, "Fixture", "test", profile.FullName);
+        var services = new Mock<IModService>();
+        var catalog = new Mock<IModCollectionService>();
+        var model = container.GetInstance<IModCollection>();
+        model.Game = "Fixture";
+        model.Name = "Large";
+        model.Mods = Enumerable.Repeat("mod/a.mod", 10000).ToArray();
+        catalog.Setup(c => c.GetAll()).Returns([model]);
+        using var cancellation = new System.Threading.CancellationTokenSource();
+        var timer = new System.Diagnostics.Stopwatch();
+        var visits = 0;
+        void Signal()
+        {
+            timer.Restart();
+            cancellation.Cancel();
+        }
+        var mod = new Mock<IMod>();
+        mod.SetupGet(m => m.DescriptorFile).Returns("mod/a.mod");
+        mod.SetupGet(m => m.IsValid).Returns(true);
+        mod.SetupGet(m => m.AchievementStatus).Returns(AchievementStatus.NotEvaluated);
+        mod.SetupGet(m => m.Name).Returns(() =>
+        {
+            if (++visits == 100 && phase != "files") Signal();
+            return "Archive";
+        });
+        var item = mod.Object;
+        services.Setup(m => m.InspectSources(It.IsAny<IGame>())).Returns(new DiscoverySources("available", "available", "available", "available"));
+        services.Setup(m => m.RefreshInstalledModsReadOnlyAsync(It.IsAny<IGame>())).ReturnsAsync(new InstalledModsResult { Mods = [item], IsAuthoritative = true });
+        services.Setup(m => m.InspectMembers(It.IsAny<IEnumerable<IMod>>(), model, It.IsAny<System.Threading.CancellationToken>()))
+            .Returns(Enumerable.Repeat(new CollectionMember(item, false), 10000).ToArray());
+        services.Setup(m => m.FilterMembers(It.IsAny<IEnumerable<IMod>>(), It.IsAny<string>(), It.IsAny<Func<IMod, AchievementStatus>>()))
+            .Returns<IEnumerable<IMod>, string, Func<IMod, AchievementStatus>>(real.FilterMembers);
+        var file = Path.Combine(profile.FullName, "fixture.txt");
+        File.WriteAllText(file, "fixture");
+        services.Setup(m => m.InspectAchievements(It.IsAny<IGame>(), item)).Returns(() =>
+        {
+            using var stream = File.OpenRead(file);
+            Signal();
+            Assert.True(stream.ReadByte() >= 0);
+            return AchievementStatus.Compatible;
+        });
+        var ws = new GameWorkspace(container.GetInstance<IGameService>(), services.Object, Mock.Of<IGameStateSafetyService>(), catalog.Object);
+        var context = ws.ReadContext(null).Context;
+        var scan = await ws.InspectAsync("test", true, null, default);
+        var query = new CollectionQuery(scan.WorkspaceId, context.Stamp, "test", scan.Revision, null, null, 0,
+            "", "order", false, 0, 80, []);
+        var first = ws.BrowseCollections(query, null, default);
+        var id = Assert.Single(first.Choices).Id;
+        var selected = query with { CollectionId = id };
+        var work = selected with { Search = phase == "filter" ? "Archive" : phase == "files" ? "achievements:yes" : "",
+            Sort = phase == "sort" ? "name" : "order" };
+        Assert.ThrowsAny<OperationCanceledException>(() => ws.BrowseCollections(work, null, cancellation.Token));
+        var stopped = timer.Elapsed.TotalMilliseconds;
+        var count = visits;
+        Assert.Equal(80, ws.BrowseCollections(selected, null, default).Rows.Length);
+        Console.WriteLine($"{phase} visits={count}, cancel to exit {stopped:F2}ms, through next read {timer.Elapsed.TotalMilliseconds:F2}ms");
+        Assert.True(count <= 100);
+        Assert.Null(ws.BrowseCollections(query, null, default).Inspected);
+        ws.BrowseCollections(selected, null, default);
+        services.Verify(m => m.InspectMembers(It.IsAny<IEnumerable<IMod>>(), model, It.IsAny<System.Threading.CancellationToken>()), Times.Exactly(2));
+    }
+
     private Container Open()
     {
         var container = new Container();

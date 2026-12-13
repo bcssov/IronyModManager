@@ -99,6 +99,22 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
                 {
                     throw InvalidParameters();
                 }
+            case "collections.page":
+                RequireInitialized();
+                try
+                {
+                    return operations.Workspace.BrowseCollections(Read<CollectionQuery>(request.Parameters), discoveryRoot, token);
+                }
+                catch (DiscoveryException error)
+                {
+                    throw error.Code switch
+                    {
+                        "expired" => new RpcMethodException(new(-32018, "Collection context changed.")),
+                        "unavailable" => new RpcMethodException(new(-32019, "Collection state unavailable.")),
+                        "unknown" => new RpcMethodException(new(-32021, "Unknown collection.")),
+                        _ => InvalidParameters()
+                    };
+                }
             case "mods.page":
                 RequireInitialized();
                 var page = Read<PageParameters>(request.Parameters);
@@ -188,7 +204,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
     private InitializeResult DescribeSession() =>
         new(Version, DescribeEngine(),
             ["engine.info", "games.list", "game.context", "game.detect", "game.select", "game.configure", "workspace.recheck",
-                "workspace.inspect", "mods.page", "mods.discover", "preferences.locale.get", "preferences.locale.set",
+                "workspace.inspect", "mods.page", "collections.page", "mods.discover", "preferences.locale.get", "preferences.locale.set",
                 "preferences.appearance.get", "session.shutdown", "$/cancelRequest", "onboarding.inspect",
                 "onboarding.complete", "profile.lifecycle.v1"],
             RpcFrames.MaximumPayloadBytes, Catalog.Revision);

@@ -362,7 +362,10 @@ namespace IronyModManager.Services
             return parameters.IsSelected.Result.HasValue ? null : Filter(collection, parameters, achievement);
         }
 
-        private IEnumerable<IMod> Filter(IEnumerable<IMod> collection, ParsedSearchResult parameters, Func<IMod, AchievementStatus> achievement)
+        public virtual IEnumerable<IMod> FilterMembers(IEnumerable<IMod> members, string text, Func<IMod, AchievementStatus> achievement) =>
+            Filter(members, CleanSearchResult(searchParser.Parse(languageService.GetSelected().Abrv, text)), achievement, membersOnly: true);
+
+        private IEnumerable<IMod> Filter(IEnumerable<IMod> collection, ParsedSearchResult parameters, Func<IMod, AchievementStatus> achievement, bool membersOnly = false)
         {
             static bool matches(string value, IReadOnlyList<string> pos, IReadOnlyList<string> neg)
             {
@@ -402,8 +405,8 @@ namespace IronyModManager.Services
                 .ConditionalFilter(parameters.IsSelected.Result.HasValue, q =>
                 {
                     return parameters.IsSelected.Negate
-                        ? q.Where(p => p.IsSelected != parameters.IsSelected.Result.GetValueOrDefault())
-                        : q.Where(p => p.IsSelected == parameters.IsSelected.Result.GetValueOrDefault());
+                        ? q.Where(p => (membersOnly || p.IsSelected) != parameters.IsSelected.Result.GetValueOrDefault())
+                        : q.Where(p => (membersOnly || p.IsSelected) == parameters.IsSelected.Result.GetValueOrDefault());
                 })
                 .ConditionalFilter(parameters.Source.Any(), q => q.Where(p => parameters.Source.Any(s => !s.Negate ? p.Source == SourceTypeToModSource(s.Result) : sourceNegateCol.All(a => p.Source != SourceTypeToModSource(a.Result)))))
                 .ConditionalFilter(parameters.Version.Any(), q => q.Where(p => parameters.Version.Any(s => !s.Negate ? IsValidVersion(p.VersionData, s.Version) : !versionNegateCol.Any(a => IsValidVersion(p.VersionData, a.Version)))));
@@ -669,7 +672,19 @@ namespace IronyModManager.Services
         }
 
         /// <inheritdoc />
-        public virtual IReadOnlyCollection<IMod> ResolveCollectionMods(IEnumerable<IMod> installedMods, IModCollection collection, IEnumerable<IMod> previousMods = null)
+        public virtual IReadOnlyCollection<IMod> ResolveCollectionMods(IEnumerable<IMod> installedMods, IModCollection collection, IEnumerable<IMod> previousMods = null) =>
+            ResolveMembers(installedMods, collection, previousMods, null, default);
+
+        public virtual IReadOnlyList<CollectionMember> InspectMembers(IEnumerable<IMod> installed, IModCollection collection, System.Threading.CancellationToken token)
+        {
+            var ambiguous = new HashSet<int>();
+            return ResolveMembers(installed, collection, null, ambiguous, token)
+                .Select((mod, position) => new CollectionMember(mod, ambiguous.Contains(position))).ToArray();
+        }
+
+        // Legacy reconciliation selects the first match. Inspection must leave discovery untouched.
+        private IReadOnlyCollection<IMod> ResolveMembers(IEnumerable<IMod> installedMods, IModCollection collection,
+            IEnumerable<IMod> previousMods, HashSet<int> ambiguous, System.Threading.CancellationToken token)
         {
             if (collection == null)
             {
@@ -687,6 +702,7 @@ namespace IronyModManager.Services
             var previousPaths = previous.Where(p => !string.IsNullOrWhiteSpace(p.FullPath))
                 .ToLookup(p => p.FullPath, StringComparer.OrdinalIgnoreCase);
             var result = new List<IMod>();
+            ILookup<string, IModAlias> aliases = null;
             var descriptors = collection.Mods?.ToList() ?? [];
             var paths = collection.ModPaths?.ToList() ?? [];
             var names = collection.ModNames?.ToList() ?? [];
@@ -694,14 +710,21 @@ namespace IronyModManager.Services
 
             for (var index = 0; index < descriptors.Count; index++)
             {
+                token.ThrowIfCancellationRequested();
                 var descriptor = descriptors[index] ?? string.Empty;
                 var path = paths.Count == descriptors.Count ? paths[index] ?? string.Empty : string.Empty;
-                var mod = installedDescriptors[descriptor].FirstOrDefault();
-                mod ??= installedPaths[path].FirstOrDefault();
+                var candidates = installedDescriptors.Contains(descriptor) ? installedDescriptors[descriptor] : installedPaths[path];
+                var mod = candidates.FirstOrDefault();
+                if (ambiguous != null && mod != null &&
+                    (candidates.Skip(1).Any() || string.IsNullOrWhiteSpace(mod.DescriptorFile) || installedDescriptors[mod.DescriptorFile].Skip(1).Any()))
+                {
+                    ambiguous.Add(index);
+                    mod = null;
+                }
 
                 if (mod != null)
                 {
-                    mod.IsSelected = true;
+                    if (ambiguous == null) mod.IsSelected = true;
                     result.Add(mod);
                     continue;
                 }
@@ -728,7 +751,13 @@ namespace IronyModManager.Services
                 virtualMod.RemoteId = sourceInfo?.SteamId ?? sourceInfo?.ParadoxId ?? oldMod?.RemoteId;
                 virtualMod.Source = sourceInfo?.SteamId != null ? ModSource.Steam : sourceInfo?.ParadoxId != null ? ModSource.Paradox : oldMod?.Source ?? ModSource.Local;
                 virtualMod.Version = oldMod?.Version ?? string.Empty;
-                ApplyDisplayNameOverride(virtualMod);
+                if (ambiguous == null) ApplyDisplayNameOverride(virtualMod);
+                else if (!string.IsNullOrWhiteSpace(descriptor))
+                {
+                    aliases ??= (StorageProvider.GetModAliases() ?? []).Where(a => a.Game.Equals(collection.Game, StringComparison.OrdinalIgnoreCase))
+                        .ToLookup(a => a.DescriptorFile, StringComparer.OrdinalIgnoreCase);
+                    virtualMod.NameOverride = aliases[descriptor].FirstOrDefault()?.NameOverride;
+                }
                 result.Add(virtualMod);
             }
 
