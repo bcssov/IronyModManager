@@ -996,6 +996,15 @@ namespace IronyModManager.Shared
         public static class Mod_App_Actions
         {
             public const string Prefix = "Mod_App_Actions.";
+            public const string Actions = Prefix + "Actions";
+            public const string Copied = Prefix + "Copied";
+            public const string CopyFailed = Prefix + "CopyFailed";
+            public const string PathFailed = Prefix + "PathFailed";
+            public const string SteamFailed = Prefix + "SteamFailed";
+            public const string BrowserFailed = Prefix + "BrowserFailed";
+            public const string Changed = Prefix + "Changed";
+            public const string SavedPath = Prefix + "SavedPath";
+            public const string Unconfirmed = Prefix + "Unconfirmed";
             public const string OpenInSteam = Prefix + "OpenInSteam";
             public const string Open = Prefix + "Open";
             public const string Copy = Prefix + "Copy";

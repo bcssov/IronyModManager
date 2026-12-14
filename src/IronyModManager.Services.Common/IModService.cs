@@ -19,6 +19,8 @@ using IronyModManager.Models.Common;
 
 namespace IronyModManager.Services.Common
 {
+    public sealed record ModTargets(string Web, string Steam, string Open, string Kind, string Copy);
+
     public sealed record CollectionMember(IMod Mod, bool Ambiguous);
 
     public sealed record DiscoverySources(string Data, string Descriptors, string Workshop, string Custom);
@@ -48,6 +50,9 @@ namespace IronyModManager.Services.Common
         /// <returns>System.String.</returns>
         [GameStateSafetyExempt("Pure metadata operation.")]
         string BuildSteamUrl(IMod mod);
+
+        [GameStateSafetyExempt("Read-only row target resolution with explicit live authority.")]
+        ModTargets ResolveTargets(IGame game, IMod mod, bool member, bool live);
 
         /// <summary>
         /// Customs the mod directory empty asynchronous.

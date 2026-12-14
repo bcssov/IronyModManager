@@ -761,6 +761,15 @@
     "Cancel": "取消"
   },
   "Mod_App_Actions": {
+    "Actions": "模组操作",
+    "Copied": "已复制",
+    "CopyFailed": "无法复制到剪贴板。",
+    "PathFailed": "无法打开模组。请检查文件关联。",
+    "SteamFailed": "无法打开 Steam。请检查注册设置。",
+    "BrowserFailed": "无法打开浏览器。",
+    "Changed": "目标不可用或已更改。请重新打开菜单。",
+    "SavedPath": "复制已保存的路径",
+    "Unconfirmed": "发送尚未确认，请先检查再重试。",
     "OpenInSteam": "在 Steam 中打开",
     "Open": "打开模组链接",
     "Copy": "复制模组链接",

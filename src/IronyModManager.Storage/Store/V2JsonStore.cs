@@ -169,7 +169,44 @@ internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters
                 original.Close();
                 File.Replace(temporaryPath, path, path + "." + Guid.NewGuid().ToString("N") + ".schema" + existing.Schema + ".bak");
             }
-            else File.Move(temporaryPath, path, overwrite: true);
+            else
+            {
+                // A Windows reader without FileShare.Delete can briefly prevent replacement
+                // (ERROR_ACCESS_DENIED or ERROR_SHARING_VIOLATION). Keep the same flushed
+                // file and the profile lock. Never reissue the edit or replay a migration.
+                byte[] originalDigest = null;
+                byte[] stagedDigest = null;
+                for (var delay = 10; ; delay *= 2)
+                {
+                    try
+                    {
+                        File.Move(temporaryPath, path, overwrite: true);
+                        break;
+                    }
+                    catch (Exception ex) when (OperatingSystem.IsWindows() && delay <= 80 &&
+                        ex is IOException or UnauthorizedAccessException &&
+                        ex.HResult is unchecked((int)0x80070005) or unchecked((int)0x80070020))
+                    {
+                        // Pin both files against writes and deletion throughout the wait.
+                        // Refuse an absent, replaced or unreadable preimage. Never clean
+                        // up a staged path whose contents can no longer be verified.
+                        created = false;
+                        using var staged = File.OpenRead(temporaryPath);
+                        stagedDigest ??= SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(content));
+                        if (new FileInfo(temporaryPath).LinkTarget != null ||
+                            !SHA256.HashData(staged).SequenceEqual(stagedDigest)) throw;
+                        created = true;
+
+                        using var original = File.OpenRead(path);
+                        var current = new FileInfo(path);
+                        if (current.LinkTarget != null || current.IsReadOnly) throw;
+                        var digest = SHA256.HashData(original);
+                        originalDigest ??= digest;
+                        if (!digest.SequenceEqual(originalDigest)) throw;
+                        System.Threading.Thread.Sleep(delay);
+                    }
+                }
+            }
         }
         catch
         {

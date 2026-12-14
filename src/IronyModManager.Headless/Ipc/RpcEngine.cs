@@ -129,10 +129,13 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
                 {
                     throw InvalidParameters();
                 }
+            case "mods.targets.v1":
             case "collections.page":
                 RequireInitialized();
                 try
                 {
+                    if (request.Method == "mods.targets.v1")
+                        return operations.Workspace.ResolveTargets(Read<ModTargetQuery>(request.Parameters), discoveryRoot, token);
                     return operations.Workspace.BrowseCollections(Read<CollectionQuery>(request.Parameters), discoveryRoot, token);
                 }
                 catch (DiscoveryException error)
@@ -234,7 +237,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
     private InitializeResult DescribeSession() =>
         new(Version, DescribeEngine(),
             ["engine.info", "games.list", "game.context", "game.detect", "game.select", "game.configure", "workspace.recheck",
-                "workspace.inspect", "mods.page", "collections.page", "collections.select", "collections.edit", "collections.result", "collections.membership.v1", "collections.order.v1", "collections.interactive.v1", "collections.deselectAll.v1", "mods.discover", "preferences.locale.get", "preferences.locale.set",
+                "workspace.inspect", "mods.page", "collections.page", "collections.select", "collections.edit", "collections.result", "collections.membership.v1", "collections.order.v1", "collections.interactive.v1", "collections.deselectAll.v1", "mods.targets.v1", "mods.discover", "preferences.locale.get", "preferences.locale.set",
                 "preferences.appearance.get", "session.shutdown", "$/cancelRequest", "onboarding.inspect",
                 "onboarding.complete", "profile.lifecycle.v1", "profile.upgrade.v4", "migration.close"],
             RpcFrames.MaximumPayloadBytes, Catalog.Revision);

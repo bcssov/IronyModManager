@@ -215,6 +215,13 @@ public sealed partial class EngineProcessTests
         async Task<JsonElement> Page() => (await Call("collections.page", query)).GetProperty("result");
         var first = await Page();
         var id = first.GetProperty("active").GetProperty("id");
+        var target = JsonSerializer.SerializeToNode(new { workspaceId, gameId, query.stamp, query.scan,
+            revision = first.GetProperty("revision"), installedId = installedIds[0], collectionId = (string)null, position = (int?)null }).AsObject();
+        var resolved = (await Call("mods.targets.v1", target)).GetProperty("result").GetProperty("targets");
+        Assert.Equal(Path.Combine(mods, "a"), resolved.GetProperty("open").GetString());
+        var injected = target.DeepClone();
+        injected["path"] = mods;
+        AssertError(await Call("mods.targets.v1", injected), -32602, 987654321);
         JsonObject Intent(JsonElement page, string[] ids, int[] positions) => JsonSerializer.SerializeToNode(new
         {
             workspaceId, gameId, query.stamp, revision = page.GetProperty("revision"), activeId = id, collectionId = id,
@@ -232,6 +239,7 @@ public sealed partial class EngineProcessTests
         Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
         var answer = (await Call("collections.edit", add)).GetProperty("result");
         Assert.Equal("changed", answer.GetProperty("status").GetString());
+        AssertError(await Call("mods.targets.v1", target), -32018, 987654321);
         Assert.Equal(answer.GetRawText(), (await Call("collections.result", add)).GetProperty("result").GetRawText());
         var changed = add.DeepClone();
         changed["membership"]["installedIds"][0] = installedIds[0];

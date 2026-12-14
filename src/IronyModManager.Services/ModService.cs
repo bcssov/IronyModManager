@@ -42,7 +42,7 @@ namespace IronyModManager.Services
     /// <seealso cref="IronyModManager.Services.ModBaseService" />
     /// <seealso cref="IronyModManager.Services.Common.IModService" />
     /// <remarks>Initializes a new instance of the <see cref="ModService" /> class.</remarks>
-    public class ModService(
+    public partial class ModService(
         ILanguagesService languageService,
         IParser searchParser,
         ILogger logger,

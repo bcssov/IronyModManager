@@ -762,6 +762,15 @@
     "Cancel": "Cancel"
   },
   "Mod_App_Actions": {
+    "Actions": "Mod actions",
+    "Copied": "Copied",
+    "CopyFailed": "Could not copy to the clipboard.",
+    "PathFailed": "Could not open the mod. Check the file association.",
+    "SteamFailed": "Could not open Steam. Check its registration.",
+    "BrowserFailed": "Could not open the browser.",
+    "Changed": "Target unavailable or changed. Reopen the menu.",
+    "SavedPath": "Copy saved path",
+    "Unconfirmed": "Dispatch unconfirmed. Check before trying again.",
     "OpenInSteam": "Open In Steam",
     "Open": "Open Mod Url",
     "Copy": "Copy Mod Url",

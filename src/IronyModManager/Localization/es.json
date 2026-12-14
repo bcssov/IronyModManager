@@ -762,6 +762,15 @@
     "Cancel": "Cancelar"
   },
   "Mod_App_Actions": {
+    "Actions": "Acciones del mod",
+    "Copied": "Copiado",
+    "CopyFailed": "No se pudo copiar al portapapeles.",
+    "PathFailed": "No se pudo abrir el mod. Comprueba la aplicación asociada.",
+    "SteamFailed": "No se pudo abrir Steam. Comprueba su registro.",
+    "BrowserFailed": "No se pudo abrir el navegador.",
+    "Changed": "Destino no disponible o modificado. Vuelve a abrir el menú.",
+    "SavedPath": "Copiar ruta guardada",
+    "Unconfirmed": "Envío sin confirmar. Comprueba antes de reintentar.",
     "OpenInSteam": "Abrir en Steam",
     "Open": "Abrir Mod Url",
     "Copy": "Copiar Mod Url",

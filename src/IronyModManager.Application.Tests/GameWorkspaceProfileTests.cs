@@ -1454,6 +1454,48 @@ public sealed class GameWorkspaceProfileTests : IDisposable
     }
 
     [Fact]
+    public void Mod_targets_separate_copy_text_from_live_objects_and_keep_remote_precision()
+    {
+        using var container = Open();
+        var service = container.GetInstance<IModService>();
+        var game = container.GetInstance<IGame>();
+        game.UserDirectory = profile.FullName;
+        var mod = container.GetInstance<IMod>();
+        mod.IsValid = true;
+        mod.Source = ModSource.Steam;
+        mod.FullPath = Path.Combine(Directory.CreateDirectory(Path.Combine(profile.FullName, "mod")).FullName, "sample.zip");
+        File.WriteAllText(mod.FullPath, "data");
+        foreach (var id in new long?[] { null, 0, -1 })
+        {
+            mod.RemoteId = id;
+            var local = service.ResolveTargets(game, mod, false, true);
+            Assert.Null(local.Web);
+            Assert.Null(local.Steam);
+            Assert.Null(local.Copy);
+            Assert.Equal("file", local.Kind);
+        }
+        mod.RemoteId = 9007199254740993;
+        var steam = service.ResolveTargets(game, mod, false, true);
+        Assert.Equal("https://steamcommunity.com/sharedfiles/filedetails/?id=9007199254740993", steam.Web);
+        Assert.Equal("steam://openurl/" + steam.Web, steam.Steam);
+        Assert.Equal(mod.FullPath, steam.Copy);
+        mod.Source = ModSource.Paradox;
+        var paradox = service.ResolveTargets(game, mod, false, false);
+        Assert.Equal("https://mods.paradoxplaza.com/mods/9007199254740993/Any", paradox.Web);
+        Assert.Null(paradox.Steam);
+        Assert.Null(paradox.Open);
+        Assert.Null(paradox.Copy);
+        mod.IsVirtual = true;
+        Assert.Null(service.ResolveTargets(game, mod, true, true).Open);
+        mod.IsVirtual = false;
+        File.Delete(mod.FullPath);
+        Assert.Null(service.ResolveTargets(game, mod, true, true).Open);
+        Assert.Equal(mod.FullPath, service.ResolveTargets(game, mod, true, true).Copy);
+        mod.FullPath = profile.FullName;
+        Assert.Null(service.ResolveTargets(game, mod, true, true).Open);
+    }
+
+    [Fact]
     public async Task Membership_is_atomic_bound_to_the_scan_and_preserves_owned_profile_data()
     {
         var data = Directory.CreateDirectory(Path.Combine(profile.FullName, "data")).FullName;
@@ -1499,6 +1541,22 @@ public sealed class GameWorkspaceProfileTests : IDisposable
             var query = new CollectionQuery(scan.WorkspaceId, context.Stamp, "test", scan.Revision, null, null, 0, "", "order", false, 0, 80, ids);
             CollectionPage Read() => ws.BrowseCollections(query, null, default);
             var page = Read();
+            var lookup = new ModTargetQuery(scan.WorkspaceId, context.Stamp, "test", scan.Revision, page.Revision, ids[0], null, null);
+            var prior = File.ReadAllBytes(StoreFile);
+            var targets = ws.ResolveTargets(lookup, null, default).Targets;
+            Assert.Equal(Path.Combine(mod, "m000"), targets.Open);
+            Assert.Null(targets.Copy);
+            var member = lookup with { InstalledId = null, CollectionId = active.CollectionId, Position = 551 };
+            Assert.Equal(targets.Open, ws.ResolveTargets(member, null, default).Targets.Copy);
+            Assert.Null(ws.ResolveTargets(member with { Position = 2 }, null, default).Targets.Open);
+            Assert.Throws<DiscoveryException>(() => ws.ResolveTargets(member with { Position = 552 }, null, default));
+            Assert.Throws<DiscoveryException>(() => ws.ResolveTargets(lookup with { Scan = scan.Revision + 1 }, null, default));
+            Assert.Throws<OperationCanceledException>(() => ws.ResolveTargets(lookup, null, new System.Threading.CancellationToken(true)));
+            var targetTimer = System.Diagnostics.Stopwatch.StartNew();
+            var beforeTargets = GC.GetAllocatedBytesForCurrentThread();
+            for (var visit = 0; visit < 100; visit++) ws.ResolveTargets(lookup, null, default);
+            Console.WriteLine($"Task34 100 installed targets {targetTimer.Elapsed.TotalMilliseconds:F3} ms {GC.GetAllocatedBytesForCurrentThread() - beforeTargets} bytes");
+            Assert.Equal(prior, File.ReadAllBytes(StoreFile));
             CollectionEdit Intent(string[] add, params int[] remove) => new(Guid.NewGuid(), scan.WorkspaceId, context.Stamp,
                 "test", page.Revision, active.CollectionId, active.CollectionId, add.Length == 0 ? "remove" : "add",
                 null, new(query.Scan, add, remove));
@@ -1585,6 +1643,32 @@ public sealed class GameWorkspaceProfileTests : IDisposable
             Assert.Equal("changed", Edit(History("undo")).Status);
             page = Read();
             Assert.Equal(receipt, Receipt());
+            if (OperatingSystem.IsWindows())
+            {
+                var unchangedStore = File.ReadAllBytes(StoreFile);
+                var reviewed = page;
+                using (File.OpenRead(StoreFile))
+                {
+                    Assert.Equal("failed", ws.EditCollection(Move(2, 1), null, profile.FullName, () => { }, default).Status);
+                }
+                Assert.Equal(unchangedStore, File.ReadAllBytes(StoreFile));
+                page = Read();
+                Assert.Equal((reviewed.Revision, reviewed.CanUndo, reviewed.CanRedo), (page.Revision, page.CanUndo, page.CanRedo));
+                Assert.Empty(Directory.GetFiles(profile.FullName, "*.tmp"));
+
+                using var reader = File.OpenRead(StoreFile);
+                Task release = Task.CompletedTask;
+                var contested = Edit(Move(2, 1), () =>
+                {
+                    release = Task.Delay(35).ContinueWith(_ => reader.Dispose(), TaskScheduler.Default);
+                });
+                await release;
+                Assert.Equal("changed", contested.Status);
+                page = Read();
+                Assert.Equal("changed", Edit(History("undo")).Status);
+                page = Read();
+                Assert.True(original.SequenceEqual(storage.GetModCollections().First().Members, StoredMember.ContentComparer));
+            }
             Shift(2, 1);
             Assert.False(page.CanRedo);
             Assert.Equal("stale", Edit(priorMember).Status);

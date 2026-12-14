@@ -118,6 +118,12 @@ public sealed partial class GameWorkspace
         private Guid filterId;
         private string header;
         private IMod[] ordered;
+        private Dictionary<string, IMod> window = [];
+
+        public IMod ReviewedRow(string id)
+        {
+            lock (queryLock) return window.GetValueOrDefault(id);
+        }
 
         public DiscoveryRoot Root => root;
         public string Sources => sources;
@@ -207,6 +213,7 @@ public sealed partial class GameWorkspace
                 if (query.Offset > 0 && query.Offset >= ordered.Length)
                     throw new DiscoveryException("invalid", "Page outside results.");
 
+                var reviewed = query.Mode == "evaluate" ? null : new Dictionary<string, IMod>();
                 var rows = new InstalledRow[Math.Min(query.Limit, ordered.Length - query.Offset)];
                 for (var i = 0; i < rows.Length; i++)
                 {
@@ -214,11 +221,13 @@ public sealed partial class GameWorkspace
                     var descriptor = mod.DescriptorFile;
                     var id = string.IsNullOrWhiteSpace(descriptor) || collisions.Contains(descriptor) ? null :
                         DescriptorId(game.Type, descriptor);
+                    if (id != null && reviewed != null) reviewed[id] = mod;
                     rows[i] = new(id, Label(descriptor, 512), Label(mod.Name, 256), Label(mod.NameOverride, 256),
                         Label(mod.Version, 64), mod.Source.ToString(), mod.RemoteId?.ToString(CultureInfo.InvariantCulture),
                         mod.IsValid, mod.IsLocked, (query.Mode == "browse" ? achievements.GetValueOrDefault(mod, mod.AchievementStatus)
                             : Achievement(mod, token)).ToString());
                 }
+                if (reviewed != null) window = reviewed;
                 return new(query.WorkspaceId, generation, game.Abrv, query.Offset, total, ordered.Length,
                     result.IsAuthoritative, result.FromCache, lockReason, rows, active == null ? null : filterId, header);
             }

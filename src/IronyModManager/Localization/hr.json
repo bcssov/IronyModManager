@@ -762,6 +762,15 @@
     "Cancel": "Odustani"
   },
   "Mod_App_Actions": {
+    "Actions": "Radnje moda",
+    "Copied": "Kopirano",
+    "CopyFailed": "Kopiranje u međuspremnik nije uspjelo.",
+    "PathFailed": "Otvaranje moda nije uspjelo. Provjeri pridruženu aplikaciju.",
+    "SteamFailed": "Steam se ne može otvoriti. Provjeri registraciju.",
+    "BrowserFailed": "Preglednik se ne može otvoriti.",
+    "Changed": "Cilj je nedostupan ili izmijenjen. Ponovno otvori izbornik.",
+    "SavedPath": "Kopiraj spremljenu putanju",
+    "Unconfirmed": "Slanje nije potvrđeno. Provjeri prije ponavljanja.",
     "OpenInSteam": "Otvori u steamu",
     "Open": "Otvori adresu moda",
     "Copy": "Kopiraj adresu moda",
