@@ -67,9 +67,9 @@ public sealed partial class GameWorkspace
             !ValidId(command.Stamp) || command.GameId is not { Length: > 0 and <= 64 } ||
             command.ActiveId != null && !ValidId(command.ActiveId) ||
             command.CollectionId != null && !ValidId(command.CollectionId) ||
-            command.Operation is not ("create" or "rename" or "duplicate" or "delete" or "add" or "remove" or "move" or "sortAsc" or "sortDesc" or "undo" or "redo" or "toggleAll" or "uncheck") ||
+            command.Operation is not ("create" or "rename" or "duplicate" or "delete" or "add" or "remove" or "move" or "sortAsc" or "sortDesc" or "undo" or "redo" or "toggleAll" or "uncheck" or "deselectAll") ||
             (command.Operation == "toggleAll" || command.Operation == "uncheck" ? command.FilterId is null || command.FilterId == Guid.Empty : command.FilterId != null && (command.Operation != "add" || command.FilterId == Guid.Empty)) ||
-            (command.Operation is "undo" or "redo" or "toggleAll" or "uncheck" && command.CollectionId != command.ActiveId) ||
+            (command.Operation is "undo" or "redo" or "toggleAll" or "uncheck" or "deselectAll" && command.CollectionId != command.ActiveId) ||
             !ValidMembership(command) ||
             (command.Operation is "sortAsc" or "sortDesc" ? command.SortScan is not > 0 ||
                 command.ActiveId == null || command.ActiveId != command.CollectionId : command.SortScan != null) ||

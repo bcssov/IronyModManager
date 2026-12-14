@@ -24,7 +24,8 @@ public partial class ModCollectionService
             if (gameStateSafetyService?.IsLocked(game) != false) return new("blocked");
             if (restore != null ? names != null || destination.HasValue || positions.Count != 0 || additions.Count != 0 :
                 names != null ? destination.HasValue || positions.Count != 0 || additions.Count != 0 :
-                destination.HasValue && positions.Count == 0 || (positions.Count == 0) == (additions.Count == 0) ||
+                destination.HasValue && positions.Count == 0 || positions.Count > 0 && additions.Count > 0 ||
+                !filterWide && positions.Count == 0 && additions.Count == 0 ||
                 !filterWide && (positions.Count > 80 || additions.Count > 80))
                 return new("blocked");
 
@@ -52,7 +53,7 @@ public partial class ModCollectionService
                     range.OrderBy(i => names[i], StringComparer.OrdinalIgnoreCase);
                 next = order.Select(i => rows[i]).Concat(rows.Skip(count)).ToList();
             }
-            else if (positions.Count > 0)
+            else if (positions.Count > 0 || filterWide && additions.Count == 0)
             {
                 if (positions.Any(p => p < 1 || p > count) || positions.Distinct().Count() != positions.Count)
                     return new("stale");

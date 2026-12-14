@@ -11,6 +11,7 @@
     "SortDescendingHint": "Umschalt + Klick für absteigende Sortierung",
     "BlockStart": "Erste Position der ausgewählten Gruppe",
     "SelectionLimit": "Bis zu 80 Zeilen gleichzeitig auswählen.",
+    "DeselectAll": "Alle nicht virtuellen Mods der gesamten Sammlung abwählen",
     "ToggleMatches": "Alle passenden Mods umschalten",
     "Membership": "Sammlungszugehörigkeit",
     "RemoveMember": "Aus Sammlung entfernen",

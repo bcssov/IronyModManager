@@ -22,6 +22,7 @@ namespace IronyModManager.Shared
             public const string SortDescendingHint = Prefix + "SortDescendingHint";
             public const string BlockStart = Prefix + "BlockStart";
             public const string SelectionLimit = Prefix + "SelectionLimit";
+            public const string DeselectAll = Prefix + "DeselectAll";
             public const string ToggleMatches = Prefix + "ToggleMatches";
             public const string Membership = Prefix + "Membership";
             public const string RemoveMember = Prefix + "RemoveMember";

@@ -310,6 +310,33 @@ public sealed partial class EngineProcessTests
             Assert.Equal("stale", (await Call("collections.edit", history)).GetProperty("result").GetProperty("status").GetString());
         }
         Assert.Equal(ascending.GetProperty("rows").GetRawText(), (await Page()).GetProperty("rows").GetRawText());
+        var reviewed = await Page();
+        Assert.True(reviewed.GetProperty("canDeselectAll").GetBoolean());
+        var right = Intent(reviewed, [], []);
+        right["operation"] = "deselectAll";
+        foreach (var malformed in new[] { Intent(reviewed, [installedIds[0]], []), Intent(reviewed, [], [1]) })
+        {
+            malformed["operation"] = "deselectAll";
+            foreach (var method in new[] { "collections.edit", "collections.result" })
+                AssertError(await Call(method, malformed), -32602, 987654321);
+        }
+        var zero = right.DeepClone();
+        zero["membership"]["scan"] = 0;
+        AssertError(await Call("collections.edit", zero), -32602, 987654321);
+        var removed = (await Call("collections.edit", right)).GetProperty("result");
+        Assert.Equal("changed", removed.GetProperty("status").GetString());
+        Assert.Equal(removed.GetRawText(), (await Call("collections.result", right)).GetProperty("result").GetRawText());
+        var substituted = right.DeepClone();
+        substituted["membership"]["scan"] = query.scan.GetInt64() + 1;
+        Assert.Equal("unconfirmed", (await Call("collections.result", substituted)).GetProperty("result").GetProperty("status").GetString());
+        Assert.Equal("stale", (await Call("collections.edit", right)).GetProperty("result").GetProperty("status").GetString());
+        var empty = await Page();
+        Assert.False(empty.GetProperty("canDeselectAll").GetBoolean());
+        Assert.False(empty.GetProperty("canRedo").GetBoolean());
+        Assert.Empty(empty.GetProperty("rows").EnumerateArray());
+        var noop = Intent(empty, [], []);
+        noop["operation"] = "deselectAll";
+        Assert.Equal("unchanged", (await Call("collections.edit", noop)).GetProperty("result").GetProperty("status").GetString());
         await StopIpc(ipc);
     }
 

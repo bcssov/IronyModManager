@@ -10,6 +10,8 @@ public sealed partial class GameWorkspace
 {
     private static bool ValidMembership(CollectionEdit command)
     {
+        if (command.Operation == "deselectAll")
+            return command.Membership is { Scan: > 0, InstalledIds.Length: 0, Positions.Length: 0 };
         if (command.Operation is not ("add" or "remove" or "uncheck")) return command.Membership == null;
         if (command.Membership is not { InstalledIds: { } ids, Positions: { } positions, Scan: >= 0 } change)
             return false;
@@ -49,6 +51,15 @@ public sealed partial class GameWorkspace
         {
             restore = history.Preview(command.Operation == "undo", source.Members);
             if (restore == null) return new(command, "stale");
+        }
+        else if (command.Operation == "deselectAll")
+        {
+            // The complete projection resolves nonvirtual occurrences, including invalid descriptors.
+            positions = projection.Rows.Where(row =>
+            {
+                token.ThrowIfCancellationRequested();
+                return row.Id != null;
+            }).Select(row => row.Position).ToArray();
         }
         else if (command.FilterId is Guid filter)
         {
@@ -96,7 +107,7 @@ public sealed partial class GameWorkspace
         var result = collections.ChangeMembership(source, additions, positions,
             Current, beginCommit, token, command.Move?.Destination,
             command.SortScan != null ? projection.Rows.Select(row => row.Mod.Name).ToArray() : null, command.Operation == "sortDesc",
-            restore, command.FilterId != null);
+            restore, command.FilterId != null || command.Operation == "deselectAll");
         if (result.Status == "changed")
         {
             history.Committed(command.Operation, source.Members, result.Rows.Single(c => c.CollectionId == source.CollectionId).Members);

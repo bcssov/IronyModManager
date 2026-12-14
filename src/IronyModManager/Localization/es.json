@@ -11,6 +11,7 @@
     "SortDescendingHint": "Mayús + clic para ordenar de forma descendente",
     "BlockStart": "Primera posición del grupo seleccionado",
     "SelectionLimit": "Selecciona hasta 80 filas a la vez.",
+    "DeselectAll": "Desmarcar todos los mods no virtuales de toda la colección",
     "ToggleMatches": "Alternar todos los mods filtrados",
     "Membership": "Pertenencia a la colección",
     "RemoveMember": "Quitar de la colección",

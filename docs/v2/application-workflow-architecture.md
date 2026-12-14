@@ -146,3 +146,7 @@ Interaction semantics are part of functional parity. Modernize visuals and inter
 [Task 31](task-31-validation.md) extends this boundary. GameWorkspace binds the current installed query to the active projection. Its filter token identifies the full ordered match set in that dataset. Services applies a single draft to the validated source. Application advances history once after confirmed persistence, before reporting the new revision. Loss of the reply leaves this committed engine state intact. The UI can request one exact result lookup and then reread the projection.
 
 The renderer keeps a moving window per list. It sends installed identities or original occurrence positions for explicit gestures. A header click sends a filter token instead of materializing a selection. Lazy achievement requests are read-only and subordinate to the foreground query. A search that depends on achievement status examines the complete applicable dataset.
+
+### Collection header scope
+
+[Task 32](task-32-validation.md) uses the complete reviewed projection for both the right header and the mutation. Its resolved identity set tells Application if any nonvirtual occurrence exists. The operation enumerates occurrences, preserving duplicates in the removal set even though the eligibility set uses unique IDs. Services removes their exact positions in one detached draft. Empty reviewed work still passes final currency, lock and cancellation checks. Only a committed change advances the shared history. This does not start physical collection work or change schema 4.

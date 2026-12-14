@@ -44,7 +44,7 @@ public sealed record MemberRow(int Position, string Descriptor, string Name, str
 public sealed record CollectionPage(Guid WorkspaceId, string Stamp, string GameId, long Scan, Guid Revision,
     string Selection, CollectionInfo Active, CollectionInfo Inspected, int CatalogOffset, int Count, CollectionInfo[] Choices,
     int Offset, int Filtered, MemberRow[] Rows, string[] Included, string Authority, string LockReason,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string NameOrder, bool CanUndo = false, bool CanRedo = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string NameOrder, bool CanUndo = false, bool CanRedo = false, bool CanDeselectAll = false);
 
 public sealed partial class GameWorkspace
 {
@@ -167,7 +167,9 @@ public sealed partial class GameWorkspace
                 Detail(library.Active), Detail(target), start, entries.Length, entries.Skip(start).Take(80).Select(e => e.Info).ToArray(),
                 offset, ordered.Length, rows, included, authority, restriction, nameOrder,
                 target != null && target == library.Active && history.CanUndo,
-                target != null && target == library.Active && history.CanRedo);
+                target != null && target == library.Active && history.CanRedo,
+                target != null && target == library.Active && authority == "current" && restriction == null &&
+                projection.Included.Count > 0);
         }
     }
 

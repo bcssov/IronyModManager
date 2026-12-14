@@ -11,6 +11,7 @@
     "SortDescendingHint": "Shift + click to sort descending",
     "BlockStart": "First position of the selected block",
     "SelectionLimit": "Select up to 80 rows at a time.",
+    "DeselectAll": "Deselect all non-virtual mods in the entire collection",
     "ToggleMatches": "Toggle all matching mods",
     "Membership": "Collection membership",
     "RemoveMember": "Remove from collection",

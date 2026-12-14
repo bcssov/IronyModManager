@@ -1610,12 +1610,14 @@ public sealed class GameWorkspaceProfileTests : IDisposable
             page = Read();
             Assert.Equal("stale", Edit(first).Status);
             Assert.Equal(before, File.ReadAllBytes(StoreFile));
+            CollectionEdit ClearHeader() => Intent([]) with { Operation = "deselectAll" };
             var retry = Intent([ids[1]]);
             var file = StoreFile;
             File.Move(file, file + ".backup");
             Directory.CreateDirectory(file);
             try
             {
+                Assert.Equal("failed", ws.EditCollection(ClearHeader(), null, profile.FullName, () => { }, default).Status);
                 Assert.Equal("failed", ws.EditCollection(History("undo"), null, profile.FullName, () => { }, default).Status);
                 Assert.False(Read().CanRedo);
                 Assert.Equal("failed", ws.EditCollection(Move(2, 1), null, profile.FullName, () => { }, default).Status);
@@ -1656,6 +1658,7 @@ public sealed class GameWorkspaceProfileTests : IDisposable
             Assert.Equal(active.CollectionId, row.CollectionId);
             Assert.Equal(receipt, Receipt());
             var stale = Intent([], 1);
+            var staleHeader = ClearHeader();
             var staleMove = Move(2, 1);
             foreach (var target in new[] { inactive.CollectionId, active.CollectionId })
             {
@@ -1663,6 +1666,7 @@ public sealed class GameWorkspaceProfileTests : IDisposable
                 page = Read();
             }
             Assert.Equal("stale", Edit(stale).Status);
+            Assert.Equal("stale", Edit(staleHeader).Status);
             Assert.Equal("stale", Edit(staleMove).Status);
             using var afterAdmission = new System.Threading.CancellationTokenSource();
             Assert.Equal("changed", Edit(Move(2, 1), afterAdmission.Cancel).Status);
@@ -1698,9 +1702,13 @@ public sealed class GameWorkspaceProfileTests : IDisposable
             var game = container.GetInstance<IGameService>().GetSelected();
             var safety = container.GetInstance<IGameStateSafetyService>();
             safety.Lock(game, GameStateLockReason.ConfigurationChanged, "fixture");
+            Assert.Equal("blocked", Edit(ClearHeader()).Status);
             Assert.Equal("blocked", Edit(Sort("sortAsc")).Status);
             Assert.Equal("blocked", Edit(Intent([], 1)).Status);
             Assert.Equal("blocked", Edit(Move(2, 1)).Status);
+            Assert.Equal("expired", Assert.Throws<DiscoveryException>(() => Read()).Code);
+            var locked = await ws.InspectAsync("test", true, null, default);
+            Assert.False(ws.BrowseCollections(query with { Scan = locked.Revision }, null, default).CanDeselectAll);
             Assert.True(safety.IsLocked(game));
             Assert.Equal(before, File.ReadAllBytes(StoreFile));
             Assert.Equal("payload", File.ReadAllText(Path.Combine(patch, "keep")));
@@ -1709,6 +1717,124 @@ public sealed class GameWorkspaceProfileTests : IDisposable
         }
         using var reopened = Open();
         Assert.Equal(saved, JsonSerializer.Serialize(reopened.GetInstance<IStorageProvider>().GetModCollections().First().Members));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(551)]
+    public async Task DeselectAll_uses_the_reviewed_scan_and_preserves_every_unresolved_slot(int count)
+    {
+        var data = Directory.CreateDirectory(Path.Combine(profile.FullName, "header")).FullName;
+        var mod = Directory.CreateDirectory(Path.Combine(data, "mod")).FullName;
+        Directory.CreateDirectory(Path.Combine(mod, "real"));
+        File.WriteAllText(Path.Combine(mod, "real.mod"), "name=\"Real\"\npath=\"mod/real\"");
+        File.WriteAllText(Path.Combine(mod, "invalid.mod"), "name=\"Invalid\"\npath=\"mod/not-present\"");
+        string expected;
+        using (var container = Open())
+        {
+            var storage = container.GetInstance<IStorageProvider>();
+            RegisterGame(container, storage, "Fixture", "test", data);
+            var prefs = storage.GetPreferences();
+            prefs.Game = "Fixture";
+            prefs.Locale = "en";
+            storage.SetPreferences(prefs);
+            var collection = container.GetInstance<IModCollection>();
+            collection.Name = "Header";
+            collection.Game = "Fixture";
+            collection.IsSelected = true;
+            var mixed = count > 1;
+            collection.Mods = Enumerable.Range(0, count).Select(i => i switch
+            {
+                1 or 82 => "mod/absent.mod",
+                90 => "mod/invalid.mod",
+                _ => "mod/real.mod"
+            }).ToArray();
+            collection.ModNames = Enumerable.Range(0, count + (mixed ? 1 : 0)).Select(i => i == 82 ? null : $"Slot {i}").ToArray();
+            collection.ModPaths = mixed ? ["path", null] : [];
+            collection.ModIds = mixed ? [null, null] : [];
+            var patch = Directory.CreateDirectory(Path.Combine(mod, collection.PatchDirectoryName)).FullName;
+            OwnFixture(collection, data, mod, patch, Guid.NewGuid());
+            File.WriteAllText(Path.Combine(patch, "keep"), "payload");
+            storage.SetModCollections([collection]);
+            var original = storage.GetModCollections().Single().Members;
+            var remaining = mixed ? new[] { original[1], original[82], original[^1] } : Array.Empty<StoredMember>();
+            string Receipt() => JsonDocument.Parse(File.ReadAllBytes(StoreFile)).RootElement.GetProperty("migrationReceipt").GetRawText();
+            var receipt = Receipt();
+            var ws = container.GetInstance<GameWorkspace>();
+            var context = ws.ReadContext(null).Context;
+            var scan = await ws.InspectAsync("test", true, null, default);
+            var query = new CollectionQuery(scan.WorkspaceId, context.Stamp, "test", scan.Revision, null, null, 0, "", "order", false, 0, 1, []);
+            CollectionPage Read() => ws.BrowseCollections(query, null, default);
+            var page = Read();
+            Assert.Equal(count > 0, page.CanDeselectAll);
+            if (mixed)
+            {
+                Assert.Equal("invalid", Assert.Single(ws.BrowseCollections(query with { Offset = 90 }, null, default).Rows).Availability);
+                RegisterSearch(container);
+                var filtered = ws.BrowseCollections(query with { Search = "no-such-name" }, null, default);
+                Assert.Empty(filtered.Rows);
+                Assert.True(filtered.CanDeselectAll);
+            }
+            CollectionEdit Intent(string op = "deselectAll") => new(Guid.NewGuid(), page.WorkspaceId, page.Stamp,
+                "test", page.Revision, collection.CollectionId, collection.CollectionId, op, null,
+                op == "deselectAll" ? new(query.Scan, [], []) : null);
+            var writes = 0;
+            container.GetInstance<IDatabase>().PropertyChanging += (_, e) =>
+            {
+                if (e.PropertyName == nameof(IDatabase.ModCollection)) writes++;
+            };
+            void Apply(CollectionEdit edit, string status)
+            {
+                var old = writes;
+                var start = GC.GetAllocatedBytesForCurrentThread();
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                var answer = ws.EditCollection(edit, null, profile.FullName, () => { }, default);
+                var cost = GC.GetAllocatedBytesForCurrentThread() - start;
+                Console.WriteLine($"Header {count} {edit.Operation} {status} {timer.Elapsed.TotalMilliseconds:F3} ms {cost} bytes {writes - old} writes");
+                Assert.Equal(status, answer.Status);
+                Assert.Equal(status == "changed" ? 1 : 0, writes - old);
+                page = Read();
+            }
+            var before = File.ReadAllBytes(StoreFile);
+            var clear = Intent();
+            Apply(clear with { Membership = new(query.Scan + 1, [], []) }, "stale");
+            if (count > 0)
+            {
+                Assert.Throws<OperationCanceledException>(() => ws.EditCollection(clear, null, profile.FullName,
+                    () => throw new OperationCanceledException(), default));
+                Assert.Equal(before, File.ReadAllBytes(StoreFile));
+                Assert.False(Read().CanUndo);
+                Apply(clear, "changed");
+                Assert.True(page.CanUndo);
+                Assert.True(remaining.SequenceEqual(storage.GetModCollections().Single().Members, StoredMember.ContentComparer));
+                Apply(clear, "stale");
+                before = File.ReadAllBytes(StoreFile);
+            }
+            Assert.False(page.CanDeselectAll);
+            Apply(Intent(), "unchanged");
+            Assert.Equal(before, File.ReadAllBytes(StoreFile));
+            if (count > 0)
+            {
+                Apply(Intent("undo"), "changed");
+                Assert.False(page.CanUndo);
+                Assert.True(page.CanRedo);
+                Assert.True(original.SequenceEqual(storage.GetModCollections().Single().Members, StoredMember.ContentComparer));
+                Apply(Intent("redo"), "changed");
+            }
+            else Assert.False(page.CanUndo);
+            var stored = storage.GetModCollections().Single();
+            Assert.True(remaining.SequenceEqual(stored.Members, StoredMember.ContentComparer));
+            Assert.Equal(collection.CollectionId, stored.CollectionId);
+            Assert.Equal(collection.OwnershipId, stored.OwnershipId);
+            Assert.Equal(collection.OwnershipRoot, stored.OwnershipRoot);
+            Assert.Equal(collection.PatchDirectoryName, stored.PatchDirectoryName);
+            Assert.Equal("payload", File.ReadAllText(Path.Combine(patch, "keep")));
+            Assert.Equal(receipt, Receipt());
+            expected = JsonSerializer.Serialize(stored.Members);
+        }
+        using var reopened = Open();
+        Assert.Equal(expected, JsonSerializer.Serialize(reopened.GetInstance<IStorageProvider>().GetModCollections().Single().Members));
     }
 
     [Fact]
