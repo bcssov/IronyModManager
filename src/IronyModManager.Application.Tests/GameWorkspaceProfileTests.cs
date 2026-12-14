@@ -883,6 +883,7 @@ public sealed class GameWorkspaceProfileTests : IDisposable
     [InlineData("filter")]
     [InlineData("sort")]
     [InlineData("files")]
+    [InlineData("recognition")]
     public async Task Cancellation_inside_collection_work_allows_the_next_read(string phase)
     {
         using var container = Open();
@@ -899,6 +900,7 @@ public sealed class GameWorkspaceProfileTests : IDisposable
         var model = container.GetInstance<IModCollection>();
         model.Game = "Fixture";
         model.Name = "Large";
+        model.IsSelected = phase == "recognition";
         model.Mods = Enumerable.Repeat("mod/a.mod", 10000).ToArray();
         catalog.Setup(c => c.GetAll()).Returns([model]);
         using var cancellation = new System.Threading.CancellationTokenSource();
@@ -939,6 +941,13 @@ public sealed class GameWorkspaceProfileTests : IDisposable
         var scan = await ws.InspectAsync("test", true, null, default);
         var query = new CollectionQuery(scan.WorkspaceId, context.Stamp, "test", scan.Revision, null, null, 0,
             "", "order", false, 0, 80, []);
+        if (phase == "recognition")
+        {
+            Assert.ThrowsAny<OperationCanceledException>(() => ws.BrowseCollections(query, null, cancellation.Token));
+            Assert.Equal(100, visits);
+            Assert.Equal("asc", ws.BrowseCollections(query, null, default).NameOrder);
+            return;
+        }
         var first = ws.BrowseCollections(query, null, default);
         var id = Assert.Single(first.Choices).Id;
         var selected = query with { CollectionId = id };
@@ -1453,11 +1462,45 @@ public sealed class GameWorkspaceProfileTests : IDisposable
                 var timer = System.Diagnostics.Stopwatch.StartNew();
                 var result = ws.EditCollection(request, null, profile.FullName, admit ?? (() => { }), default);
                 var cost = GC.GetAllocatedBytesForCurrentThread() - start;
-                Console.WriteLine($"Membership {request.Operation} {request.Membership.Positions.Length + request.Membership.InstalledIds.Length} {result.Status}: {timer.Elapsed.TotalMilliseconds:F3} ms, {cost} bytes, writes {writes-old}");
+                Console.WriteLine($"Membership {request.Operation} {request.Move?.Positions.Length ?? request.Membership?.Positions.Length + request.Membership?.InstalledIds.Length ?? 0} {result.Status}: {timer.Elapsed.TotalMilliseconds:F3} ms, {cost} bytes, writes {writes-old}");
                 Assert.Equal(result.Status == "changed" ? 1 : 0, writes - old);
                 return result;
             }
             var before = File.ReadAllBytes(StoreFile);
+            CollectionEdit Move(int destination, params int[] positions) =>
+                Intent([]) with { Operation = "move", Membership = null, Move = new(positions, destination) };
+            var original = active.Members.ToList();
+            var expected = original.ToList();
+            void Shift(int start, params int[] positions)
+            {
+                var block = positions.Order().Select(p => expected[p - 1]).ToList();
+                foreach (var p in positions.OrderDescending()) expected.RemoveAt(p - 1);
+                expected.InsertRange(start - 1, block);
+                Assert.Equal("changed", Edit(Move(start, positions)).Status);
+                page = Read();
+                Assert.True(expected.SequenceEqual(storage.GetModCollections().First().Members, StoredMember.ContentComparer));
+            }
+            var abaMove = Move(2, 1);
+            var priorMember = Intent([], 1);
+            Assert.Equal("unchanged", Edit(Move(2, 3, 2), () => Assert.Fail()).Status);
+            Assert.Equal("stale", Edit(Move(551, 1, 2)).Status);
+            Assert.Equal("stale", Edit(Move(1, 552)).Status);
+            Assert.Equal("stale", Edit(abaMove with { WorkspaceId = Guid.NewGuid() }).Status);
+            Assert.Throws<OperationCanceledException>(() => Edit(abaMove, () => throw new OperationCanceledException()));
+            Assert.Equal(before, File.ReadAllBytes(StoreFile));
+            Shift(2, 1);
+            Assert.Equal("stale", Edit(priorMember).Status);
+            Shift(1, 2);
+            Assert.Equal("stale", Edit(abaMove).Status);
+            Shift(551, 1);
+            Shift(1, 551);
+            Shift(4, 2, 3);
+            Shift(2, 4, 5);
+            Shift(3, 4, 2);
+            Assert.Equal(new[] { "Saved 0", "Saved 2", "Saved 1", "Saved 3" }, expected.Take(4).Select(m => m.Name));
+            Shift(2, 3);
+            Assert.True(original.SequenceEqual(expected, StoredMember.ContentComparer));
+            before = File.ReadAllBytes(StoreFile);
             var first = Intent([ids[1]]);
             Assert.Equal("stale", Edit(first with { CollectionId = inactive.CollectionId }).Status);
             Assert.Equal("stale", Edit(first with { WorkspaceId = Guid.NewGuid() }).Status);
@@ -1475,6 +1518,7 @@ public sealed class GameWorkspaceProfileTests : IDisposable
             Directory.CreateDirectory(file);
             try
             {
+                Assert.Equal("failed", ws.EditCollection(Move(2, 1), null, profile.FullName, () => { }, default).Status);
                 Assert.Equal("failed", ws.EditCollection(retry, null, profile.FullName, () => { }, default).Status);
             }
             finally
@@ -1486,7 +1530,9 @@ public sealed class GameWorkspaceProfileTests : IDisposable
             storage.SetPreferences(prefs);
             Assert.Equal(551, storage.GetModCollections().First().Members.Count);
             using var late = new System.Threading.CancellationTokenSource();
+            var oldMove = Move(2, 1);
             Assert.Equal("changed", Edit(retry, late.Cancel).Status);
+            Assert.Equal("stale", Edit(oldMove).Status);
             Assert.Equal("stale", Edit(retry).Status);
             page = Read();
             Assert.Contains(ids[1], page.Included);
@@ -1510,17 +1556,51 @@ public sealed class GameWorkspaceProfileTests : IDisposable
             Assert.Equal(active.CollectionId, row.CollectionId);
             Assert.Equal(receipt, Receipt());
             var stale = Intent([], 1);
+            var staleMove = Move(2, 1);
             foreach (var target in new[] { inactive.CollectionId, active.CollectionId })
             {
                 Assert.Equal("changed", ws.SelectCollection(new(page.WorkspaceId, page.Stamp, "test", page.Revision, page.Active.Id, target), null, () => { }).Status);
                 page = Read();
             }
             Assert.Equal("stale", Edit(stale).Status);
+            Assert.Equal("stale", Edit(staleMove).Status);
+            using var afterAdmission = new System.Threading.CancellationTokenSource();
+            Assert.Equal("changed", Edit(Move(2, 1), afterAdmission.Cancel).Status);
+            page = Read();
+            row = storage.GetModCollections().First();
+            Assert.Equal(receipt, Receipt());
+            Assert.Equal(active.OwnershipRoot, row.OwnershipRoot);
+            Assert.Equal(active.OwnershipId, row.OwnershipId);
+            Assert.Equal(active.CollectionId, row.CollectionId);
+            Assert.Equal(active.PatchDirectoryName, row.PatchDirectoryName);
+            CollectionEdit Sort(string operation) => Intent([]) with
+            {
+                Operation = operation, Membership = null, SortScan = query.Scan
+            };
+            var sort = Sort("sortAsc");
+            Assert.Equal("stale", Edit(sort with { SortScan = query.Scan + 1 }).Status);
+            Assert.Equal("changed", Edit(sort).Status);
+            page = Read();
+            Assert.Equal("asc", page.NameOrder);
+            before = File.ReadAllBytes(StoreFile);
+            Assert.Equal("unchanged", Edit(Sort("sortAsc"), () => Assert.Fail()).Status);
+            var anchor = ws.BrowseCollections(query with { Revision = page.Revision, Sort = "name", Descending = true, Anchor = 1 }, null, default);
+            Assert.True(anchor.Offset > 0);
+            Assert.Contains(anchor.Rows, m => m.Position == 1);
+            Assert.Equal(before, File.ReadAllBytes(StoreFile));
+            Assert.Equal("changed", Edit(Sort("sortDesc")).Status);
+            page = Read();
+            Assert.Equal("desc", page.NameOrder);
+            row = storage.GetModCollections().First();
+            Assert.Equal(receipt, Receipt());
+            Assert.Equal(active.OwnershipId, row.OwnershipId);
             before = File.ReadAllBytes(StoreFile);
             var game = container.GetInstance<IGameService>().GetSelected();
             var safety = container.GetInstance<IGameStateSafetyService>();
             safety.Lock(game, GameStateLockReason.ConfigurationChanged, "fixture");
+            Assert.Equal("blocked", Edit(Sort("sortAsc")).Status);
             Assert.Equal("blocked", Edit(Intent([], 1)).Status);
+            Assert.Equal("blocked", Edit(Move(2, 1)).Status);
             Assert.True(safety.IsLocked(game));
             Assert.Equal(before, File.ReadAllBytes(StoreFile));
             Assert.Equal("payload", File.ReadAllText(Path.Combine(patch, "keep")));
@@ -1529,6 +1609,36 @@ public sealed class GameWorkspaceProfileTests : IDisposable
         }
         using var reopened = Open();
         Assert.Equal(saved, JsonSerializer.Serialize(reopened.GetInstance<IStorageProvider>().GetModCollections().First().Members));
+    }
+
+    [Fact]
+    public void Membership_sparse_custom_allows_direct_descending_when_ascending_would_split_metadata()
+    {
+        using var container = Open();
+        var storage = container.GetInstance<IStorageProvider>();
+        RegisterGame(container, storage, "Fixture", "test", profile.FullName);
+        var prefs = storage.GetPreferences();
+        prefs.Game = "Fixture";
+        storage.SetPreferences(prefs);
+        var row = container.GetInstance<IModCollection>();
+        row.Name = "A";
+        row.Game = "Fixture";
+        row.IsSelected = true;
+        row.Mods = ["c", "d", "a", "b"];
+        row.ModNames = ["C", "D"];
+        row.ModPaths = ["p", null, "q", "r"];
+        row.ModIds = [null, null];
+        storage.SetModCollections([row]);
+        var service = container.GetInstance<IModCollectionService>();
+        var before = File.ReadAllBytes(StoreFile);
+        var writes = 0;
+        var names = new[] { "C", "D", "A", "B" };
+        Assert.Equal("metadataGap", service.ChangeMembership(row, [], [], () => true, () => writes++, default, null, names).Status);
+        Assert.Equal(before, File.ReadAllBytes(StoreFile));
+        Assert.Equal("changed", service.ChangeMembership(row, [], [], () => true, () => writes++, default, null, names, true).Status);
+        Assert.Equal(1, writes);
+        var stored = storage.GetModCollections().Single();
+        Assert.True(new[] { 1, 0, 3, 2 }.Select(i => row.Members[i]).SequenceEqual(stored.Members, StoredMember.ContentComparer));
     }
 
     [Theory]
@@ -1560,6 +1670,17 @@ public sealed class GameWorkspaceProfileTests : IDisposable
         mod.Source = ModSource.Steam;
         mod.RemoteId = 938;
         var service = container.GetInstance<IModCollectionService>();
+        var bytes = File.ReadAllBytes(StoreFile);
+        var order = service.ChangeMembership(row, [], [2], () => true, () => { }, default, 1);
+        Assert.Equal(shortColumns ? "metadataGap" : "changed", order.Status);
+        if (!shortColumns)
+        {
+            var moved = Assert.Single(order.Rows);
+            Assert.Equal("Second", moved.Members[0].Name);
+            Assert.Equal("tail", moved.Members[2].Name);
+            Assert.Equal("changed", service.ChangeMembership(moved, [], [1], () => true, () => { }, default, 2).Status);
+        }
+        else Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
         var next = service.ChangeMembership(row, [(mod, false)], [], () => true, () => { }, default);
         Assert.Equal("changed", next.Status);
         var updated = Assert.Single(next.Rows);

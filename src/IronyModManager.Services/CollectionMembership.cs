@@ -12,7 +12,8 @@ namespace IronyModManager.Services;
 public partial class ModCollectionService
 {
     public virtual CollectionEditOutcome ChangeMembership(IModCollection reviewed, IReadOnlyList<(IMod Mod, bool Included)> additions,
-        IReadOnlyList<int> positions, Func<bool> isCurrent, Action beginCommit, CancellationToken token)
+        IReadOnlyList<int> positions, Func<bool> isCurrent, Action beginCommit, CancellationToken token, int? destination = null,
+            IReadOnlyList<string> names = null, bool descending = false)
     {
         lock (serviceLock)
         {
@@ -20,7 +21,9 @@ public partial class ModCollectionService
             var game = GameService.GetSelected();
             if (game == null || game.Type != reviewed.Game) return new("stale");
             if (gameStateSafetyService?.IsLocked(game) != false) return new("blocked");
-            if ((positions.Count == 0) == (additions.Count == 0) || positions.Count > 80 || additions.Count > 80)
+            if (names != null ? destination.HasValue || positions.Count != 0 || additions.Count != 0 :
+                destination.HasValue && positions.Count == 0 || (positions.Count == 0) == (additions.Count == 0) ||
+                positions.Count > 80 || additions.Count > 80)
                 return new("blocked");
 
             var all = StorageProvider.GetModCollections().ToList();
@@ -36,11 +39,33 @@ public partial class ModCollectionService
 
             var rows = draft.Members;
             var count = rows.TakeWhile(r => r.Fields.HasFlag(MemberFields.Descriptor)).Count();
-            if (positions.Count > 0)
+            var changed = true;
+            List<StoredMember> next = null;
+            if (names != null)
+            {
+                if (names.Count != count) return new("stale");
+                var range = Enumerable.Range(0, count);
+                var order = descending ? range.OrderByDescending(i => names[i], StringComparer.OrdinalIgnoreCase) :
+                    range.OrderBy(i => names[i], StringComparer.OrdinalIgnoreCase);
+                next = order.Select(i => rows[i]).Concat(rows.Skip(count)).ToList();
+            }
+            else if (positions.Count > 0)
             {
                 if (positions.Any(p => p < 1 || p > count) || positions.Distinct().Count() != positions.Count)
                     return new("stale");
-                foreach (var position in positions.OrderDescending()) rows.RemoveAt(position - 1);
+                if (destination is int start)
+                {
+                    if (start < 1 || start > count - positions.Count + 1) return new("stale");
+                    // Only the descriptor prefix participates. Reuse entire slots, including absent/null metadata.
+                    var selected = positions.ToHashSet();
+                    var block = positions.Order().Select(p => rows[p - 1]).ToArray();
+                    next = rows.Where((_, i) => !selected.Contains(i + 1)).ToList();
+                    next.InsertRange(start - 1, block);
+                }
+                else
+                {
+                    foreach (var position in positions.OrderDescending()) rows.RemoveAt(position - 1);
+                }
             }
             else
             {
@@ -66,13 +91,24 @@ public partial class ModCollectionService
                     }
                     added.Add(row);
                 }
+                changed = added.Count > 0;
                 rows.InsertRange(count, added);
+            }
+
+            if (next != null)
+            {
+                for (var i = 1; i < next.Count; i++)
+                {
+                    if ((next[i - 1].Fields & next[i].Fields) != next[i].Fields) return new("metadataGap");
+                }
+                changed = !rows.SequenceEqual(next, StoredMember.ContentComparer);
+                if (changed) draft.Members = next;
             }
 
             if (!isCurrent() || GameService.GetSelected()?.Type != game.Type) return new("stale");
             if (gameStateSafetyService.IsLocked(game)) return new("blocked");
             token.ThrowIfCancellationRequested();
-            if (rows.Count == reviewed.Members.Count) return new("unchanged");
+            if (!changed) return new("unchanged");
             beginCommit();
             try
             {

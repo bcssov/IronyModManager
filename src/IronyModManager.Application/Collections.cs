@@ -33,7 +33,8 @@ public sealed record CollectionQuery(
     [property: JsonRequired] bool Descending,
     [property: JsonRequired] int Offset,
     [property: JsonRequired] int Limit,
-    [property: JsonRequired] string[] InstalledIds);
+    [property: JsonRequired] string[] InstalledIds,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Anchor = null);
 
 public sealed record CollectionInfo(string Id, string Name, int Count, bool Selected, bool PatchEnabled, bool Collision);
 
@@ -42,7 +43,8 @@ public sealed record MemberRow(int Position, string Descriptor, string Name, str
 
 public sealed record CollectionPage(Guid WorkspaceId, string Stamp, string GameId, long Scan, Guid Revision,
     string Selection, CollectionInfo Active, CollectionInfo Inspected, int CatalogOffset, int Count, CollectionInfo[] Choices,
-    int Offset, int Filtered, MemberRow[] Rows, string[] Included, string Authority, string LockReason);
+    int Offset, int Filtered, MemberRow[] Rows, string[] Included, string Authority, string LockReason,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string NameOrder);
 
 public sealed partial class GameWorkspace
 {
@@ -101,7 +103,7 @@ public sealed partial class GameWorkspace
         token.ThrowIfCancellationRequested();
         if (query == null || query.WorkspaceId == Guid.Empty || query.GameId is not { Length: > 0 and <= 64 } ||
             !ValidId(query.Stamp) || query.Scan < 0 || query.CatalogOffset < -1 ||
-            query.Offset < 0 || query.Limit is < 1 or > 80 || query.Search is null or { Length: > 256 } ||
+            query.Anchor is <= 0 || query.Anchor != null && query.Revision == null || query.Offset < 0 || query.Limit is < 1 or > 80 || query.Search is null or { Length: > 256 } ||
             query.Sort is not ("order" or "name") || query.InstalledIds is null or { Length: > 80 } ||
             query.InstalledIds.Any(id => !ValidId(id)) || query.InstalledIds.Distinct(StringComparer.Ordinal).Count() != query.InstalledIds.Length ||
             query.CollectionId != null && !ValidId(query.CollectionId))
@@ -143,15 +145,25 @@ public sealed partial class GameWorkspace
                 ordered = projection.Order(query, mods, dataset, restriction, token);
                 included = query.InstalledIds.Where(projection.Included.Contains).ToArray();
             }
-            if (query.Offset > 0 && query.Offset >= ordered.Length)
+            var offset = query.Offset;
+            if (query.Anchor is int anchor)
+            {
+                var index = Array.FindIndex(ordered, row => row.Position == anchor);
+                if (index < 0) throw new DiscoveryException("invalid", "Unknown order anchor.");
+                offset = index / query.Limit * query.Limit;
+            }
+            if (offset > 0 && offset >= ordered.Length)
                 throw new DiscoveryException("invalid", "Invalid collection window.");
-            var rows = ordered.Skip(query.Offset).Take(query.Limit).Select(o => new MemberRow(o.Position,
+            var rows = ordered.Skip(offset).Take(query.Limit).Select(o => new MemberRow(o.Position,
                 Display(o.Descriptor, 512), Display(o.Mod.Name), Display(o.Mod.NameOverride), Display(o.Mod.Version, 64),
                 o.Mod.Source.ToString(), o.Mod.RemoteId?.ToString(CultureInfo.InvariantCulture), o.Id, o.Availability)).ToArray();
             token.ThrowIfCancellationRequested();
+            var nameOrder = target != null && target == library.Active && authority == "current" && restriction == null
+                ? projection.RecognizeOrder(token) : null;
+            token.ThrowIfCancellationRequested();
             return new(workspaceId, query.Stamp, query.GameId, query.Scan, library.Revision, library.Selection,
                 Detail(library.Active), Detail(target), start, entries.Length, entries.Skip(start).Take(80).Select(e => e.Info).ToArray(),
-                query.Offset, ordered.Length, rows, included, authority, restriction);
+                offset, ordered.Length, rows, included, authority, restriction, nameOrder);
         }
     }
 
@@ -205,6 +217,28 @@ public sealed partial class GameWorkspace
 
     private sealed record Projection(string Id, long Scan, Occurrence[] Rows, HashSet<string> Included)
     {
+        private string nameOrder;
+
+        public string RecognizeOrder(CancellationToken token)
+        {
+            if (nameOrder != null) return nameOrder;
+            if (Rows.Length < 2) return "custom";
+            var asc = true;
+            var desc = true;
+            var previous = Rows[0].Mod.Name;
+            for (var i = 1; i < Rows.Length && (asc || desc); i++)
+            {
+                token.ThrowIfCancellationRequested();
+                var current = Rows[i].Mod.Name;
+                var cmp = StringComparer.OrdinalIgnoreCase.Compare(previous, current);
+                asc &= cmp <= 0;
+                desc &= cmp >= 0;
+                previous = current;
+            }
+            token.ThrowIfCancellationRequested();
+            return nameOrder = asc ? "asc" : desc ? "desc" : "custom";
+        }
+
         private (string Search, string Sort, bool Descending, string Locale, string Restriction) last;
         private Occurrence[] ordered;
 

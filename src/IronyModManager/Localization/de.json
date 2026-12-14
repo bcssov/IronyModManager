@@ -1,5 +1,15 @@
 {
   "CollectionBrowser": {
+    "OrderPosition": "Position in der Ladereihenfolge",
+    "OrderUpdated": "Reihenfolge aktualisiert.",
+    "MetadataGap": "Diese Verschiebung würde historische Metadaten von der Mod trennen. Die Reihenfolge wurde beibehalten.",
+    "InvalidPosition": "Gib eine gültige Position in der Ladereihenfolge ein.",
+    "PickMember": "Zum Entfernen oder Verschieben auswählen",
+    "SortAndSave": "Gesamte Sammlung nach Mod-Namen sortieren und speichern",
+    "CustomOrder": "Benutzerdefiniert",
+    "OrderUnchanged": "Reihenfolge unverändert.",
+    "SortDescendingHint": "Umschalt + Klick für absteigende Sortierung",
+    "BlockStart": "Erste Position der ausgewählten Gruppe",
     "AddSelected": "Auswahl hinzufügen",
     "RemoveSelected": "Auswahl entfernen",
     "PickAdd": "Zum Hinzufügen auswählen",

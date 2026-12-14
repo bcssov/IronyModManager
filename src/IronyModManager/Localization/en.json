@@ -1,5 +1,15 @@
 {
   "CollectionBrowser": {
+    "OrderPosition": "Load order position",
+    "OrderUpdated": "Order updated.",
+    "MetadataGap": "This move would separate historical metadata from its mod. The order was kept.",
+    "InvalidPosition": "Enter a valid load order position.",
+    "PickMember": "Select for removal or movement",
+    "SortAndSave": "Sort and save the entire collection by mod name",
+    "CustomOrder": "Custom",
+    "OrderUnchanged": "Order unchanged.",
+    "SortDescendingHint": "Shift + click to sort descending",
+    "BlockStart": "First position of the selected block",
     "AddSelected": "Add selected",
     "RemoveSelected": "Remove selected",
     "PickAdd": "Select for addition",

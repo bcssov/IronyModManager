@@ -1,5 +1,15 @@
 {
   "CollectionBrowser": {
+    "OrderPosition": "加载顺序位置",
+    "OrderUpdated": "顺序已更新。",
+    "MetadataGap": "此移动会使历史元数据与所属模组分离，已保留原顺序。",
+    "InvalidPosition": "请输入有效的加载顺序位置。",
+    "PickMember": "选择要移除或移动的项目",
+    "SortAndSave": "按模组名称排序并保存整个合集",
+    "CustomOrder": "自定义",
+    "OrderUnchanged": "顺序未更改。",
+    "SortDescendingHint": "按住 Shift 点击可降序排列",
+    "BlockStart": "所选组的起始位置",
     "AddSelected": "添加所选项",
     "RemoveSelected": "移除所选项",
     "PickAdd": "选择要添加的模组",

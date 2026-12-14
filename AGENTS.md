@@ -12,6 +12,8 @@ Current code and tests establish implemented behavior. Owner decisions define in
 
 ## V2 implementation freedom and review
 
+Interaction semantics are part of functional parity. Modernize visuals and internals while preserving the user's actions, shortcuts, selection and effects. Extra steps or confirmations require owner approval. Task 29's Add selected and Remove selected controls are temporary. Under #94 restore direct synchronized membership checkboxes, v1 multi-selection and 1:1 shared collection Undo/Redo across additions, removals, moves and saved sorts. View-only sorting creates no history.
+
 Functional parity does not require implementation parity. Use v1 as a behavioral reference and source of accumulated domain knowledge. Preserve owner intent, supported capabilities, domain invariants, user data, migration compatibility and external interoperability. Separate those requirements from incidental coupling and historical limitations. The maintenance priorities below apply to v1.
 
 Within the authorized task, use evidence to decide whether to decouple operations, change service boundaries, stage or make work asynchronous, or rewrite entire pipelines. The headless C# engine owns domain behavior and persistence. Application coordinates workflows over services. Electron owns presentation and desktop integration. V2 controls its own store. Persistence, schema and migration may evolve while protecting legacy sources and existing v2 users. Design safeguards around each operation's actual effects. For example, changing only a stored collection's active flags can proceed under a discovery lock while leaving membership and the lock intact.

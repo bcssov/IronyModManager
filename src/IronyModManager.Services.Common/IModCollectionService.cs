@@ -205,7 +205,8 @@ namespace IronyModManager.Services.Common
 
         [GameStateSafetyExempt("Explicit membership uses the selected game lock before planning and at admission.")]
         CollectionEditOutcome ChangeMembership(IModCollection reviewed, IReadOnlyList<(IMod Mod, bool Included)> additions,
-            IReadOnlyList<int> positions, Func<bool> isCurrent, Action beginCommit, CancellationToken token);
+            IReadOnlyList<int> positions, Func<bool> isCurrent, Action beginCommit, CancellationToken token, int? destination = null,
+            IReadOnlyList<string> names = null, bool descending = false);
 
         #endregion Methods
     }

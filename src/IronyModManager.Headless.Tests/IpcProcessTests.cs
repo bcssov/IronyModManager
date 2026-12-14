@@ -241,10 +241,50 @@ public sealed partial class EngineProcessTests
         Assert.Equal(3, second.GetProperty("included").GetArrayLength());
         Assert.Equal(new[] { "mod/a.mod", "mod/a.mod", "mod/gone.mod", "mod/c.mod", "mod/b.mod" },
             second.GetProperty("rows").EnumerateArray().Select(r => r.GetProperty("descriptor").GetString()));
+        JsonObject Move(JsonElement reviewed, int destination, params int[] positions)
+        {
+            var move = Intent(reviewed, [], []);
+            move.Remove("membership");
+            move["operation"] = "move";
+            move["move"] = JsonSerializer.SerializeToNode(new { positions, destination });
+            return move;
+        }
+        var snapshot = File.ReadAllBytes(StoreFile);
+        foreach (var malformed in new[] { Move(second, 0, 1), Move(second, 1, 2, 2), Move(second, 1),
+                     Move(second, 1, Enumerable.Range(1, 81).ToArray()), Move(second, 1, -1) })
+        {
+            AssertError(await Call("collections.edit", malformed), -32602, 987654321);
+            AssertError(await Call("collections.result", malformed), -32602, 987654321);
+        }
+        Assert.Equal(snapshot, File.ReadAllBytes(StoreFile));
+        var move = Move(second, 3, 4, 2);
+        var moved = (await Call("collections.edit", move)).GetProperty("result");
+        Assert.Equal("changed", moved.GetProperty("status").GetString());
+        Assert.Equal(moved.GetRawText(), (await Call("collections.result", move)).GetProperty("result").GetRawText());
+        move["move"]["destination"] = 2;
+        Assert.Equal("unconfirmed", (await Call("collections.result", move)).GetProperty("result").GetProperty("status").GetString());
+        var reordered = await Page();
+        Assert.Equal(new[] { "mod/a.mod", "mod/gone.mod", "mod/a.mod", "mod/c.mod", "mod/b.mod" },
+            reordered.GetProperty("rows").EnumerateArray().Select(r => r.GetProperty("descriptor").GetString()));
+        Assert.Equal("stale", (await Call("collections.edit", Intent(second, [], [2]))).GetProperty("result").GetProperty("status").GetString());
+        Assert.Equal("changed", (await Call("collections.edit", Move(reordered, 2, 3))).GetProperty("result").GetProperty("status").GetString());
+        second = await Page();
         var remove = Intent(second, [], [2, 3]);
         Assert.Equal("changed", (await Call("collections.edit", remove)).GetProperty("result").GetProperty("status").GetString());
         Assert.Equal(3, (await Page()).GetProperty("included").GetArrayLength());
         Assert.Equal("stale", (await Call("collections.edit", remove)).GetProperty("result").GetProperty("status").GetString());
+        var sort = Intent(await Page(), [], []);
+        sort.Remove("membership");
+        sort["operation"] = "sortAsc";
+        AssertError(await Call("collections.edit", sort), -32602, 987654321);
+        sort["sortScan"] = query.scan.GetInt64();
+        var sorted = (await Call("collections.edit", sort)).GetProperty("result");
+        Assert.Equal("changed", sorted.GetProperty("status").GetString());
+        Assert.Equal(sorted.GetRawText(), (await Call("collections.result", sort)).GetProperty("result").GetRawText());
+        var ascending = await Page();
+        Assert.Equal("asc", ascending.GetProperty("nameOrder").GetString());
+        Assert.Equal(new[] { "mod/a.mod", "mod/b.mod", "mod/c.mod" },
+            ascending.GetProperty("rows").EnumerateArray().Select(r => r.GetProperty("descriptor").GetString()));
         await StopIpc(ipc);
     }
 

@@ -24,25 +24,26 @@ public sealed partial class GameWorkspace
         IModCollection source, Action beginCommit, CancellationToken token)
     {
         var change = command.Membership;
+        var scan = change?.Scan ?? command.SortScan;
         var dataset = installed;
         if (command.CollectionId != library.Active?.Info.Id || library.Root != root ||
-            (dataset?.Revision ?? 0) != change.Scan || dataset != null && (!dataset.IsGame(game.Abrv) || dataset.Root != root))
+            scan != null && ((dataset?.Revision ?? 0) != scan || dataset != null && (!dataset.IsGame(game.Abrv) || dataset.Root != root)))
             return new(command, "stale");
-        if (safety.IsLocked(game) || dataset is { Authoritative: false } or { LockReason: not null })
+        if (safety.IsLocked(game) || scan != null && dataset is ({ Authoritative: false } or { LockReason: not null }))
             return new(command, "blocked");
 
         bool Current()
         {
             if (Context(root, out var current).Stamp != command.Stamp || library?.Revision != command.Revision ||
-                installed != dataset || current?.Type != game.Type) return false;
-            if (dataset == null) return true;
+                scan != null && installed != dataset || current?.Type != game.Type) return false;
+            if (scan == null || dataset == null) return true;
             ApplyRoot(current, root);
             return dataset.Sources == SourceKey(current);
         }
         if (!Current()) return new(command, "stale");
-        if (projection?.Id != source.CollectionId || projection.Scan != change.Scan) return new(command, "stale");
+        if (projection?.Id != source.CollectionId || scan != null && projection.Scan != scan) return new(command, "stale");
         var additions = new List<(IMod Mod, bool Included)>();
-        if (change.InstalledIds.Length > 0)
+        if (change?.InstalledIds.Length > 0)
         {
             // The inspected projection resolves descriptor first and falls back to aligned paths.
             // Two distinct installed descriptors can legitimately share one physical directory.
@@ -63,7 +64,9 @@ public sealed partial class GameWorkspace
             }
         }
 
-        var result = collections.ChangeMembership(source, additions, change.Positions, Current, beginCommit, token);
+        var result = collections.ChangeMembership(source, additions, change?.Positions ?? command.Move?.Positions ?? [],
+            Current, beginCommit, token, command.Move?.Destination,
+            command.SortScan != null ? projection.Rows.Select(row => row.Mod.Name).ToArray() : null, command.Operation == "sortDesc");
         if (result.Status == "changed")
         {
             projection = null;

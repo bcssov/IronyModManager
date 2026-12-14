@@ -1,5 +1,15 @@
 {
   "CollectionBrowser": {
+    "OrderPosition": "Pozicija u redoslijedu učitavanja",
+    "OrderUpdated": "Redoslijed je ažuriran.",
+    "MetadataGap": "Ovaj bi pomak odvojio povijesne podatke od moda. Redoslijed je sačuvan.",
+    "InvalidPosition": "Unesite valjanu poziciju u redoslijedu učitavanja.",
+    "PickMember": "Odaberi za uklanjanje ili premještanje",
+    "SortAndSave": "Sortiraj i spremi cijelu kolekciju po nazivu moda",
+    "CustomOrder": "Prilagođeno",
+    "OrderUnchanged": "Redoslijed je nepromijenjen.",
+    "SortDescendingHint": "Shift + klik za silazno sortiranje",
+    "BlockStart": "Prva pozicija odabrane grupe",
     "AddSelected": "Dodaj odabrane",
     "RemoveSelected": "Ukloni odabrane",
     "PickAdd": "Odaberi za dodavanje",

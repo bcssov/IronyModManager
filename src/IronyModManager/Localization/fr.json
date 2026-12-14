@@ -1,5 +1,15 @@
 {
   "CollectionBrowser": {
+    "OrderPosition": "Position dans l’ordre de chargement",
+    "OrderUpdated": "Ordre mis à jour.",
+    "MetadataGap": "Ce déplacement séparerait les métadonnées historiques de leur mod. L’ordre a été conservé.",
+    "InvalidPosition": "Saisissez une position valide dans l’ordre de chargement.",
+    "PickMember": "Sélectionner pour retirer ou déplacer",
+    "SortAndSave": "Trier et enregistrer toute la collection par nom de mod",
+    "CustomOrder": "Personnalisé",
+    "OrderUnchanged": "Ordre inchangé.",
+    "SortDescendingHint": "Maj + clic pour trier par ordre décroissant",
+    "BlockStart": "Première position du groupe sélectionné",
     "AddSelected": "Ajouter la sélection",
     "RemoveSelected": "Retirer la sélection",
     "PickAdd": "Sélectionner pour ajouter",
