@@ -46,6 +46,7 @@ namespace IronyModManager.Models
             container.RegisterModel<IWindowState, WindowState>();
             container.RegisterLocalization<IGame, Game>();
             container.RegisterLocalization<IMod, Mod>();
+            container.RegisterInstance<InspectionModFactory>(() => new Mod());
             container.RegisterModel<IAppState, AppState>();
             container.RegisterModel<IModCollection, ModCollection>();
             container.RegisterModelWithoutTransientWarning<IConflictResult, ConflictResult>();

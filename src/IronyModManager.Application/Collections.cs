@@ -114,6 +114,7 @@ public sealed partial class GameWorkspace
 
         lock (selectionLock)
         {
+            var capture = OperationTiming.Start();
             var context = Context(root, out var game);
             if (workspaceId != query.WorkspaceId || game == null || game.Abrv != query.GameId || context.Stamp != query.Stamp ||
                 query.Scan != 0 && (installed?.Revision != query.Scan || !installed.IsGame(query.GameId)))
@@ -130,6 +131,7 @@ public sealed partial class GameWorkspace
             if (query.Revision != null && query.Revision != library.Revision)
                 throw new DiscoveryException("expired", "Collection revision changed.");
 
+            OperationTiming.End("context", capture);
             var entries = library.Entries;
             var target = query.CollectionId == null ? library.Active :
                 entries.FirstOrDefault(e => e.Info.Id == query.CollectionId) ??
@@ -158,10 +160,12 @@ public sealed partial class GameWorkspace
             }
             if (offset > 0 && offset >= ordered.Length)
                 throw new DiscoveryException("invalid", "Invalid collection window.");
+            var mapping = OperationTiming.Start();
             var rows = ordered.Skip(offset).Take(complete ? ordered.Length : query.Limit).Select(o => new MemberRow(o.Position,
                 Display(o.Descriptor, 512), Display(o.Mod.Name), Display(o.Mod.NameOverride), Display(o.Mod.Version, 64),
                 o.Mod.Source.ToString(), o.Mod.RemoteId?.ToString(CultureInfo.InvariantCulture), o.Id, o.Availability)).ToArray();
             token.ThrowIfCancellationRequested();
+            OperationTiming.End("map", mapping, rows.Length);
             var nameOrder = target != null && target == library.Active && authority == "current" && restriction == null
                 ? projection.RecognizeOrder(token) : null;
             token.ThrowIfCancellationRequested();
@@ -207,7 +211,10 @@ public sealed partial class GameWorkspace
 
     private Projection Resolve(Entry entry, InstalledDataset dataset, string authority, CancellationToken token)
     {
+        var start = OperationTiming.Start();
         var members = mods.InspectMembers(dataset?.Mods ?? [], entry.Model, token);
+        OperationTiming.End("resolve", start, members.Count);
+        var identities = OperationTiming.Start();
         var included = new HashSet<string>(StringComparer.Ordinal);
         var rows = (entry.Model.Mods ?? []).Select((descriptor, index) =>
         {
@@ -220,6 +227,7 @@ public sealed partial class GameWorkspace
                 authority == "cached" ? "cached" : mod.IsValid ? "available" : "invalid";
             return new Occurrence(index + 1, descriptor, mod, id, state);
         }).ToArray();
+        OperationTiming.End("identities", identities);
         return new(entry.Info.Id, dataset?.Revision ?? 0, rows, included);
     }
 

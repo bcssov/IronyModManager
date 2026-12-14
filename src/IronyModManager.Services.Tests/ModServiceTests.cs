@@ -118,7 +118,7 @@ namespace IronyModManager.Services.Tests
 
             gameStateSafetyService ??= new GameStateSafetyService(fileSystemStateProbe.Object, Mock.Of<ILogger>());
             return new ModService(languageService?.Object, parser?.Object, null, cache ?? new Cache(), null, reader.Object, modParser.Object, modWriter.Object, gameService.Object, storageProvider.Object, mapper.Object,
-                fileSystemStateProbe.Object, gameStateSafetyService, () => new Mod(), () => Mock.Of<IModAlias>());
+                fileSystemStateProbe.Object, gameStateSafetyService, () => new Mod(), () => Mock.Of<IModAlias>(), () => new Mod());
         }
 
         private static IMod CreateProxyMod(string descriptor = null, string path = null, string name = null,

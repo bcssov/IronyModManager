@@ -353,3 +353,7 @@ Use engineering judgment:
 ## Workspace snapshots (#97)
 
 C# owns the working collection and shared history. Distinguish accepted edits, recovery checkpoints and durable profile saves. Serialize every profile writer and flush before lifecycle transitions. Preserve schema 4 and physical ownership evidence. Keep JSON-RPC transfers bounded and ordinary scrolling local. Cached discovery never grants live filesystem authority.
+
+## Bounded workspace publication (#101)
+
+Keep private child stdio, JSON-RPC 2.0 envelopes, Irony protocol 1.0, a single ordered domain worker and a single frame writer. Negotiate extensions on both description and initialization. Publication can prepare immutable data off the worker. Use exact UTF-8 envelope sizes, pull credits, finite leases and complete validated generations. Retain the bounded legacy snapshot path. Coalesce only replaceable information. Keep user commands, outcomes, errors, receipts and barriers distinct. Acknowledging a table never confirms persistence. Preserve renderer isolation, C# authority, local scrolling and lazy Solver projections. Keep physical inventories in C#.

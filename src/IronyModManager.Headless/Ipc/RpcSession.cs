@@ -1,6 +1,8 @@
+using IronyModManager.Application;
 using System;
 using System.Collections.Concurrent;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
@@ -125,7 +127,7 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
             return false;
         }
 
-        var work = new PendingRequest(request);
+        var work = new PendingRequest(request) { Admitted = OperationTiming.Start() };
         pending.TryAdd(request.Key, work);
         if (shutdown) shutdownDecision = new(TaskCreationOptions.RunContinuationsAsynchronously);
         queue.Writer.TryWrite(work);
@@ -144,43 +146,104 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
 
     private async Task ProcessAsync()
     {
-        await foreach (var work in queue.Reader.ReadAllAsync())
+        // Two panels can prepare independently. Each continuation is one pull credit.
+        var jobs = new System.Collections.Generic.List<Task>(2);
+        var notices = Channel.CreateBounded<long>(new BoundedChannelOptions(1)
         {
-            object result = null;
-            RpcError error = null;
-            try
+            SingleReader = true, SingleWriter = true, FullMode = BoundedChannelFullMode.DropOldest
+        });
+        async Task NotifyAsync()
+        {
+            await foreach (var watermark in notices.Reader.ReadAllAsync())
+                if (!disconnected)
+                    await frames.WriteAsync(new { jsonrpc = "2.0", method = "workspace.changed.v1",
+                        @params = new { watermark } });
+        }
+        var notice = NotifyAsync();
+        long sent = 0;
+        try
+        {
+            await foreach (var work in queue.Reader.ReadAllAsync())
             {
-                // EOF can race the intake loop cancelling the other pending entries.
-                if (disconnected)
-                    work.Cancel();
+                for (int i = jobs.Count - 1; i >= 0; i--)
+                {
+                    if (!jobs[i].IsCompleted) continue;
+                    await jobs[i];
+                    jobs.RemoveAt(i);
+                }
+                if (work.Request.Method == "session.shutdown")
+                {
+                    await Task.WhenAll(jobs);
+                    if (notice.IsFaulted) await notice;
+                }
+                await ExecuteAsync(work, jobs);
+                if (engine.Subscribed && !disconnected && sent != engine.Watermark &&
+                    work.Request.Method != "session.shutdown")
+                {
+                    sent = engine.Watermark;
+                    notices.Writer.TryWrite(sent);
+                }
+            }
+        }
+        finally
+        {
+            notices.Writer.TryComplete();
+            await Task.WhenAll(jobs.Append(notice));
+        }
+    }
+
+    private async Task ExecuteAsync(PendingRequest work, System.Collections.Generic.List<Task> jobs,
+        RpcEngine.Publication publication = null)
+    {
+        object result = null;
+        RpcError error = null;
+        try
+        {
+            // EOF can race the intake loop cancelling the other pending entries.
+            if (disconnected)
+                work.Cancel();
+            if (publication == null) OperationTiming.End("queue", work.Admitted);
+            var started = OperationTiming.Start();
+            if (publication != null) result = publication.Prepare();
+            else
+            {
                 result = await engine.InvokeAsync(work);
+                if (result is RpcEngine.Publication prepare)
+                {
+                    if (jobs.Count >= 2)
+                        throw new RpcMethodException(new(-32003, "Publication busy."));
+                    OperationTiming.End("capture", started);
+                    jobs.Add(Task.Run(() => ExecuteAsync(work, null, prepare)));
+                    return;
+                }
             }
-            catch (RpcMethodException exception)
-            {
-                error = exception.Error;
-            }
-            catch (OperationCanceledException) when (work.Token.IsCancellationRequested)
-            {
-                error = new(-32800, "Request cancelled.");
-            }
-            catch (Exception exception)
-            {
-                logger.Error(exception, "IPC engine operation failed: " + exception.GetType().Name);
-                error = new(-32603, "Internal error.");
-            }
+            OperationTiming.End("invoke", started);
+        }
+        catch (RpcMethodException exception)
+        {
+            error = exception.Error;
+        }
+        catch (OperationCanceledException) when (work.Token.IsCancellationRequested)
+        {
+            error = new(-32800, "Request cancelled.");
+        }
+        catch (Exception exception)
+        {
+            logger.Error(exception, "IPC engine operation failed: " + exception.GetType().Name);
+            error = new(-32603, "Internal error.");
+        }
 
-            // Only a cooperative checkpoint can cancel work. Never relabel a returned outcome.
-            work.Dispose();
+        // Only a cooperative checkpoint can cancel work. Never relabel a returned outcome.
+        work.Dispose();
 
-            // Release the ID before any response bytes become visible to a client reusing it.
-            pending.TryRemove(work.Request.Key, out _);
-            if (work.Request.Method == "session.shutdown") shutdownDecision.TrySetResult(error == null);
-            if (!disconnected)
-            {
-                var id = work.Request.Id!.Value;
-                object response = error == null ? new RpcSuccess(id, result) : new RpcFailure(id, error);
-                await frames.WriteAsync(response, id);
-            }
+        // Release the ID before any response bytes become visible to a client reusing it.
+        pending.TryRemove(work.Request.Key, out _);
+        if (work.Request.Method == "session.shutdown") shutdownDecision.TrySetResult(error == null);
+        if (!disconnected)
+        {
+            var id = work.Request.Id!.Value;
+            object response = error == null ? new RpcSuccess(id, result) : new RpcFailure(id, error);
+            await frames.WriteAsync(response, id);
         }
     }
 }

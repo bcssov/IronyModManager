@@ -349,6 +349,74 @@ public sealed partial class EngineProcessTests
     }
 
     [Fact]
+    public async Task Publication_requires_current_credit_across_inspection_ABA()
+    {
+        var source = NewDirectory("legacy");
+        var data = NewDirectory("data");
+        var file = Path.Combine(source, "Database_1.28.json");
+        WriteExecutionFixture(file, "Keep", "2026-01-01T00:00:00Z", data);
+        var items = JsonNode.Parse(File.ReadAllText(file));
+        items.AsArray().Single(i => (string)i["Name"] == "Preferences")["Value"]["Game"] = "Stellaris";
+        var collections = IdentityRows(items, "ModCollection");
+        collections.Clear();
+        var names = Enumerable.Range(0, 1800).Select(i => new string('銀', 140) + $" \"{i}\"").ToArray();
+        foreach (var name in new[] { "A", "B" })
+            collections.Add(JsonSerializer.SerializeToNode(new { Game = "Stellaris", Name = name, IsSelected = name == "A",
+                Mods = names.Select((_, i) => $"mod/{i % 1500}.mod").ToArray(), ModNames = names }));
+        File.WriteAllText(file, items.ToJsonString());
+        await using var ipc = StartIpc(data, legacyRoot: source);
+        var review = await InspectOnboarding(ipc);
+        Assert.Equal("Completed", await CompleteOnboarding(ipc, review, "migrate", review.GetProperty("token").GetString(), "hr", "light"));
+        await InitializeIpc(ipc);
+        async Task<JsonElement> Call(string method, object args)
+        {
+            await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 4, method, @params = args }));
+            return await ipc.ReceiveAsync();
+        }
+        var context = (await Call("game.context", new { })).GetProperty("result").GetProperty("context");
+        var query = new { workspaceId = context.GetProperty("workspaceId"), gameId = context.GetProperty("activeGameId"),
+            stamp = context.GetProperty("stamp"), scan = 0, revision = (string)null, collectionId = (string)null,
+            catalogOffset = 0, search = "", sort = "order", descending = false, offset = 0, limit = 80, installedIds = Array.Empty<string>() };
+        async Task<JsonElement> Start(string collectionId, string basis = null)
+        {
+            var result = await Call("workspace.members.v1", new { query = query with { collectionId = collectionId }, @base = basis });
+            return result.GetProperty("result");
+        }
+        var first = await Start(null);
+        Assert.False(first.GetProperty("complete").GetBoolean());
+        var choices = first.GetProperty("header").GetProperty("choices");
+        var other = choices.EnumerateArray().Single(c => c.GetProperty("name").GetString() == "B").GetProperty("id").GetString();
+        var generation = first.GetProperty("generation").GetString();
+        var credit = new { panel = "members", generation, offset = first.GetProperty("delta").GetArrayLength(), sequence = 1 };
+        AssertError(await Call("workspace.credit.v1", credit with { sequence = 2 }), -32018, 4);
+        var second = await Start(other, generation);
+        Assert.Equal(JsonValueKind.Null, second.GetProperty("basis").ValueKind);
+        AssertError(await Call("workspace.credit.v1", credit), -32018, 4);
+        var third = await Start(null);
+        AssertError(await Call("workspace.credit.v1", credit), -32018, 4);
+        var current = third.GetProperty("generation").GetString();
+        Assert.NotEqual(generation, current);
+        var count = third.GetProperty("delta").GetArrayLength();
+        var part = third;
+        var sequence = 1;
+        while (!part.GetProperty("complete").GetBoolean())
+        {
+            Assert.True((await Call("game.context", new { })).TryGetProperty("result", out _));
+            var next = credit with { generation = current, offset = count, sequence = sequence++ };
+            part = (await Call("workspace.credit.v1", next)).GetProperty("result");
+            Assert.Equal(count, part.GetProperty("offset").GetInt32());
+            AssertError(await Call("workspace.credit.v1", next), -32018, 4);
+            count += part.GetProperty("delta").GetArrayLength();
+        }
+        Assert.Equal(names.Length, count);
+        var delta = await Start(null, current);
+        Assert.True(delta.GetProperty("complete").GetBoolean());
+        Assert.Equal(current, delta.GetProperty("basis").GetString());
+        Assert.Equal(1, delta.GetProperty("delta")[0][1].GetInt32());
+        await StopIpc(ipc);
+    }
+
+    [Fact]
     public async Task Working_checkpoint_survives_process_loss_and_blocks_stale_recovery()
     {
         var source = NewDirectory("legacy");

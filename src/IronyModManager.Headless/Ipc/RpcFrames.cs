@@ -1,3 +1,4 @@
+using IronyModManager.Application;
 using System;
 using System.Globalization;
 using System.IO;
@@ -88,9 +89,12 @@ internal sealed class RpcFrames(Stream input, Stream output)
         return length;
     }
 
+    internal sealed record Encoded(byte[] Bytes);
+
     public async Task WriteAsync(object message, JsonElement? id = null, bool final = false)
     {
-        var data = JsonSerializer.SerializeToUtf8Bytes(message, json);
+        var encoding = OperationTiming.Start();
+        var data = message is RpcSuccess { Result: Encoded ready } ? ready.Bytes : JsonSerializer.SerializeToUtf8Bytes(message, json);
         if (data.Length > MaximumPayloadBytes)
         {
             data = JsonSerializer.SerializeToUtf8Bytes(
@@ -99,15 +103,20 @@ internal sealed class RpcFrames(Stream input, Stream output)
 
         var header = Encoding.ASCII.GetBytes("Content-Length: " +
             data.Length.ToString(CultureInfo.InvariantCulture) + "\r\n\r\n");
+        OperationTiming.End("frame", encoding, data.Length);
+        var queued = OperationTiming.Start();
         await writeLock.WaitAsync();
         try
         {
             if (closed)
                 return;
             closed = final;
+            OperationTiming.End("writer", queued);
+            var drain = OperationTiming.Start();
             await output.WriteAsync(header);
             await output.WriteAsync(data);
             await output.FlushAsync();
+            OperationTiming.End("drain", drain);
         }
         finally
         {

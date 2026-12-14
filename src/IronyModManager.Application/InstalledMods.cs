@@ -108,12 +108,13 @@ public sealed partial class GameWorkspace
         }
     }
 
-    // One discovery result, one replaceable ordering of references, no retained DTO pages.
+    // One immutable row per source in this scan. Ordering, filter and membership remain per query.
     private sealed class InstalledDataset(IGame game, long generation, InstalledModsResult result, int total,
         string lockReason, IModService service, DiscoveryRoot root, string sources)
     {
         private readonly Lock queryLock = new();
         private readonly Dictionary<IMod, AchievementStatus> achievements = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<IMod, InstalledRow> published = new(ReferenceEqualityComparer.Instance);
         private HashSet<string> collisions;
         private (string Search, string Sort, bool Descending, string Locale, Guid? Library) last;
         private Guid filterId;
@@ -183,7 +184,7 @@ public sealed partial class GameWorkspace
             }
         }
 
-        private string Identity(IMod mod) => string.IsNullOrWhiteSpace(mod.DescriptorFile) || collisions.Contains(mod.DescriptorFile)
+        private string Identity(IMod mod) => published.TryGetValue(mod, out var row) ? row.Id : string.IsNullOrWhiteSpace(mod.DescriptorFile) || collisions.Contains(mod.DescriptorFile)
             ? null : DescriptorId(game.Type, mod.DescriptorFile);
 
         public (IMod Mod, string Id)[] Reviewed(Guid filter, Guid revision, CancellationToken token)
@@ -254,6 +255,14 @@ public sealed partial class GameWorkspace
                 {
                     token.ThrowIfCancellationRequested();
                     var mod = ordered[i + query.Offset];
+                    if (complete && query.Mode == "browse" && published.TryGetValue(mod, out var cached))
+                    {
+                        if (achievements.TryGetValue(mod, out var status) && cached.Achievement != status.ToString())
+                            published[mod] = cached = cached with { Achievement = status.ToString() };
+                        rows[i] = cached;
+                        if (cached.Id != null) reviewed[cached.Id] = mod;
+                        continue;
+                    }
                     var descriptor = mod.DescriptorFile;
                     var id = string.IsNullOrWhiteSpace(descriptor) || collisions.Contains(descriptor) ? null :
                         DescriptorId(game.Type, descriptor);
@@ -262,6 +271,7 @@ public sealed partial class GameWorkspace
                         Label(mod.Version, 64), mod.Source.ToString(), mod.RemoteId?.ToString(CultureInfo.InvariantCulture),
                         mod.IsValid, mod.IsLocked, (query.Mode == "browse" ? achievements.GetValueOrDefault(mod, mod.AchievementStatus)
                             : Achievement(mod, token)).ToString(), complete ? ranks[mod].Name : null, complete ? ranks[mod].Version : null, complete ? ties[mod] : null);
+                    if (complete && query.Mode == "browse") published[mod] = rows[i];
                 }
                 if (reviewed != null) window = reviewed;
                 return new(query.WorkspaceId, generation, game.Abrv, query.Offset, total, ordered.Length,

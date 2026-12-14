@@ -57,7 +57,8 @@ namespace IronyModManager.Services
         IFileSystemStateProbe fileSystemStateProbe,
         IGameStateSafetyService gameStateSafetyService,
         Func<IMod> modFactory,
-        Func<IModAlias> modAliasFactory) : ModBaseService(cache, definitionInfoProviders, reader, modWriter, modParser, gameService, storageProvider, mapper), IModService
+        Func<IModAlias> modAliasFactory,
+        InspectionModFactory inspectionMod) : ModBaseService(cache, definitionInfoProviders, reader, modWriter, modParser, gameService, storageProvider, mapper), IModService
     {
         #region Fields
 
@@ -761,7 +762,7 @@ namespace IronyModManager.Services
                 oldMod ??= previousPaths[path].FirstOrDefault();
 
                 var sourceInfo = ids.Count == descriptors.Count ? ids[index] : null;
-                var virtualMod = modFactory();
+                var virtualMod = ambiguous == null ? modFactory() : inspectionMod();
                 virtualMod.AchievementStatus = AchievementStatus.AttemptedEvaluation;
                 virtualMod.Dependencies = oldMod?.Dependencies ?? [];
                 virtualMod.DescriptorFile = descriptor;

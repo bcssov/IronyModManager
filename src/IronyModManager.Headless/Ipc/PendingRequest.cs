@@ -9,6 +9,7 @@ internal sealed class PendingRequest(RpcRequest request) : IDisposable
     private readonly object gate = new();
     private bool cancellationClosed;
 
+    public long Admitted { get; init; }
     public RpcRequest Request { get; } = request;
 
     public CancellationToken Token => cancellation.Token;
