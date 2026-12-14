@@ -23,7 +23,7 @@ internal sealed record DetectParameters([property: JsonRequired] string Stamp, [
 
 internal sealed record PageParameters([property: JsonRequired] Guid WorkspaceId, [property: JsonRequired] long Revision,
     [property: JsonRequired] string GameId, [property: JsonRequired] string Search, [property: JsonRequired] string Sort,
-    [property: JsonRequired] bool Descending, [property: JsonRequired] int Offset, [property: JsonRequired] int Limit);
+    [property: JsonRequired] bool Descending, [property: JsonRequired] int Offset, [property: JsonRequired] int Limit, string Mode = null, Guid? Library = null);
 
 internal sealed record DiscoverModsParameters([property: JsonRequired] string GameId);
 internal sealed record ModInfo(string Name, string DescriptorFile);

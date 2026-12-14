@@ -879,6 +879,57 @@ public sealed class GameWorkspaceProfileTests : IDisposable
             registry.RegisterTranslation("en", key, key.Split('.').Last().ToLowerInvariant());
     }
 
+    [Fact]
+    public async Task Interactive_windows_defer_and_cache_achievement_reads_but_filters_visit_all()
+    {
+        using var container = Open();
+        RegisterSearch(container);
+        var real = container.GetInstance<IModService>();
+        var store = container.GetInstance<IStorageProvider>();
+        var prefs = store.GetPreferences();
+        prefs.Game = "Fixture";
+        prefs.Locale = "en";
+        store.SetPreferences(prefs);
+        RegisterGame(container, store, "Fixture", "test", profile.FullName);
+        var services = new Mock<IModService>();
+        var items = Enumerable.Range(0, 1000).Select(i =>
+        {
+            var mod = container.GetInstance<IMod>();
+            mod.Name = $"Mod {i:D4}";
+            mod.DescriptorFile = $"mod/{i}.mod";
+            return mod;
+        }).ToArray();
+        services.Setup(m => m.InspectSources(It.IsAny<IGame>())).Returns(new DiscoverySources("available", "available", "available", "available"));
+        services.Setup(m => m.RefreshInstalledModsReadOnlyAsync(It.IsAny<IGame>())).ReturnsAsync(new InstalledModsResult { Mods = items, IsAuthoritative = true });
+        services.Setup(m => m.FilterInstalledMods(It.IsAny<IEnumerable<IMod>>(), It.IsAny<string>(), It.IsAny<Func<IMod, AchievementStatus>>()))
+            .Returns<IEnumerable<IMod>, string, Func<IMod, AchievementStatus>>(real.FilterInstalledMods);
+        using var stop = new System.Threading.CancellationTokenSource();
+        var reads = 0;
+        var path = Path.Combine(profile.FullName, "probe");
+        File.WriteAllText(path, "probe");
+        services.Setup(m => m.InspectAchievements(It.IsAny<IGame>(), It.IsAny<IMod>())).Returns<IGame, IMod>((_, item) =>
+        {
+            using var file = File.OpenRead(path);
+            if (++reads == 5) stop.Cancel();
+            return item == items.Last() ? AchievementStatus.Compatible : AchievementStatus.NotCompatible;
+        });
+        var ws = new GameWorkspace(container.GetInstance<IGameService>(), services.Object, Mock.Of<IGameStateSafetyService>(), Mock.Of<IModCollectionService>());
+        var scan = await ws.InspectAsync("test", true, null, default);
+        var query = new InstalledQuery(scan.WorkspaceId, scan.Revision, "test", "", "name", false, 0, 80, "browse");
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal(80, ws.BrowseInstalled(query, default).Rows.Length);
+        Console.WriteLine($"Membership viewport 1000 {timer.Elapsed.TotalMilliseconds:F3} ms, reads {reads}");
+        Assert.Equal(0, reads);
+        var evaluate = query with { Mode = "evaluate", Limit = 4 };
+        ws.BrowseInstalled(evaluate, default);
+        ws.BrowseInstalled(evaluate, default);
+        Assert.Equal(4, reads);
+        Assert.ThrowsAny<OperationCanceledException>(() => ws.BrowseInstalled(evaluate with { Offset = 4 }, stop.Token));
+        Assert.Equal(5, reads);
+        Assert.Equal("mod/999.mod", Assert.Single(ws.BrowseInstalled(query with { Search = "achievements:yes" }, default).Rows).Descriptor);
+        Assert.Equal(1000, reads);
+    }
+
     [Theory]
     [InlineData("filter")]
     [InlineData("sort")]
@@ -1420,6 +1471,7 @@ public sealed class GameWorkspaceProfileTests : IDisposable
             RegisterGame(container, storage, "Fixture", "test", data);
             var prefs = storage.GetPreferences();
             prefs.Game = "Fixture";
+            prefs.Locale = "en";
             storage.SetPreferences(prefs);
             var active = container.GetInstance<IModCollection>();
             active.Name = "A";
@@ -1480,6 +1532,9 @@ public sealed class GameWorkspaceProfileTests : IDisposable
                 page = Read();
                 Assert.True(expected.SequenceEqual(storage.GetModCollections().First().Members, StoredMember.ContentComparer));
             }
+            CollectionEdit History(string operation) => Intent([]) with { Operation = operation, Membership = null };
+            InstalledPage Filter(string text = "") => ws.BrowseInstalled(new(scan.WorkspaceId, query.Scan, "test", text, "name", false, 0, 80, "browse", page.Revision), default);
+            CollectionEdit All(InstalledPage result) => History("toggleAll") with { FilterId = result.FilterId };
             var abaMove = Move(2, 1);
             var priorMember = Intent([], 1);
             Assert.Equal("unchanged", Edit(Move(2, 3, 2), () => Assert.Fail()).Status);
@@ -1488,7 +1543,50 @@ public sealed class GameWorkspaceProfileTests : IDisposable
             Assert.Equal("stale", Edit(abaMove with { WorkspaceId = Guid.NewGuid() }).Status);
             Assert.Throws<OperationCanceledException>(() => Edit(abaMove, () => throw new OperationCanceledException()));
             Assert.Equal(before, File.ReadAllBytes(StoreFile));
+            Assert.False(page.CanUndo);
+            RegisterSearch(container);
+            Assert.Equal(1, Filter("selected:yes").Filtered);
+            Assert.Equal(550, Filter("selected:no").Filtered);
+            var mixed = Filter();
+            Assert.Equal("mixed", mixed.Header);
+            var staleFilter = All(mixed);
+            Assert.Equal("empty", Filter("unknown-name").Header);
+            Assert.Equal("stale", Edit(staleFilter).Status);
+            Assert.Equal("changed", Edit(All(Filter())).Status);
+            page = Read();
+            Assert.True(page.CanUndo);
+            Assert.Equal(1101, page.Active.Count);
+            var allMembers = storage.GetModCollections().First().Members;
+            Assert.Equal("all", Filter().Header);
+            Assert.Equal("changed", Edit(All(Filter())).Status);
+            page = Read();
+            Assert.Equal(549, page.Active.Count);
+            Assert.Equal("none", Filter().Header);
+            Assert.Equal("empty", Filter("selected:yes").Header);
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var history = typeof(GameWorkspace).GetField("history", flags)!.GetValue(ws)!;
+            var past = (System.Collections.IEnumerable)history.GetType().GetField("past", flags)!.GetValue(history)!;
+            var slots = past.Cast<object>().SelectMany(delta => new[] { "Before", "After" }
+                .Select(side => ((StoredMember[])delta.GetType().GetProperty(side)!.GetValue(delta)!).Length)).ToArray();
+            Assert.Equal(4, slots.Length);
+            Console.WriteLine($"Membership history two header actions: {string.Join(",", slots)} slots, {slots.Sum() * IntPtr.Size} bytes in references");
+            Assert.Throws<OperationCanceledException>(() => Edit(History("undo"), () => throw new OperationCanceledException()));
+            Assert.Equal("changed", Edit(History("undo")).Status);
+            page = Read();
+            Assert.True(page.CanRedo);
+            Assert.True(allMembers.SequenceEqual(storage.GetModCollections().First().Members, StoredMember.ContentComparer));
+            Assert.Equal("changed", Edit(History("undo")).Status);
+            page = Read();
+            Assert.True(original.SequenceEqual(storage.GetModCollections().First().Members, StoredMember.ContentComparer));
+            Assert.Equal("unchanged", Edit(Intent([ids[0]])).Status);
+            Assert.True(Read().CanRedo);
+            Assert.Equal("changed", Edit(History("redo")).Status);
+            page = Read();
+            Assert.Equal("changed", Edit(History("undo")).Status);
+            page = Read();
+            Assert.Equal(receipt, Receipt());
             Shift(2, 1);
+            Assert.False(page.CanRedo);
             Assert.Equal("stale", Edit(priorMember).Status);
             Shift(1, 2);
             Assert.Equal("stale", Edit(abaMove).Status);
@@ -1518,6 +1616,8 @@ public sealed class GameWorkspaceProfileTests : IDisposable
             Directory.CreateDirectory(file);
             try
             {
+                Assert.Equal("failed", ws.EditCollection(History("undo"), null, profile.FullName, () => { }, default).Status);
+                Assert.False(Read().CanRedo);
                 Assert.Equal("failed", ws.EditCollection(Move(2, 1), null, profile.FullName, () => { }, default).Status);
                 Assert.Equal("failed", ws.EditCollection(retry, null, profile.FullName, () => { }, default).Status);
             }

@@ -285,6 +285,31 @@ public sealed partial class EngineProcessTests
         Assert.Equal("asc", ascending.GetProperty("nameOrder").GetString());
         Assert.Equal(new[] { "mod/a.mod", "mod/b.mod", "mod/c.mod" },
             ascending.GetProperty("rows").EnumerateArray().Select(r => r.GetProperty("descriptor").GetString()));
+        var filter = (await Call("mods.page", new { workspaceId, gameId, revision = query.scan, mode = "browse",
+            library = ascending.GetProperty("revision"), search = "", sort = "name", descending = false, offset = 0, limit = 1 })).GetProperty("result");
+        Assert.Equal("all", filter.GetProperty("header").GetString());
+        var toggle = Intent(ascending, [], []);
+        toggle.Remove("membership");
+        toggle["operation"] = "toggleAll";
+        AssertError(await Call("collections.edit", toggle), -32602, 987654321);
+        toggle["filterId"] = filter.GetProperty("filterId").GetString();
+        var cleared = (await Call("collections.edit", toggle)).GetProperty("result");
+        Assert.Equal("changed", cleared.GetProperty("status").GetString());
+        Assert.Equal(cleared.GetRawText(), (await Call("collections.result", toggle)).GetProperty("result").GetRawText());
+        Assert.Empty((await Page()).GetProperty("rows").EnumerateArray());
+        foreach (var operation in new[] { "undo", "undo", "redo", "redo", "undo" })
+        {
+            var current = await Page();
+            Assert.True(current.GetProperty(operation == "undo" ? "canUndo" : "canRedo").GetBoolean());
+            var history = Intent(current, [], []);
+            history.Remove("membership");
+            history["operation"] = operation;
+            var changedHistory = (await Call("collections.edit", history)).GetProperty("result");
+            Assert.Equal("changed", changedHistory.GetProperty("status").GetString());
+            Assert.Equal(changedHistory.GetRawText(), (await Call("collections.result", history)).GetProperty("result").GetRawText());
+            Assert.Equal("stale", (await Call("collections.edit", history)).GetProperty("result").GetProperty("status").GetString());
+        }
+        Assert.Equal(ascending.GetProperty("rows").GetRawText(), (await Page()).GetProperty("rows").GetRawText());
         await StopIpc(ipc);
     }
 

@@ -44,7 +44,7 @@ public sealed record MemberRow(int Position, string Descriptor, string Name, str
 public sealed record CollectionPage(Guid WorkspaceId, string Stamp, string GameId, long Scan, Guid Revision,
     string Selection, CollectionInfo Active, CollectionInfo Inspected, int CatalogOffset, int Count, CollectionInfo[] Choices,
     int Offset, int Filtered, MemberRow[] Rows, string[] Included, string Authority, string LockReason,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string NameOrder);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string NameOrder, bool CanUndo = false, bool CanRedo = false);
 
 public sealed partial class GameWorkspace
 {
@@ -93,6 +93,7 @@ public sealed partial class GameWorkspace
             }
 
             // Only the selection flags changed. Keep the resolved occurrences and installed scan.
+            history.Clear();
             library = updated;
             return new(command, "changed", updated.Revision, command.CollectionId);
         }
@@ -120,6 +121,7 @@ public sealed partial class GameWorkspace
 
             if (library?.Stamp != query.Stamp)
             {
+                history.Clear();
                 library = ReadLibrary(query.Stamp, root, token);
                 projection = null;
             }
@@ -163,7 +165,9 @@ public sealed partial class GameWorkspace
             token.ThrowIfCancellationRequested();
             return new(workspaceId, query.Stamp, query.GameId, query.Scan, library.Revision, library.Selection,
                 Detail(library.Active), Detail(target), start, entries.Length, entries.Skip(start).Take(80).Select(e => e.Info).ToArray(),
-                offset, ordered.Length, rows, included, authority, restriction, nameOrder);
+                offset, ordered.Length, rows, included, authority, restriction, nameOrder,
+                target != null && target == library.Active && history.CanUndo,
+                target != null && target == library.Active && history.CanRedo);
         }
     }
 

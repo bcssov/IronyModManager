@@ -12,7 +12,7 @@ Current code and tests establish implemented behavior. Owner decisions define in
 
 ## V2 implementation freedom and review
 
-Interaction semantics are part of functional parity. Modernize visuals and internals while preserving the user's actions, shortcuts, selection and effects. Extra steps or confirmations require owner approval. Task 29's Add selected and Remove selected controls are temporary. Under #94 restore direct synchronized membership checkboxes, v1 multi-selection and 1:1 shared collection Undo/Redo across additions, removals, moves and saved sorts. View-only sorting creates no history.
+Interaction semantics are part of functional parity. Modernize visuals and internals while preserving the user's actions, shortcuts, selection and effects. Extra steps or confirmations require owner approval. Checkboxes apply membership directly. Keep row selection independent. The installed header changes the complete eligible filter in one edit, even across virtual windows. Preserve shared collection Undo/Redo across membership, moves and durable sorting. Browsing, scrolling and selection alone never write or enter history.
 
 Functional parity does not require implementation parity. Use v1 as a behavioral reference and source of accumulated domain knowledge. Preserve owner intent, supported capabilities, domain invariants, user data, migration compatibility and external interoperability. Separate those requirements from incidental coupling and historical limitations. The maintenance priorities below apply to v1.
 

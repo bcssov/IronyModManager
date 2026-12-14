@@ -21,6 +21,11 @@ namespace IronyModManager.Shared
             public const string OrderUnchanged = Prefix + "OrderUnchanged";
             public const string SortDescendingHint = Prefix + "SortDescendingHint";
             public const string BlockStart = Prefix + "BlockStart";
+            public const string SelectionLimit = Prefix + "SelectionLimit";
+            public const string ToggleMatches = Prefix + "ToggleMatches";
+            public const string Membership = Prefix + "Membership";
+            public const string RemoveMember = Prefix + "RemoveMember";
+            public const string Evaluating = Prefix + "Evaluating";
             public const string AddSelected = Prefix + "AddSelected";
             public const string RemoveSelected = Prefix + "RemoveSelected";
             public const string PickAdd = Prefix + "PickAdd";

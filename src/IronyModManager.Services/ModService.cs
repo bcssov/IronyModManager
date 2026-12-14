@@ -364,10 +364,13 @@ namespace IronyModManager.Services
             return parameters.IsSelected.Result.HasValue ? null : Filter(collection, parameters, achievement);
         }
 
+        public virtual IEnumerable<IMod> FilterActiveMods(IEnumerable<IMod> collection, string text, Func<IMod, AchievementStatus> achievement, Func<IMod, bool> selected) =>
+            Filter(collection, CleanSearchResult(searchParser.Parse(languageService.GetSelected().Abrv, text)), achievement, selected: selected);
+
         public virtual IEnumerable<IMod> FilterMembers(IEnumerable<IMod> members, string text, Func<IMod, AchievementStatus> achievement) =>
             Filter(members, CleanSearchResult(searchParser.Parse(languageService.GetSelected().Abrv, text)), achievement, membersOnly: true);
 
-        private IEnumerable<IMod> Filter(IEnumerable<IMod> collection, ParsedSearchResult parameters, Func<IMod, AchievementStatus> achievement, bool membersOnly = false)
+        private IEnumerable<IMod> Filter(IEnumerable<IMod> collection, ParsedSearchResult parameters, Func<IMod, AchievementStatus> achievement, bool membersOnly = false, Func<IMod, bool> selected = null)
         {
             static bool matches(string value, IReadOnlyList<string> pos, IReadOnlyList<string> neg)
             {
@@ -407,8 +410,8 @@ namespace IronyModManager.Services
                 .ConditionalFilter(parameters.IsSelected.Result.HasValue, q =>
                 {
                     return parameters.IsSelected.Negate
-                        ? q.Where(p => (membersOnly || p.IsSelected) != parameters.IsSelected.Result.GetValueOrDefault())
-                        : q.Where(p => (membersOnly || p.IsSelected) == parameters.IsSelected.Result.GetValueOrDefault());
+                        ? q.Where(p => (membersOnly || (selected?.Invoke(p) ?? p.IsSelected)) != parameters.IsSelected.Result.GetValueOrDefault())
+                        : q.Where(p => (membersOnly || (selected?.Invoke(p) ?? p.IsSelected)) == parameters.IsSelected.Result.GetValueOrDefault());
                 })
                 .ConditionalFilter(parameters.Source.Any(), q => q.Where(p => parameters.Source.Any(s => !s.Negate ? p.Source == SourceTypeToModSource(s.Result) : sourceNegateCol.All(a => p.Source != SourceTypeToModSource(a.Result)))))
                 .ConditionalFilter(parameters.Version.Any(), q => q.Where(p => parameters.Version.Any(s => !s.Negate ? IsValidVersion(p.VersionData, s.Version) : !versionNegateCol.Any(a => IsValidVersion(p.VersionData, a.Version)))));

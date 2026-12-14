@@ -137,6 +137,12 @@ The highest risks are implicit selected-game state, stale draft submission, diff
 
 ## Collection interaction contract under #61
 
-Interaction semantics are part of functional parity. Modernize visuals and internals while preserving the user's actions, shortcuts, selection and effects. Extra steps or confirmations require owner approval. Task 29's Add selected and Remove selected controls are temporary. Under #94 restore direct synchronized membership checkboxes, v1 multi-selection and 1:1 shared collection Undo/Redo across additions, removals, moves and saved sorts. View-only sorting creates no history.
+Interaction semantics are part of functional parity. Modernize visuals and internals while preserving the user's actions, shortcuts, selection and effects. Extra steps or confirmations require owner approval. Checkboxes apply membership directly. Keep row selection independent. The installed header changes the complete eligible filter in one edit, even across virtual windows. Preserve shared collection Undo/Redo across membership, moves and durable sorting. Browsing, scrolling and selection alone never write or enter history.
 
 [Task 30](task-30-validation.md) coordinates moves and durable name sorts through the same Application and Services boundary as membership. Services owns the detached collection draft and one guarded setter. The renderer owns the focus and temporary display order. Engine collection history belongs at the shared change boundary, separate from the proposed text editor history above. A confirmed edit is eligible once, even if a result lookup delivered it. No-op, rejected, pending and unconfirmed requests cannot be recorded as changes.
+
+### Interactive collection workspace
+
+[Task 31](task-31-validation.md) extends this boundary. GameWorkspace binds the current installed query to the active projection. Its filter token identifies the full ordered match set in that dataset. Services applies a single draft to the validated source. Application advances history once after confirmed persistence, before reporting the new revision. Loss of the reply leaves this committed engine state intact. The UI can request one exact result lookup and then reread the projection.
+
+The renderer keeps a moving window per list. It sends installed identities or original occurrence positions for explicit gestures. A header click sends a filter token instead of materializing a selection. Lazy achievement requests are read-only and subordinate to the foreground query. A search that depends on achievement status examines the complete applicable dataset.

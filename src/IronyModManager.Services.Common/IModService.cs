@@ -98,6 +98,9 @@ namespace IronyModManager.Services.Common
         [GameStateSafetyExempt("Search over an existing discovery result. Null means membership is required.")]
         IEnumerable<IMod> FilterInstalledMods(IEnumerable<IMod> collection, string text, System.Func<IMod, AchievementStatus> achievement);
 
+        [GameStateSafetyExempt("Read-only search over the current scan and resolved membership.")]
+        IEnumerable<IMod> FilterActiveMods(IEnumerable<IMod> collection, string text, System.Func<IMod, AchievementStatus> achievement, System.Func<IMod, bool> selected);
+
         /// <summary>
         /// Finds the mod.
         /// </summary>

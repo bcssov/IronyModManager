@@ -17,7 +17,8 @@ public sealed record CollectionEdit(
     [property: JsonRequired] string Name,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MembershipChange Membership = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OrderMove Move = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? SortScan = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? SortScan = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? FilterId = null)
 {
     public bool Matches(CollectionEdit other) => this with { Membership = null, Move = null } == other with { Membership = null, Move = null } &&
         (Move == null ? other.Move == null : other.Move != null && Move.Destination == other.Move.Destination &&
@@ -39,6 +40,7 @@ public sealed record CollectionEditResult(CollectionEdit Command, string Status,
 
 public sealed partial class GameWorkspace
 {
+    private readonly CollectionHistory history = new();
     private bool recoveryRequired;
 
     public void RecoverCollectionWork(string profile)
@@ -65,7 +67,9 @@ public sealed partial class GameWorkspace
             !ValidId(command.Stamp) || command.GameId is not { Length: > 0 and <= 64 } ||
             command.ActiveId != null && !ValidId(command.ActiveId) ||
             command.CollectionId != null && !ValidId(command.CollectionId) ||
-            command.Operation is not ("create" or "rename" or "duplicate" or "delete" or "add" or "remove" or "move" or "sortAsc" or "sortDesc") ||
+            command.Operation is not ("create" or "rename" or "duplicate" or "delete" or "add" or "remove" or "move" or "sortAsc" or "sortDesc" or "undo" or "redo" or "toggleAll" or "uncheck") ||
+            (command.Operation == "toggleAll" || command.Operation == "uncheck" ? command.FilterId is null || command.FilterId == Guid.Empty : command.FilterId != null && (command.Operation != "add" || command.FilterId == Guid.Empty)) ||
+            (command.Operation is "undo" or "redo" or "toggleAll" or "uncheck" && command.CollectionId != command.ActiveId) ||
             !ValidMembership(command) ||
             (command.Operation is "sortAsc" or "sortDesc" ? command.SortScan is not > 0 ||
                 command.ActiveId == null || command.ActiveId != command.CollectionId : command.SortScan != null) ||
@@ -93,7 +97,7 @@ public sealed partial class GameWorkspace
         var index = Array.FindIndex(entries, e => e.Info.Id == command.CollectionId);
         if (command.CollectionId != null && index < 0) return new(command, "stale");
         var source = index < 0 ? null : entries[index].Model;
-        if (command.Membership != null || command.Move != null || command.SortScan != null) return ChangeMembership(command, root, game, source, beginCommit, token);
+        if (command.Operation is "toggleAll" or "undo" or "redo" || command.Membership != null || command.Move != null || command.SortScan != null) return ChangeMembership(command, root, game, source, beginCommit, token);
         var name = command.Name?.Trim();
         if (name != null && (name.Length == 0 || name.Any(char.IsControl))) return new(command, "invalidName");
         if (command.Operation == "rename" && name == source.Name)
@@ -116,6 +120,7 @@ public sealed partial class GameWorkspace
         if (result.Rows == null) return new(command, result.Status);
 
         projection = null;
+        history.Clear();
         library = BuildLibrary(result.Rows, command.Stamp, root, CancellationToken.None);
         var target = command.Operation switch
         {

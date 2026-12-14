@@ -13,7 +13,8 @@ public partial class ModCollectionService
 {
     public virtual CollectionEditOutcome ChangeMembership(IModCollection reviewed, IReadOnlyList<(IMod Mod, bool Included)> additions,
         IReadOnlyList<int> positions, Func<bool> isCurrent, Action beginCommit, CancellationToken token, int? destination = null,
-            IReadOnlyList<string> names = null, bool descending = false)
+            IReadOnlyList<string> names = null, bool descending = false,
+            IReadOnlyList<StoredMember> restore = null, bool filterWide = false)
     {
         lock (serviceLock)
         {
@@ -21,9 +22,10 @@ public partial class ModCollectionService
             var game = GameService.GetSelected();
             if (game == null || game.Type != reviewed.Game) return new("stale");
             if (gameStateSafetyService?.IsLocked(game) != false) return new("blocked");
-            if (names != null ? destination.HasValue || positions.Count != 0 || additions.Count != 0 :
+            if (restore != null ? names != null || destination.HasValue || positions.Count != 0 || additions.Count != 0 :
+                names != null ? destination.HasValue || positions.Count != 0 || additions.Count != 0 :
                 destination.HasValue && positions.Count == 0 || (positions.Count == 0) == (additions.Count == 0) ||
-                positions.Count > 80 || additions.Count > 80)
+                !filterWide && (positions.Count > 80 || additions.Count > 80))
                 return new("blocked");
 
             var all = StorageProvider.GetModCollections().ToList();
@@ -41,7 +43,8 @@ public partial class ModCollectionService
             var count = rows.TakeWhile(r => r.Fields.HasFlag(MemberFields.Descriptor)).Count();
             var changed = true;
             List<StoredMember> next = null;
-            if (names != null)
+            if (restore != null) next = restore.ToList();
+            else if (names != null)
             {
                 if (names.Count != count) return new("stale");
                 var range = Enumerable.Range(0, count);
@@ -64,7 +67,8 @@ public partial class ModCollectionService
                 }
                 else
                 {
-                    foreach (var position in positions.OrderDescending()) rows.RemoveAt(position - 1);
+                    var removed = positions.ToHashSet();
+                    next = rows.Where((_, i) => !removed.Contains(i + 1)).ToList();
                 }
             }
             else

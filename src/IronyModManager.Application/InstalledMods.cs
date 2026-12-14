@@ -10,13 +10,13 @@ using IronyModManager.Services.Common;
 
 namespace IronyModManager.Application;
 
-public sealed record InstalledQuery(Guid WorkspaceId, long Revision, string GameId, string Search, string Sort, bool Descending, int Offset, int Limit);
+public sealed record InstalledQuery(Guid WorkspaceId, long Revision, string GameId, string Search, string Sort, bool Descending, int Offset, int Limit, string Mode = null, Guid? Library = null);
 
 public sealed record InstalledRow(string Id, string Descriptor, string Name, string Alias, string Version,
     string Source, string RemoteId, bool Valid, bool Locked, string Achievement);
 
 public sealed record InstalledPage(Guid WorkspaceId, long Revision, string GameId, int Offset, int Total, int Filtered,
-    bool Authoritative, bool Cached, string LockReason, InstalledRow[] Rows);
+    bool Authoritative, bool Cached, string LockReason, InstalledRow[] Rows, Guid? FilterId = null, string Header = null);
 
 public sealed partial class GameWorkspace
 {
@@ -71,7 +71,8 @@ public sealed partial class GameWorkspace
         token.ThrowIfCancellationRequested();
         if (query == null || query.WorkspaceId == Guid.Empty || query.Revision < 1 || string.IsNullOrWhiteSpace(query.GameId)
             || query.GameId.Length > 64 || query.Search is null or { Length: > 256 } || query.Sort is not ("name" or "version")
-            || query.Offset < 0 || query.Limit is < 1 or > 80)
+            || query.Mode is not (null or "browse" or "evaluate") || query.Mode == "evaluate" && query.Limit > 4 ||
+            query.Library != null && query.Mode == null || query.Offset < 0 || query.Limit is < 1 or > 80)
             throw new DiscoveryException("invalid", "Invalid installed mod query.");
 
         InstalledDataset dataset;
@@ -85,11 +86,22 @@ public sealed partial class GameWorkspace
             RequireCurrentSources(dataset, ObserveCatalog(dataset.Root).Games.FirstOrDefault(e => dataset.IsGame(e.Game.Abrv))?.Game, dataset.Root);
         }
 
-        var page = dataset.Query(query, token);
+        Projection active = null;
+        if (query.Library != null)
+        {
+            lock (selectionLock)
+            {
+                if (library?.Revision != query.Library || library.Active == null || dataset != installed)
+                    throw new DiscoveryException("expired", "Collection changed.");
+                if (projection?.Id == library.Active.Info.Id && projection.Scan == dataset.Revision) active = projection;
+                else throw new DiscoveryException("expired", "Collection not reviewed.");
+            }
+        }
+        var page = dataset.Query(query, token, active);
         lock (selectionLock)
         {
             token.ThrowIfCancellationRequested();
-            if (dataset != installed)
+            if (dataset != installed || active != null && library?.Revision != query.Library)
                 throw new DiscoveryException("expired", "Discovery changed.");
             return page;
         }
@@ -102,7 +114,9 @@ public sealed partial class GameWorkspace
         private readonly Lock queryLock = new();
         private readonly Dictionary<IMod, AchievementStatus> achievements = new(ReferenceEqualityComparer.Instance);
         private HashSet<string> collisions;
-        private (string Search, string Sort, bool Descending, string Locale) last;
+        private (string Search, string Sort, bool Descending, string Locale, Guid? Library) last;
+        private Guid filterId;
+        private string header;
         private IMod[] ordered;
 
         public DiscoveryRoot Root => root;
@@ -129,16 +143,35 @@ public sealed partial class GameWorkspace
             }
         }
 
-        public InstalledPage Query(InstalledQuery query, CancellationToken token)
+        private string Identity(IMod mod) => string.IsNullOrWhiteSpace(mod.DescriptorFile) || collisions.Contains(mod.DescriptorFile)
+            ? null : DescriptorId(game.Type, mod.DescriptorFile);
+
+        public (IMod Mod, string Id)[] Reviewed(Guid filter, Guid revision, CancellationToken token)
+        {
+            lock (queryLock)
+            {
+                if (filterId != filter || last.Library != revision || last.Locale != CultureInfo.CurrentUICulture.Name ||
+                    header is null or "empty") return null;
+                return ordered.Where(m => m.IsValid && !m.IsVirtual).Select(m =>
+                {
+                    token.ThrowIfCancellationRequested();
+                    return (m, Identity(m));
+                }).ToArray();
+            }
+        }
+
+        public InstalledPage Query(InstalledQuery query, CancellationToken token, Projection active)
         {
             lock (queryLock)
             {
                 token.ThrowIfCancellationRequested();
                 collisions ??= FindCollisions(token);
-                var key = (query.Search, query.Sort, query.Descending, CultureInfo.CurrentUICulture.Name);
+                var key = (query.Search, query.Sort, query.Descending, CultureInfo.CurrentUICulture.Name, query.Library);
                 if (ordered == null || last != key)
                 {
                     var matches = string.IsNullOrWhiteSpace(query.Search) ? result.Mods :
+                        active != null ? service.FilterActiveMods(result.Mods, query.Search, mod => Achievement(mod, token),
+                        mod => active.Included.Contains(Identity(mod))) :
                         service.FilterInstalledMods(result.Mods, query.Search, mod => Achievement(mod, token))
                         ?? throw new DiscoveryException("membership", "Collection membership unavailable.");
                     token.ThrowIfCancellationRequested();
@@ -150,6 +183,24 @@ public sealed partial class GameWorkspace
                         .ThenBy(m => m.DescriptorFile, StringComparer.Ordinal)
                         .ThenBy(m => m.FullPath, StringComparer.Ordinal).ThenBy(m => m.RemoteId).ToArray();
                     token.ThrowIfCancellationRequested();
+                    var valid = 0;
+                    var included = 0;
+                    var ambiguous = false;
+                    if (active != null)
+                    {
+                        foreach (var m in index)
+                        {
+                            token.ThrowIfCancellationRequested();
+                            if (!m.IsValid || m.IsVirtual) continue;
+                            valid++;
+                            var id = Identity(m);
+                            if (id == null) ambiguous = true;
+                            else if (active.Included.Contains(id)) included++;
+                        }
+                    }
+                    header = active == null ? null : ambiguous ? "unavailable" : valid == 0 ? "empty" :
+                        included == 0 ? "none" : included == valid ? "all" : "mixed";
+                    filterId = Guid.NewGuid();
                     ordered = index;
                     last = key;
                 }
@@ -165,10 +216,11 @@ public sealed partial class GameWorkspace
                         DescriptorId(game.Type, descriptor);
                     rows[i] = new(id, Label(descriptor, 512), Label(mod.Name, 256), Label(mod.NameOverride, 256),
                         Label(mod.Version, 64), mod.Source.ToString(), mod.RemoteId?.ToString(CultureInfo.InvariantCulture),
-                        mod.IsValid, mod.IsLocked, Achievement(mod, token).ToString());
+                        mod.IsValid, mod.IsLocked, (query.Mode == "browse" ? achievements.GetValueOrDefault(mod, mod.AchievementStatus)
+                            : Achievement(mod, token)).ToString());
                 }
                 return new(query.WorkspaceId, generation, game.Abrv, query.Offset, total, ordered.Length,
-                    result.IsAuthoritative, result.FromCache, lockReason, rows);
+                    result.IsAuthoritative, result.FromCache, lockReason, rows, active == null ? null : filterId, header);
             }
         }
 
