@@ -14,7 +14,7 @@ public partial class ModCollectionService
     public virtual CollectionEditOutcome ChangeMembership(IModCollection reviewed, IReadOnlyList<(IMod Mod, bool Included)> additions,
         IReadOnlyList<int> positions, Func<bool> isCurrent, Action beginCommit, CancellationToken token, int? destination = null,
             IReadOnlyList<string> names = null, bool descending = false,
-            IReadOnlyList<StoredMember> restore = null, bool filterWide = false)
+            IReadOnlyList<StoredMember> restore = null, bool filterWide = false, IWorkingCollections working = null, IModCollection[] snapshot = null)
     {
         lock (serviceLock)
         {
@@ -29,7 +29,8 @@ public partial class ModCollectionService
                 !filterWide && (positions.Count > 80 || additions.Count > 80))
                 return new("blocked");
 
-            var all = StorageProvider.GetModCollections().ToList();
+            var all = working == null ? StorageProvider.GetModCollections().ToList() :
+                snapshot.Select(c => c.CollectionId == reviewed.CollectionId ? Mapper.Map<IModCollection>(c) : c).ToList();
             var catalog = all.Where(c => c.Game == game.Type)
                 .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase.WithNaturalSort()).ToArray();
             var active = catalog.Where(c => c.IsSelected).Take(2).ToArray();
@@ -115,6 +116,11 @@ public partial class ModCollectionService
             token.ThrowIfCancellationRequested();
             if (!changed) return new("unchanged");
             beginCommit();
+            if (working != null)
+            {
+                working.Accept(draft);
+                return new("changed", catalog);
+            }
             try
             {
                 return StorageProvider.SetModCollections(all) ? new("changed", catalog) : new("failed");

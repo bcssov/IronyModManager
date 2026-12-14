@@ -83,7 +83,8 @@ internal sealed class EngineHost : IDisposable
             if (opening.PreviewOnly) Bootstrap.PostStartup();
             else if (runPostStartup)
             {
-                Preferences = Get<ApplicationPreferences>();
+                Get<IronyModManager.Services.Common.IModCollectionService>().WorkingCollections(profilePath, true);
+            Preferences = Get<ApplicationPreferences>();
                 Preferences.RestoreLocale();
                 if (opening.CommitUpgrade == null) Bootstrap.PostStartup();
                 // GameRegistration supplies the authoritative roots for physical recovery.

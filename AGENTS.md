@@ -349,3 +349,7 @@ Use engineering judgment:
 - keep blast radius understandable;
 - prefer domain clarity over cosmetic purity;
 - keep official release/security responsibilities separate from contributor validation.
+
+## Workspace snapshots (#97)
+
+C# owns the working collection and shared history. Distinguish accepted edits, recovery checkpoints and durable profile saves. Serialize every profile writer and flush before lifecycle transitions. Preserve schema 4 and physical ownership evidence. Keep JSON-RPC transfers bounded and ordinary scrolling local. Cached discovery never grants live filesystem authority.

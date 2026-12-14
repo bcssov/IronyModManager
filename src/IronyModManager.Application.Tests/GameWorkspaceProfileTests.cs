@@ -2016,6 +2016,164 @@ public sealed class GameWorkspaceProfileTests : IDisposable
         Assert.True(row.Members.Where((_, i) => i != 1).SequenceEqual(stored.Members, StoredMember.ContentComparer));
     }
 
+    [Fact]
+    public async Task Working_snapshots_coalesce_and_preserve_preferences()
+    {
+        const int count = 551;
+        var data = Directory.CreateDirectory(Path.Combine(profile.FullName, "header")).FullName;
+        var mod = Directory.CreateDirectory(Path.Combine(data, "mod")).FullName;
+        Directory.CreateDirectory(Path.Combine(mod, "real"));
+        File.WriteAllText(Path.Combine(mod, "real.mod"), "name=\"Real\"\npath=\"mod/real\"");
+        File.WriteAllText(Path.Combine(mod, "invalid.mod"), "name=\"Invalid\"\npath=\"mod/not-present\"");
+        using (var container = Open())
+        {
+            var storage = container.GetInstance<IStorageProvider>();
+            RegisterGame(container, storage, "Fixture", "test", data);
+            var prefs = storage.GetPreferences();
+            prefs.Game = "Fixture";
+            prefs.Locale = "en";
+            storage.SetPreferences(prefs);
+            var collection = container.GetInstance<IModCollection>();
+            collection.Name = "Header";
+            collection.Game = "Fixture";
+            collection.IsSelected = true;
+            var mixed = count > 1;
+            collection.Mods = Enumerable.Range(0, count).Select(i => i switch
+            {
+                1 or 82 => "mod/absent.mod",
+                90 => "mod/invalid.mod",
+                _ => "mod/real.mod"
+            }).ToArray();
+            collection.ModNames = Enumerable.Range(0, count + (mixed ? 1 : 0)).Select(i => i == 82 ? null : $"Slot {i}").ToArray();
+            collection.ModPaths = mixed ? ["path", null] : [];
+            collection.ModIds = mixed ? [null, null] : [];
+            var patch = Directory.CreateDirectory(Path.Combine(mod, collection.PatchDirectoryName)).FullName;
+            OwnFixture(collection, data, mod, patch, Guid.NewGuid());
+            File.WriteAllText(Path.Combine(patch, "keep"), "payload");
+            storage.SetModCollections([collection]);
+            var original = storage.GetModCollections().Single().Members;
+            var ws = container.GetInstance<GameWorkspace>();
+            var context = ws.ReadContext(null).Context;
+            var scan = await ws.InspectAsync("test", true, null, default);
+            var query = new CollectionQuery(scan.WorkspaceId, context.Stamp, "test", scan.Revision, null, null, 0, "", "order", false, 0, 1, []);
+            CollectionPage Read() => ws.BrowseCollections(query, null, default);
+            Assert.Equal("saved", ws.WorkingStatus(profile.FullName, false).State);
+            var writes = 0;
+            container.GetInstance<IDatabase>().PropertyChanging += (_, e) =>
+            {
+                if (e.PropertyName == nameof(IDatabase.ModCollection)) writes++;
+            };
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            var journal = Path.Combine(profile.FullName, "working-collection.bin");
+            var checkpoints = 0;
+            using var observer = new FileSystemWatcher(profile.FullName);
+            observer.Renamed += (_, e) => { if (e.FullPath == journal) System.Threading.Interlocked.Increment(ref checkpoints); };
+            observer.EnableRaisingEvents = true;
+            var retained = GC.GetTotalMemory(true);
+            var allocation = GC.GetAllocatedBytesForCurrentThread();
+            timer.Restart();
+            for (var i = 0; i < 101; i++)
+            {
+                var page = Read();
+                var edit = new CollectionEdit(Guid.NewGuid(), page.WorkspaceId, page.Stamp, "test",
+                    page.Revision, collection.CollectionId, collection.CollectionId, "move", null, Move: new([1], 2));
+                Assert.Equal("changed", ws.EditCollection(edit, null, profile.FullName, () => { }, default).Status);
+            }
+            Console.WriteLine($"101 moves {timer.ElapsedMilliseconds}ms caller allocation {GC.GetAllocatedBytesForCurrentThread() - allocation}, retained delta {GC.GetTotalMemory(true) - retained}");
+            var latest = System.Threading.SpinWait.SpinUntil(() => ws.WorkingStatus(profile.FullName, false).Checkpoint == 101, 5000);
+            Console.WriteLine($"checkpoint {latest} at {timer.ElapsedMilliseconds}ms, observed {checkpoints} journal publishes, last bytes {(new FileInfo(journal) is { Exists: true } file ? file.Length : 0)}");
+            prefs.Locale = "fr";
+            storage.SetPreferences(prefs);
+            timer.Restart();
+            var result = ws.WorkingStatus(profile.FullName, true);
+            Console.WriteLine($"flush {timer.Elapsed.TotalMilliseconds:F2}ms, profile writes {writes}");
+            Assert.Equal("saved", result.State);
+            Assert.Equal(101, result.Persisted);
+            Assert.InRange(writes, 1, 3);
+            Assert.False(File.Exists(Path.Combine(profile.FullName, "working-collection.bin")));
+        }
+        using var reopened = Open();
+        var persisted = reopened.GetInstance<IStorageProvider>();
+        Assert.Equal("fr", persisted.GetPreferences().Locale);
+        Assert.Equal("Slot 1", persisted.GetModCollections().Single().Members[0].Name);
+    }
+
+    [Fact]
+    public async Task Catalog_revalidates_content_and_preserves_a_missing_source()
+    {
+        var data = Directory.CreateDirectory(Path.Combine(profile.FullName, "data")).FullName;
+        var mod = Directory.CreateDirectory(Path.Combine(data, "mod")).FullName;
+        Directory.CreateDirectory(Path.Combine(mod, "real"));
+        var descriptor = Path.Combine(mod, "real.mod");
+        File.WriteAllText(descriptor, "name=\"Old\"\npath=\"mod/real\"");
+        var timestamp = File.GetLastWriteTimeUtc(descriptor);
+        using var container = Open();
+        var storage = container.GetInstance<IStorageProvider>();
+        RegisterGame(container, storage, "Fixture", "test", data);
+        var prefs = storage.GetPreferences();
+        prefs.Game = "Fixture";
+        storage.SetPreferences(prefs);
+        var game = container.GetInstance<IGameService>().GetSelected();
+        var service = container.GetInstance<IModService>();
+        Task<InstalledModsResult> Read(bool preview = false) => service.InspectCatalogAsync(game, profile.FullName, preview, default);
+        var prior = File.ReadAllBytes(StoreFile);
+        Assert.True((await Read(true)).IsAuthoritative);
+        var cache = Directory.GetFiles(Path.Combine(profile.FullName, "installed-cache")).Single();
+        var first = File.ReadAllBytes(cache);
+        Assert.Equal("Old", (await Read()).Mods.Single().Name);
+        Assert.Equal(first, File.ReadAllBytes(cache));
+        File.WriteAllText(descriptor, "name=\"New\"\npath=\"mod/real\"");
+        File.SetLastWriteTimeUtc(descriptor, timestamp);
+        var warm = await Read(true);
+        Assert.True(warm.FromCache);
+        Assert.False(warm.IsAuthoritative);
+        Assert.Equal("Old", warm.Mods.Single().Name);
+        Assert.Equal("New", (await Read()).Mods.Single().Name);
+        File.WriteAllText(cache, "corrupt");
+        Assert.True((await Read(true)).IsAuthoritative);
+        var known = File.ReadAllBytes(cache);
+        Directory.Move(mod, Path.Combine(data, "offline"));
+        var missing = await Read();
+        Assert.False(missing.IsAuthoritative);
+        Assert.True(missing.FromCache);
+        Assert.Equal("New", missing.Mods.Single().Name);
+        Assert.Equal(known, File.ReadAllBytes(cache));
+        Assert.Equal(prior, File.ReadAllBytes(StoreFile));
+    }
+
+    [Fact]
+    public async Task Catalog_archive_batch_survives_warm_sync()
+    {
+        var data = Directory.CreateDirectory(Path.Combine(profile.FullName, "data")).FullName;
+        var mod = Directory.CreateDirectory(Path.Combine(data, "mod")).FullName;
+        for (var i = 0; i < 551; i++)
+        {
+            using var archive = System.IO.Compression.ZipFile.Open(Path.Combine(mod, $"{i}.zip"), System.IO.Compression.ZipArchiveMode.Create);
+            archive.CreateEntry("common/test.txt");
+            File.WriteAllText(Path.Combine(mod, $"{i}.mod"), $"name=\"Archive {i}\"\narchive=\"mod/{i}.zip\"");
+        }
+        using var container = Open();
+        var storage = container.GetInstance<IStorageProvider>();
+        RegisterGame(container, storage, "Fixture", "test", data);
+        var prefs = storage.GetPreferences();
+        prefs.Game = "Fixture";
+        storage.SetPreferences(prefs);
+        var game = container.GetInstance<IGameService>().GetSelected();
+        var service = container.GetInstance<IModService>();
+        var memory = GC.GetTotalMemory(true);
+        foreach (var phase in new[] { "cold", "warm", "verify" })
+        {
+            var allocated = GC.GetTotalAllocatedBytes(true);
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            var result = await service.InspectCatalogAsync(game, profile.FullName, phase != "verify", default);
+            timer.Stop();
+            Console.WriteLine($"{phase} {timer.Elapsed.TotalMilliseconds:F2}ms allocated {GC.GetTotalAllocatedBytes(true)-allocated} retained delta {GC.GetTotalMemory(true)-memory}");
+            Assert.Equal(551, result.Mods.Count());
+            Assert.Equal(phase == "warm", result.FromCache);
+            Assert.Equal(phase != "warm", result.IsAuthoritative);
+        }
+    }
+
     private Container Open()
     {
         var container = new Container();

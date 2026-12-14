@@ -1,0 +1,111 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Threading;
+using IronyModManager.IO.Common.Readers;
+using IronyModManager.Models.Common;
+using IronyModManager.Storage.Common;
+
+namespace IronyModManager.Services;
+
+// Only the read-only workspace projection uses these fields. Descriptor writes,
+// Apply and solver must still read their complete domain input.
+internal sealed class DescriptorCatalog(IStorageProvider storage, IGame game, string profile,
+    Func<IMod> create, CancellationToken token)
+{
+    private sealed record Entry(string File, long Size, DateTime? Modified, string Digest,
+        string Name, string Version, string FileName, long? Id, ModSource Source, bool Locked,
+        string Descriptor, string Path, bool Valid);
+    private sealed record Snapshot(string Key, string Checksum, Entry[] Rows);
+
+    private readonly ConcurrentDictionary<string, Entry> next = new(StringComparer.Ordinal);
+    private Dictionary<string, Entry> previous;
+    private readonly string key = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
+    {
+        Format = 1, Parser = 1, game.Type, game.UserDirectory, game.ModDescriptorType, game.CustomModDirectory,
+        game.WorkshopDirectory, game.SteamAppId, game.BaseSteamGameDirectory, game.LinuxProtonVersion
+    })));
+
+    private string Hash<T>(T value) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value)));
+
+    public bool Load()
+    {
+        try
+        {
+            var bytes = storage.ReadCatalog(profile, key);
+            if (bytes == null) return false;
+            var data = JsonSerializer.Deserialize<Snapshot>(bytes);
+            if (data?.Key != key || data.Rows == null || data.Checksum != Hash(data.Rows) ||
+                data.Rows.Any(e => e?.File == null || e.Name == null || e.Descriptor == null || !Enum.IsDefined(e.Source))) return false;
+            previous = data.Rows.ToDictionary(e => e.File, StringComparer.Ordinal);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    private IMod Restore(Entry e)
+    {
+        var mod = create();
+        mod.Game = game.Type;
+        mod.Name = e.Name;
+        mod.Version = e.Version;
+        mod.FileName = e.FileName;
+        mod.RemoteId = e.Id;
+        mod.Source = e.Source;
+        mod.DescriptorFile = e.Descriptor;
+        mod.IsLocked = e.Locked;
+        return mod;
+    }
+
+    public IMod[] Preview()
+    {
+        if (previous == null) return null;
+        var aliases = storage.GetModAliases().Where(a => a.Game == game.Type).ToArray();
+        return previous.Values.Select(e =>
+        {
+            token.ThrowIfCancellationRequested();
+            var mod = Restore(e);
+            mod.FullPath = e.Path;
+            mod.IsValid = e.Valid;
+            mod.NameOverride = aliases.FirstOrDefault(a => string.Equals(a.DescriptorFile, e.Descriptor, StringComparison.OrdinalIgnoreCase))?.NameOverride;
+            return mod;
+        }).ToArray();
+    }
+
+    public IMod Parse(IFileInfo file, Func<IMod> parse, out string digest)
+    {
+        token.ThrowIfCancellationRequested();
+        digest = Hash(file.Content);
+        // Re-run live path resolution, source classification, validity, lock and
+        // alias projection even on hits. Never reuse archive achievement results.
+        return previous != null && previous.TryGetValue(file.FileName, out var item) &&
+            item.Size == file.Size && item.Digest == digest ? Restore(item) : parse();
+    }
+
+    public void Observe(IFileInfo file, string digest, IMod mod)
+    {
+        next[file.FileName] = new(file.FileName, file.Size, file.LastModified, digest, mod.Name, mod.Version,
+            mod.FileName, mod.RemoteId, mod.Source, mod.IsLocked, mod.DescriptorFile, mod.FullPath, mod.IsValid);
+    }
+
+    public void Publish()
+    {
+        token.ThrowIfCancellationRequested();
+        if (previous != null && next.Count == previous.Count && next.All(e => previous.GetValueOrDefault(e.Key) == e.Value)) return;
+        var rows = next.Values.OrderBy(e => e.File, StringComparer.Ordinal).ToArray();
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new Snapshot(key, Hash(rows), rows));
+        token.ThrowIfCancellationRequested();
+        try { storage.WriteCatalog(profile, key, bytes); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Cache write failure cannot invalidate a verified live scan.
+        }
+    }
+}

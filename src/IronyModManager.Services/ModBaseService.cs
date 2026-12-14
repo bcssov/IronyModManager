@@ -677,7 +677,10 @@ namespace IronyModManager.Services
         protected virtual IEnumerable<IMod> GetInstalledModsInternal(IGame game, bool ignorePatchMods) =>
             ReadInstalledModsInternal(game, ignorePatchMods, useCache: true);
 
-        protected IEnumerable<IMod> ReadInstalledModsInternal(IGame game, bool ignorePatchMods, bool useCache)
+        protected IEnumerable<IMod> ReadInstalledModsInternal(IGame game, bool ignorePatchMods, bool useCache) =>
+            ReadInstalledModsInternal(game, ignorePatchMods, useCache, null);
+
+        private protected IEnumerable<IMod> ReadInstalledModsInternal(IGame game, bool ignorePatchMods, bool useCache, DescriptorCatalog catalog)
         {
             ArgumentNullException.ThrowIfNull(game);
 
@@ -696,7 +699,9 @@ namespace IronyModManager.Services
                     var args = new ModParserArgs { BaseSteamDirectory = game.BaseSteamGameDirectory, IsProton = !string.IsNullOrWhiteSpace(game.LinuxProtonVersion), SteamAppId = game.SteamAppId };
                     installedMods.Where(p => p.Content.Any()).AsParallel().WithDegreeOfParallelism(MaxModsToProcess).ForAll(installedMod =>
                     {
-                        var mod = Mapper.Map<IMod>(ModParser.Parse(installedMod.Content, MapDescriptorModType(game.ModDescriptorType), args));
+                        IMod Parse() => Mapper.Map<IMod>(ModParser.Parse(installedMod.Content, MapDescriptorModType(game.ModDescriptorType), args));
+                        string digest = null;
+                        var mod = catalog == null ? Parse() : catalog.Parse(installedMod, Parse, out digest);
                         if (ignorePatchMods && IsPatchModInternal(mod))
                         {
                             return;
@@ -743,6 +748,7 @@ namespace IronyModManager.Services
                         mod.IsValid = File.Exists(mod.FullPath) || Directory.Exists(mod.FullPath);
                         mod.Game = game.Type;
                         mod.NameOverride = aliases.FirstOrDefault(p => p.DescriptorFile.Equals(mod.DescriptorFile, StringComparison.OrdinalIgnoreCase))?.NameOverride;
+                        catalog?.Observe(installedMod, digest, mod);
                         result.Add(mod);
                     });
                 }

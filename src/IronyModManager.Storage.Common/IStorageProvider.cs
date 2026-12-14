@@ -27,6 +27,10 @@ namespace IronyModManager.Storage.Common
     /// </remarks>
     public interface IStorageProvider
     {
+        ICollectionCheckpoint OpenCheckpoint(string profile);
+
+        byte[] ReadCatalog(string profile, string key);
+        void WriteCatalog(string profile, string key, byte[] payload);
         #region Methods
 
         /// <summary>

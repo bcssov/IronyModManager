@@ -207,7 +207,10 @@ namespace IronyModManager.Services.Common
         CollectionEditOutcome ChangeMembership(IModCollection reviewed, IReadOnlyList<(IMod Mod, bool Included)> additions,
             IReadOnlyList<int> positions, Func<bool> isCurrent, Action beginCommit, CancellationToken token, int? destination = null,
             IReadOnlyList<string> names = null, bool descending = false,
-            IReadOnlyList<StoredMember> restore = null, bool filterWide = false);
+            IReadOnlyList<StoredMember> restore = null, bool filterWide = false, IWorkingCollections working = null, IModCollection[] snapshot = null);
+
+        [GameStateSafetyExempt("Checkpoints only publish previously admitted revisions.")]
+        IWorkingCollections WorkingCollections(string profile, bool recover);
 
         #endregion Methods
     }

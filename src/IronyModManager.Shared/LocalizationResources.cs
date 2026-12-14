@@ -18,6 +18,9 @@ namespace IronyModManager.Shared
             public const string PickMember = Prefix + "PickMember";
             public const string SortAndSave = Prefix + "SortAndSave";
             public const string CustomOrder = Prefix + "CustomOrder";
+            public const string Working = Prefix + "Working";
+            public const string Checkpoint = Prefix + "Checkpoint";
+            public const string RetrySave = Prefix + "RetrySave";
             public const string OrderUnchanged = Prefix + "OrderUnchanged";
             public const string SortDescendingHint = Prefix + "SortDescendingHint";
             public const string BlockStart = Prefix + "BlockStart";

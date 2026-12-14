@@ -132,3 +132,7 @@ The [first-run onboarding workflow](first-run-onboarding.md) validates locale an
 ## Context target review
 
 GameWorkspace.ResolveTargets uses the existing selection lock and checks workspace, effective game, context stamp, scan, current sources, library and reviewed installed ID or exact inspected occurrence. A repeated descriptor can have separate historical occurrences. An ambiguous resolution cannot pick the first match. Installed evaluation does not replace the reviewed browse window. Application calls IModService.ResolveTargets. Services classify the source and verify the full path. The call neither discovers mods nor requests write authority. Only an authoritative unlocked dataset can supply a live open target. Read-only text and links may remain available under a lock. Existing history edits still require active, editable authority. See [Task 34](task-34-validation.md).
+
+## Task 35 workspace contract
+
+GameWorkspace owns the working sequence and reviewed revision. Services owns background checkpoint scheduling and verification through Storage. Application consumes service contracts only. See [workspace snapshots](workspace-snapshots.md) for the current contract and qualification limits.

@@ -599,8 +599,27 @@ namespace IronyModManager.Services
             return await RefreshInstalledModsInternalAsync(game, revalidationLock);
         }
 
+        public virtual async Task<InstalledModsResult> InspectCatalogAsync(IGame game, string profile, bool preview,
+            System.Threading.CancellationToken token)
+        {
+            var catalog = new DescriptorCatalog(StorageProvider, game, profile, modFactory, token);
+            var cached = catalog.Load();
+            if (preview && cached) return new InstalledModsResult { FromCache = true, Mods = catalog.Preview() };
+            InstalledModsResult result;
+            try
+            {
+                result = await RefreshInstalledModsInternalAsync(game, allowDescriptorInitialization: false, catalog: catalog);
+            }
+            catch (AggregateException) when (token.IsCancellationRequested)
+            {
+                throw new OperationCanceledException(token);
+            }
+            if (!result.IsAuthoritative && cached) return new InstalledModsResult { FromCache = true, Mods = catalog.Preview() };
+            return result;
+        }
+
         private async Task<InstalledModsResult> RefreshInstalledModsInternalAsync(IGame game, GameStateLockInfo revalidationLock = null,
-            bool allowDescriptorInitialization = true, bool inspectLocked = false)
+            bool allowDescriptorInitialization = true, bool inspectLocked = false, DescriptorCatalog catalog = null)
         {
             using var mutex = await modReadLock.LockAsync();
             ArgumentNullException.ThrowIfNull(game);
@@ -628,7 +647,10 @@ namespace IronyModManager.Services
             try
             {
                 Cache.Invalidate(new CacheInvalidateParameters { Region = ModsCacheRegion, Prefix = game.Type, Keys = [regularCacheKey, allCacheKey] });
-                var result = GetInstalledModsInternal(game, true).ToList();
+                var result = (catalog == null ? GetInstalledModsInternal(game, true) :
+                    ReadInstalledModsInternal(game, true, false, catalog)).ToList();
+                if (catalog != null && !await ValidateDiscoverySourcesAsync(game, null, false))
+                    return new InstalledModsResult { IsAuthoritative = false, Mods = [] };
                 var stillAuthoritative = isRevalidation
                     ? gameStateSafetyService.IsCurrentRevalidation(game, revalidationLock)
                     : inspectLocked ? ReferenceEquals(observedLock, gameStateSafetyService.GetLock(game)) : !gameStateSafetyService.IsLocked(game);
@@ -638,6 +660,7 @@ namespace IronyModManager.Services
                     return new InstalledModsResult { IsAuthoritative = false, FromCache = previousRegularMods != null, Mods = previousRegularMods ?? [] };
                 }
 
+                catalog?.Publish();
                 return new InstalledModsResult { IsAuthoritative = true, Mods = result };
             }
             catch (Exception exception) when (fileSystemStateProbe.IsFileSystemAccessFailure(exception))

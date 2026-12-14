@@ -348,6 +348,83 @@ public sealed partial class EngineProcessTests
         await StopIpc(ipc);
     }
 
+    [Fact]
+    public async Task Working_checkpoint_survives_process_loss_and_blocks_stale_recovery()
+    {
+        var source = NewDirectory("legacy");
+        var data = NewDirectory("data");
+        var mods = Directory.CreateDirectory(Path.Combine(data, "mod")).FullName;
+        var file = Path.Combine(source, "Database_1.28.json");
+        WriteExecutionFixture(file, "Keep", "2026-01-01T00:00:00Z", data);
+        var items = JsonNode.Parse(File.ReadAllText(file));
+        items.AsArray().Single(i => (string)i["Name"] == "Preferences")["Value"]["Game"] = "Stellaris";
+        var collections = IdentityRows(items, "ModCollection");
+        collections.Clear();
+        collections.Add(JsonSerializer.SerializeToNode(new { Game = "Stellaris", Name = "Review", IsSelected = true,
+            Mods = new[] { "mod/a.mod", "mod/a.mod", "mod/gone.mod" }, ModNames = new[] { "First", "Second", "Gone" } }));
+        foreach (var name in new[] { "a", "b", "c" })
+        {
+            Directory.CreateDirectory(Path.Combine(mods, name));
+            File.WriteAllText(Path.Combine(mods, name, "fixture.txt"), "keep");
+            File.WriteAllText(Path.Combine(mods, name + ".mod"), $"name=\"{name}\"\npath=\"mod/{name}\"");
+        }
+        File.WriteAllText(file, items.ToJsonString());
+        byte[] journal;
+        var path = Path.Combine(Profile, "working-collection.bin");
+        await using (var ipc = StartIpc(data, legacyRoot: source))
+        {
+            var review = await InspectOnboarding(ipc);
+            Assert.Equal("Completed", await CompleteOnboarding(ipc, review, "migrate", review.GetProperty("token").GetString(), "hr", "light"));
+            await InitializeIpc(ipc);
+            async Task<JsonElement> Result(string method, object args)
+            {
+                await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 4, method, @params = args }));
+                return (await ipc.ReceiveAsync()).GetProperty("result");
+            }
+            Assert.Equal("saved", (await Result("workspace.working", new { })).GetProperty("state").GetString());
+            var context = (await Result("game.context", new { })).GetProperty("context");
+            var workspaceId = context.GetProperty("workspaceId");
+            var gameId = context.GetProperty("activeGameId");
+            var stamp = context.GetProperty("stamp");
+            var query = new { workspaceId, gameId, stamp, scan = 0, revision = (string)null,
+                collectionId = (string)null, catalogOffset = 0, search = "", sort = "order",
+                descending = false, offset = 0, limit = 1, installedIds = Array.Empty<string>() };
+            var part = await Result("workspace.members", new { query, @base = (string)null });
+            using var batch = JsonDocument.Parse(part.GetProperty("data").GetBytesFromBase64());
+            Assert.Equal(3, batch.RootElement.GetProperty("delta").GetArrayLength());
+            var page = batch.RootElement.GetProperty("header");
+            var id = page.GetProperty("active").GetProperty("id");
+            var prior = File.ReadAllBytes(StoreFile);
+            var edit = new { workspaceId, stamp, gameId, activeId = id, collectionId = id, name = (string)null,
+                attempt = Guid.NewGuid(), operation = "move", revision = page.GetProperty("revision"),
+                move = new { positions = new[] { 1 }, destination = 3 } };
+            var answer = await Result("collections.edit", edit);
+            Assert.Equal("changed", answer.GetProperty("status").GetString());
+            Assert.Equal(answer.GetRawText(), (await Result("collections.result", edit)).GetRawText());
+            for (var i = 0; i < 100 && !File.Exists(path); i++) await Task.Delay(5);
+            journal = File.ReadAllBytes(path);
+            Assert.Equal(prior, File.ReadAllBytes(StoreFile));
+            // IpcChild.DisposeAsync kills this owned process without shutdown.
+        }
+        await using (var restart = StartIpc(data, legacyRoot: source))
+        {
+            await InitializeIpc(restart);
+            Assert.False(File.Exists(path));
+            using var profile = JsonDocument.Parse(File.ReadAllBytes(StoreFile));
+            var slots = ItemsByName(profile.RootElement.GetProperty("items"))["ModCollection"][0].GetProperty("Members");
+            Assert.Equal("First", slots[2].GetProperty("Name").GetString());
+            await StopIpc(restart);
+        }
+        var durable = File.ReadAllBytes(StoreFile);
+        journal[^1] ^= 1;
+        File.WriteAllBytes(path, journal);
+        await using var damaged = StartIpc(data, legacyRoot: source);
+        await damaged.SendAsync("""{"jsonrpc":"2.0","id":9,"method":"session.initialize","params":{"protocolVersion":{"major":1,"minor":0}}}""");
+        AssertError(await damaged.ReceiveAsync(), -32017, 9);
+        Assert.Equal(journal, File.ReadAllBytes(path));
+        Assert.Equal(durable, File.ReadAllBytes(StoreFile));
+    }
+
     private async Task<JsonElement> DescribeSession(IpcChild ipc)
     {
         await ipc.SendAsync("""{"jsonrpc":"2.0","id":8,"method":"session.describe"}""");

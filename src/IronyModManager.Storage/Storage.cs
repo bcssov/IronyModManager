@@ -15,6 +15,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Runtime.InteropServices;
 using AutoMapper;
 using IronyModManager.DI;
@@ -44,6 +45,10 @@ namespace IronyModManager.Storage
         /// </summary>
         private static CompareLogic compareLogic;
 
+        // Jot writes are serialized by dbLock. A collection-only commit never
+        // changes configuration, so game/context reads can continue during IO.
+        private static readonly object settingsLock = new();
+
         #endregion Fields
 
         #region Properties
@@ -64,6 +69,36 @@ namespace IronyModManager.Storage
 
         #region Methods
 
+        private string CatalogPath(string profile, string key)
+        {
+            if (key.Length != 64 || !key.All(char.IsAsciiHexDigitUpper)) throw new ArgumentException(nameof(key));
+            var folder = Path.Combine(profile, "installed-cache");
+            var path = Path.Combine(folder, key + ".json");
+            if (new DirectoryInfo(folder).LinkTarget != null || new FileInfo(path).LinkTarget != null)
+                throw new IOException("Catalog links are unsupported.");
+            return path;
+        }
+
+        public byte[] ReadCatalog(string profile, string key)
+        {
+            var path = CatalogPath(profile, key);
+            return new FileInfo(path) is { Exists: true, Length: <= 67108864 } ? File.ReadAllBytes(path) : null;
+        }
+
+        public void WriteCatalog(string profile, string key, byte[] payload)
+        {
+            if (payload.Length > 67108864) return;
+            var path = CatalogPath(profile, key);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            var tmp = path + "." + Path.GetRandomFileName();
+            using (var stream = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None)) stream.Write(payload);
+            try { File.Move(tmp, path, true); }
+            finally { File.Delete(tmp); }
+        }
+
+        public ICollectionCheckpoint OpenCheckpoint(string profile) => new CollectionCheckpoint(profile, this, dbLock);
+
+
         /// <summary>
         /// Gets the state of the application.
         /// </summary>
@@ -83,7 +118,7 @@ namespace IronyModManager.Storage
         /// <returns>IEnumerable&lt;IGameType&gt;.</returns>
         public virtual IEnumerable<IGameType> GetGames()
         {
-            lock (dbLock)
+            lock (settingsLock)
             {
                 var result = Mapper.Map<List<IGameType>>(Database.Games);
                 return result;
@@ -96,7 +131,7 @@ namespace IronyModManager.Storage
         /// <returns>IEnumerable&lt;IGameSettings&gt;.</returns>
         public virtual IEnumerable<IGameSettings> GetGameSettings()
         {
-            lock (dbLock)
+            lock (settingsLock)
             {
                 var result = Mapper.Map<List<IGameSettings>>(Database.GameSettings);
                 return result;
@@ -153,7 +188,7 @@ namespace IronyModManager.Storage
         /// <returns>IPreferences.</returns>
         public virtual IPreferences GetPreferences()
         {
-            lock (dbLock)
+            lock (settingsLock)
             {
                 var result = Mapper.Map<IPreferences, IPreferences>(Database.Preferences);
                 return result;
@@ -204,6 +239,7 @@ namespace IronyModManager.Storage
         public virtual bool RegisterGame(IGameType gameType)
         {
             lock (dbLock)
+            lock (settingsLock)
             {
                 if (gameType == null || Database.Games.Any(s => s.Name.Equals(gameType.Name, StringComparison.OrdinalIgnoreCase)))
                 {
@@ -332,6 +368,7 @@ namespace IronyModManager.Storage
         public virtual bool SetGameSettings(IEnumerable<IGameSettings> gameSettings)
         {
             lock (dbLock)
+            lock (settingsLock)
             {
                 var data = Mapper.Map<List<IGameSettings>>(gameSettings);
                 if (IsDifferent(data, Database.GameSettings))
@@ -385,6 +422,7 @@ namespace IronyModManager.Storage
         public virtual bool SetPreferences(IPreferences preferences)
         {
             lock (dbLock)
+            lock (settingsLock)
             {
                 var data = Mapper.Map<IPreferences>(preferences);
                 if (IsDifferent(data, Database.Preferences))

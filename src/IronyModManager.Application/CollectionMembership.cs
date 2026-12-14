@@ -3,11 +3,31 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using IronyModManager.Models.Common;
+using IronyModManager.Services.Common;
 
 namespace IronyModManager.Application;
 
 public sealed partial class GameWorkspace
 {
+    private IWorkingCollections working;
+    private string catalogProfile;
+
+    public SaveProgress WorkingStatus(string profile, bool flush)
+    {
+        lock (selectionLock)
+        {
+            working ??= collections.WorkingCollections(profile, false);
+            catalogProfile = profile;
+            if (flush) working.Flush();
+            return working.Status;
+        }
+    }
+
+    public bool Drain()
+    {
+        lock (selectionLock) return working?.Flush() != false;
+    }
+
     private static bool ValidMembership(CollectionEdit command)
     {
         if (command.Operation == "deselectAll")
@@ -107,7 +127,8 @@ public sealed partial class GameWorkspace
         var result = collections.ChangeMembership(source, additions, positions,
             Current, beginCommit, token, command.Move?.Destination,
             command.SortScan != null ? projection.Rows.Select(row => row.Mod.Name).ToArray() : null, command.Operation == "sortDesc",
-            restore, command.FilterId != null || command.Operation == "deselectAll");
+            restore, command.FilterId != null || command.Operation == "deselectAll", working,
+            working == null ? null : library.Entries.Select(e => e.Model).ToArray());
         if (result.Status == "changed")
         {
             history.Committed(command.Operation, source.Members, result.Rows.Single(c => c.CollectionId == source.CollectionId).Members);

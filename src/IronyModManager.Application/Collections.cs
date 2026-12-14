@@ -70,6 +70,7 @@ public sealed partial class GameWorkspace
                 library.Revision != command.Revision || library.Active?.Info.Id != command.ActiveId)
                 return new(command, "stale");
 
+            if (!Drain()) return new(command, "failed");
             var entries = library.Entries;
             var target = Array.FindIndex(entries, e => e.Info.Id == command.CollectionId);
             if (target < 0) return new(command, "unknown");
@@ -94,12 +95,13 @@ public sealed partial class GameWorkspace
 
             // Only the selection flags changed. Keep the resolved occurrences and installed scan.
             history.Clear();
+            foreach (var entry in next) entry.Model.IsSelected = entry.Info.Selected;
             library = updated;
             return new(command, "changed", updated.Revision, command.CollectionId);
         }
     }
 
-    public CollectionPage BrowseCollections(CollectionQuery query, DiscoveryRoot root, CancellationToken token)
+    public CollectionPage BrowseCollections(CollectionQuery query, DiscoveryRoot root, CancellationToken token, bool complete = false)
     {
         token.ThrowIfCancellationRequested();
         if (query == null || query.WorkspaceId == Guid.Empty || query.GameId is not { Length: > 0 and <= 64 } ||
@@ -145,7 +147,7 @@ public sealed partial class GameWorkspace
                 if (projection?.Id != target.Info.Id || projection.Scan != query.Scan)
                     projection = Resolve(target, dataset, authority, token);
                 ordered = projection.Order(query, mods, dataset, restriction, token);
-                included = query.InstalledIds.Where(projection.Included.Contains).ToArray();
+                included = complete ? projection.Included.ToArray() : query.InstalledIds.Where(projection.Included.Contains).ToArray();
             }
             var offset = query.Offset;
             if (query.Anchor is int anchor)
@@ -156,7 +158,7 @@ public sealed partial class GameWorkspace
             }
             if (offset > 0 && offset >= ordered.Length)
                 throw new DiscoveryException("invalid", "Invalid collection window.");
-            var rows = ordered.Skip(offset).Take(query.Limit).Select(o => new MemberRow(o.Position,
+            var rows = ordered.Skip(offset).Take(complete ? ordered.Length : query.Limit).Select(o => new MemberRow(o.Position,
                 Display(o.Descriptor, 512), Display(o.Mod.Name), Display(o.Mod.NameOverride), Display(o.Mod.Version, 64),
                 o.Mod.Source.ToString(), o.Mod.RemoteId?.ToString(CultureInfo.InvariantCulture), o.Id, o.Availability)).ToArray();
             token.ThrowIfCancellationRequested();

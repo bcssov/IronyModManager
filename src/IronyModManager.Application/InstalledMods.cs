@@ -13,7 +13,7 @@ namespace IronyModManager.Application;
 public sealed record InstalledQuery(Guid WorkspaceId, long Revision, string GameId, string Search, string Sort, bool Descending, int Offset, int Limit, string Mode = null, Guid? Library = null);
 
 public sealed record InstalledRow(string Id, string Descriptor, string Name, string Alias, string Version,
-    string Source, string RemoteId, bool Valid, bool Locked, string Achievement);
+    string Source, string RemoteId, bool Valid, bool Locked, string Achievement, int? NameRank = null, int? VersionRank = null, int? Tie = null);
 
 public sealed record InstalledPage(Guid WorkspaceId, long Revision, string GameId, int Offset, int Total, int Filtered,
     bool Authoritative, bool Cached, string LockReason, InstalledRow[] Rows, Guid? FilterId = null, string Header = null);
@@ -28,7 +28,8 @@ public sealed partial class GameWorkspace
 
     private string SourceKey(IGame game) => System.Text.Json.JsonSerializer.Serialize(new
     {
-        game.Type, game.UserDirectory, game.ModDescriptorType, game.WorkshopDirectory, game.CustomModDirectory
+        game.Type, game.UserDirectory, game.ModDescriptorType, game.WorkshopDirectory, game.CustomModDirectory,
+        game.SteamAppId, game.BaseSteamGameDirectory, game.LinuxProtonVersion
     });
 
     private void PrepareDiscovery(IGame game)
@@ -66,7 +67,7 @@ public sealed partial class GameWorkspace
         }
     }
 
-    public InstalledPage BrowseInstalled(InstalledQuery query, CancellationToken token)
+    public InstalledPage BrowseInstalled(InstalledQuery query, CancellationToken token, bool complete = false)
     {
         token.ThrowIfCancellationRequested();
         if (query == null || query.WorkspaceId == Guid.Empty || query.Revision < 1 || string.IsNullOrWhiteSpace(query.GameId)
@@ -97,7 +98,7 @@ public sealed partial class GameWorkspace
                 else throw new DiscoveryException("expired", "Collection not reviewed.");
             }
         }
-        var page = dataset.Query(query, token, active);
+        var page = dataset.Query(query, token, active, complete);
         lock (selectionLock)
         {
             token.ThrowIfCancellationRequested();
@@ -118,6 +119,39 @@ public sealed partial class GameWorkspace
         private Guid filterId;
         private string header;
         private IMod[] ordered;
+        private Dictionary<IMod, (int Name, int Version)> ranks;
+        private Dictionary<IMod, int> ties;
+
+        // Equal keys retain the same descriptor/path tie order in both directions.
+        private void PrepareRanks(CancellationToken token)
+        {
+            if (ranks != null) return;
+            var index = new Dictionary<IMod, (int, int)>(ReferenceEqualityComparer.Instance);
+            IMod prior = null;
+            var group = 0;
+            foreach (var m in result.Mods.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                token.ThrowIfCancellationRequested();
+                if (prior == null || !StringComparer.OrdinalIgnoreCase.Equals(prior.Name, m.Name)) group++;
+                index[m] = (group, 0);
+                prior = m;
+            }
+            group = 0;
+            prior = null;
+            foreach (var m in result.Mods.OrderBy(m => m.VersionData))
+            {
+                token.ThrowIfCancellationRequested();
+                if (prior == null || Comparer<Shared.Version>.Default.Compare(prior.VersionData, m.VersionData) != 0) group++;
+                index[m] = (index[m].Item1, group);
+                prior = m;
+            }
+            var tie = new Dictionary<IMod, int>(ReferenceEqualityComparer.Instance);
+            foreach (var m in result.Mods.OrderBy(m => m.DescriptorFile, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(m => m.DescriptorFile, StringComparer.Ordinal).ThenBy(m => m.FullPath, StringComparer.Ordinal)
+                .ThenBy(m => m.RemoteId)) tie[m] = tie.Count;
+            ties = tie;
+            ranks = index;
+        }
         private Dictionary<string, IMod> window = [];
 
         public IMod ReviewedRow(string id)
@@ -166,7 +200,7 @@ public sealed partial class GameWorkspace
             }
         }
 
-        public InstalledPage Query(InstalledQuery query, CancellationToken token, Projection active)
+        public InstalledPage Query(InstalledQuery query, CancellationToken token, Projection active, bool complete)
         {
             lock (queryLock)
             {
@@ -213,10 +247,12 @@ public sealed partial class GameWorkspace
                 if (query.Offset > 0 && query.Offset >= ordered.Length)
                     throw new DiscoveryException("invalid", "Page outside results.");
 
+                if (complete) PrepareRanks(token);
                 var reviewed = query.Mode == "evaluate" ? null : new Dictionary<string, IMod>();
-                var rows = new InstalledRow[Math.Min(query.Limit, ordered.Length - query.Offset)];
+                var rows = new InstalledRow[complete ? ordered.Length : Math.Min(query.Limit, ordered.Length - query.Offset)];
                 for (var i = 0; i < rows.Length; i++)
                 {
+                    token.ThrowIfCancellationRequested();
                     var mod = ordered[i + query.Offset];
                     var descriptor = mod.DescriptorFile;
                     var id = string.IsNullOrWhiteSpace(descriptor) || collisions.Contains(descriptor) ? null :
@@ -225,7 +261,7 @@ public sealed partial class GameWorkspace
                     rows[i] = new(id, Label(descriptor, 512), Label(mod.Name, 256), Label(mod.NameOverride, 256),
                         Label(mod.Version, 64), mod.Source.ToString(), mod.RemoteId?.ToString(CultureInfo.InvariantCulture),
                         mod.IsValid, mod.IsLocked, (query.Mode == "browse" ? achievements.GetValueOrDefault(mod, mod.AchievementStatus)
-                            : Achievement(mod, token)).ToString());
+                            : Achievement(mod, token)).ToString(), complete ? ranks[mod].Name : null, complete ? ranks[mod].Version : null, complete ? ties[mod] : null);
                 }
                 if (reviewed != null) window = reviewed;
                 return new(query.WorkspaceId, generation, game.Abrv, query.Offset, total, ordered.Length,

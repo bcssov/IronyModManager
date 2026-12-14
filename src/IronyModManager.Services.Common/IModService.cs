@@ -173,6 +173,9 @@ namespace IronyModManager.Services.Common
         [GameStateSafetyExempt("Shares authoritative discovery and known-good cache handling with the normal refresh.")]
         Task<InstalledModsResult> RefreshInstalledModsReadOnlyAsync(IGame game);
 
+        [GameStateSafetyExempt("Read-only catalog preview and guarded synchronization.")]
+        Task<InstalledModsResult> InspectCatalogAsync(IGame game, string profile, bool preview, System.Threading.CancellationToken token);
+
         [GameStateSafetyExempt("Read-only source recheck verifies the current lock and never releases it.")]
         Task<InstalledModsResult> RecheckSourcesAsync(IGame game);
 

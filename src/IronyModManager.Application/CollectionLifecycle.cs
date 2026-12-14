@@ -98,6 +98,7 @@ public sealed partial class GameWorkspace
         if (command.CollectionId != null && index < 0) return new(command, "stale");
         var source = index < 0 ? null : entries[index].Model;
         if (command.Operation is "toggleAll" or "undo" or "redo" || command.Membership != null || command.Move != null || command.SortScan != null) return ChangeMembership(command, root, game, source, beginCommit, token);
+        if (!Drain()) return new(command, "failed");
         var name = command.Name?.Trim();
         if (name != null && (name.Length == 0 || name.Any(char.IsControl))) return new(command, "invalidName");
         if (command.Operation == "rename" && name == source.Name)

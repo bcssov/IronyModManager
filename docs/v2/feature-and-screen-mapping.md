@@ -411,3 +411,7 @@ This index lists command bindings found in tracked view markup. It complements t
 [issue-73]: https://github.com/bcssov/IronyModManager-v2/issues/73
 [issue-74]: https://github.com/bcssov/IronyModManager-v2/issues/74
 [issue-75]: https://github.com/bcssov/IronyModManager-v2/issues/75
+
+## Task 35 workspace contract
+
+The dual panels now render complete reviewed metadata through local virtual windows. Collection status distinguishes applied, checkpointed, saving and failed changes. Refresh verifies the catalog. Retry Save drains the existing draft without repeating its command. See [workspace snapshots](workspace-snapshots.md) for the current contract and qualification limits.

@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace IronyModManager.Headless.Ipc;
 
-internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryRoot discoveryRoot) : IDisposable
+internal sealed partial class RpcEngine(string profilePath, string steamRoot, DiscoveryRoot discoveryRoot) : IDisposable
 {
     private sealed record ConfigureParameters([property: JsonRequired] string Stamp, [property: JsonRequired] string GameId,
         [property: JsonRequired] GameDraft Draft);
@@ -105,6 +105,11 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
                 {
                     throw InvalidParameters();
                 }
+            case "workspace.working":
+            case "workspace.flush":
+                RequireInitialized();
+                RequireNoParameters(request.Parameters);
+                return operations.Workspace.WorkingStatus(profilePath, request.Method == "workspace.flush");
             case "collections.result":
                 RequireInitialized();
                 var lookup = Read<CollectionEdit>(request.Parameters);
@@ -129,6 +134,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
                 {
                     throw InvalidParameters();
                 }
+            case "workspace.members":
             case "mods.targets.v1":
             case "collections.page":
                 RequireInitialized();
@@ -136,6 +142,13 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
                 {
                     if (request.Method == "mods.targets.v1")
                         return operations.Workspace.ResolveTargets(Read<ModTargetQuery>(request.Parameters), discoveryRoot, token);
+                    if (request.Method == "workspace.members")
+                    {
+                        var transfer = Read<SnapshotRequest<CollectionQuery>>(request.Parameters);
+                        if (transfer.Query is not { Offset: 0, Anchor: null, InstalledIds.Length: 0 }) throw InvalidParameters();
+                        var members = operations.Workspace.BrowseCollections(transfer.Query, discoveryRoot, token, true);
+                        return memberStream.Start(transfer.Base, members with { Rows = [] }, members.Rows, token);
+                    }
                     return operations.Workspace.BrowseCollections(Read<CollectionQuery>(request.Parameters), discoveryRoot, token);
                 }
                 catch (DiscoveryException error)
@@ -148,11 +161,28 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
                         _ => InvalidParameters()
                     };
                 }
+            case "workspace.next":
+                RequireInitialized();
+                var next = Read<Continuation>(request.Parameters);
+                return next.Panel switch
+                {
+                    "members" => memberStream.Next(next.Generation, next.Offset),
+                    "installed" => installedStream.Next(next.Generation, next.Offset),
+                    _ => throw InvalidParameters()
+                };
+            case "workspace.installed":
             case "mods.page":
                 RequireInitialized();
-                var page = Read<PageParameters>(request.Parameters);
+                var snapshot = request.Method == "workspace.installed" ? Read<SnapshotRequest<InstalledQuery>>(request.Parameters) : null;
                 try
                 {
+                    if (snapshot != null)
+                    {
+                        if (snapshot.Query is not { Offset: 0, Mode: "browse" }) throw InvalidParameters();
+                        var installed = operations.Workspace.BrowseInstalled(snapshot.Query, token, true);
+                        return installedStream.Start(snapshot.Base, installed with { Rows = [] }, installed.Rows, token);
+                    }
+                    var page = Read<PageParameters>(request.Parameters);
                     return operations.Workspace.BrowseInstalled(new(page.WorkspaceId, page.Revision, page.GameId,
                         page.Search, page.Sort, page.Descending, page.Offset, page.Limit, page.Mode, page.Library), token);
                 }
@@ -179,6 +209,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
                 RequireInitialized();
                 return SetLocale(Read<SetLocaleParameters>(request.Parameters), work);
             case "session.shutdown":
+                if (operations?.Workspace.Drain() == false) throw new RpcMethodException(new(-32019, "Working state pending."));
                 // Intake validates shutdown parameters before it stops reading.
                 return null;
             default:
@@ -237,7 +268,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
     private InitializeResult DescribeSession() =>
         new(Version, DescribeEngine(),
             ["engine.info", "games.list", "game.context", "game.detect", "game.select", "game.configure", "workspace.recheck",
-                "workspace.inspect", "mods.page", "collections.page", "collections.select", "collections.edit", "collections.result", "collections.membership.v1", "collections.order.v1", "collections.interactive.v1", "collections.deselectAll.v1", "mods.targets.v1", "mods.discover", "preferences.locale.get", "preferences.locale.set",
+                "workspace.installed", "workspace.members", "workspace.next", "workspace.working", "workspace.flush", "workspace.inspect", "mods.page", "collections.page", "collections.select", "collections.edit", "collections.result", "collections.membership.v1", "collections.order.v1", "collections.interactive.v1", "collections.deselectAll.v1", "mods.targets.v1", "mods.discover", "preferences.locale.get", "preferences.locale.set",
                 "preferences.appearance.get", "session.shutdown", "$/cancelRequest", "onboarding.inspect",
                 "onboarding.complete", "profile.lifecycle.v1", "profile.upgrade.v4", "migration.close"],
             RpcFrames.MaximumPayloadBytes, Catalog.Revision);
@@ -320,6 +351,7 @@ internal sealed class RpcEngine(string profilePath, string steamRoot, DiscoveryR
 
     public void Dispose()
     {
+        operations?.Workspace.Drain();
         onboarding?.Dispose();
         host?.Dispose();
     }

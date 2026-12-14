@@ -14,10 +14,11 @@ public sealed record WorkspaceSnapshot(Guid WorkspaceId, long Revision, string A
 public sealed record WorkspaceConfiguration(bool HasSettings, bool DataOverride, string Executable,
     string Installation, bool HasArguments, DiscoverySources Sources, bool CanRefresh);
 
-public sealed record WorkspaceDiscovery(bool Authoritative, bool Cached, int Total, string[] Preview);
+public sealed record WorkspaceDiscovery(bool Authoritative, bool Cached, int Total, string[] Preview, bool Synchronizing = false);
 
 public sealed partial class GameWorkspace
 {
+    private readonly System.Collections.Generic.HashSet<string> openedCatalogs = new();
     private readonly Guid workspaceId = Guid.NewGuid();
     private long revision;
 
@@ -71,7 +72,11 @@ public sealed partial class GameWorkspace
         if (refresh && eligible)
         {
             PrepareDiscovery(game);
-            var result = scanned = recheck ? await mods.RecheckSourcesAsync(game) : await mods.RefreshInstalledModsReadOnlyAsync(game);
+            bool warm;
+            lock (selectionLock) warm = catalogProfile != null && !recheck && openedCatalogs.Add(SourceKey(game));
+            var result = scanned = recheck ? await mods.RecheckSourcesAsync(game) :
+                catalogProfile == null ? await mods.RefreshInstalledModsReadOnlyAsync(game) :
+                await mods.InspectCatalogAsync(game, catalogProfile, warm, token);
             token.ThrowIfCancellationRequested();
             // The service returns a materialized collection. Bound both the row count
             // and the escaped UTF-16 input independently of the size of that collection.
@@ -81,7 +86,7 @@ public sealed partial class GameWorkspace
                 if (label.Length <= 256) return label;
                 return label[..(char.IsHighSurrogate(label[254]) ? 254 : 255)] + "…";
             }).ToArray();
-            discovery = new(result.IsAuthoritative, result.FromCache, result.Mods.Count(), preview);
+            discovery = new(result.IsAuthoritative, result.FromCache, result.Mods.Count(), preview, warm && result.FromCache);
         }
 
         var reason = safety.GetLock(game)?.Reason.ToString();

@@ -56,6 +56,7 @@ public sealed partial class GameWorkspace
             if (before.Stamp != stamp) return new("stale", before);
             if (string.IsNullOrWhiteSpace(gameId) || gameId.Length > 64) return new("invalid", before);
 
+            if (!Drain()) return new("failed", before);
             var selecting = draft == null;
             var target = selecting ? games.GetWorkspaceGames().Games.SingleOrDefault(x => x.Game.Abrv == gameId)?.Game : active;
             if (target == null || target.Abrv != gameId) return new("invalid", before);
@@ -144,6 +145,7 @@ public sealed partial class GameWorkspace
         // Retire selection intent on an observed external A-B-A context transition too.
         if (library != null && library.Stamp != stamp)
         {
+            if (!Drain()) throw new DiscoveryException("unavailable", "Working state pending.");
             library = null;
             projection = null;
         }

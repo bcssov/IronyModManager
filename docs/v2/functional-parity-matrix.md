@@ -292,3 +292,7 @@ Acceptance should compare resulting stored collections, ordered IDs, safety stat
 [issue-74]: https://github.com/bcssov/IronyModManager-v2/issues/74
 [issue-75]: https://github.com/bcssov/IronyModManager-v2/issues/75
 [issue-76]: https://github.com/bcssov/IronyModManager-v2/issues/76
+
+## Task 35 workspace contract
+
+Content actions preserve one history step per effective intent. Publication is deferred and checkpointed. Scrolling, browsing and selection do not edit the profile. A provisional catalog cannot grant new write or native file authority. See [workspace snapshots](workspace-snapshots.md) for the current contract and qualification limits.

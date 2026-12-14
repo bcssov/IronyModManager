@@ -75,6 +75,10 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
         }
     }
 
+    // Intake waits for the FIFO barrier. A failed drain keeps the same session
+    // available for a retry without accepting work behind a successful shutdown.
+    private TaskCompletionSource<bool> shutdownDecision;
+
     private async Task<bool> HandleAsync(byte[] payload)
     {
         RpcRequest request;
@@ -123,8 +127,9 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
 
         var work = new PendingRequest(request);
         pending.TryAdd(request.Key, work);
+        if (shutdown) shutdownDecision = new(TaskCreationOptions.RunContinuationsAsynchronously);
         queue.Writer.TryWrite(work);
-        return shutdown;
+        return shutdown && await shutdownDecision.Task;
     }
 
     private void Cancel(JsonElement parameters)
@@ -169,6 +174,7 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
 
             // Release the ID before any response bytes become visible to a client reusing it.
             pending.TryRemove(work.Request.Key, out _);
+            if (work.Request.Method == "session.shutdown") shutdownDecision.TrySetResult(error == null);
             if (!disconnected)
             {
                 var id = work.Request.Id!.Value;

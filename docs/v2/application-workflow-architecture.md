@@ -150,3 +150,7 @@ The renderer keeps a moving window per list. It sends installed identities or or
 ### Collection header scope
 
 [Task 32](task-32-validation.md) uses the complete reviewed projection for both the right header and the mutation. Its resolved identity set tells Application if any nonvirtual occurrence exists. The operation enumerates occurrences, preserving duplicates in the removal set even though the eligibility set uses unique IDs. Services removes their exact positions in one detached draft. Empty reviewed work still passes final currency, lock and cancellation checks. Only a committed change advances the shared history. This does not start physical collection work or change schema 4.
+
+## Task 35 workspace contract
+
+Admission, recovery and publication now run through the negotiated working workspace. Hold the selection barrier until a verified drain for transitions. Keep content edits separate from physical lifecycle operations. See [workspace snapshots](workspace-snapshots.md) for the current contract and qualification limits.

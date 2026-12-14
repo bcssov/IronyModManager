@@ -29,6 +29,10 @@ internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters
     private const string Identity = "irony-v2";
     private const int LegacySchema = 2;
     private const int CollectionSchema = 4;
+    // Survives unrelated Jot writes. A later return to identical content
+    // must not authorize recovery from an earlier working generation.
+    private Guid collectionEpoch;
+    private object committedRows;
     private MigrationReceipt receipt = existing?.Receipt;
 
     private static JObject Receipt(MigrationReceipt value) => JObject.FromObject(value, JsonSerializer.Create(
@@ -106,6 +110,8 @@ internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters
         var serializer = JsonSerializer.Create(new JsonSerializerSettings { Converters = converters });
         var loaded = items.ToObject<List<StoreItem>>(serializer)!;
         Validate(loaded);
+        collectionEpoch = document["collectionEpoch"] == null ? Guid.Empty : Guid.ParseExact((string)document["collectionEpoch"], "D");
+        committedRows = loaded.FirstOrDefault(i => i.Name == "ModCollection")?.Value;
         if (existing != null) existing.UpgradeRequired = upgrade;
         if (upgrade && existing?.ReadOnly != true)
         {
@@ -133,12 +139,17 @@ internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters
         // Bind the receipt to the same replacement as the collection set.
         var journal = Path.Combine(profilePath, "collection-work.json");
         receipt ??= new MigrationReceipt(1, SequentialGuidGenerator.Shared.Next(), "fresh", null, Convert.ToHexString(SHA256.HashData("[]"u8)));
+        var rows = items.FirstOrDefault(i => i.Name == "ModCollection")?.Value;
+        var epoch = ReferenceEquals(committedRows, rows) ? collectionEpoch : SequentialGuidGenerator.Shared.Next();
         var document = new
         {
+            collectionEpoch = epoch,
             identity = Identity, schema = CollectionSchema, migrationReceipt = Receipt(receipt), items,
             collectionCommit = File.Exists(journal) ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(journal))) : null
         };
         Publish(path, JsonConvert.SerializeObject(document, new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.None, ContractResolver = Contracts }));
+        committedRows = rows;
+        collectionEpoch = epoch;
     }
 
     private void Publish(string path, string content, string expected = null)
