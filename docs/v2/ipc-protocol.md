@@ -332,3 +332,9 @@ Negotiate mods.reload.review.v1, mods.reload.plan.v1, mods.reload.v1 and mods.re
 ## Registered name inspection
 
 Negotiate `mods.names.v1` on description and initialization. The optional discovery field `duplicateNames` counts groups. Only a positive value from authoritative discovery opens inspection. Absence alone makes no assertion about completeness. The read takes workspaceId, gameId, revision and a zero-based participant offset. It echoes the query, returns total participant count and up to 48 rows with scan-local group number, name label (256 characters), descriptor, source, decimal remoteId if present and validity. Groups can span pages. Reject expired scans, invalid offsets and cached results. Discard superseded replies. Inspection leaves filter and mutation authority unchanged.
+
+## Collection context extensions (#107)
+
+Qualify both extensions independently on description and initialization. `collections.focus.v1` accepts one required nullable boolean `enabled`. Null reads the current global value. A boolean sets the desired value and returns the effective boolean. Reconcile a lost answer by reading without retrying the write.
+
+`collections.removeVirtual.v1` qualifies the `removeVirtual` operation on `collections.edit` and `collections.result`. Provide the inspection GUID returned by the editable collection projection, the ordinary attempt, workspace, game, stamp, revision and identical active and inspected IDs. Membership carries a positive current scan, no installed IDs and exactly one positive canonical position. Inspection is prohibited on other commands. Recheck eligibility in the original unsorted projection. One FIFO outcome lookup may recover a lost response. Never replay a mutation on uncertainty.

@@ -16,6 +16,7 @@ internal sealed class StagedProfileStore
     public string WriteAndValidate(string stagingPath, LegacyProfile profile, MappedPreferences mapped, Personalization choices = null, OwnershipPlan plan = null)
     {
         string expected;
+        var jump = profile?.AppState?.CollectionJumpOnPositionChange ?? false;
         using (var host = new EngineHost(stagingPath, null, runPostStartup: false, receipt: plan?.Receipt))
         {
             var storage = host.Get<IStorageProvider>();
@@ -69,6 +70,12 @@ internal sealed class StagedProfileStore
             if (choices != null && !host.Get<ApplicationPreferences>().ConfigureOnboarding(preferences, choices.Locale, choices.Appearance))
                 throw new InvalidDataException("The selected application preferences are unsupported.");
 
+            if (jump)
+            {
+                var state = storage.GetAppState();
+                state.CollectionJumpOnPositionChange = true;
+                if (!storage.SetAppState(state)) throw new InvalidDataException("Navigation preference rejected.");
+            }
             expected = SerializeProfile(collections, aliases, games, preferences);
             if (!storage.SetModCollections(collections) || !storage.SetModAliases(aliases) ||
                 !storage.SetGameSettings(games) || !storage.SetPreferences(preferences))
@@ -82,7 +89,7 @@ internal sealed class StagedProfileStore
         var reopened = validation.Get<IStorageProvider>();
         var actual = SerializeProfile(reopened.GetModCollections().ToArray(), reopened.GetModAliases().ToArray(),
             reopened.GetGameSettings().ToArray(), reopened.GetPreferences());
-        if (!string.Equals(expected, actual, StringComparison.Ordinal))
+        if (reopened.GetAppState().CollectionJumpOnPositionChange != jump || !string.Equals(expected, actual, StringComparison.Ordinal))
         {
             throw new InvalidDataException("The reopened v2 profile differs from the converted data.");
         }

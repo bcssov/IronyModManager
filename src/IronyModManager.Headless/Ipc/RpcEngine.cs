@@ -35,6 +35,7 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
     private ReloadReport lastReload;
     internal volatile string ReloadPhase;
 
+    private sealed record FocusRequest([property: JsonRequired] bool? Enabled);
     private sealed record RecoveryScan(long Scan);
     internal event Action SourceNotice;
     internal InventoryUpdate Inventory => operations?.Workspace.Inventory;
@@ -300,6 +301,12 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
                 var discovery = await DiscoverAsync(Read<DiscoverModsParameters>(request.Parameters), token);
                 token.ThrowIfCancellationRequested();
                 return discovery;
+            case "collections.focus.v1":
+                RequireInitialized();
+                var focus = Read<FocusRequest>(request.Parameters);
+                try { return operations.Focus.ReadOrSet(focus.Enabled, work.BeginCommit); }
+                catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+                { throw new RpcMethodException(new(-32014, "Could not save navigation preference.")); }
             case "preferences.locale.get":
                 RequireInitialized();
                 RequireNoParameters(request.Parameters);
@@ -369,7 +376,7 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
     private InitializeResult DescribeSession() =>
         new(Version, DescribeEngine(),
             ["engine.info", "games.list", "game.context", "game.detect", "game.select", "game.configure", "workspace.recheck",
-                "mods.names.v1", "workspace.reconciled.v1", "workspace.inventory.v1", "workspace.subscribe.v1", "workspace.members.v1", "workspace.installed.v1", "workspace.credit.v1",
+                "collections.focus.v1", "collections.removeVirtual.v1", "mods.names.v1", "workspace.reconciled.v1", "workspace.inventory.v1", "workspace.subscribe.v1", "workspace.members.v1", "workspace.installed.v1", "workspace.credit.v1",
             "workspace.installed", "workspace.members", "workspace.next", "workspace.working", "workspace.flush", "workspace.inspect", "mods.page", "collections.page", "collections.select", "collections.edit", "collections.result", "collections.membership.v1", "collections.order.v1", "collections.interactive.v1", "collections.deselectAll.v1", "mods.targets.v1", "mods.review.v1", "mods.alias.v1", "mods.alias.result.v1", "mods.reload.review.v1", "mods.reload.plan.v1", "mods.reload.v1", "mods.reload.result.v1", "mods.attributes.review.v1", "mods.attributes.v1", "mods.attributes.result.v1", "mods.discover", "preferences.locale.get", "preferences.locale.set",
                 "preferences.appearance.get", "session.shutdown", "$/cancelRequest", "onboarding.inspect",
                 "onboarding.complete", "profile.lifecycle.v1", "profile.upgrade.v4", "migration.close"],

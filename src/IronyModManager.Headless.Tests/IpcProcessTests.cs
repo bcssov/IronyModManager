@@ -549,6 +549,98 @@ public sealed partial class EngineProcessTests
     }
 
     [Fact]
+    public async Task Collection_context_migrates_focus_and_removes_only_one_missing_slot()
+    {
+        var source = NewDirectory("legacy");
+        var data = NewDirectory("data");
+        var mods = Directory.CreateDirectory(Path.Combine(data, "mod")).FullName;
+        var file = Path.Combine(source, "Database_1.28.json");
+        WriteExecutionFixture(file, "Keep", "2026-01-01T00:00:00Z", data);
+        var items = JsonNode.Parse(File.ReadAllText(file));
+        items.AsArray().Single(i => (string)i["Name"] == "Preferences")["Value"]["Game"] = "Stellaris";
+        items.AsArray().Add(JsonSerializer.SerializeToNode(new { Type = "IronyModManager.Models.AppState", Name = "AppState", Value = new { CollectionJumpOnPositionChange = true } }));
+        var collections = IdentityRows(items, "ModCollection");
+        collections.Clear();
+        collections.Add(JsonSerializer.SerializeToNode(new { Game = "Stellaris", Name = "Review", IsSelected = true,
+            Mods = new[] { "mod/a.mod", "mod/gone.mod", "mod/gone.mod" }, ModNames = new[] { "First", "Second", "Gone" } }));
+        foreach (var name in new[] { "a", "b", "c" })
+        {
+            Directory.CreateDirectory(Path.Combine(mods, name));
+            File.WriteAllText(Path.Combine(mods, name, "fixture.txt"), "keep");
+            File.WriteAllText(Path.Combine(mods, name + ".mod"), $"name=\"{name}\"\npath=\"mod/{name}\"");
+        }
+        File.WriteAllText(file, items.ToJsonString());
+        await using var ipc = StartIpc(data, legacyRoot: source);
+        var review = await InspectOnboarding(ipc);
+        Assert.Equal("Completed", await CompleteOnboarding(ipc, review, "migrate", review.GetProperty("token").GetString(), "hr", "light"));
+        await InitializeIpc(ipc);
+        var bytes = File.ReadAllBytes(StoreFile);
+        async Task<JsonElement> Call(string method, object parameters)
+        {
+            await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 987654321, method, @params = parameters }));
+            return await ipc.ReceiveAsync();
+        }
+        var context = (await Call("game.context", new { })).GetProperty("result").GetProperty("context");
+        var gameId = context.GetProperty("activeGameId").GetString();
+        var scan = (await Call("workspace.inspect", new { gameId, refresh = true })).GetProperty("result");
+        var workspaceId = scan.GetProperty("workspaceId");
+        var installed = (await Call("mods.page", new { workspaceId, gameId, revision = scan.GetProperty("revision"),
+            search = "", sort = "name", descending = false, offset = 0, limit = 80 })).GetProperty("result");
+        var installedIds = installed.GetProperty("rows").EnumerateArray().Select(r => r.GetProperty("id").GetString()).ToArray();
+        Assert.Equal(3, installedIds.Length);
+        var query = new { workspaceId, gameId, stamp = context.GetProperty("stamp"), scan = scan.GetProperty("revision"),
+            revision = (string)null, collectionId = (string)null, catalogOffset = 0, search = "", sort = "order",
+            descending = false, offset = 0, limit = 80, installedIds };
+        async Task<JsonElement> Page() => (await Call("collections.page", query)).GetProperty("result");
+        var first = await Page();
+        var id = first.GetProperty("active").GetProperty("id");
+        JsonObject Intent(JsonElement page, string[] ids, int[] positions) => JsonSerializer.SerializeToNode(new
+        {
+            workspaceId, gameId, query.stamp, revision = page.GetProperty("revision"), activeId = id, collectionId = id,
+            attempt = Guid.NewGuid(), operation = ids.Length == 0 ? "remove" : "add", name = (string)null,
+            membership = new { query.scan, installedIds = ids, positions }
+        }).AsObject();
+        await Call("workspace.working", new { });
+        async Task<bool> Focus(bool? enabled) => (await Call("collections.focus.v1", new { enabled })).GetProperty("result").GetBoolean();
+        Assert.True(await Focus(null));
+        Assert.True(await Focus(true));
+        Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
+        Assert.False(await Focus(false));
+        Assert.False((await Page()).GetProperty("canUndo").GetBoolean());
+
+        JsonObject Remove(JsonElement page, params int[] positions)
+        {
+            var command = Intent(page, [], positions);
+            command["inspection"] = page.GetProperty("inspection").GetString();
+            command["operation"] = "removeVirtual";
+            return command;
+        }
+        async Task<string> Status(JsonObject command) =>
+            (await Call("collections.edit", command)).GetProperty("result").GetProperty("status").GetString();
+        AssertError(await Call("collections.edit", Remove(first, 2, 3)), -32602, 987654321);
+        Assert.Equal("blocked", await Status(Remove(first, 1)));
+        var stale = Remove(first, 3);
+        stale["inspection"] = Guid.NewGuid();
+        Assert.Equal("stale", await Status(stale));
+        var remove = Remove(first, 3);
+        Assert.Equal("changed", await Status(remove));
+        Assert.Equal("changed", (await Call("collections.result", remove)).GetProperty("result").GetProperty("status").GetString());
+        var remaining = (await Page()).GetProperty("rows");
+        Assert.Equal(2, remaining.GetArrayLength());
+        Assert.Equal(first.GetProperty("rows")[1].GetRawText(), remaining[1].GetRawText());
+        foreach (var action in new[] { "undo", "redo" })
+        {
+            var history = Intent(await Page(), [], []);
+            history.Remove("membership");
+            history["operation"] = action;
+            Assert.Equal("changed", await Status(history));
+            Assert.Equal((action == "undo" ? first.GetProperty("rows") : remaining).GetRawText(), (await Page()).GetProperty("rows").GetRawText());
+            Assert.Equal("stale", await Status(remove));
+        }
+        Assert.Equal(3, (await Call("workspace.flush", new { })).GetProperty("result").GetProperty("persisted").GetInt32());
+    }
+
+    [Fact]
     public async Task Ipc_membership_uses_exact_reviewed_occurrences_and_fifo_readback()
     {
         var source = NewDirectory("legacy");

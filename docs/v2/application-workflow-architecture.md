@@ -188,3 +188,11 @@ The owner reports that an inactive registration may still interfere with loading
 Older readers collapsed version into a supported_version fallback and the writer emitted only the latter. Preserve ModVersion from the selected source and mark the legacy display fallback so regeneration does not fabricate supported_version. JSON uses version and supported_game_version independently. The disposable descriptor checksum covers both new fields. No game-definition cache or profile schema change is involved.
 
 Prefer descriptor.mod, then the existing reader's first wildcard match. Disk fallback is top-level. The ZIP reader can also match a nested .mod entry in archive order. Legacy BIN uses ZIP rules and retains its extension. An unpacked candidate takes precedence over archives in the same parent. A pdx_<id> parent identifies a Paradox archive independently of its filename.
+
+## Collection navigation and historical membership (#107)
+
+Auto Focus is application-wide. A missing AppState.CollectionJumpOnPositionChange defaults to false. New legacy imports copy this one preference and verify it after reopening the staged profile. Existing v2 stores keep their own value. CollectionFocus uses IAppStateService and the serialized profile writer, skipping unchanged assignments. This preference has no collection history, source synchronization or patch effect.
+
+A resolved projection owns a transient inspection ID. Switching the inspected collection replaces it even if the user later returns to the same collection revision. Only a current active inspection with no safety restriction can offer contextual removal. An occurrence must resolve to a nonambiguous virtual missing member. Invalid installed descriptors, unresolved discovery, cached data and ambiguous matches are excluded.
+
+The historical member command passes one canonical position through the existing guarded membership pipeline. Unlike v1's equivalence sweep, it preserves every other slot even with an identical descriptor or path. The operation shares working state, recovery, flush, Undo and Redo with ordinary edits. The domain leaves files, shared aliases, registration warnings and source inventories intact.

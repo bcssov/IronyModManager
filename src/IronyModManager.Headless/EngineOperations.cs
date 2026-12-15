@@ -25,6 +25,7 @@ internal sealed class EngineOperations
         host.Get<IModPatchCollectionService>();
         localization = host.Get<ILocalizationManager>();
         Workspace = host.Get<GameWorkspace>();
+        Focus = new(host.Get<IAppStateService>());
         SafetyInterceptor = mods is IProxyTargetAccessor proxy && proxy.GetInterceptors()
             .Any(interceptor => interceptor.GetType().FullName == "IronyModManager.Services.GameStateSafetyInterceptor");
         if (!SafetyInterceptor)
@@ -33,6 +34,7 @@ internal sealed class EngineOperations
         }
     }
 
+    public CollectionFocus Focus { get; }
     public GameWorkspace Workspace { get; }
 
     public bool SafetyInterceptor { get; }

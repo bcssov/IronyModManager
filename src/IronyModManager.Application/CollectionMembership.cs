@@ -30,6 +30,8 @@ public sealed partial class GameWorkspace
 
     private static bool ValidMembership(CollectionEdit command)
     {
+        if (command.Operation == "removeVirtual")
+            return command.Membership is { Scan: > 0, InstalledIds.Length: 0, Positions: [> 0] };
         if (command.Operation == "deselectAll")
             return command.Membership is { Scan: > 0, InstalledIds.Length: 0, Positions.Length: 0 };
         if (command.Operation is not ("add" or "remove" or "uncheck")) return command.Membership == null;
@@ -64,6 +66,16 @@ public sealed partial class GameWorkspace
         }
         if (!Current()) return new(command, "stale");
         if (projection?.Id != source.CollectionId || scan != null && projection.Scan != scan) return new(command, "stale");
+        if (command.Operation == "removeVirtual")
+        {
+            if (projection.Inspection != command.Inspection) return new(command, "stale");
+            var position = change.Positions[0];
+            if (position > projection.Rows.Length) return new(command, "stale");
+            // Resolve builds canonical rows before filtering. Never expand to equivalent siblings.
+            var row = projection.Rows[position - 1];
+            if (row.Position != position || row.Availability != "missing" || !row.Mod.IsVirtual || row.Id != null)
+                return new(command, "blocked");
+        }
         var additions = new List<(IMod Mod, bool Included)>();
         var positions = change?.Positions ?? command.Move?.Positions ?? [];
         List<StoredMember> restore = null;
