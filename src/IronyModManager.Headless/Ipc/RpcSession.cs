@@ -127,7 +127,7 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
             return false;
         }
 
-        if (request.Method is ("collections.edit" or "collections.select" or "mods.targets.v1" or "mods.review.v1" or "mods.alias.v1") && engine.GateClosed)
+        if (request.Method is ("collections.edit" or "collections.select" or "mods.targets.v1" or "mods.review.v1" or "mods.alias.v1" or "mods.attributes.v1" or "mods.attributes.review.v1") && engine.GateClosed)
         {
             await frames.WriteAsync(new RpcFailure(request.Id, new(-32018, "Reconciliation pending.")));
             return false;

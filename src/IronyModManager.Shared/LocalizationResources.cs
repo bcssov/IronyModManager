@@ -1019,6 +1019,16 @@ namespace IronyModManager.Shared
         public static class Descriptor_Actions
         {
             public const string Prefix = "Descriptor_Actions.";
+            public const string ReadOnly = Prefix + "ReadOnly";
+            public const string Updating = Prefix + "Updating";
+            public const string Changed = Prefix + "Changed";
+            public const string Unchanged = Prefix + "Unchanged";
+            public const string Ineligible = Prefix + "Ineligible";
+            public const string Missing = Prefix + "Missing";
+            public const string Refused = Prefix + "Refused";
+            public const string Failed = Prefix + "Failed";
+            public const string Cancelled = Prefix + "Cancelled";
+            public const string Uncertain = Prefix + "Uncertain";
             public const string CheckNew = Prefix + "CheckNew";
             public const string Delete = Prefix + "Delete";
             public const string Delete_All = Prefix + "Delete_All";

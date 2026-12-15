@@ -782,6 +782,16 @@
     "OpenInAssociatedApp": "打开模组目录或文件"
   },
   "Descriptor_Actions": {
+    "ReadOnly": "描述符只读属性",
+    "Updating": "正在更新描述符…",
+    "Changed": "已更改",
+    "Unchanged": "未更改",
+    "Ineligible": "已排除",
+    "Missing": "缺失",
+    "Refused": "已拒绝",
+    "Failed": "失败",
+    "Cancelled": "已取消",
+    "Uncertain": "未确认",
     "CheckNew": "检查新模组",
     "Delete": "删除并重载",
     "Delete_All": "全部删除并重载",

@@ -783,6 +783,16 @@
     "OpenInAssociatedApp": "Mod-Ordner/Mod-Datei Öffnen"
   },
   "Descriptor_Actions": {
+    "ReadOnly": "Deskriptor-Schreibschutz",
+    "Updating": "Deskriptoren werden aktualisiert…",
+    "Changed": "Geändert",
+    "Unchanged": "Unverändert",
+    "Ineligible": "Ausgenommen",
+    "Missing": "Fehlend",
+    "Refused": "Abgelehnt",
+    "Failed": "Fehlgeschlagen",
+    "Cancelled": "Abgebrochen",
+    "Uncertain": "Unbestätigt",
     "CheckNew": "Neue Mods Suchen",
     "Delete": "Löschen u. Neu Laden",
     "Delete_All": "Alle Löschen u. Neu Laden",

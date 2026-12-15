@@ -18,6 +18,9 @@ internal sealed class SourceCensus : ISourceCensus
     private sealed record Source(string Id, string Binding, string Path, PhysicalSource Probe, IMod[] References);
     private readonly Dictionary<IMod, PhysicalSource> bindings;
     private readonly IReader reader;
+    internal IReadOnlyDictionary<IMod, DescriptorProof> Proofs { get; }
+    private readonly PhysicalSource data;
+    internal bool RootsCurrent(IGame game) => data.Present && reader.ProbeSource(game.UserDirectory).Identity == data.Identity && Healthy();
     private readonly IStorageProvider storage;
     private readonly string profile, scope;
     private readonly string[] roots, identities, prefixes;
@@ -27,6 +30,8 @@ internal sealed class SourceCensus : ISourceCensus
         string[] identities, string[] roots)
     {
         this.reader = reader;
+        Proofs = catalog.Proofs;
+        data = reader.ProbeSource(game.UserDirectory);
         this.storage = storage;
         profile = catalog.Profile;
         scope = catalog.Scope;
@@ -46,6 +51,8 @@ internal sealed class SourceCensus : ISourceCensus
     private SourceCensus(SourceCensus original, string[] folders, AchievementCompatibilitySchema schema)
     {
         bindings = original.bindings;
+        data = original.data;
+        Proofs = original.Proofs;
         reader = original.reader;
         storage = original.storage;
         profile = original.profile;

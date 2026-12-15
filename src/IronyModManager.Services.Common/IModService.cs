@@ -19,6 +19,8 @@ using IronyModManager.Models.Common;
 
 namespace IronyModManager.Services.Common
 {
+    public sealed record DescriptorEffect(IMod Mod, string Status, bool? Locked = null);
+
     public sealed record ModTargets(string Web, string Steam, string Open, string Kind, string Copy);
 
     public sealed record CollectionMember(IMod Mod, bool Ambiguous);
@@ -53,6 +55,13 @@ namespace IronyModManager.Services.Common
 
         [GameStateSafetyExempt("Read-only row target resolution with explicit live authority.")]
         ModTargets ResolveTargets(IGame game, IMod mod, bool member, bool live);
+
+        [GameStateSafetyExempt("Descriptor menu policy over scanned rows only.")]
+        bool AllowsAttribute(IGame game, IMod mod);
+
+        [GameStateSafetyExempt("Checks explicit game safety before planning and under D/R leases for each physical effect.")]
+        DescriptorEffect[] ChangeAttributes(IGame game, ISourceCensus scan, IMod[] rows, bool locked,
+            System.Func<bool> current, System.Threading.CancellationToken cancellation);
 
         /// <summary>
         /// Customs the mod directory empty asynchronous.

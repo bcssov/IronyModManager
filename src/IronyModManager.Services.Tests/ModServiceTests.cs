@@ -876,6 +876,28 @@ namespace IronyModManager.Services.Tests
         }
 
         [Fact]
+        public void Attribute_policy_uses_descriptor_origin_not_selection_validity_or_current_state()
+        {
+            var service = GetService(new Mock<IStorageProvider>(), new Mock<IModParser>(), new Mock<IReader>(),
+                new Mock<IMapper>(), new Mock<IModWriter>(), new Mock<IGameService>());
+            var game = new Game { Type = "test", UserDirectory = "data", CustomModDirectory = "custom" };
+            var mod = new Mod { Game = game.Type, DescriptorFile = "mod/one.mod", Name = "One",
+                IsValid = false, IsLocked = true, Source = ModSource.Local };
+            service.AllowsAttribute(game, mod).Should().BeTrue();
+            mod.FullPath = "data/mod/test.ZIP";
+            service.AllowsAttribute(game, mod).Should().BeFalse();
+            mod.FullPath = "custom/test.bin";
+            service.AllowsAttribute(game, mod).Should().BeFalse();
+            mod.Source = ModSource.Steam;
+            service.AllowsAttribute(game, mod).Should().BeTrue();
+            mod.Name = "IronyModManager_Test";
+            service.AllowsAttribute(game, mod).Should().BeFalse();
+            mod.Name = "One";
+            mod.IsVirtual = true;
+            service.AllowsAttribute(game, mod).Should().BeFalse();
+        }
+
+        [Fact]
         public async Task Descriptor_lock_failure_should_not_mutate_model_or_report_success()
         {
             var storageProvider = new Mock<IStorageProvider>();

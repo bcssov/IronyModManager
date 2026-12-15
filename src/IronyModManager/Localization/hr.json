@@ -783,6 +783,16 @@
     "OpenInAssociatedApp": "Otvorite Mod mapu/datoteku"
   },
   "Descriptor_Actions": {
+    "ReadOnly": "Atribut descriptora samo za čitanje",
+    "Updating": "Ažuriranje descriptora…",
+    "Changed": "Promijenjeno",
+    "Unchanged": "Bez promjene",
+    "Ineligible": "Izuzeto",
+    "Missing": "Nedostaje",
+    "Refused": "Odbijeno",
+    "Failed": "Neuspjelo",
+    "Cancelled": "Otkazano",
+    "Uncertain": "Nepotvrđeno",
     "CheckNew": "Provjerite nove modove",
     "Delete": "Obriši i ponovno učitaj",
     "Delete_All": "Izbriši sve i ponovno učitaj",

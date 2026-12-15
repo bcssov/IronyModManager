@@ -783,6 +783,16 @@
     "OpenInAssociatedApp": "Ouvrir le dossier/fichier de mod"
   },
   "Descriptor_Actions": {
+    "ReadOnly": "Lecture seule du descripteur",
+    "Updating": "Mise à jour des descripteurs…",
+    "Changed": "Modifiés",
+    "Unchanged": "Inchangés",
+    "Ineligible": "Exclus",
+    "Missing": "Absents",
+    "Refused": "Refusés",
+    "Failed": "Échecs",
+    "Cancelled": "Annulés",
+    "Uncertain": "Non confirmés",
     "CheckNew": "Vérifier les nouveaux mods",
     "Delete": "Supprimer et recharger",
     "Delete_All": "Tout supprimer et recharger",

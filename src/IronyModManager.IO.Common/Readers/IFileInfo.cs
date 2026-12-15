@@ -60,6 +60,8 @@ namespace IronyModManager.IO.Common.Readers
         /// <value><c>true</c> if this instance is read only; otherwise, <c>false</c>.</value>
         bool IsReadOnly { get; set; }
 
+        DescriptorProof DescriptorProof { get; set; }
+
         /// <summary>
         /// Gets or sets the last modified.
         /// </summary>

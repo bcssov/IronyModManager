@@ -150,7 +150,12 @@ namespace IronyModManager.IO.Readers
                     var fileInfo = new System.IO.FileInfo(file);
                     info.IsReadOnly = fileInfo.IsReadOnly;
                     info.Size = fileInfo.Length;
-                    var content = File.ReadAllText(file);
+                    // The recursive DLC reader shares this base but needs no descriptor proof.
+                DescriptorProof proof = null;
+                var content = SearchOption == SearchOption.TopDirectoryOnly
+                    ? DescriptorProof.Read(file, out proof)
+                    : File.ReadAllText(file);
+                info.DescriptorProof = proof;
                     info.FileName = relativePath;
                     info.IsBinary = false;
                     info.Content = content.SplitOnNewLine(false);

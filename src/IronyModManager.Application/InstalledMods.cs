@@ -113,7 +113,7 @@ public sealed partial class GameWorkspace
     }
 
     // One immutable row per source in this scan. Ordering, filter and membership remain per query.
-    private sealed class InstalledDataset(IGame game, long generation, InstalledModsResult result, int total,
+    private sealed partial class InstalledDataset(IGame game, long generation, InstalledModsResult result, int total,
         string lockReason, IModService service, DiscoveryRoot root, string sources)
     {
         private readonly Lock queryLock = new();

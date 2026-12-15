@@ -34,6 +34,7 @@ public sealed partial class GameWorkspace
     {
         lock (selectionLock)
         {
+            attributeReview = null;
             reviewedAlias = null;
             var reply = ResolveTargets(query, root, token, out var mod, out var eligible);
             if (!eligible) return new(reply, null);

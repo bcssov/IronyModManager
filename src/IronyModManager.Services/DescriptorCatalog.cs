@@ -37,6 +37,8 @@ internal sealed class DescriptorCatalog(IStorageProvider storage, IGame game, st
     public string Profile => profile;
     public ConcurrentDictionary<IMod, PhysicalSource> Sources { get; } = new(System.Collections.Generic.ReferenceEqualityComparer.Instance);
 
+    public ConcurrentDictionary<IMod, DescriptorProof> Proofs { get; } = new(System.Collections.Generic.ReferenceEqualityComparer.Instance);
+
     public void Bind(IReader reader, IMod mod)
     {
         mod.IsValid = false;
@@ -72,6 +74,7 @@ internal sealed class DescriptorCatalog(IStorageProvider storage, IGame game, st
         token.ThrowIfCancellationRequested();
         next.Clear();
         Sources.Clear();
+        Proofs.Clear();
     }
 
     public void Confirm(IEnumerable<IFileInfo> current, IEnumerable<IFileInfo> initial)
@@ -80,7 +83,7 @@ internal sealed class DescriptorCatalog(IStorageProvider storage, IGame game, st
         var basis = initial.ToDictionary(x => x.FileName, StringComparer.Ordinal);
         foreach (var item in current)
             if (!basis.Remove(item.FileName, out var before) || before.ContentSHA != item.ContentSHA ||
-                before.Size != item.Size || before.IsReadOnly != item.IsReadOnly)
+                before.DescriptorProof != item.DescriptorProof || before.Size != item.Size || before.IsReadOnly != item.IsReadOnly)
                 throw new IOException("Descriptors changed during reconciliation.");
         if (basis.Count != 0) throw new IOException("Descriptor disappeared during reconciliation.");
     }
@@ -144,6 +147,7 @@ internal sealed class DescriptorCatalog(IStorageProvider storage, IGame game, st
 
     public void Observe(IFileInfo file, string digest, IMod mod)
     {
+        if (file.DescriptorProof != null) Proofs[mod] = file.DescriptorProof;
         next[file.FileName] = new(file.FileName, file.Size, file.LastModified, digest, mod.Name, mod.Version,
             mod.FileName, mod.RemoteId, mod.Source, mod.IsLocked, mod.DescriptorFile, mod.FullPath, mod.IsValid);
     }

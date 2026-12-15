@@ -309,3 +309,13 @@ Negotiate `mods.review.v1`, `mods.alias.v1` and `mods.alias.result.v1` together 
 Submit an attempt UUID, ticket UUID and value string. Limit both offered and submitted alias text to 65,536 UTF-16 units for bounded JSON framing. Compare game type and descriptor case-insensitively. Trim the value and treat blank input as clear. The response echoes the command with changed, unchanged, blocked or stale. Repeating the last identical command returns its receipt. A conflicting use of that attempt is stale. After a lost response use the result method once with the exact command. An absent or different last receipt means unconfirmed. Never replay a mutation on uncertainty.
 
 Changed means accepted into the working profile. Use the existing save status and barriers to observe persistence. The recovery file accepts legacy collection checkpoints and version 2 checkpoints containing an alias base digest and detached alias list, optionally alongside a collection delta. Both share the profile epoch, writer and atomic replacement. An alias-only checkpoint requires no selected collection. The schema remains 4. A pending version 2 checkpoint requires a supporting engine for recovery.
+
+### Descriptor attributes (#104)
+
+Negotiate all three methods in both handshakes alongside the alias review contract. Older pairs keep their existing menu. No transport or profile schema change.
+
+* `mods.attributes.review.v1` takes an installed target query, search (at most 256 characters) and filtered count. The reply contains the standard native/alias review and a nullable offer with a ticket and separate single/bulk flags. No renderer path or list of files is accepted.
+* `mods.attributes.v1` takes attempt and ticket UUIDs plus lock, unlock, lockAll or unlockAll. The ticket is consumed once. An exact duplicate of the latest attempt returns its receipt. A conflicting command with the same attempt is stale.
+* `mods.attributes.result.v1` reads the last exact receipt. The client only reads after a lost response. An unavailable receipt remains unconfirmed. Never replay a physical command. Refresh after uncertainty.
+
+Complete describes accounting, not success. Count changed, unchanged, ineligible, missing, refused, failed, cancelled and uncertain separately. Up to 20 problem IDs and reasons accompany the counts. Physical work runs serially. Cancellation before admission may be an RPC cancellation. During planning or between files it stops further writes. An in-progress transition finishes readback. Earlier effects stand. A later request reads installed deltas through the ordinary publication path.

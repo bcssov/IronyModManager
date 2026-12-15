@@ -171,6 +171,113 @@ public sealed partial class EngineProcessTests
     }
 
     [Fact]
+    public async Task Descriptor_actions_bind_the_filter_without_an_active_collection_and_verify_disk()
+    {
+        var source = NewDirectory("legacy");
+        var data = NewDirectory("data");
+        var mods = Directory.CreateDirectory(Path.Combine(data, "mod")).FullName;
+        var file = Path.Combine(source, "Database_1.28.json");
+        WriteExecutionFixture(file, "Keep", "2026-01-01T00:00:00Z", data);
+        var items = JsonNode.Parse(File.ReadAllText(file));
+        items.AsArray().Single(i => (string)i["Name"] == "Preferences")["Value"]["Game"] = "Stellaris";
+        var collections = IdentityRows(items, "ModCollection");
+        collections.Clear();
+        foreach (var name in new[] { "a", "b", "c" })
+        {
+            if (name != "c") Directory.CreateDirectory(Path.Combine(mods, name, "nested"));
+            if (name != "c") File.WriteAllText(Path.Combine(mods, name, "fixture.txt"), "keep");
+            File.WriteAllText(Path.Combine(mods, name + ".mod"), $"name=\"{name}\"\npath=\"mod/{name}/nested\"");
+        }
+        File.WriteAllText(file, items.ToJsonString());
+        await using var ipc = StartIpc(data, legacyRoot: source);
+        var review = await InspectOnboarding(ipc);
+        Assert.Equal("Completed", await CompleteOnboarding(ipc, review, "migrate", review.GetProperty("token").GetString(), "hr", "light"));
+        await InitializeIpc(ipc);
+        await Call("workspace.working", new { });
+        var bytes = File.ReadAllBytes(StoreFile);
+        async Task<JsonElement> Call(string method, object parameters)
+        {
+            await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 987654321, method, @params = parameters }));
+            return await ipc.ReceiveAsync();
+        }
+        var context = (await Call("game.context", new { })).GetProperty("result").GetProperty("context");
+        var gameId = context.GetProperty("activeGameId").GetString();
+        var scan = (await Call("workspace.inspect", new { gameId, refresh = true })).GetProperty("result");
+        var workspaceId = scan.GetProperty("workspaceId");
+        var installed = (await Call("mods.page", new { workspaceId, gameId, revision = scan.GetProperty("revision"),
+            search = "", sort = "name", descending = false, offset = 0, limit = 80 })).GetProperty("result");
+        var installedIds = installed.GetProperty("rows").EnumerateArray().Select(r => r.GetProperty("id").GetString()).ToArray();
+        Assert.Equal(3, installedIds.Length);
+        var query = new { workspaceId, gameId, stamp = context.GetProperty("stamp"), scan = scan.GetProperty("revision"),
+            revision = (string)null, collectionId = (string)null, catalogOffset = 0, search = "", sort = "order",
+            descending = false, offset = 0, limit = 80, installedIds };
+        async Task<JsonElement> Page() => (await Call("collections.page", query)).GetProperty("result");
+        var first = await Page();
+
+        var target = JsonSerializer.SerializeToNode(new { workspaceId, gameId, query.stamp, query.scan,
+            revision = first.GetProperty("revision"), installedId = installedIds[0], collectionId = (string)null, position = (int?)null }).AsObject();
+        async Task<JsonElement> Offer(string search, int count) =>
+            (await Call("mods.attributes.review.v1", new { target, search, count })).GetProperty("result").GetProperty("offer");
+        async Task<JsonElement> Execute(string action)
+        {
+            var ticket = (await Offer("", 3)).GetProperty("ticket");
+            var command = new { ticket, attempt = Guid.NewGuid(), action };
+            var result = (await Call("mods.attributes.v1", command)).GetProperty("result");
+            Assert.Equal(result.GetRawText(), (await Call("mods.attributes.result.v1", command)).GetProperty("result").GetRawText());
+            return result;
+        }
+
+        Assert.Equal(JsonValueKind.Null, (await Offer("", 2)).ValueKind);
+        var proof = (await Offer("a", 1)).GetProperty("ticket");
+        var descriptor = Path.Combine(mods, "a.mod");
+        var baseline = File.ReadAllBytes(descriptor);
+        if (OperatingSystem.IsWindows()) File.SetAttributes(descriptor, FileAttributes.Archive | FileAttributes.Hidden);
+        var original = File.GetAttributes(descriptor);
+        var one = new { ticket = proof, attempt = Guid.NewGuid(), action = "lockAll" };
+        Assert.True((await Call("mods.attributes.v1", new { one.ticket, one.attempt, one.action, path = descriptor })).TryGetProperty("error", out _));
+        try
+        {
+            var locked = (await Call("mods.attributes.v1", one)).GetProperty("result");
+            Assert.Equal(1, locked.GetProperty("changed").GetInt32());
+            Assert.Equal(locked.GetRawText(), (await Call("mods.attributes.v1", one)).GetProperty("result").GetRawText());
+            Assert.Equal((original & ~FileAttributes.Normal) | FileAttributes.ReadOnly, File.GetAttributes(descriptor));
+            Assert.False(new FileInfo(Path.Combine(mods, "b.mod")).IsReadOnly);
+            Assert.Equal(1, (await Execute("lock")).GetProperty("unchanged").GetInt32());
+            Assert.Equal(1, (await Execute("unlock")).GetProperty("changed").GetInt32());
+            Assert.Equal(original, File.GetAttributes(descriptor));
+            Assert.Equal(3, (await Execute("lockAll")).GetProperty("changed").GetInt32());
+            Assert.Equal(3, (await Execute("unlockAll")).GetProperty("changed").GetInt32());
+
+            // Preserve the nested source timestamp: rejection must come from the marker.
+            var nested = Path.Combine(mods, "b", "nested");
+            var before = Directory.GetLastWriteTimeUtc(nested);
+            File.WriteAllText(Path.Combine(nested, ".irony-patch.json"), "{}");
+            Directory.SetLastWriteTimeUtc(nested, before);
+            Assert.Equal(1, (await Execute("lockAll")).GetProperty("refused").GetInt32());
+            Assert.False(new FileInfo(Path.Combine(mods, "b.mod")).IsReadOnly);
+            await Execute("unlockAll");
+            File.Move(Path.Combine(mods, "b.mod"), Path.Combine(mods, "b.old"));
+            File.WriteAllText(Path.Combine(mods, "c.mod"), "replacement");
+            var partial = await Execute("lockAll");
+            Assert.Equal(1, partial.GetProperty("missing").GetInt32());
+            Assert.Equal(1, partial.GetProperty("refused").GetInt32());
+            Assert.Equal(1, partial.GetProperty("changed").GetInt32());
+            Assert.False(new FileInfo(Path.Combine(mods, "c.mod")).IsReadOnly);
+            Assert.Equal(baseline, File.ReadAllBytes(descriptor));
+            Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
+            var stale = (await Offer("", 3)).GetProperty("ticket");
+            await Call("workspace.inspect", new { gameId, refresh = true });
+            Assert.Equal("stale", (await Call("mods.attributes.v1", new { attempt = Guid.NewGuid(), ticket = stale,
+                action = "unlock" })).GetProperty("result").GetProperty("status").GetString());
+        }
+        finally
+        {
+            foreach (var path in Directory.GetFiles(mods, "*.mod")) File.SetAttributes(path, FileAttributes.Normal);
+        }
+        await StopIpc(ipc);
+    }
+
+    [Fact]
     public async Task Alias_review_binds_occurrences_to_shared_working_profile_without_history()
     {
         var source = NewDirectory("legacy");

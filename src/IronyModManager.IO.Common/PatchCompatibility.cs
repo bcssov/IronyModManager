@@ -297,6 +297,79 @@ public sealed class PatchCompatibility
     private static bool HasReservedEntry(string directory) => Directory.EnumerateFileSystemEntries(directory)
         .Any(entry => IsReserved(Path.GetFileName(entry)));
 
+    // Descriptor batches share the same small set of roots. Acquire D/R once per root,
+    // then check every protected leaf under the held leases without acquiring N times.
+    public IDisposable AcquireDescriptorRoots(IEnumerable<PatchTarget> targets, CancellationToken token)
+    {
+        var normalized = targets.Select(Normalize).Distinct().ToArray();
+        var roots = normalized.Select(t => t with { Leaf = null }).Distinct().ToArray();
+        var lease = Acquire(roots);
+        try
+        {
+            foreach (var target in normalized)
+            {
+                token.ThrowIfCancellationRequested();
+                if (target.RequireAbsent || target.Leaf == null) throw new PatchCompatibilityException();
+                if (!active.Value.Roots.ContainsKey(target.Root))
+                {
+                    if (!target.OptionalRoot || Probe(target.Root) != null) throw new PatchCompatibilityException();
+                    continue;
+                }
+                var control = Path.Combine(target.Root, OwnershipDirectory);
+                if (HasOwnerSlot(control, target.Leaf)) throw new PatchCompatibilityException();
+                var directory = Path.Combine(target.Root, target.Leaf);
+                if (Probe(directory) is { } attributes &&
+                    (attributes.HasFlag(FileAttributes.ReparsePoint) || !attributes.HasFlag(FileAttributes.Directory) ||
+                     HasReservedEntry(directory))) throw new PatchCompatibilityException();
+            }
+            Recheck(roots, active.Value.Roots);
+            return lease;
+        }
+        catch
+        {
+            lease.Dispose();
+            throw;
+        }
+    }
+
+    public void VerifyDescriptorEntry(string path)
+    {
+        var root = Path.GetDirectoryName(path);
+        var control = Path.Combine(root, OwnershipDirectory);
+        if (active.Value?.Roots?.TryGetValue(root, out var identity) != true ||
+            PatchRootLock.IdentifyDirectory(root) != identity || Probe(Path.Combine(control, PendingFile)) != null ||
+            HasOwnerSlot(control, Path.GetFileName(path)) || HasOwnerSlot(control, Path.GetFileNameWithoutExtension(path)) ||
+            IsReserved(Path.GetFileName(path)) || Probe(Path.Combine(root, EmbeddedFile)) != null)
+            throw new PatchCompatibilityException();
+    }
+
+    // Metadata changes never read archive contents. Inspect each ancestor up to an
+    // already validated lease root. External sources require the complete walk.
+    public void VerifyAttributeSource(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return;
+        if (!Path.IsPathFullyQualified(path)) throw new PatchCompatibilityException();
+        path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (path.Split(Path.DirectorySeparatorChar).Any(IsReserved)) throw new PatchCompatibilityException();
+        var attributes = Probe(path);
+        if (attributes?.HasFlag(FileAttributes.ReparsePoint) == true) throw new PatchCompatibilityException();
+        var directory = attributes?.HasFlag(FileAttributes.Directory) == true ? path : Path.GetDirectoryName(path);
+        for (; directory != null; directory = Path.GetDirectoryName(directory))
+        {
+            var entry = Probe(directory);
+            if (entry == null) continue;
+            if ((entry.Value & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory ||
+                Probe(Path.Combine(directory, EmbeddedFile)) != null) throw new PatchCompatibilityException();
+            var control = Path.Combine(directory, OwnershipDirectory);
+            if (Probe(control) == null) continue;
+            var leaf = Path.GetRelativePath(directory, path).Split(Path.DirectorySeparatorChar)[0];
+            if (leaf == "." || active.Value?.Roots?.TryGetValue(directory, out var identity) != true ||
+                identity != PatchRootLock.IdentifyDirectory(directory) || Probe(Path.Combine(control, PendingFile)) != null ||
+                HasOwnerSlot(control, leaf)) throw new PatchCompatibilityException();
+            return;
+        }
+    }
+
     public void VerifyDescriptorSource(string path)
     {
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))

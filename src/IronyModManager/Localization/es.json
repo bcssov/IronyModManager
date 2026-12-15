@@ -783,6 +783,16 @@
     "OpenInAssociatedApp": "Abrir Mod Folder/Archivo"
   },
   "Descriptor_Actions": {
+    "ReadOnly": "Atributo de solo lectura del descriptor",
+    "Updating": "Actualizando descriptores…",
+    "Changed": "Modificados",
+    "Unchanged": "Sin cambios",
+    "Ineligible": "Excluidos",
+    "Missing": "Ausentes",
+    "Refused": "Rechazados",
+    "Failed": "Fallidos",
+    "Cancelled": "Cancelados",
+    "Uncertain": "Sin confirmar",
     "CheckNew": "Ver nuevas modificaciones",
     "Delete": "Eliminar y Recargar",
     "Delete_All": "Eliminar Todo y volver a cargar",
