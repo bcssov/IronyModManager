@@ -755,6 +755,7 @@
     }
   },
   "Mod_Alias": {
+    "TooLong": "Alias is too long. Shorten it to save.",
     "Title": "Mod alias",
     "Alias": "Alias",
     "OriginalName": "Original name",

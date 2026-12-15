@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text.Json.Serialization;
 using System.Threading;
 using IronyModManager.Models.Common;
@@ -18,9 +19,69 @@ public sealed record ModTargetQuery(
 
 public sealed record ModTargetReply(ModTargetQuery Query, ModTargets Targets);
 
+public sealed record AliasOffer(Guid Ticket, string Name, string Value);
+public sealed record AliasReview(ModTargetReply Native, AliasOffer Alias);
+public sealed record AliasEdit([property: JsonRequired] Guid Attempt, [property: JsonRequired] Guid Ticket,
+    [property: JsonRequired] string Value);
+public sealed record AliasResult(AliasEdit Command, string Status);
+
 public sealed partial class GameWorkspace
 {
-    public ModTargetReply ResolveTargets(ModTargetQuery query, DiscoveryRoot root, CancellationToken token)
+    private sealed record ReviewedAlias(Guid Ticket, ModTargetQuery Query, IMod Mod, Projection Projection, long Working);
+    private ReviewedAlias reviewedAlias;
+
+    public AliasReview ReviewMod(ModTargetQuery query, DiscoveryRoot root, CancellationToken token)
+    {
+        lock (selectionLock)
+        {
+            reviewedAlias = null;
+            var reply = ResolveTargets(query, root, token, out var mod, out var eligible);
+            if (!eligible) return new(reply, null);
+            var ticket = Guid.NewGuid();
+            reviewedAlias = new(ticket, query, mod, projection, working.Status.Working);
+            return new(reply, new(ticket, Display(mod.Name, 512) ?? "", mod.NameOverride ?? ""));
+        }
+    }
+
+    public AliasResult EditAlias(AliasEdit edit, DiscoveryRoot root, Action beginCommit, CancellationToken token)
+    {
+        if (edit == null || edit.Attempt == Guid.Empty || edit.Ticket == Guid.Empty || edit.Value is null or { Length: > 65536 })
+            throw new DiscoveryException("invalid", "Invalid alias command.");
+        lock (selectionLock)
+        {
+            var review = reviewedAlias;
+            if (review?.Ticket != edit.Ticket) return new(edit, "stale");
+            reviewedAlias = null;
+            if (review.Working != working.Status.Working || !ReferenceEquals(review.Projection, projection))
+                return new(edit, "stale");
+            try
+            {
+                ResolveTargets(review.Query, root, token, out var mod, out var eligible);
+                if (!ReferenceEquals(mod, review.Mod)) return new(edit, "stale");
+                if (!eligible) return new(edit, "blocked");
+                token.ThrowIfCancellationRequested();
+                var status = working.Alias(mod, edit.Value, beginCommit);
+                if (status == "changed")
+                {
+                    installed.Rename(mod);
+                    if (projection != null)
+                    {
+                        foreach (var row in projection.Rows)
+                            if (string.Equals(row.Mod.DescriptorFile, mod.DescriptorFile, StringComparison.OrdinalIgnoreCase))
+                                row.Mod.NameOverride = mod.NameOverride;
+                        projection = new Projection(projection.Id, projection.Scan, projection.Rows, projection.Included);
+                    }
+                }
+                return new(edit, status);
+            }
+            catch (DiscoveryException) { return new(edit, "stale"); }
+        }
+    }
+
+    public ModTargetReply ResolveTargets(ModTargetQuery query, DiscoveryRoot root, CancellationToken token) =>
+        ResolveTargets(query, root, token, out _, out _);
+
+    private ModTargetReply ResolveTargets(ModTargetQuery query, DiscoveryRoot root, CancellationToken token, out IMod mod, out bool eligible)
     {
         if (query == null || query.WorkspaceId == Guid.Empty || query.Revision == Guid.Empty ||
             !ValidId(query.Stamp) || query.GameId is null or { Length: 0 or > 64 } || query.Scan < 0 ||
@@ -39,7 +100,7 @@ public sealed partial class GameWorkspace
                 throw new DiscoveryException("expired", "Row context changed.");
 
             if (installed != null) RequireCurrentSources(installed, game, root);
-            IMod mod;
+            eligible = false;
             if (query.CollectionId != null)
             {
                 if (projection?.Id != query.CollectionId || projection.Scan != query.Scan ||
@@ -56,6 +117,9 @@ public sealed partial class GameWorkspace
             if (mod == null || mod.Game != game.Type)
                 throw new DiscoveryException("unavailable", "Row unavailable.");
             var live = installed is { Authoritative: true, LockReason: null } && !safety.IsLocked(game) && installed.Live(mod);
+            eligible = (live || (!mod.IsValid || mod.IsVirtual) && installed is { Authoritative: true, LockReason: null } && !safety.IsLocked(game))
+                && working != null && (query.CollectionId != null || mod.RemoteId.HasValue)
+                && mod.NameOverride?.Length is not > 65536 && working.CanAlias(mod);
             var targets = mods.ResolveTargets(game, mod, query.CollectionId != null, live);
             token.ThrowIfCancellationRequested();
             return new(query, targets);

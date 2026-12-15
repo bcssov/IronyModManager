@@ -754,6 +754,7 @@
     }
   },
   "Mod_Alias": {
+    "TooLong": "别名过长，请缩短后再保存。",
     "Title": "模组别名",
     "Alias": "别名",
     "OriginalName": "原始名称",

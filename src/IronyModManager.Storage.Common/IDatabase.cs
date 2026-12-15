@@ -54,6 +54,8 @@ namespace IronyModManager.Storage.Common
         /// <summary>
         /// Gets or sets Irony-local mod display-name preferences.
         /// </summary>
+        void PublishWorking(IEnumerable<IModCollection> rows, IEnumerable<IModAlias> aliases);
+
         IEnumerable<IModAlias> ModAliases { get; set; }
 
         /// <summary>

@@ -95,7 +95,10 @@ public sealed partial class GameWorkspace
             if (scanned != null)
             {
                 if (scanned.IsAuthoritative || scanned.FromCache)
+                {
+                    working?.ApplyAliases(scanned.Mods);
                     installed = new InstalledDataset(game, observation, scanned, discovery.Total, reason, mods, root, SourceKey(game));
+                }
                 if (requireAdmission && active == game.Abrv)
                 {
                     var current = Context(root, out var selected);

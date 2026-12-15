@@ -755,6 +755,7 @@
     }
   },
   "Mod_Alias": {
+    "TooLong": "Der Alias ist zu lang. Kürzen Sie ihn zum Speichern.",
     "Title": "Mod-Alias",
     "Alias": "Alias",
     "OriginalName": "Originalname",

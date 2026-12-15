@@ -217,6 +217,7 @@ public sealed partial class GameWorkspace
     {
         var start = OperationTiming.Start();
         var members = mods.InspectMembers(dataset?.Mods ?? [], entry.Model, token);
+        working?.ApplyAliases(members.Where(m => m.Mod.IsVirtual).Select(m => m.Mod));
         OperationTiming.End("resolve", start, members.Count);
         var identities = OperationTiming.Start();
         var included = new HashSet<string>(StringComparer.Ordinal);

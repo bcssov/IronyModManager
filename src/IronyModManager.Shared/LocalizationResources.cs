@@ -987,6 +987,7 @@ namespace IronyModManager.Shared
         public static class Mod_Alias
         {
             public const string Prefix = "Mod_Alias.";
+            public const string TooLong = Prefix + "TooLong";
             public const string Title = Prefix + "Title";
             public const string Alias = Prefix + "Alias";
             public const string OriginalName = Prefix + "OriginalName";

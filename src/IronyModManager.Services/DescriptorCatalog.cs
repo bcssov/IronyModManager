@@ -120,7 +120,7 @@ internal sealed class DescriptorCatalog(IStorageProvider storage, IGame game, st
     public IMod[] Preview()
     {
         if (previous == null) return null;
-        var aliases = storage.GetModAliases().Where(a => a.Game == game.Type).ToArray();
+        var aliases = storage.GetModAliases().Where(a => string.Equals(a.Game, game.Type, StringComparison.OrdinalIgnoreCase)).ToArray();
         return previous.Values.Select(e =>
         {
             token.ThrowIfCancellationRequested();

@@ -99,7 +99,7 @@ namespace IronyModManager.Storage
             finally { File.Delete(tmp); }
         }
 
-        public ICollectionCheckpoint OpenCheckpoint(string profile) => new CollectionCheckpoint(profile, this, dbLock);
+        public ICollectionCheckpoint OpenCheckpoint(string profile) => new CollectionCheckpoint(profile, this, dbLock, Database.PublishWorking);
 
 
         /// <summary>

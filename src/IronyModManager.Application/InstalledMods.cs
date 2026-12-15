@@ -159,6 +159,21 @@ public sealed partial class GameWorkspace
         }
         private Dictionary<string, IMod> window = [];
 
+        public void Rename(IMod changed)
+        {
+            lock (queryLock)
+            {
+                foreach (var mod in Mods)
+                {
+                    if (!string.Equals(mod.DescriptorFile, changed.DescriptorFile, StringComparison.OrdinalIgnoreCase)) continue;
+                    mod.NameOverride = changed.NameOverride;
+                    published.Remove(mod);
+                }
+                // Name sorting uses canonical names. Only search membership can change.
+                aliasFilterDirty = !string.IsNullOrWhiteSpace(last.Search);
+            }
+        }
+
         public IMod ReviewedRow(string id)
         {
             lock (queryLock) return window.GetValueOrDefault(id);
@@ -175,6 +190,7 @@ public sealed partial class GameWorkspace
         public IEnumerable<IMod> Mods => result.Mods;
         public bool Authoritative => result.IsAuthoritative;
 
+        private bool aliasFilterDirty;
         private bool incomplete;
         private bool finished = result.Census == null;
         private bool achievementSearch;
@@ -261,7 +277,7 @@ public sealed partial class GameWorkspace
         {
             lock (queryLock)
             {
-                if (ordered == null || achievementSearch && (!finished || incomplete) || filterId != filter || last.Library != revision || last.Locale != CultureInfo.CurrentUICulture.Name ||
+                if (aliasFilterDirty || ordered == null || achievementSearch && (!finished || incomplete) || filterId != filter || last.Library != revision || last.Locale != CultureInfo.CurrentUICulture.Name ||
                     header is null or "empty") return null;
                 return ordered.Where(m => m.IsValid && !m.IsVirtual).Select(m =>
                 {
@@ -278,7 +294,7 @@ public sealed partial class GameWorkspace
                 token.ThrowIfCancellationRequested();
                 collisions ??= FindCollisions(token);
                 var key = (query.Search, query.Sort, query.Descending, CultureInfo.CurrentUICulture.Name, query.Library);
-                if (ordered == null || last != key)
+                if (aliasFilterDirty || ordered == null || last != key)
                 {
                     achievementSearch = !string.IsNullOrWhiteSpace(query.Search) && service.QueryContainsAchievements(query.Search);
                     if (achievementSearch && !finished) Plan?.PrioritizeCoverage();
@@ -313,7 +329,9 @@ public sealed partial class GameWorkspace
                     }
                     header = active == null ? null : ambiguous || achievementSearch && (!finished || incomplete) ? "unavailable" : valid == 0 ? "empty" :
                         included == 0 ? "none" : included == valid ? "all" : "mixed";
+                    if (!aliasFilterDirty || ordered == null || last != key || !ordered.SequenceEqual(index, ReferenceEqualityComparer.Instance))
                     filterId = Guid.NewGuid();
+                aliasFilterDirty = false;
                     ordered = index;
                     last = key;
                 }

@@ -755,6 +755,7 @@
     }
   },
   "Mod_Alias": {
+    "TooLong": "Alias je predug. Skratite ga za spremanje.",
     "Title": "Nadimak moda",
     "Alias": "Nadimak",
     "OriginalName": "Izvorni naziv",

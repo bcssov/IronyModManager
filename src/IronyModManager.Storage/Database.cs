@@ -79,6 +79,20 @@ namespace IronyModManager.Storage
         public IEnumerable<IModCollection> ModCollection { get; set; }
 
         /// <inheritdoc />
+        public void PublishWorking(IEnumerable<IModCollection> rows, IEnumerable<IModAlias> aliases)
+        {
+            // Jot observes this instance. Publish both detached sections in one notification.
+            var previous = (ModCollection, ModAliases);
+            ModCollection = rows ?? ModCollection;
+            ModAliases = aliases;
+            try { OnPropertyChanged(nameof(ModAliases)); }
+            catch
+            {
+                (ModCollection, ModAliases) = previous;
+                throw;
+            }
+        }
+
         [Trackable]
         public IEnumerable<IModAlias> ModAliases { get; set; }
 

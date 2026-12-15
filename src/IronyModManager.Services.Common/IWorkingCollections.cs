@@ -8,5 +8,8 @@ public interface IWorkingCollections
 {
     SaveProgress Status { get; }
     void Accept(IModCollection row);
+    bool CanAlias(IMod mod);
+    void ApplyAliases(System.Collections.Generic.IEnumerable<IMod> mods);
+    string Alias(IMod mod, string input, System.Action beginCommit);
     bool Flush();
 }

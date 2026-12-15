@@ -171,6 +171,100 @@ public sealed partial class EngineProcessTests
     }
 
     [Fact]
+    public async Task Alias_review_binds_occurrences_to_shared_working_profile_without_history()
+    {
+        var source = NewDirectory("legacy");
+        var data = NewDirectory("data");
+        var mods = Directory.CreateDirectory(Path.Combine(data, "mod")).FullName;
+        var file = Path.Combine(source, "Database_1.28.json");
+        WriteExecutionFixture(file, "Keep", "2026-01-01T00:00:00Z", data);
+        var items = JsonNode.Parse(File.ReadAllText(file));
+        items.AsArray().Single(i => (string)i["Name"] == "Preferences")["Value"]["Game"] = "Stellaris";
+        var collections = IdentityRows(items, "ModCollection");
+        collections.Clear();
+        collections.Add(JsonSerializer.SerializeToNode(new { Game = "Stellaris", Name = "Review", IsSelected = true,
+            Mods = new[] { "mod/a.mod", "mod/a.mod", "mod/gone.mod" }, ModNames = new[] { "First", "Second", "Gone" } }));
+        foreach (var name in new[] { "a", "b", "c" })
+        {
+            Directory.CreateDirectory(Path.Combine(mods, name));
+            File.WriteAllText(Path.Combine(mods, name, "fixture.txt"), "keep");
+            File.WriteAllText(Path.Combine(mods, name + ".mod"), $"name=\"{name}\"\npath=\"mod/{name}\"");
+        }
+        File.WriteAllText(file, items.ToJsonString());
+        await using var ipc = StartIpc(data, legacyRoot: source);
+        var review = await InspectOnboarding(ipc);
+        Assert.Equal("Completed", await CompleteOnboarding(ipc, review, "migrate", review.GetProperty("token").GetString(), "hr", "light"));
+        await InitializeIpc(ipc);
+        await Call("workspace.working", new { });
+        var bytes = File.ReadAllBytes(StoreFile);
+        async Task<JsonElement> Call(string method, object parameters)
+        {
+            await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 987654321, method, @params = parameters }));
+            return await ipc.ReceiveAsync();
+        }
+        var context = (await Call("game.context", new { })).GetProperty("result").GetProperty("context");
+        var gameId = context.GetProperty("activeGameId").GetString();
+        var scan = (await Call("workspace.inspect", new { gameId, refresh = true })).GetProperty("result");
+        var workspaceId = scan.GetProperty("workspaceId");
+        var installed = (await Call("mods.page", new { workspaceId, gameId, revision = scan.GetProperty("revision"),
+            search = "", sort = "name", descending = false, offset = 0, limit = 80 })).GetProperty("result");
+        var installedIds = installed.GetProperty("rows").EnumerateArray().Select(r => r.GetProperty("id").GetString()).ToArray();
+        Assert.Equal(3, installedIds.Length);
+        var query = new { workspaceId, gameId, stamp = context.GetProperty("stamp"), scan = scan.GetProperty("revision"),
+            revision = (string)null, collectionId = (string)null, catalogOffset = 0, search = "", sort = "order",
+            descending = false, offset = 0, limit = 80, installedIds };
+        async Task<JsonElement> Page() => (await Call("collections.page", query)).GetProperty("result");
+        var first = await Page();
+        var id = first.GetProperty("active").GetProperty("id");
+        var target = JsonSerializer.SerializeToNode(new { workspaceId, gameId, query.stamp, query.scan,
+            revision = first.GetProperty("revision"), installedId = installedIds[0], collectionId = (string)null, position = (int?)null }).AsObject();
+        var resolved = (await Call("mods.targets.v1", target)).GetProperty("result").GetProperty("targets");
+        Assert.Equal(Path.Combine(mods, "a"), resolved.GetProperty("open").GetString());
+
+        async Task<JsonElement> Offer() => (await Call("mods.review.v1", target)).GetProperty("result").GetProperty("alias");
+        Assert.Equal(JsonValueKind.Null, (await Offer()).ValueKind); // installed local without RemoteId
+        target["installedId"] = null;
+        target["collectionId"] = id.GetString();
+        target["position"] = 2;
+        var stale = await Offer();
+        var ticket = (await Offer()).GetProperty("ticket");
+        Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
+        async Task<string> Edit(JsonElement proof, string value)
+        {
+            var command = new { attempt = Guid.NewGuid(), ticket = proof, value };
+            var outcome = (await Call("mods.alias.v1", command)).GetProperty("result");
+            Assert.Equal(outcome.GetRawText(), (await Call("mods.alias.v1", command)).GetProperty("result").GetRawText());
+            Assert.Equal("stale", (await Call("mods.alias.v1", new { command.attempt, command.ticket, value = value + "!" }))
+                .GetProperty("result").GetProperty("status").GetString());
+            Assert.Equal(outcome.GetRawText(), (await Call("mods.alias.result.v1", command)).GetProperty("result").GetRawText());
+            Assert.Equal("unconfirmed", (await Call("mods.alias.result.v1", new { command.attempt, command.ticket, value = value + "!" }))
+                .GetProperty("result").GetProperty("status").GetString());
+            return outcome.GetProperty("status").GetString();
+        }
+        Assert.Equal("stale", await Edit(stale.GetProperty("ticket"), "wrong"));
+        Assert.Equal("changed", await Edit(ticket, "  Žuti 星  "));
+        Assert.Equal("stale", await Edit(ticket, "wrong"));
+        var updated = await Page();
+        Assert.False(updated.GetProperty("canUndo").GetBoolean());
+        Assert.All(updated.GetProperty("rows").EnumerateArray().Take(2), row => Assert.Equal("Žuti 星", row.GetProperty("alias").GetString()));
+        Assert.Equal("unchanged", await Edit((await Offer()).GetProperty("ticket"), "Žuti 星 "));
+        Assert.Equal(1, (await Call("workspace.flush", new { })).GetProperty("result").GetProperty("persisted").GetInt32());
+        var saved = File.ReadAllBytes(StoreFile);
+        Assert.NotEqual(bytes, saved);
+        Assert.Equal("unchanged", await Edit((await Offer()).GetProperty("ticket"), "Žuti 星"));
+        await Call("workspace.flush", new { });
+        Assert.Equal(saved, File.ReadAllBytes(StoreFile));
+        target["position"] = 3;
+        Assert.Equal("changed", await Edit((await Offer()).GetProperty("ticket"), "Missing"));
+        target["position"] = 1;
+        Assert.Equal("changed", await Edit((await Offer()).GetProperty("ticket"), "  "));
+        Assert.Equal(3, (await Call("workspace.flush", new { })).GetProperty("result").GetProperty("persisted").GetInt32());
+        var rows = (await Page()).GetProperty("rows");
+        Assert.Equal(JsonValueKind.Null, rows[1].GetProperty("alias").ValueKind);
+        Assert.Equal("Missing", rows[2].GetProperty("alias").GetString());
+    }
+
+    [Fact]
     public async Task Ipc_membership_uses_exact_reviewed_occurrences_and_fifo_readback()
     {
         var source = NewDirectory("legacy");
