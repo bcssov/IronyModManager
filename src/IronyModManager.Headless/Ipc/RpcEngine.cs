@@ -32,6 +32,8 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
     private CollectionEditResult lastEdit;
     private AliasResult lastAlias;
     private DescriptorReport lastAttributes;
+    private ReloadReport lastReload;
+    internal volatile string ReloadPhase;
 
     private sealed record RecoveryScan(long Scan);
     internal event Action SourceNotice;
@@ -53,7 +55,7 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
         if (operations?.Workspace.RecoveryRequired == true && request.Method is not ("collections.result" or "session.shutdown"))
             throw new RpcMethodException(new(-32019, "Collection recovery required."));
         if (request.Method is "workspace.inspect" or "workspace.recheck" or "game.select" or "game.configure" or
-            "mods.attributes.v1" or "mods.alias.v1" or "collections.edit" or "collections.select" or "mods.discover" or "preferences.locale.set" or "session.shutdown") Invalidate();
+            "mods.reload.v1" or "mods.attributes.v1" or "mods.alias.v1" or "collections.edit" or "collections.select" or "mods.discover" or "preferences.locale.set" or "session.shutdown") Invalidate();
         switch (request.Method)
         {
             case "session.describe":
@@ -171,6 +173,28 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
                     "installed" => installedStream.Next(credit.Generation, credit.Offset, credit.Sequence, request.Id),
                     _ => throw InvalidParameters()
                 };
+            case "mods.reload.review.v1":
+                RequireInitialized();
+                return operations.Workspace.ReviewReload(Read<DescriptorQuery>(request.Parameters), discoveryRoot, token);
+            case "mods.reload.plan.v1":
+            case "mods.reload.result.v1":
+            case "mods.reload.v1":
+            {
+                RequireInitialized();
+                var command = Read<DescriptorCommand>(request.Parameters);
+                if (lastReload != null && lastReload.Command.Attempt == command?.Attempt)
+                    return lastReload.Command == command ? lastReload : new ReloadReport(command, "stale");
+                if (request.Method == "mods.reload.result.v1") return new ReloadReport(command, "unconfirmed");
+                var execute = request.Method == "mods.reload.v1";
+                try
+                {
+                    var reply = await operations.Workspace.ReloadAsync(command, discoveryRoot, execute,
+                        phase => { ReloadPhase = phase; SourceChanged(); }, token);
+                    if (execute) lastReload = reply;
+                    return reply;
+                }
+                finally { ReloadPhase = null; SourceChanged(); }
+            }
             case "workspace.members.v1":
             case "workspace.members":
             case "mods.alias.result.v1":
@@ -342,7 +366,7 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
         new(Version, DescribeEngine(),
             ["engine.info", "games.list", "game.context", "game.detect", "game.select", "game.configure", "workspace.recheck",
                 "workspace.reconciled.v1", "workspace.inventory.v1", "workspace.subscribe.v1", "workspace.members.v1", "workspace.installed.v1", "workspace.credit.v1",
-            "workspace.installed", "workspace.members", "workspace.next", "workspace.working", "workspace.flush", "workspace.inspect", "mods.page", "collections.page", "collections.select", "collections.edit", "collections.result", "collections.membership.v1", "collections.order.v1", "collections.interactive.v1", "collections.deselectAll.v1", "mods.targets.v1", "mods.review.v1", "mods.alias.v1", "mods.alias.result.v1", "mods.attributes.review.v1", "mods.attributes.v1", "mods.attributes.result.v1", "mods.discover", "preferences.locale.get", "preferences.locale.set",
+            "workspace.installed", "workspace.members", "workspace.next", "workspace.working", "workspace.flush", "workspace.inspect", "mods.page", "collections.page", "collections.select", "collections.edit", "collections.result", "collections.membership.v1", "collections.order.v1", "collections.interactive.v1", "collections.deselectAll.v1", "mods.targets.v1", "mods.review.v1", "mods.alias.v1", "mods.alias.result.v1", "mods.reload.review.v1", "mods.reload.plan.v1", "mods.reload.v1", "mods.reload.result.v1", "mods.attributes.review.v1", "mods.attributes.v1", "mods.attributes.result.v1", "mods.discover", "preferences.locale.get", "preferences.locale.set",
                 "preferences.appearance.get", "session.shutdown", "$/cancelRequest", "onboarding.inspect",
                 "onboarding.complete", "profile.lifecycle.v1", "profile.upgrade.v4", "migration.close"],
             RpcFrames.MaximumPayloadBytes, Catalog.Revision);

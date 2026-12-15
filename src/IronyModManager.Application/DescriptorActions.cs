@@ -63,12 +63,12 @@ public sealed partial class GameWorkspace
 
     private sealed partial class InstalledDataset
     {
-        public AttributeReview Scope(DescriptorQuery request)
+        public AttributeReview Scope(DescriptorQuery request, bool reload = false)
         {
             lock (queryLock)
             {
-                var row = ReviewedRow(request.Target.InstalledId);
-                if (row == null || ordered == null || aliasFilterDirty || last.Locale != CultureInfo.CurrentUICulture.Name ||
+                var row = request.Target.InstalledId == null ? null : ReviewedRow(request.Target.InstalledId);
+                if (row == null && (!reload || request.Target.InstalledId != null) || ordered == null || aliasFilterDirty || last.Locale != CultureInfo.CurrentUICulture.Name ||
                     last.Library != null && last.Library != request.Target.Revision) return null;
                 var matches = ordered;
                 if (request.Search != last.Search)
@@ -77,14 +77,20 @@ public sealed partial class GameWorkspace
                     // have an authoritative full result, never widen to the unfiltered snapshot.
                     var text = request.Search.Trim();
                     if (last.Search != "" || text.Length >= 19 || text.Any(c => !char.IsAsciiLetterOrDigit(c) && c != ' ') ||
-                        ordered.Any(m => !Plain(m.Name) || !Plain(m.NameOverride))) return null;
+                        text.Length != 0 && ordered.Any(m => !Plain(m.Name) || !Plain(m.NameOverride))) return null;
                     bool Plain(string s) => s == null || s.Length < 256 && s.All(char.IsAscii);
                     bool Has(string s) => s?.Contains(text, StringComparison.OrdinalIgnoreCase) == true;
                     var numeric = text.All(char.IsAsciiDigit);
                     matches = ordered.Where(m => text.Length == 0 || Has(m.Name) || Has(m.NameOverride) ||
                         numeric && Has(m.RemoteId?.ToString(CultureInfo.InvariantCulture))).ToArray();
                 }
-                if (matches.Length != request.Count || !matches.Any(m => ReferenceEquals(m, row))) return null;
+                if (matches.Length != request.Count || row != null && !matches.Any(m => ReferenceEquals(m, row))) return null;
+                if (reload)
+                {
+                    var all = matches.Length > 0 && (!achievementSearch || finished && !incomplete) &&
+                        matches.All(m => Identity(m) != null && !m.IsVirtual);
+                    return new(request, new(Guid.NewGuid(), row != null && !row.IsVirtual, all), filterId, row, matches);
+                }
                 var single = service.AllowsAttribute(game, row);
                 var bulk = (!achievementSearch || finished && !incomplete) && matches.All(m => Identity(m) != null && !m.IsVirtual)
                     && matches.Any(m => service.AllowsAttribute(game, m));

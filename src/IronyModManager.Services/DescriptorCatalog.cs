@@ -77,10 +77,15 @@ internal sealed class DescriptorCatalog(IStorageProvider storage, IGame game, st
         Proofs.Clear();
     }
 
+    // Includes ignored patch and empty files. A previously unseen descriptor
+    // must not silently join a reviewed full-filter operation.
+    public string[] RegisteredNames { get; private set; } = [];
+
     public void Confirm(IEnumerable<IFileInfo> current, IEnumerable<IFileInfo> initial)
     {
         token.ThrowIfCancellationRequested();
         var basis = initial.ToDictionary(x => x.FileName, StringComparer.Ordinal);
+        RegisteredNames = basis.Keys.Order(StringComparer.Ordinal).ToArray();
         foreach (var item in current)
             if (!basis.Remove(item.FileName, out var before) || before.ContentSHA != item.ContentSHA ||
                 before.DescriptorProof != item.DescriptorProof || before.Size != item.Size || before.IsReadOnly != item.IsReadOnly)

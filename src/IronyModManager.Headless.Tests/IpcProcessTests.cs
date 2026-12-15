@@ -171,6 +171,105 @@ public sealed partial class EngineProcessTests
     }
 
     [Fact]
+    public async Task Reload_confirms_a_filter_revalidates_outputs_and_rebinds_without_an_active_collection()
+    {
+        var source = NewDirectory("legacy");
+        var data = NewDirectory("data");
+        var mods = Directory.CreateDirectory(Path.Combine(data, "mod")).FullName;
+        var file = Path.Combine(source, "Database_1.28.json");
+        WriteExecutionFixture(file, "Keep", "2026-01-01T00:00:00Z", data);
+        var items = JsonNode.Parse(File.ReadAllText(file));
+        items.AsArray().Single(i => (string)i["Name"] == "Preferences")["Value"]["Game"] = "Stellaris";
+        var collections = IdentityRows(items, "ModCollection");
+        collections.Clear();
+        foreach (var name in new[] { "a", "b", "c" })
+        {
+            if (name != "c") Directory.CreateDirectory(Path.Combine(mods, name, "nested"));
+            if (name != "c") File.WriteAllText(Path.Combine(mods, name, "fixture.txt"), "keep");
+            File.WriteAllText(Path.Combine(mods, name + ".mod"), $"name=\"{name}\"\npath=\"mod/{name}/nested\"");
+        }
+        var fresh = Directory.CreateDirectory(Path.Combine(mods, "new")).FullName;
+        // Early Workshop .bin payloads are ZIP archives. A root *.mod
+        // inside the archive is also a supported metadata fallback.
+        var archive = Path.Combine(mods, "legacy.bin");
+        using (var zip = System.IO.Compression.ZipFile.Open(archive, System.IO.Compression.ZipArchiveMode.Create))
+        using (var writer = new StreamWriter(zip.CreateEntry("old.mod").Open()))
+            writer.WriteLine("name=\"Legacy\"");
+        var originalArchive = File.ReadAllBytes(archive);
+        var sourceFile = Path.Combine(fresh, "descriptor.mod");
+        File.WriteAllText(sourceFile, "name=\"New mod\"");
+        File.WriteAllText(file, items.ToJsonString());
+        await using var ipc = StartIpc(data, legacyRoot: source);
+        var review = await InspectOnboarding(ipc);
+        Assert.Equal("Completed", await CompleteOnboarding(ipc, review, "migrate", review.GetProperty("token").GetString(), "hr", "light"));
+        await InitializeIpc(ipc);
+        await Call("workspace.working", new { });
+        var bytes = File.ReadAllBytes(StoreFile);
+        async Task<JsonElement> Call(string method, object parameters)
+        {
+            await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 987654321, method, @params = parameters }));
+            return await ipc.ReceiveAsync();
+        }
+        var context = (await Call("game.context", new { })).GetProperty("result").GetProperty("context");
+        var gameId = context.GetProperty("activeGameId").GetString();
+        var scan = (await Call("workspace.inspect", new { gameId, refresh = true })).GetProperty("result");
+        var workspaceId = scan.GetProperty("workspaceId");
+        var installed = (await Call("mods.page", new { workspaceId, gameId, revision = scan.GetProperty("revision"),
+            search = "", sort = "name", descending = false, offset = 0, limit = 80 })).GetProperty("result");
+        var installedIds = installed.GetProperty("rows").EnumerateArray().Select(r => r.GetProperty("id").GetString()).ToArray();
+        Assert.Equal(3, installedIds.Length);
+        var query = new { workspaceId, gameId, stamp = context.GetProperty("stamp"), scan = scan.GetProperty("revision"),
+            revision = (string)null, collectionId = (string)null, catalogOffset = 0, search = "", sort = "order",
+            descending = false, offset = 0, limit = 80, installedIds };
+        async Task<JsonElement> Page() => (await Call("collections.page", query)).GetProperty("result");
+        var first = await Page();
+
+        var target = JsonSerializer.SerializeToNode(new { workspaceId, gameId, query.stamp, query.scan,
+            revision = first.GetProperty("revision"), installedId = installedIds[0], collectionId = (string)null, position = (int?)null }).AsObject();
+        target["installedId"] = null;
+        async Task<JsonElement> Plan()
+        {
+            var offer = (await Call("mods.reload.review.v1", new { target, search = "c", count = 1 }))
+                .GetProperty("result").GetProperty("reload");
+            var command = new { ticket = offer.GetProperty("ticket"), attempt = Guid.NewGuid(), action = "reloadAll" };
+            return (await Call("mods.reload.plan.v1", command)).GetProperty("result");
+        }
+        var orphan = Path.Combine(mods, "c.mod");
+        var output = Path.Combine(mods, "new.mod");
+        var plan = await Plan();
+        Assert.Equal(1, plan.GetProperty("delete").GetInt32());
+        Assert.Equal(1, plan.GetProperty("withoutReplacement").GetInt32());
+        Assert.Equal(2, plan.GetProperty("create").GetInt32());
+        Assert.True(File.Exists(orphan));
+        Assert.False(File.Exists(output));
+        File.WriteAllText(sourceFile, "name=\"Revised\"");
+        var stale = new { ticket = plan.GetProperty("confirmation"), attempt = Guid.NewGuid(), action = "reloadAll" };
+        Assert.Equal("stale", (await Call("mods.reload.v1", stale)).GetProperty("result").GetProperty("status").GetString());
+        Assert.True(File.Exists(orphan));
+        Assert.False(File.Exists(output));
+        var replacement = (await Call("workspace.reconciled.v1", new { scan = query.scan.GetInt64() + 1 })).GetProperty("result");
+        target["scan"] = replacement.GetProperty("revision").GetInt64();
+        await Call("mods.page", new { workspaceId, gameId, revision = target["scan"], search = "", sort = "name", descending = false, offset = 0, limit = 80 });
+        var next = await Plan();
+        var apply = new { ticket = next.GetProperty("confirmation"), attempt = Guid.NewGuid(), action = "reloadAll" };
+        var effects = (await Call("mods.reload.v1", apply)).GetProperty("result");
+        Assert.Equal("missing", effects.GetProperty("status").GetString());
+        Assert.Equal(1, effects.GetProperty("deleted").GetInt32());
+        Assert.Equal(2, effects.GetProperty("created").GetInt32());
+        Assert.False(File.Exists(orphan));
+        Assert.Contains("Revised", File.ReadAllText(output));
+        Assert.Equal(effects.GetRawText(), (await Call("mods.reload.result.v1", apply)).GetProperty("result").GetRawText());
+        Assert.Equal("keep", File.ReadAllText(Path.Combine(mods, "a", "fixture.txt")));
+        Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
+        var local = Path.Combine(mods, "legacy.mod");
+        Assert.Contains("legacy.bin", File.ReadAllText(local));
+        Assert.Equal(originalArchive, File.ReadAllBytes(archive));
+        Assert.True(new FileInfo(local).IsReadOnly);
+        File.SetAttributes(local, FileAttributes.Normal);
+        await StopIpc(ipc);
+    }
+
+    [Fact]
     public async Task Descriptor_actions_bind_the_filter_without_an_active_collection_and_verify_disk()
     {
         var source = NewDirectory("legacy");

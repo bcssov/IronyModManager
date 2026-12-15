@@ -170,7 +170,7 @@ namespace IronyModManager.Services
                 var fullPath = mod.FullPath ?? string.Empty;
                 return IsPatchModInternal(mod.Name) || (mod.Source == ModSource.Local &&
                                                         (fullPath.EndsWith(Shared.Constants.ZipExtension, StringComparison.OrdinalIgnoreCase) || fullPath.EndsWith(Shared.Constants.BinExtension, StringComparison.OrdinalIgnoreCase)) &&
-                                                        (fullPath.StartsWith(game.UserDirectory) || fullPath.StartsWith(game.CustomModDirectory)));
+                                                        (fullPath.StartsWith(game.UserDirectory) || !string.IsNullOrEmpty(game.CustomModDirectory) && fullPath.StartsWith(game.CustomModDirectory)));
             }
 
             return false;
