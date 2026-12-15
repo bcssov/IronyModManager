@@ -1,4 +1,19 @@
 {
+  "ClipboardOrder": {
+    "Replace": "Zamijeniti kolekciju ovim redoslijedom? Izostavljeni članovi bit će uklonjeni. Deskriptori se neće instalirati.",
+    "Entries": "Unosi",
+    "Added": "Dodano",
+    "Removed": "Uklonjeno",
+    "Moved": "Promjena položaja",
+    "Historical": "Povijesni",
+    "Repeated": "Ponovljeni",
+    "Unknown": "Nepoznati ili nedostupni",
+    "Ambiguous": "Dvosmisleni",
+    "Resolve": "Nepoznati ili višeznačni unosi ostat će kao neaktivni članovi samo s nazivom. Neće se povezati s instaliranim modom.",
+    "Invalid": "Nije moguće koristiti ovaj format međuspremnika ili kolekciju. Provjerite imena, metapodatke i veličinu.",
+    "Failed": "Rad s međuspremnikom nije uspio.",
+    "Imported": "Redoslijed je uvezen."
+  },
   "CollectionBrowser": {
     "OrderPosition": "Pozicija u redoslijedu učitavanja",
     "OrderUpdated": "Redoslijed je ažuriran.",

@@ -1,4 +1,19 @@
 {
+  "ClipboardOrder": {
+    "Replace": "Sammlung in dieser Reihenfolge ersetzen? Ausgelassene Einträge werden entfernt. Es werden keine Deskriptoren installiert.",
+    "Entries": "Einträge",
+    "Added": "Hinzugefügt",
+    "Removed": "Entfernt",
+    "Moved": "Position geändert",
+    "Historical": "Historisch",
+    "Repeated": "Wiederholt",
+    "Unknown": "Unbekannt oder nicht verfügbar",
+    "Ambiguous": "Mehrdeutig",
+    "Resolve": "Unbekannte oder mehrdeutige Einträge bleiben als deaktivierte Platzhalter nur mit Namen erhalten. Ihnen wird kein installierter Mod zugeordnet.",
+    "Invalid": "Dieses Zwischenablageformat oder diese Sammlung kann nicht verwendet werden. Namen, Metadaten und Größe prüfen.",
+    "Failed": "Zwischenablage nicht verfügbar.",
+    "Imported": "Reihenfolge importiert."
+  },
   "CollectionBrowser": {
     "OrderPosition": "Position in der Ladereihenfolge",
     "OrderUpdated": "Reihenfolge aktualisiert.",

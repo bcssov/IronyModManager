@@ -569,6 +569,11 @@ public sealed partial class EngineProcessTests
             File.WriteAllText(Path.Combine(mods, name, "fixture.txt"), "keep");
             File.WriteAllText(Path.Combine(mods, name + ".mod"), $"name=\"{name}\"\npath=\"mod/{name}\"");
         }
+        foreach (var (fileName, canonical, remote) in new[] { ("d", "Twin", 123), ("e", "Twin", 456), ("f", "Shared", 123), ("g", "Shared", 123) })
+        {
+            Directory.CreateDirectory(Path.Combine(mods, fileName));
+            File.WriteAllText(Path.Combine(mods, fileName + ".mod"), $"name=\"{canonical}\"\npath=\"mod/{fileName}\"\nremote_file_id=\"{remote}\"");
+        }
         File.WriteAllText(file, items.ToJsonString());
         await using var ipc = StartIpc(data, legacyRoot: source);
         var review = await InspectOnboarding(ipc);
@@ -587,7 +592,7 @@ public sealed partial class EngineProcessTests
         var installed = (await Call("mods.page", new { workspaceId, gameId, revision = scan.GetProperty("revision"),
             search = "", sort = "name", descending = false, offset = 0, limit = 80 })).GetProperty("result");
         var installedIds = installed.GetProperty("rows").EnumerateArray().Select(r => r.GetProperty("id").GetString()).ToArray();
-        Assert.Equal(3, installedIds.Length);
+        Assert.Equal(7, installedIds.Length);
         var query = new { workspaceId, gameId, stamp = context.GetProperty("stamp"), scan = scan.GetProperty("revision"),
             revision = (string)null, collectionId = (string)null, catalogOffset = 0, search = "", sort = "order",
             descending = false, offset = 0, limit = 80, installedIds };
@@ -638,6 +643,105 @@ public sealed partial class EngineProcessTests
             Assert.Equal("stale", await Status(remove));
         }
         Assert.Equal(3, (await Call("workspace.flush", new { })).GetProperty("result").GetProperty("persisted").GetInt32());
+        var baseline = await Page();
+        var profile = File.ReadAllBytes(StoreFile);
+        async Task<JsonElement> Clipboard(JsonElement page, string operation, string text = null) =>
+            (await Call("collections.clipboard.v1", new { inspection = page.GetProperty("inspection"),
+                revision = page.GetProperty("revision"), operation, text })).GetProperty("result");
+        JsonObject Import(JsonElement preview)
+        {
+            var command = Remove(baseline);
+            command["operation"] = "importOrder";
+            command["importTicket"] = preview.GetProperty("ticket").GetString();
+            return command;
+        }
+        var original = $"a{Environment.NewLine}Second{Environment.NewLine}";
+        foreach (var operation in new[] { "copyOrder", "copyMetadata" })
+            Assert.Equal(original, (await Clipboard(baseline, operation)).GetProperty("text").GetString());
+        foreach (var invalid in new[] { "", "  \r\n ", "a ||  || url", "a\u2028b", "a || v || not-a-url", new string('x', 150001) })
+            Assert.Equal("invalid", (await Clipboard(baseline, "preview", invalid)).GetProperty("status").GetString());
+        var unknown = await Clipboard(baseline, "preview", "a\nNot registered");
+        Assert.True(unknown.GetProperty("applicable").GetBoolean());
+        Assert.Equal(1, unknown.GetProperty("unknown").GetInt32());
+        var cancelled = await Clipboard(baseline, "preview", "\t a \t\nSecond");
+        Assert.True(cancelled.GetProperty("applicable").GetBoolean());
+        var discarded = await Call("collections.clipboard.v1", new { operation = "discard",
+            revision = baseline.GetProperty("revision"), inspection = baseline.GetProperty("inspection"),
+            ticket = cancelled.GetProperty("ticket") });
+        Assert.Equal("discarded", discarded.GetProperty("result").GetProperty("status").GetString());
+        Assert.Equal("stale", await Status(Import(cancelled)));
+        var same = await Clipboard(baseline, "preview", original);
+        Assert.Equal("unchanged", await Status(Import(same)));
+        Assert.Equal(profile, File.ReadAllBytes(StoreFile));
+        const string steam = "https://steamcommunity.com/sharedfiles/filedetails/?id=";
+        foreach (var conflict in new[] { "Twin", $"a || {steam}123", $"Twin || {steam}999", $"Shared || {steam}123" })
+        {
+            var warning = await Clipboard(baseline, "preview", conflict);
+            Assert.True(warning.GetProperty("applicable").GetBoolean());
+            Assert.Equal(1, warning.GetProperty("ambiguous").GetInt32());
+            Assert.Equal(JsonValueKind.Null, warning.GetProperty("rows")[0].GetProperty("descriptor").ValueKind);
+        }
+        var missing = await Clipboard(baseline, "preview", "a\nNot registered\nTwin\nSecond");
+        Assert.Equal(2, missing.GetProperty("added").GetInt32());
+        Assert.Equal("changed", await Status(Import(missing)));
+        var inserted = await Page();
+        foreach (var position in new[] { 1, 2 })
+        {
+            var placeholder = inserted.GetProperty("rows")[position];
+            Assert.Equal("missing", placeholder.GetProperty("availability").GetString());
+            Assert.Equal(JsonValueKind.Null, placeholder.GetProperty("descriptor").ValueKind);
+        }
+        Assert.Equal($"a{Environment.NewLine}Not registered{Environment.NewLine}Twin{Environment.NewLine}Second{Environment.NewLine}",
+            (await Clipboard(inserted, "copyOrder")).GetProperty("text").GetString());
+        var restoreOriginal = Intent(inserted, [], []);
+        restoreOriginal.Remove("membership");
+        restoreOriginal["operation"] = "undo";
+        Assert.Equal("changed", await Status(restoreOriginal));
+        baseline = await Page();
+        var twins = $"Twin || 1 || {steam}456\nTwin || {steam}123";
+        Assert.Equal("changed", await Status(Import(await Clipboard(baseline, "preview", twins))));
+        baseline = await Page();
+        var reverse = $"Twin || {steam}123\nTwin || {steam}456";
+        var swapped = await Clipboard(baseline, "preview", reverse);
+        Assert.Equal(2, swapped.GetProperty("moved").GetInt32());
+        Assert.Equal(0, swapped.GetProperty("repeated").GetInt32());
+        Assert.Equal("changed", await Status(Import(swapped)));
+        var swappedPage = await Page();
+        Assert.Equal(reverse.Replace("\n", Environment.NewLine) + Environment.NewLine,
+            (await Clipboard(swappedPage, "copyMetadata")).GetProperty("text").GetString());
+        for (var i = 0; i < 2; i++)
+        {
+            var back = Intent(await Page(), [], []);
+            back.Remove("membership");
+            back["operation"] = "undo";
+            Assert.Equal("changed", await Status(back));
+        }
+        baseline = await Page();
+        var order = await Clipboard(baseline, "preview", " B || 1.0\rSecond\r\n\nb\n");
+        Assert.True(order.GetProperty("applicable").GetBoolean());
+        Assert.Equal(2, order.GetProperty("added").GetInt32());
+        Assert.Equal(1, order.GetProperty("repeated").GetInt32());
+        Assert.Equal(1, order.GetProperty("removed").GetInt32());
+        var apply = Import(order);
+        Assert.Equal("changed", await Status(apply));
+        Assert.Equal("changed", (await Call("collections.result", apply)).GetProperty("result").GetProperty("status").GetString());
+        Assert.Equal("stale", await Status(apply));
+        var after = await Page();
+        Assert.Equal($"b{Environment.NewLine}Second{Environment.NewLine}b{Environment.NewLine}",
+            (await Clipboard(after, "copyOrder")).GetProperty("text").GetString());
+        var undo = Intent(after, [], []);
+        undo.Remove("membership");
+        undo["operation"] = "undo";
+        Assert.Equal("changed", await Status(undo));
+        var restored = await Page();
+        Assert.Equal(baseline.GetProperty("rows").GetRawText(), restored.GetProperty("rows").GetRawText());
+        var approved = await Clipboard(restored, "preview", "b");
+        var staleImport = Import(approved);
+        staleImport["inspection"] = restored.GetProperty("inspection").GetString();
+        staleImport["revision"] = restored.GetProperty("revision").GetString();
+        File.WriteAllText(Path.Combine(mods, "other.mod"), "name=\"b\"\npath=\"mod/c\"");
+        Assert.Equal("stale", await Status(staleImport));
+        Assert.Equal(original, (await Clipboard(await Page(), "copyOrder")).GetProperty("text").GetString());
     }
 
     [Fact]

@@ -19,7 +19,8 @@ public sealed record CollectionEdit(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OrderMove Move = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? SortScan = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? FilterId = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? Inspection = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? Inspection = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ImportTicket = null)
 {
     public bool Matches(CollectionEdit other) => this with { Membership = null, Move = null } == other with { Membership = null, Move = null } &&
         (Move == null ? other.Move == null : other.Move != null && Move.Destination == other.Move.Destination &&
@@ -69,8 +70,9 @@ public sealed partial class GameWorkspace
             !ValidId(command.Stamp) || command.GameId is not { Length: > 0 and <= 64 } ||
             command.ActiveId != null && !ValidId(command.ActiveId) ||
             command.CollectionId != null && !ValidId(command.CollectionId) ||
-            command.Operation is not ("create" or "rename" or "duplicate" or "delete" or "add" or "remove" or "move" or "sortAsc" or "sortDesc" or "undo" or "redo" or "toggleAll" or "uncheck" or "deselectAll" or "removeVirtual") ||
-            (command.Operation == "removeVirtual" ? command.Inspection == null || command.Inspection == Guid.Empty || command.ActiveId != command.CollectionId : command.Inspection != null) ||
+            command.Operation is not ("create" or "rename" or "duplicate" or "delete" or "add" or "remove" or "move" or "sortAsc" or "sortDesc" or "undo" or "redo" or "toggleAll" or "uncheck" or "deselectAll" or "removeVirtual" or "importOrder") ||
+            (command.Operation == "importOrder" ? command.ImportTicket == null || command.ImportTicket == Guid.Empty : command.ImportTicket != null) ||
+            (command.Operation is "removeVirtual" or "importOrder" ? command.Inspection == null || command.Inspection == Guid.Empty || command.ActiveId != command.CollectionId : command.Inspection != null) ||
             (command.Operation == "toggleAll" || command.Operation == "uncheck" ? command.FilterId is null || command.FilterId == Guid.Empty : command.FilterId != null && (command.Operation != "add" || command.FilterId == Guid.Empty)) ||
             (command.Operation is "undo" or "redo" or "toggleAll" or "uncheck" or "deselectAll" && command.CollectionId != command.ActiveId) ||
             !ValidMembership(command) ||

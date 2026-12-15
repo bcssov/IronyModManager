@@ -1,4 +1,19 @@
 {
+  "ClipboardOrder": {
+    "Replace": "按此顺序替换合集？未列出的成员将从合集中移除。不会安装描述文件。",
+    "Entries": "条目",
+    "Added": "新增",
+    "Removed": "移除",
+    "Moved": "位置变更",
+    "Historical": "历史成员",
+    "Repeated": "重复",
+    "Unknown": "未知或不可用",
+    "Ambiguous": "有歧义",
+    "Resolve": "未知或存在歧义的条目将作为已禁用的占位项保留，仅保存名称，不会关联任何已安装的模组。",
+    "Invalid": "无法使用此剪贴板格式或合集。请检查名称、元数据和大小。",
+    "Failed": "剪贴板操作失败。",
+    "Imported": "已导入顺序。"
+  },
   "CollectionBrowser": {
     "OrderPosition": "加载顺序位置",
     "OrderUpdated": "顺序已更新。",

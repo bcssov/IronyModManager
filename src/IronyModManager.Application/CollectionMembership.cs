@@ -32,7 +32,7 @@ public sealed partial class GameWorkspace
     {
         if (command.Operation == "removeVirtual")
             return command.Membership is { Scan: > 0, InstalledIds.Length: 0, Positions: [> 0] };
-        if (command.Operation == "deselectAll")
+        if (command.Operation is "deselectAll" or "importOrder")
             return command.Membership is { Scan: > 0, InstalledIds.Length: 0, Positions.Length: 0 };
         if (command.Operation is not ("add" or "remove" or "uncheck")) return command.Membership == null;
         if (command.Membership is not { InstalledIds: { } ids, Positions: { } positions, Scan: >= 0 } change)
@@ -79,7 +79,17 @@ public sealed partial class GameWorkspace
         var additions = new List<(IMod Mod, bool Included)>();
         var positions = change?.Positions ?? command.Move?.Positions ?? [];
         List<StoredMember> restore = null;
-        if (command.Operation is "undo" or "redo")
+        if (command.Operation == "importOrder")
+        {
+            var plan = clipboardPlan;
+            if (plan == null || plan.Ticket != command.ImportTicket || !PlanCurrent(plan) ||
+                projection.Inspection != command.Inspection || !plan.Applicable) return new(command, "stale");
+            clipboardPlan = null;
+            ApplyRoot(game, root);
+            if (dataset.Plan?.MatchesCatalog(game, dataset.Mods, token) != true) return new(command, "stale");
+            restore = plan.Next;
+        }
+        else if (command.Operation is "undo" or "redo")
         {
             restore = history.Preview(command.Operation == "undo", source.Members);
             if (restore == null) return new(command, "stale");

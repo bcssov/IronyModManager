@@ -43,29 +43,13 @@ internal sealed class DescriptorCatalog(IStorageProvider storage, IGame game, st
     {
         mod.IsValid = false;
         mod.FullPath = string.Empty;
-        if (string.IsNullOrWhiteSpace(mod.FileName))
+        if (string.IsNullOrWhiteSpace(mod.FileName)) mod.FileName = string.Empty;
+        var (path, observed) = new DescriptorBinding().Resolve(reader, game, mod, token);
+        mod.FullPath = path;
+        if (observed?.Present == true)
         {
-            mod.FileName = string.Empty;
-            return;
-        }
-
-        var absolute = Path.IsPathFullyQualified(mod.FileName);
-        var candidates = absolute ? new[] { mod.FileName } :
-            new[] { game.CustomModDirectory, game.UserDirectory }.Concat(game.WorkshopDirectory ?? [])
-                .Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => Path.Combine(x, mod.FileName));
-        foreach (var path in candidates.Distinct(StringComparer.Ordinal))
-        {
-            token.ThrowIfCancellationRequested();
-            var normalized = path.StandardizeDirectorySeparator();
-            var observed = reader.ProbeSource(normalized);
-            observed.RequireKnown();
-            if (absolute || observed.Kind != SourceKind.Absent)
-            {
-                mod.FullPath = normalized;
-                mod.IsValid = observed.Present;
-                if (observed.Present) Sources[mod] = observed;
-                return;
-            }
+            mod.IsValid = true;
+            Sources[mod] = observed;
         }
     }
 
@@ -79,12 +63,14 @@ internal sealed class DescriptorCatalog(IStorageProvider storage, IGame game, st
 
     // Includes ignored patch and empty files. A previously unseen descriptor
     // must not silently join a reviewed full-filter operation.
+    public Dictionary<string, DescriptorProof> RegisteredProofs { get; private set; }
     public string[] RegisteredNames { get; private set; } = [];
 
     public void Confirm(IEnumerable<IFileInfo> current, IEnumerable<IFileInfo> initial)
     {
         token.ThrowIfCancellationRequested();
         var basis = initial.ToDictionary(x => x.FileName, StringComparer.Ordinal);
+        RegisteredProofs = basis.ToDictionary(p => p.Key, p => p.Value.DescriptorProof, StringComparer.Ordinal);
         RegisteredNames = basis.Keys.Order(StringComparer.Ordinal).ToArray();
         foreach (var item in current)
             if (!basis.Remove(item.FileName, out var before) || before.ContentSHA != item.ContentSHA ||
@@ -171,5 +157,29 @@ internal sealed class DescriptorCatalog(IStorageProvider storage, IGame game, st
         {
             // Cache write failure cannot invalidate a verified live scan.
         }
+    }
+}
+
+internal sealed class DescriptorBinding
+{
+    internal (string Path, PhysicalSource Probe) Resolve(IReader reader, IGame game, IMod mod, CancellationToken token)
+    {
+        if (string.IsNullOrWhiteSpace(mod.FileName)) return (string.Empty, null);
+        var absolute = Path.IsPathFullyQualified(mod.FileName);
+        var candidates = absolute ? new[] { mod.FileName } :
+            new[] { game.CustomModDirectory, game.UserDirectory }.Concat(game.WorkshopDirectory ?? [])
+                .Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => Path.Combine(x, mod.FileName));
+        foreach (var path in candidates.Distinct(StringComparer.Ordinal))
+        {
+            token.ThrowIfCancellationRequested();
+            var normalized = path.StandardizeDirectorySeparator();
+            var observed = reader.ProbeSource(normalized);
+            observed.RequireKnown();
+            if (absolute || observed.Kind != SourceKind.Absent)
+            {
+                return (normalized, observed);
+            }
+        }
+        return (string.Empty, null);
     }
 }

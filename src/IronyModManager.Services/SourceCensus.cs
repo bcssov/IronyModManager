@@ -18,6 +18,7 @@ internal sealed class SourceCensus : ISourceCensus
     private sealed record Source(string Id, string Binding, string Path, PhysicalSource Probe, IMod[] References);
     private readonly Dictionary<IMod, PhysicalSource> bindings;
     private readonly IReader reader;
+    private readonly Dictionary<string, DescriptorProof> registrations;
     internal string[] RegisteredNames { get; }
     internal IReadOnlyDictionary<IMod, DescriptorProof> Proofs { get; }
     private readonly PhysicalSource data;
@@ -31,6 +32,7 @@ internal sealed class SourceCensus : ISourceCensus
         string[] identities, string[] roots)
     {
         this.reader = reader;
+        registrations = catalog.RegisteredProofs;
         RegisteredNames = catalog.RegisteredNames;
         Proofs = catalog.Proofs;
         data = reader.ProbeSource(game.UserDirectory);
@@ -54,6 +56,7 @@ internal sealed class SourceCensus : ISourceCensus
     {
         bindings = original.bindings;
         data = original.data;
+        registrations = original.registrations;
         RegisteredNames = original.RegisteredNames;
         Proofs = original.Proofs;
         reader = original.reader;
@@ -79,6 +82,39 @@ internal sealed class SourceCensus : ISourceCensus
         Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(values)));
 
     private bool Healthy() => roots.Select((root, i) => reader.ProbeSource(root).Identity == identities[i]).All(x => x);
+
+    // A clipboard replacement may omit many members. Recheck even unseen registrations
+    // because a newly registered homonym can invalidate a previously unique resolution.
+    public bool MatchesCatalog(IGame game, IEnumerable<IMod> mods, CancellationToken token)
+    {
+        try
+        {
+            if (!RootsCurrent(game) || registrations == null) return false;
+            var directory = Path.Combine(game.UserDirectory, game.ModDescriptorType == ModDescriptorType.DescriptorMod
+                ? Shared.Constants.ModDirectory : Shared.Constants.JsonModDirectory);
+            var files = reader.DescriptorInventory(directory);
+            if (files.Count != registrations.Count) return false;
+            foreach (var file in files)
+            {
+                token.ThrowIfCancellationRequested();
+                if (file.DescriptorProof == null || !registrations.TryGetValue(file.FileName, out var before) ||
+                    before != file.DescriptorProof) return false;
+            }
+            var resolver = new DescriptorBinding();
+            foreach (var mod in mods)
+            {
+                token.ThrowIfCancellationRequested();
+                var (path, probe) = resolver.Resolve(reader, game, mod, token);
+                if (path != mod.FullPath || (probe?.Present == true) != mod.IsValid ||
+                    mod.IsValid && (!bindings.TryGetValue(mod, out var basis) || basis != probe)) return false;
+            }
+            return RootsCurrent(game);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
+        }
+    }
 
     public bool IsCurrent(IMod mod) => bindings.TryGetValue(mod, out var expected) &&
         reader.ProbeSource(mod.FullPath) == expected && Healthy();

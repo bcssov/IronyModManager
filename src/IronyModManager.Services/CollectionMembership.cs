@@ -11,6 +11,20 @@ namespace IronyModManager.Services;
 
 public partial class ModCollectionService
 {
+    public virtual StoredMember CreateMember(IMod mod, MemberFields fields)
+    {
+        var row = new StoredMember { Fields = fields, Descriptor = mod.DescriptorFile };
+        if (fields.HasFlag(MemberFields.Name)) row.Name = mod.Name;
+        if (fields.HasFlag(MemberFields.Path)) row.Path = mod.FullPath;
+        if (fields.HasFlag(MemberFields.Source) && mod.RemoteId.HasValue && mod.Source != ModSource.Local)
+        {
+            row.Source = GetModelInstance<IModCollectionSourceInfo>();
+            if (mod.Source == ModSource.Steam) row.Source.SteamId = mod.RemoteId;
+            else if (mod.Source == ModSource.Paradox) row.Source.ParadoxId = mod.RemoteId;
+        }
+        return row;
+    }
+
     public virtual CollectionEditOutcome ChangeMembership(IModCollection reviewed, IReadOnlyList<(IMod Mod, bool Included)> additions,
         IReadOnlyList<int> positions, Func<bool> isCurrent, Action beginCommit, CancellationToken token, int? destination = null,
             IReadOnlyList<string> names = null, bool descending = false,
@@ -86,16 +100,7 @@ public partial class ModCollectionService
                     // Each historical column is a prefix. Preserve gaps and insert before any metadata-only tail.
                     var fields = count == 0 ? MemberFields.Descriptor | MemberFields.Name | MemberFields.Path | MemberFields.Source
                         : rows[count - 1].Fields;
-                    var row = new StoredMember { Fields = fields, Descriptor = mod.DescriptorFile };
-                    if (fields.HasFlag(MemberFields.Name)) row.Name = mod.Name;
-                    if (fields.HasFlag(MemberFields.Path)) row.Path = mod.FullPath;
-                    if (fields.HasFlag(MemberFields.Source) && mod.RemoteId.HasValue && mod.Source != ModSource.Local)
-                    {
-                        row.Source = GetModelInstance<IModCollectionSourceInfo>();
-                        if (mod.Source == ModSource.Steam) row.Source.SteamId = mod.RemoteId;
-                        else if (mod.Source == ModSource.Paradox) row.Source.ParadoxId = mod.RemoteId;
-                    }
-                    added.Add(row);
+                    added.Add(CreateMember(mod, fields));
                 }
                 changed = added.Count > 0;
                 rows.InsertRange(count, added);

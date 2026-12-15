@@ -17,6 +17,7 @@ public interface ISourceCensus
 {
     AchievementCompatibilitySchema Rules { get; }
     ISourceCensus WithRules(IGame game);
+    bool MatchesCatalog(IGame game, IEnumerable<IMod> mods, CancellationToken token);
     bool IsCurrent(IMod mod);
     void PrioritizeCoverage();
     Task RunAsync(System.Action<SourceObservation> observe, System.Action<CensusProgress> publish, CancellationToken token);

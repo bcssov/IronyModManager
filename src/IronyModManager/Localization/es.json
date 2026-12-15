@@ -1,4 +1,19 @@
 {
+  "ClipboardOrder": {
+    "Replace": "¿Reemplazar la colección con este orden? Se eliminarán los miembros omitidos. No se instalarán descriptores.",
+    "Entries": "Entradas",
+    "Added": "Añadidos",
+    "Removed": "Eliminados",
+    "Moved": "Cambio de posición",
+    "Historical": "Históricos",
+    "Repeated": "Repetidos",
+    "Unknown": "Desconocidos o no disponibles",
+    "Ambiguous": "Ambiguos",
+    "Resolve": "Las entradas desconocidas o ambiguas se conservarán desactivadas solo con su nombre. No se vincularán a ningún mod instalado.",
+    "Invalid": "No se puede usar este formato de portapapeles o colección. Revisa nombres, metadatos y tamaño.",
+    "Failed": "Error del portapapeles.",
+    "Imported": "Orden importado."
+  },
   "CollectionBrowser": {
     "OrderPosition": "Posición en el orden de carga",
     "OrderUpdated": "Orden actualizado.",

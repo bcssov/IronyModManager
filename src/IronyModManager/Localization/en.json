@@ -1,4 +1,19 @@
 {
+  "ClipboardOrder": {
+    "Replace": "Replace the collection in this order? Omitted members will be removed. No descriptors will be installed.",
+    "Entries": "Entries",
+    "Added": "Added",
+    "Removed": "Removed",
+    "Moved": "Position changed",
+    "Historical": "Historical",
+    "Repeated": "Repeated",
+    "Unknown": "Unknown or unavailable",
+    "Ambiguous": "Ambiguous",
+    "Resolve": "Unknown or ambiguous entries will be kept as disabled placeholders by name only. No installed mod will be chosen for them.",
+    "Invalid": "Cannot use this clipboard format or collection. Check names, metadata and size.",
+    "Failed": "Clipboard operation failed.",
+    "Imported": "Order imported."
+  },
   "CollectionBrowser": {
     "OrderPosition": "Load order position",
     "OrderUpdated": "Order updated.",

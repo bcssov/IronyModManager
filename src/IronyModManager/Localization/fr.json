@@ -1,4 +1,19 @@
 {
+  "ClipboardOrder": {
+    "Replace": "Remplacer la collection dans cet ordre ? Les membres omis seront retirés. Aucun descripteur ne sera installé.",
+    "Entries": "Entrées",
+    "Added": "Ajouts",
+    "Removed": "Retraits",
+    "Moved": "Position modifiée",
+    "Historical": "Historiques",
+    "Repeated": "Répétitions",
+    "Unknown": "Inconnus ou indisponibles",
+    "Ambiguous": "Ambigus",
+    "Resolve": "Les entrées inconnues ou ambiguës seront conservées sous forme d’entrées désactivées avec leur seul nom. Aucun mod installé ne leur sera associé.",
+    "Invalid": "Format du presse-papiers ou collection incompatible. Vérifiez les noms, les métadonnées et la taille.",
+    "Failed": "Échec de l’opération du presse-papiers.",
+    "Imported": "Ordre importé."
+  },
   "CollectionBrowser": {
     "OrderPosition": "Position dans l’ordre de chargement",
     "OrderUpdated": "Ordre mis à jour.",

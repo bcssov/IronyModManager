@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using IronyModManager.Models.Common;
 using IronyModManager.Storage.Common;
 
 namespace IronyModManager.Headless.Migration;
@@ -27,7 +28,13 @@ internal sealed class ProfileIdentityValidator
     public IdentityProblem Check(IDatabase database) => Check(
         database.GameSettings.Select(game => game?.Type),
         database.ModAliases.Select(alias => (alias?.Game, alias?.DescriptorFile)),
-        database.ModCollection.Select(collection => (collection?.Game, collection?.Name, collection?.Mods)));
+        database.ModCollection.Select(collection => (collection?.Game, collection?.Name,
+            collection?.Members?.Where(slot => slot.Fields.HasFlag(MemberFields.Descriptor) && !NameOnly(slot))
+                .Select(slot => slot.Descriptor))));
+
+    // Only v2 can encode an explicitly unbound named occurrence. Legacy Mods still require keys.
+    private bool NameOnly(StoredMember slot) => slot.Descriptor == null && slot.Path == null && slot.Source == null &&
+        slot.Fields.HasFlag(MemberFields.Name) && !string.IsNullOrWhiteSpace(slot.Name);
 
     private IdentityProblem Check(IEnumerable<string> gameTypes,
         IEnumerable<(string Game, string DescriptorFile)> aliases,
