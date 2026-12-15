@@ -27,6 +27,13 @@ namespace IronyModManager.IO.Common.Readers
     {
         #region Methods
 
+        PhysicalSource ProbeSource(string path);
+
+        IReadOnlyList<IFileInfo> DescriptorInventory(string path);
+
+        string[] Inventory(string path, System.Threading.CancellationToken token);
+
+
         /// <summary>
         /// Gets the file information.
         /// </summary>

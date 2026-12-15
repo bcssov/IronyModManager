@@ -888,6 +888,9 @@
     "Retry": "Retry search"
   },
   "Workspace": {
+    "Census": "Checking mod files",
+    "CensusFailed": "Some mod inventories could not be verified.",
+    "CacheFailed": "Inventory cache could not be saved.",
     "InspectGame": "Inspect game",
     "Configuration": "Configuration",
     "Sources": "Mod sources",

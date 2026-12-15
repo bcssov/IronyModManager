@@ -31,6 +31,17 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
     // The serial worker retains just one bounded result. Never replay a mutation on a lost response.
     private CollectionEditResult lastEdit;
 
+    private sealed record RecoveryScan(long Scan);
+    internal event Action SourceNotice;
+    internal InventoryUpdate Inventory => operations?.Workspace.Inventory;
+    internal bool GateClosed => operations?.Workspace.Reconciling == true;
+
+    private void SourceChanged()
+    {
+        System.Threading.Interlocked.Increment(ref watermark);
+        if (Subscribed) SourceNotice?.Invoke();
+    }
+
     public async Task<object> InvokeAsync(PendingRequest work)
     {
         var request = work.Request;
@@ -136,6 +147,14 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
                 {
                     throw InvalidParameters();
                 }
+            case "workspace.reconciled.v1":
+                RequireInitialized();
+                try { return operations.Workspace.Reconciled(Read<RecoveryScan>(request.Parameters).Scan); }
+                catch (DiscoveryException) { throw new RpcMethodException(new(-32018, "Recovery superseded.")); }
+            case "workspace.inventory.v1":
+                RequireInitialized();
+                if (!HasNoParameters(request.Parameters)) throw InvalidParameters();
+                return new { watermark = Watermark, inventory = Inventory };
             case "workspace.subscribe.v1":
                 RequireInitialized();
                 if (!HasNoParameters(request.Parameters)) throw InvalidParameters();
@@ -273,6 +292,8 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
         try
         {
             operations = new EngineOperations(candidate);
+            operations.Workspace.EnableReconciliation(profilePath);
+            operations.Workspace.InventoryChanged += SourceChanged;
             host = candidate;
         }
         catch
@@ -288,7 +309,7 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
     private InitializeResult DescribeSession() =>
         new(Version, DescribeEngine(),
             ["engine.info", "games.list", "game.context", "game.detect", "game.select", "game.configure", "workspace.recheck",
-                "workspace.subscribe.v1", "workspace.members.v1", "workspace.installed.v1", "workspace.credit.v1",
+                "workspace.reconciled.v1", "workspace.inventory.v1", "workspace.subscribe.v1", "workspace.members.v1", "workspace.installed.v1", "workspace.credit.v1",
             "workspace.installed", "workspace.members", "workspace.next", "workspace.working", "workspace.flush", "workspace.inspect", "mods.page", "collections.page", "collections.select", "collections.edit", "collections.result", "collections.membership.v1", "collections.order.v1", "collections.interactive.v1", "collections.deselectAll.v1", "mods.targets.v1", "mods.discover", "preferences.locale.get", "preferences.locale.set",
                 "preferences.appearance.get", "session.shutdown", "$/cancelRequest", "onboarding.inspect",
                 "onboarding.complete", "profile.lifecycle.v1", "profile.upgrade.v4", "migration.close"],
@@ -372,6 +393,7 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
 
     public void Dispose()
     {
+        operations?.Workspace.StopSources();
         operations?.Workspace.Drain();
         memberStream.Dispose();
         installedStream.Dispose();

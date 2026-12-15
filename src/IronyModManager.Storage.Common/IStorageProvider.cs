@@ -29,6 +29,8 @@ namespace IronyModManager.Storage.Common
     {
         ICollectionCheckpoint OpenCheckpoint(string profile);
 
+        ISourceInventory OpenInventory(string profile, string key, AchievementCompatibilitySchema rules);
+
         byte[] ReadCatalog(string profile, string key);
         void WriteCatalog(string profile, string key, byte[] payload);
         #region Methods

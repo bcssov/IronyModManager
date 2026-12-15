@@ -79,6 +79,9 @@ namespace IronyModManager.Storage
             return path;
         }
 
+        public ISourceInventory OpenInventory(string profile, string key, AchievementCompatibilitySchema rules) =>
+            new SourceInventory(profile, key, rules);
+
         public byte[] ReadCatalog(string profile, string key)
         {
             var path = CatalogPath(profile, key);
@@ -261,7 +264,8 @@ namespace IronyModManager.Storage
                 game.SteamAppId = gameType.SteamAppId;
                 game.WorkshopDirectory = gameType.WorkshopDirectory ?? [];
                 game.LogLocation = gameType.LogLocation;
-                game.ChecksumFolders = gameType.ChecksumFolders ?? [];
+                game.ChecksumFolders = Array.AsReadOnly((gameType.ChecksumFolders ?? []).ToArray());
+            game.AchievementSchema = gameType.AchievementSchema;
                 game.GameFolders = gameType.GameFolders ?? [];
                 game.BaseSteamGameDirectory = gameType.BaseSteamGameDirectory ?? string.Empty;
                 game.ExecutablePath = gameType.ExecutablePath ?? string.Empty;

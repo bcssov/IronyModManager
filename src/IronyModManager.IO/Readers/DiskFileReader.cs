@@ -83,16 +83,15 @@ namespace IronyModManager.IO.Readers
         /// </summary>
         /// <param name="path">The path.</param>
         /// <returns>IList&lt;System.String&gt;.</returns>
-        public virtual IEnumerable<string> GetFiles(string path)
+        public virtual IEnumerable<string> GetFiles(string path) => new List<string>(EnumerateInventory(path));
+
+        internal IEnumerable<string> EnumerateInventory(string path)
         {
-            var files = new List<string>();
             foreach (var item in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
             {
                 var relativePath = item.Replace(path, string.Empty).Trim(Path.DirectorySeparatorChar);
-                files.Add(relativePath);
+                yield return relativePath;
             }
-
-            return files;
         }
 
         /// <summary>

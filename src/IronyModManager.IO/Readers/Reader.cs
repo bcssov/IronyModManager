@@ -29,7 +29,7 @@ namespace IronyModManager.IO.Readers
     /// Implements the <see cref="IronyModManager.IO.Common.Readers.IReader" />
     /// </summary>
     /// <seealso cref="IronyModManager.IO.Common.Readers.IReader" />
-    public class Reader : IReader
+    public partial class Reader : IReader
     {
         #region Fields
 

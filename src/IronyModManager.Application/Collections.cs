@@ -44,7 +44,8 @@ public sealed record MemberRow(int Position, string Descriptor, string Name, str
 public sealed record CollectionPage(Guid WorkspaceId, string Stamp, string GameId, long Scan, Guid Revision,
     string Selection, CollectionInfo Active, CollectionInfo Inspected, int CatalogOffset, int Count, CollectionInfo[] Choices,
     int Offset, int Filtered, MemberRow[] Rows, string[] Included, string Authority, string LockReason,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string NameOrder, bool CanUndo = false, bool CanRedo = false, bool CanDeselectAll = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string NameOrder, bool CanUndo = false, bool CanRedo = false, bool CanDeselectAll = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string Coverage = null);
 
 public sealed partial class GameWorkspace
 {
@@ -64,6 +65,7 @@ public sealed partial class GameWorkspace
 
         lock (selectionLock)
         {
+            if (reconciling) return new(command, "stale");
             var context = Context(root, out var game);
             if (game == null || workspaceId != command.WorkspaceId || game.Abrv != command.GameId ||
                 context.Stamp != command.Stamp || library?.Stamp != command.Stamp ||
@@ -175,7 +177,9 @@ public sealed partial class GameWorkspace
                 target != null && target == library.Active && history.CanUndo,
                 target != null && target == library.Active && history.CanRedo,
                 target != null && target == library.Active && authority == "current" && restriction == null &&
-                projection.Included.Count > 0);
+                projection.Included.Count > 0,
+                target != null && !string.IsNullOrWhiteSpace(query.Search) && mods.QueryContainsAchievements(query.Search)
+                    ? restriction != null || dataset == null ? "incomplete" : dataset.Coverage() : null);
         }
     }
 
@@ -261,7 +265,7 @@ public sealed partial class GameWorkspace
         public Occurrence[] Order(CollectionQuery query, IModService service, InstalledDataset dataset, string restriction, CancellationToken token)
         {
             var key = (query.Search, query.Sort, query.Descending, CultureInfo.CurrentUICulture.Name, restriction);
-            if (ordered != null && key == last) return ordered;
+            if (ordered != null && key == last && (string.IsNullOrWhiteSpace(query.Search) || !service.QueryContainsAchievements(query.Search))) return ordered;
             IEnumerable<Occurrence> matches = Rows;
             if (!string.IsNullOrWhiteSpace(query.Search))
             {

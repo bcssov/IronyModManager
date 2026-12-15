@@ -1,5 +1,7 @@
 # V1 feature, screen and user interaction mapping
 
+The [source lifecycle](source-inventory.md) supersedes provisional startup and viewport-driven evaluation. C# reconciles descriptors and live source bindings before admission. The background census inventories every eligible source and feeds both panels, achievement filters and the separate rebuildable segment store.
+
 This is the evidence record for [Task 14][issue-57]. Use the [functional parity matrix](functional-parity-matrix.md) for stable feature IDs and planning. The [Task 9 presentation map](presentation-layer-mapping.md) covers component lifetimes and extraction. The [startup map](startup-configuration-mapping.md) owns the complete appsettings and command-line inventory. Findings here describe the pinned v1 behavior. V2 design, availability and owner-approved retirements are called out explicitly.
 
 ## Inspected revisions

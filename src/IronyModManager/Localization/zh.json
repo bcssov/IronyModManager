@@ -887,6 +887,9 @@
     "Retry": "重新搜索"
   },
   "Workspace": {
+    "Census": "正在检查模组文件",
+    "CensusFailed": "无法验证部分模组的文件清单。",
+    "CacheFailed": "无法保存文件清单缓存。",
     "InspectGame": "查看游戏",
     "Configuration": "配置",
     "Sources": "模组来源",

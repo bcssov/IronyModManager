@@ -57,6 +57,12 @@ internal sealed class PatchRootLock : IDisposable
         }
     }
 
+    internal static Identity IdentifyFile(string path)
+    {
+        using var file = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        return OperatingSystem.IsWindows() ? ReadWindowsIdentity(file, false) : ReadUnixIdentity(file, false);
+    }
+
     public static Identity IdentifyDirectory(string path)
     {
         if (OperatingSystem.IsWindows())

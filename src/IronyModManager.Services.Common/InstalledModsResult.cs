@@ -23,6 +23,8 @@ namespace IronyModManager.Services.Common
         /// <summary>
         /// Gets or sets the installed mods. On failure this is the last known-good value, when available.
         /// </summary>
+        public ISourceCensus Census { get; set; }
+
         public IEnumerable<IMod> Mods { get; set; }
     }
 }

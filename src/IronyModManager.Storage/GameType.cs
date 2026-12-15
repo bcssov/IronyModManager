@@ -53,6 +53,8 @@ namespace IronyModManager.Storage
         /// <value>The checksum folders.</value>
         public virtual IEnumerable<string> ChecksumFolders { get; set; }
 
+        public virtual AchievementCompatibilitySchema AchievementSchema { get; set; }
+
         /// <summary>
         /// Gets or sets the default game binary path.
         /// </summary>

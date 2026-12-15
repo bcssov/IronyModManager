@@ -33,7 +33,7 @@ public sealed partial class GameWorkspace
         {
             token.ThrowIfCancellationRequested();
             var context = Context(root, out var game);
-            if (query.WorkspaceId != workspaceId || game?.Abrv != query.GameId || query.Stamp != context.Stamp ||
+            if (reconciling || query.WorkspaceId != workspaceId || game?.Abrv != query.GameId || query.Stamp != context.Stamp ||
                 library?.Revision != query.Revision || library.Stamp != query.Stamp || library.Root != root ||
                 (installed?.Revision ?? 0) != query.Scan)
                 throw new DiscoveryException("expired", "Row context changed.");
@@ -55,7 +55,7 @@ public sealed partial class GameWorkspace
 
             if (mod == null || mod.Game != game.Type)
                 throw new DiscoveryException("unavailable", "Row unavailable.");
-            var live = installed is { Authoritative: true, LockReason: null } && !safety.IsLocked(game);
+            var live = installed is { Authoritative: true, LockReason: null } && !safety.IsLocked(game) && installed.Live(mod);
             var targets = mods.ResolveTargets(game, mod, query.CollectionId != null, live);
             token.ThrowIfCancellationRequested();
             return new(query, targets);

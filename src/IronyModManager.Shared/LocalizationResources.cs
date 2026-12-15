@@ -1144,6 +1144,9 @@ namespace IronyModManager.Shared
         public static class Workspace
         {
             public const string Prefix = "Workspace.";
+            public const string Census = Prefix + "Census";
+            public const string CensusFailed = Prefix + "CensusFailed";
+            public const string CacheFailed = Prefix + "CacheFailed";
             public const string InspectGame = Prefix + "InspectGame";
             public const string Configuration = Prefix + "Configuration";
             public const string Sources = Prefix + "Sources";

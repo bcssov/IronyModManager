@@ -587,7 +587,8 @@ namespace IronyModManager.Services
             game.SteamAppId = gameType.SteamAppId;
             game.WorkshopDirectory = gameType.WorkshopDirectory;
             game.LogLocation = gameType.LogLocation;
-            game.ChecksumFolders = gameType.ChecksumFolders;
+            game.ChecksumFolders = gameType.ChecksumFolders == null ? null : Array.AsReadOnly(gameType.ChecksumFolders.ToArray());
+            game.AchievementSchema = new AchievementRules().Describe(game.ChecksumFolders, gameType.AchievementSchema?.RulesVersion ?? 1);
             game.DLCContainer = gameType.DLCContainer;
             game.GameFolders = gameType.GameFolders ?? [];
             game.BaseSteamGameDirectory = gameType.BaseSteamGameDirectory;

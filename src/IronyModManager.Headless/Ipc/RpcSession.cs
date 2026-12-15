@@ -127,6 +127,11 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
             return false;
         }
 
+        if (request.Method is ("collections.edit" or "collections.select" or "mods.targets.v1") && engine.GateClosed)
+        {
+            await frames.WriteAsync(new RpcFailure(request.Id, new(-32018, "Reconciliation pending.")));
+            return false;
+        }
         var work = new PendingRequest(request) { Admitted = OperationTiming.Start() };
         pending.TryAdd(request.Key, work);
         if (shutdown) shutdownDecision = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -150,15 +155,17 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
         var jobs = new System.Collections.Generic.List<Task>(2);
         var notices = Channel.CreateBounded<long>(new BoundedChannelOptions(1)
         {
-            SingleReader = true, SingleWriter = true, FullMode = BoundedChannelFullMode.DropOldest
+            SingleReader = true, SingleWriter = false, FullMode = BoundedChannelFullMode.DropOldest
         });
         async Task NotifyAsync()
         {
             await foreach (var watermark in notices.Reader.ReadAllAsync())
                 if (!disconnected)
                     await frames.WriteAsync(new { jsonrpc = "2.0", method = "workspace.changed.v1",
-                        @params = new { watermark } });
+                        @params = new { watermark, inventory = engine.Inventory } });
         }
+        void Changed() => notices.Writer.TryWrite(engine.Watermark);
+        engine.SourceNotice += Changed;
         var notice = NotifyAsync();
         long sent = 0;
         try
@@ -187,6 +194,7 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
         }
         finally
         {
+            engine.SourceNotice -= Changed;
             notices.Writer.TryComplete();
             await Task.WhenAll(jobs.Append(notice));
         }

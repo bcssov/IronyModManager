@@ -693,7 +693,8 @@ namespace IronyModManager.Services
             {
                 var result = new ConcurrentBag<IMod>();
                 var aliases = StorageProvider.GetModAliases()?.Where(p => p.Game.Equals(game.Type, StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
-                var installedMods = Reader.Read(Path.Combine(game.UserDirectory, game.ModDescriptorType == ModDescriptorType.DescriptorMod ? Shared.Constants.ModDirectory : Shared.Constants.JsonModDirectory));
+                var directory = Path.Combine(game.UserDirectory, game.ModDescriptorType == ModDescriptorType.DescriptorMod ? Shared.Constants.ModDirectory : Shared.Constants.JsonModDirectory);
+                var installedMods = catalog == null ? Reader.Read(directory) : Reader.DescriptorInventory(directory);
                 if (installedMods?.Count() > 0)
                 {
                     var args = new ModParserArgs { BaseSteamDirectory = game.BaseSteamGameDirectory, IsProton = !string.IsNullOrWhiteSpace(game.LinuxProtonVersion), SteamAppId = game.SteamAppId };
@@ -717,7 +718,11 @@ namespace IronyModManager.Services
                             mod.RemoteId = GetPdxModId(installedMod.FileName);
                         }
 
-                        if (string.IsNullOrWhiteSpace(mod.FileName))
+                        if (catalog != null)
+                        {
+                            catalog.Bind(Reader, mod);
+                        }
+                        else if (string.IsNullOrWhiteSpace(mod.FileName))
                         {
                             mod.FileName = string.Empty;
                             mod.FullPath = string.Empty;
@@ -745,7 +750,7 @@ namespace IronyModManager.Services
                         }
 
                         // Validate if path exists
-                        mod.IsValid = File.Exists(mod.FullPath) || Directory.Exists(mod.FullPath);
+                        if (catalog == null) mod.IsValid = File.Exists(mod.FullPath) || Directory.Exists(mod.FullPath);
                         mod.Game = game.Type;
                         mod.NameOverride = aliases.FirstOrDefault(p => p.DescriptorFile.Equals(mod.DescriptorFile, StringComparison.OrdinalIgnoreCase))?.NameOverride;
                         catalog?.Observe(installedMod, digest, mod);
@@ -753,6 +758,7 @@ namespace IronyModManager.Services
                     });
                 }
 
+                catalog?.Confirm(Reader.DescriptorInventory(directory), installedMods);
                 if (useCache)
                 {
                     Cache.Set(new CacheAddParameters<IEnumerable<IMod>> { Region = ModsCacheRegion, Prefix = game.Type, Key = GetModsCacheKey(ignorePatchMods), Value = [.. result] });

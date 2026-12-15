@@ -161,7 +161,7 @@ namespace IronyModManager.IO.Readers
                 }
                 return result;
             }
-            return null;
+            return [];
         }
 
         #endregion Methods

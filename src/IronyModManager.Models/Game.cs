@@ -56,6 +56,8 @@ namespace IronyModManager.Models
         /// <value>The checksum folders.</value>
         public virtual IEnumerable<string> ChecksumFolders { get; set; }
 
+        public virtual AchievementCompatibilitySchema AchievementSchema { get; set; }
+
         /// <summary>
         /// Gets or sets a value indicating whether [close application after game launch].
         /// </summary>

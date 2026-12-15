@@ -109,6 +109,8 @@ namespace IronyModManager.Services.Registrations
             game.SupportedOperatingSystems = SupportedOperatingSystems.Linux | SupportedOperatingSystems.OSX | SupportedOperatingSystems.Windows;
             game.SteamRoot = SteamDirectory.GetSteamRootPath();
             MapGameSettings(game, GetExecutableSettings(game));
+            game.ChecksumFolders = Array.AsReadOnly((game.ChecksumFolders ?? []).ToArray());
+            game.AchievementSchema = new AchievementRules().Describe(game.ChecksumFolders, 1);
             return game;
         }
 
@@ -144,6 +146,8 @@ namespace IronyModManager.Services.Registrations
             game.SupportedOperatingSystems = SupportedOperatingSystems.Linux | SupportedOperatingSystems.OSX | SupportedOperatingSystems.Windows;
             game.SteamRoot = SteamDirectory.GetSteamRootPath();
             MapGameSettings(game, GetExecutableSettings(game));
+            game.ChecksumFolders = Array.AsReadOnly((game.ChecksumFolders ?? []).ToArray());
+            game.AchievementSchema = new AchievementRules().Describe(game.ChecksumFolders, 1);
             return game;
         }
 
@@ -191,6 +195,8 @@ namespace IronyModManager.Services.Registrations
             game.SupportedOperatingSystems = SupportedOperatingSystems.Windows | SupportedOperatingSystems.Linux;
             game.SteamRoot = SteamDirectory.GetSteamRootPath();
             MapGameSettings(game, GetExecutableSettings(game));
+            game.ChecksumFolders = Array.AsReadOnly((game.ChecksumFolders ?? []).ToArray());
+            game.AchievementSchema = new AchievementRules().Describe(game.ChecksumFolders, 1);
             return game;
         }
 
@@ -291,6 +297,8 @@ namespace IronyModManager.Services.Registrations
             game.SupportedOperatingSystems = SupportedOperatingSystems.Linux | SupportedOperatingSystems.OSX | SupportedOperatingSystems.Windows;
             game.SteamRoot = SteamDirectory.GetSteamRootPath();
             MapGameSettings(game, GetExecutableSettings(game));
+            game.ChecksumFolders = Array.AsReadOnly((game.ChecksumFolders ?? []).ToArray());
+            game.AchievementSchema = new AchievementRules().Describe(game.ChecksumFolders, 1);
             return game;
         }
 
@@ -327,6 +335,8 @@ namespace IronyModManager.Services.Registrations
             game.SupportedOperatingSystems = SupportedOperatingSystems.Linux | SupportedOperatingSystems.OSX | SupportedOperatingSystems.Windows;
             game.SteamRoot = SteamDirectory.GetSteamRootPath();
             MapGameSettings(game, GetExecutableSettings(game));
+            game.ChecksumFolders = Array.AsReadOnly((game.ChecksumFolders ?? []).ToArray());
+            game.AchievementSchema = new AchievementRules().Describe(game.ChecksumFolders, 1);
             return game;
         }
 
@@ -362,6 +372,8 @@ namespace IronyModManager.Services.Registrations
             game.SupportedOperatingSystems = SupportedOperatingSystems.Linux | SupportedOperatingSystems.OSX | SupportedOperatingSystems.Windows;
             game.SteamRoot = SteamDirectory.GetSteamRootPath();
             MapGameSettings(game, GetExecutableSettings(game));
+            game.ChecksumFolders = Array.AsReadOnly((game.ChecksumFolders ?? []).ToArray());
+            game.AchievementSchema = new AchievementRules().Describe(game.ChecksumFolders, 1);
             return game;
         }
 
@@ -397,6 +409,8 @@ namespace IronyModManager.Services.Registrations
             game.SupportedOperatingSystems = SupportedOperatingSystems.Linux | SupportedOperatingSystems.OSX | SupportedOperatingSystems.Windows;
             game.SteamRoot = SteamDirectory.GetSteamRootPath();
             MapGameSettings(game, GetExecutableSettings(game));
+            game.ChecksumFolders = Array.AsReadOnly((game.ChecksumFolders ?? []).ToArray());
+            game.AchievementSchema = new AchievementRules().Describe(game.ChecksumFolders, 1);
             return game;
         }
 
@@ -432,6 +446,8 @@ namespace IronyModManager.Services.Registrations
             game.SupportedOperatingSystems = SupportedOperatingSystems.Linux | SupportedOperatingSystems.OSX | SupportedOperatingSystems.Windows;
             game.SteamRoot = SteamDirectory.GetSteamRootPath();
             MapGameSettings(game, GetExecutableSettings(game));
+            game.ChecksumFolders = Array.AsReadOnly((game.ChecksumFolders ?? []).ToArray());
+            game.AchievementSchema = new AchievementRules().Describe(game.ChecksumFolders, 1);
             return game;
         }
 

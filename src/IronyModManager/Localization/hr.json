@@ -888,6 +888,9 @@
     "Retry": "Ponovi pretragu"
   },
   "Workspace": {
+    "Census": "Provjera datoteka modova",
+    "CensusFailed": "Neke popise datoteka modova nije moguće provjeriti.",
+    "CacheFailed": "Nije moguće spremiti predmemoriju popisa datoteka.",
     "InspectGame": "Pregled igre",
     "Configuration": "Konfiguracija",
     "Sources": "Izvori modova",

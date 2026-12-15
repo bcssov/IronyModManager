@@ -82,19 +82,19 @@ namespace IronyModManager.IO.Readers
         /// </summary>
         /// <param name="path">The path.</param>
         /// <returns>IList&lt;System.String&gt;.</returns>
-        public virtual IEnumerable<string> GetFiles(string path)
+        public virtual IEnumerable<string> GetFiles(string path) => new List<string>(EnumerateInventory(path));
+
+        internal IEnumerable<string> EnumerateInventory(string path)
         {
             using var zip = Ionic.Zip.ZipFile.Read(path);
-            var files = new List<string>();
             foreach (var entry in zip.EntryFileNames)
             {
                 if (!zip[entry].IsDirectory)
                 {
                     var relativePath = entry.StandardizeDirectorySeparator().Trim(Path.DirectorySeparatorChar);
-                    files.Add(relativePath);
+                    yield return relativePath;
                 }
             }
-            return files;
         }
 
         /// <summary>

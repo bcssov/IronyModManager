@@ -12,6 +12,8 @@ Current code and tests establish implemented behavior. Owner decisions define in
 
 ## V2 implementation freedom and review
 
+Reconcile installed descriptors and live bindings in C# before workspace admission. Preserve safety locks and collection history across derived updates. Complete each physical file inventory in the background once per verified source and generation. Share it with achievement evaluation. Keep sorted names in the separate rebuildable segment store. Never infer freshness from timestamps or expose inventories to the renderer. Ordinary scrolling remains local.
+
 Interaction semantics are part of functional parity. Modernize visuals and internals while preserving the user's actions, shortcuts, selection and effects. Extra steps or confirmations require owner approval. Checkboxes apply membership directly. Keep row selection independent. The installed header changes the complete eligible filter in one edit, even across virtual windows. Preserve shared collection Undo/Redo across membership, moves and durable sorting. Browsing, scrolling and selection alone never write or enter history.
 
 Functional parity does not require implementation parity. Use v1 as a behavioral reference and source of accumulated domain knowledge. Preserve owner intent, supported capabilities, domain invariants, user data, migration compatibility and external interoperability. Separate those requirements from incidental coupling and historical limitations. The maintenance priorities below apply to v1.

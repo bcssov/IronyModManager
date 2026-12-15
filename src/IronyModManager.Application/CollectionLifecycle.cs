@@ -53,6 +53,7 @@ public sealed partial class GameWorkspace
     {
         lock (selectionLock)
         {
+            if (reconciling) return new(command, "stale");
             var result = EditCore(command, root, profile, beginCommit, token);
             if (!recoveryRequired) return result;
             return new(command, result.Status == "changed" ? "cleanup" : "recovery");

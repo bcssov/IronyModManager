@@ -454,7 +454,11 @@ public sealed partial class EngineProcessTests
             var workspaceId = context.GetProperty("workspaceId");
             var gameId = context.GetProperty("activeGameId");
             var stamp = context.GetProperty("stamp");
-            var query = new { workspaceId, gameId, stamp, scan = 0, revision = (string)null,
+            await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 21, method = "collections.edit", @params = new { } }));
+            AssertError(await ipc.ReceiveAsync(), -32018, 21);
+            var reconciled = await Result("workspace.inspect", new { gameId, refresh = true });
+            Assert.True(reconciled.GetProperty("discovery").GetProperty("authoritative").GetBoolean());
+            var query = new { workspaceId, gameId, stamp, scan = reconciled.GetProperty("revision").GetInt64(), revision = (string)null,
                 collectionId = (string)null, catalogOffset = 0, search = "", sort = "order",
                 descending = false, offset = 0, limit = 1, installedIds = Array.Empty<string>() };
             var part = await Result("workspace.members", new { query, @base = (string)null });

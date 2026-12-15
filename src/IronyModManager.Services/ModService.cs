@@ -405,7 +405,9 @@ namespace IronyModManager.Services
                     : collection)
                 .ConditionalFilter(parameters.AchievementCompatible.Result.HasValue, q => q.Where(p =>
                 {
-                    var result = achievement(p) == (parameters.AchievementCompatible.Result.GetValueOrDefault() ? AchievementStatus.Compatible : AchievementStatus.NotCompatible);
+                    var observed = achievement(p);
+                    if (observed is not (AchievementStatus.Compatible or AchievementStatus.NotCompatible)) return false;
+                    var result = observed == (parameters.AchievementCompatible.Result.GetValueOrDefault() ? AchievementStatus.Compatible : AchievementStatus.NotCompatible);
                     return !parameters.AchievementCompatible.Negate ? result : !result;
                 }))
                 .ConditionalFilter(parameters.IsSelected.Result.HasValue, q =>
@@ -605,11 +607,11 @@ namespace IronyModManager.Services
         {
             var catalog = new DescriptorCatalog(StorageProvider, game, profile, modFactory, token);
             var cached = catalog.Load();
-            if (preview && cached) return new InstalledModsResult { FromCache = true, Mods = catalog.Preview() };
+            // A recovery inspection may observe a locked workspace without changing the lock.
             InstalledModsResult result;
             try
             {
-                result = await RefreshInstalledModsInternalAsync(game, allowDescriptorInitialization: false, catalog: catalog);
+                result = await RefreshInstalledModsInternalAsync(game, allowDescriptorInitialization: false, inspectLocked: preview, catalog: catalog);
             }
             catch (AggregateException) when (token.IsCancellationRequested)
             {
@@ -648,8 +650,25 @@ namespace IronyModManager.Services
             try
             {
                 Cache.Invalidate(new CacheInvalidateParameters { Region = ModsCacheRegion, Prefix = game.Type, Keys = [regularCacheKey, allCacheKey] });
-                var result = (catalog == null ? GetInstalledModsInternal(game, true) :
-                    ReadInstalledModsInternal(game, true, false, catalog)).ToList();
+                string[] Bindings() => DiscoveryDirectories(game).Select(path => Reader.ProbeSource(path) is { Kind: SourceKind.Directory } dir
+                    ? dir.Identity : throw new IOException("Unavailable descriptor root.")).ToArray();
+                string[] identities;
+                List<IMod> result;
+                for (int attempt = 0; ; attempt++)
+                {
+                    try
+                    {
+                        identities = catalog == null ? null : Bindings();
+                        result = (catalog == null ? GetInstalledModsInternal(game, true) :
+                            ReadInstalledModsInternal(game, true, false, catalog)).ToList();
+                        if (catalog != null && !identities.SequenceEqual(Bindings())) throw new IOException("Discovery root changed.");
+                        break;
+                    }
+                    catch (Exception ex) when (catalog != null && attempt == 0 && fileSystemStateProbe.IsFileSystemAccessFailure(ex))
+                    {
+                        catalog.Restart();
+                    }
+                }
                 if (catalog != null && !await ValidateDiscoverySourcesAsync(game, null, false))
                     return new InstalledModsResult { IsAuthoritative = false, Mods = [] };
                 var stillAuthoritative = isRevalidation
@@ -662,7 +681,12 @@ namespace IronyModManager.Services
                 }
 
                 catalog?.Publish();
-                return new InstalledModsResult { IsAuthoritative = true, Mods = result };
+                return new InstalledModsResult
+                {
+                    IsAuthoritative = true, Mods = result,
+                    Census = catalog == null ? null : new SourceCensus(Reader, StorageProvider, catalog, game,
+                        identities, DiscoveryDirectories(game).ToArray())
+                };
             }
             catch (Exception exception) when (fileSystemStateProbe.IsFileSystemAccessFailure(exception))
             {
@@ -842,7 +866,7 @@ namespace IronyModManager.Services
             var hasGeneratedDescriptorDirectory = game.ModDescriptorType is ModDescriptorType.JsonMetadata or ModDescriptorType.JsonMetadataV2;
 
             var initializeDescriptorDirectory = false;
-            foreach (var source in sources.Distinct(StringComparer.OrdinalIgnoreCase))
+            foreach (var source in sources.Distinct(StringComparer.Ordinal))
             {
                 var result = fileSystemStateProbe.CheckDirectory(source);
                 if (result.State == FileSystemPathState.Available)

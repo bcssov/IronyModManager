@@ -16,7 +16,7 @@ public sealed record InstalledRow(string Id, string Descriptor, string Name, str
     string Source, string RemoteId, bool Valid, bool Locked, string Achievement, int? NameRank = null, int? VersionRank = null, int? Tie = null);
 
 public sealed record InstalledPage(Guid WorkspaceId, long Revision, string GameId, int Offset, int Total, int Filtered,
-    bool Authoritative, bool Cached, string LockReason, InstalledRow[] Rows, Guid? FilterId = null, string Header = null);
+    bool Authoritative, bool Cached, string LockReason, InstalledRow[] Rows, Guid? FilterId = null, string Header = null, string Coverage = null);
 
 public sealed partial class GameWorkspace
 {
@@ -48,7 +48,12 @@ public sealed partial class GameWorkspace
         if (current != null)
         {
             ApplyRoot(current, root);
-            if (dataset.Sources == SourceKey(current) && dataset.LockReason == safety.GetLock(current)?.Reason.ToString()) return;
+            if (dataset.Sources == SourceKey(current) && dataset.LockReason == safety.GetLock(current)?.Reason.ToString())
+            {
+                if (dataset.UpdateRules(current) is { } plan)
+                    StartSources(dataset, plan, current.Abrv, replacement != null);
+                return;
+            }
         }
         InvalidateInstalled();
         throw new DiscoveryException("expired", "Discovery sources changed.");
@@ -61,8 +66,7 @@ public sealed partial class GameWorkspace
     {
         lock (selectionLock)
         {
-            installed = null;
-            projection = null;
+            RetireSources();
             inspectionGeneration++;
         }
     }
@@ -171,6 +175,71 @@ public sealed partial class GameWorkspace
         public IEnumerable<IMod> Mods => result.Mods;
         public bool Authoritative => result.IsAuthoritative;
 
+        private bool incomplete;
+        private bool finished = result.Census == null;
+        private bool achievementSearch;
+        public long Changes { get; private set; }
+
+        public ISourceCensus Plan { get; private set; } = result.Census;
+
+        public ISourceCensus UpdateRules(IGame current)
+        {
+            var next = Plan?.WithRules(current);
+            if (next == Plan) return null;
+            lock (queryLock)
+            {
+                Plan = next;
+                finished = incomplete = false;
+                achievements.Clear();
+                published.Clear();
+                if (achievementSearch) { ordered = null; filterId = Guid.Empty; }
+                return next;
+            }
+        }
+
+        public string Coverage()
+        {
+            lock (queryLock)
+            {
+                if (!finished) Plan?.PrioritizeCoverage();
+                return !finished ? "pending" : incomplete ? "incomplete" : null;
+            }
+        }
+
+        public bool Live(IMod mod) => result.Census?.IsCurrent(mod) ?? true;
+
+        public void Apply(SourceObservation update)
+        {
+            lock (queryLock)
+            {
+                foreach (var mod in update.References)
+                {
+                    achievements[mod] = update.Status;
+                    if (update.State is "absent" or "unavailable")
+                    {
+                        mod.IsValid = false;
+                        published.Remove(mod);
+                    }
+                }
+                incomplete |= update.State != "verified" || update.Status is not
+                    (AchievementStatus.Compatible or AchievementStatus.NotCompatible);
+                Changes++;
+                if (achievementSearch) { ordered = null; filterId = Guid.Empty; }
+            }
+        }
+
+        public void Finish(bool failed)
+        {
+            lock (queryLock)
+            {
+                if (finished && !failed) return;
+                finished = true;
+                incomplete |= failed;
+                Changes++;
+                if (achievementSearch) { ordered = null; filterId = Guid.Empty; }
+            }
+        }
+
         public AchievementStatus Achievement(IMod mod, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
@@ -178,6 +247,7 @@ public sealed partial class GameWorkspace
             {
                 if (mod.IsVirtual || mod.AchievementStatus != AchievementStatus.NotEvaluated || !result.IsAuthoritative || lockReason != null)
                     return mod.AchievementStatus;
+                if (result.Census != null) return achievements.GetValueOrDefault(mod, AchievementStatus.NotEvaluated);
                 if (!achievements.TryGetValue(mod, out var value))
                     achievements[mod] = value = service.InspectAchievements(game, mod);
                 return value;
@@ -191,7 +261,7 @@ public sealed partial class GameWorkspace
         {
             lock (queryLock)
             {
-                if (filterId != filter || last.Library != revision || last.Locale != CultureInfo.CurrentUICulture.Name ||
+                if (ordered == null || achievementSearch && (!finished || incomplete) || filterId != filter || last.Library != revision || last.Locale != CultureInfo.CurrentUICulture.Name ||
                     header is null or "empty") return null;
                 return ordered.Where(m => m.IsValid && !m.IsVirtual).Select(m =>
                 {
@@ -210,6 +280,8 @@ public sealed partial class GameWorkspace
                 var key = (query.Search, query.Sort, query.Descending, CultureInfo.CurrentUICulture.Name, query.Library);
                 if (ordered == null || last != key)
                 {
+                    achievementSearch = !string.IsNullOrWhiteSpace(query.Search) && service.QueryContainsAchievements(query.Search);
+                    if (achievementSearch && !finished) Plan?.PrioritizeCoverage();
                     var matches = string.IsNullOrWhiteSpace(query.Search) ? result.Mods :
                         active != null ? service.FilterActiveMods(result.Mods, query.Search, mod => Achievement(mod, token),
                         mod => active.Included.Contains(Identity(mod))) :
@@ -239,7 +311,7 @@ public sealed partial class GameWorkspace
                             else if (active.Included.Contains(id)) included++;
                         }
                     }
-                    header = active == null ? null : ambiguous ? "unavailable" : valid == 0 ? "empty" :
+                    header = active == null ? null : ambiguous || achievementSearch && (!finished || incomplete) ? "unavailable" : valid == 0 ? "empty" :
                         included == 0 ? "none" : included == valid ? "all" : "mixed";
                     filterId = Guid.NewGuid();
                     ordered = index;
@@ -275,7 +347,8 @@ public sealed partial class GameWorkspace
                 }
                 if (reviewed != null) window = reviewed;
                 return new(query.WorkspaceId, generation, game.Abrv, query.Offset, total, ordered.Length,
-                    result.IsAuthoritative, result.FromCache, lockReason, rows, active == null ? null : filterId, header);
+                    result.IsAuthoritative, result.FromCache, lockReason, rows, active == null ? null : filterId, header,
+                    achievementSearch ? Coverage() : null);
             }
         }
 

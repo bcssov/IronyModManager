@@ -18,12 +18,11 @@ public sealed record WorkspaceDiscovery(bool Authoritative, bool Cached, int Tot
 
 public sealed partial class GameWorkspace
 {
-    private readonly System.Collections.Generic.HashSet<string> openedCatalogs = new();
     private readonly Guid workspaceId = Guid.NewGuid();
     private long revision;
 
     // A null inspection is identity-only. Never scan games just to restore the picker.
-    public async Task<WorkspaceSnapshot> InspectAsync(string gameId, bool refresh, DiscoveryRoot root, CancellationToken token, bool recheck = false)
+    public async Task<WorkspaceSnapshot> InspectAsync(string gameId, bool refresh, DiscoveryRoot root, CancellationToken token, bool recheck = false, long? replacing = null)
     {
         token.ThrowIfCancellationRequested();
         GameCatalog catalog;
@@ -31,12 +30,13 @@ public sealed partial class GameWorkspace
         long generation;
         lock (selectionLock)
         {
+            if (replacing != null && installed?.Revision != replacing)
+                throw new DiscoveryException("expired", "Retired recovery.");
             catalog = ObserveCatalog(root);
             observation = ++revision;
             if (refresh || installed != null && (!installed.IsGame(gameId) || installed.Root != root))
             {
-                installed = null;
-                projection = null;
+                RetireSources();
             }
             generation = ++inspectionGeneration;
         }
@@ -72,11 +72,9 @@ public sealed partial class GameWorkspace
         if (refresh && eligible)
         {
             PrepareDiscovery(game);
-            bool warm;
-            lock (selectionLock) warm = catalogProfile != null && !recheck && openedCatalogs.Add(SourceKey(game));
-            var result = scanned = recheck ? await mods.RecheckSourcesAsync(game) :
-                catalogProfile == null ? await mods.RefreshInstalledModsReadOnlyAsync(game) :
-                await mods.InspectCatalogAsync(game, catalogProfile, warm, token);
+            var result = scanned = catalogProfile != null
+                ? await mods.InspectCatalogAsync(game, catalogProfile, recheck, token)
+                : recheck ? await mods.RecheckSourcesAsync(game) : await mods.RefreshInstalledModsReadOnlyAsync(game);
             token.ThrowIfCancellationRequested();
             // The service returns a materialized collection. Bound both the row count
             // and the escaped UTF-16 input independently of the size of that collection.
@@ -86,15 +84,42 @@ public sealed partial class GameWorkspace
                 if (label.Length <= 256) return label;
                 return label[..(char.IsHighSurrogate(label[254]) ? 254 : 255)] + "…";
             }).ToArray();
-            discovery = new(result.IsAuthoritative, result.FromCache, result.Mods.Count(), preview, warm && result.FromCache);
+            discovery = new(result.IsAuthoritative, result.FromCache, result.Mods.Count(), preview);
         }
 
         var reason = safety.GetLock(game)?.Reason.ToString();
         token.ThrowIfCancellationRequested();
         lock (selectionLock)
         {
-            if (generation == inspectionGeneration && scanned != null && (scanned.IsAuthoritative || scanned.FromCache))
-                installed = new InstalledDataset(game, observation, scanned, discovery.Total, reason, mods, root, SourceKey(game));
+            if (generation != inspectionGeneration) throw new DiscoveryException("expired", "Superseded reconciliation.");
+            if (scanned != null)
+            {
+                if (scanned.IsAuthoritative || scanned.FromCache)
+                    installed = new InstalledDataset(game, observation, scanned, discovery.Total, reason, mods, root, SourceKey(game));
+                if (requireAdmission && active == game.Abrv)
+                {
+                    var current = Context(root, out var selected);
+                    if (selected?.Abrv != game.Abrv) throw new DiscoveryException("expired", "Game changed.");
+                    ApplyRoot(selected, root);
+                    if (SourceKey(selected) != SourceKey(game)) throw new DiscoveryException("expired", "Sources changed.");
+                    if (library?.Stamp != current.Stamp)
+                    {
+                        history.Clear();
+                        library = ReadLibrary(current.Stamp, root, token);
+                    }
+                    if (library.Active != null)
+                        projection = Resolve(library.Active, installed, scanned.IsAuthoritative ? "current" : "cached", token);
+                    token.ThrowIfCancellationRequested();
+                    reconciling = !scanned.IsAuthoritative && reason == null;
+                }
+                if (replacing != null)
+                {
+                    replacement = new(workspaceId, observation, active, selection, game.Abrv, configuration, reason, discovery);
+                    Inventory = new(workspaceId, observation, ++sequence, new(0, 0, 0, false, !scanned.IsAuthoritative, 0, 0, 0, 0, 0, 0), true);
+                    InventoryChanged?.Invoke();
+                }
+                if (scanned.IsAuthoritative) StartSources(installed, scanned.Census, game.Abrv, replacing != null);
+            }
         }
         return new(workspaceId, observation, active, selection, game.Abrv, configuration, reason, discovery);
     }

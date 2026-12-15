@@ -9,6 +9,7 @@ using System.Threading;
 using IronyModManager.IO.Common.Readers;
 using IronyModManager.Models.Common;
 using IronyModManager.Storage.Common;
+using IronyModManager.Shared;
 
 namespace IronyModManager.Services;
 
@@ -31,6 +32,58 @@ internal sealed class DescriptorCatalog(IStorageProvider storage, IGame game, st
     })));
 
     private string Hash<T>(T value) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value)));
+
+    public string Scope => key;
+    public string Profile => profile;
+    public ConcurrentDictionary<IMod, PhysicalSource> Sources { get; } = new(System.Collections.Generic.ReferenceEqualityComparer.Instance);
+
+    public void Bind(IReader reader, IMod mod)
+    {
+        mod.IsValid = false;
+        mod.FullPath = string.Empty;
+        if (string.IsNullOrWhiteSpace(mod.FileName))
+        {
+            mod.FileName = string.Empty;
+            return;
+        }
+
+        var absolute = Path.IsPathFullyQualified(mod.FileName);
+        var candidates = absolute ? new[] { mod.FileName } :
+            new[] { game.CustomModDirectory, game.UserDirectory }.Concat(game.WorkshopDirectory ?? [])
+                .Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => Path.Combine(x, mod.FileName));
+        foreach (var path in candidates.Distinct(StringComparer.Ordinal))
+        {
+            token.ThrowIfCancellationRequested();
+            var normalized = path.StandardizeDirectorySeparator();
+            var observed = reader.ProbeSource(normalized);
+            observed.RequireKnown();
+            if (absolute || observed.Kind != SourceKind.Absent)
+            {
+                mod.FullPath = normalized;
+                mod.IsValid = observed.Present;
+                if (observed.Present) Sources[mod] = observed;
+                return;
+            }
+        }
+    }
+
+    public void Restart()
+    {
+        token.ThrowIfCancellationRequested();
+        next.Clear();
+        Sources.Clear();
+    }
+
+    public void Confirm(IEnumerable<IFileInfo> current, IEnumerable<IFileInfo> initial)
+    {
+        token.ThrowIfCancellationRequested();
+        var basis = initial.ToDictionary(x => x.FileName, StringComparer.Ordinal);
+        foreach (var item in current)
+            if (!basis.Remove(item.FileName, out var before) || before.ContentSHA != item.ContentSHA ||
+                before.Size != item.Size || before.IsReadOnly != item.IsReadOnly)
+                throw new IOException("Descriptors changed during reconciliation.");
+        if (basis.Count != 0) throw new IOException("Descriptor disappeared during reconciliation.");
+    }
 
     public bool Load()
     {

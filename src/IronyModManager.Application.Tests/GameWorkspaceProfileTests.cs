@@ -2125,9 +2125,9 @@ public sealed class GameWorkspaceProfileTests : IDisposable
         File.WriteAllText(descriptor, "name=\"New\"\npath=\"mod/real\"");
         File.SetLastWriteTimeUtc(descriptor, timestamp);
         var warm = await Read(true);
-        Assert.True(warm.FromCache);
-        Assert.False(warm.IsAuthoritative);
-        Assert.Equal("Old", warm.Mods.Single().Name);
+        Assert.False(warm.FromCache);
+        Assert.True(warm.IsAuthoritative);
+        Assert.Equal("New", warm.Mods.Single().Name);
         Assert.Equal("New", (await Read()).Mods.Single().Name);
         File.WriteAllText(cache, "corrupt");
         Assert.True((await Read(true)).IsAuthoritative);
@@ -2169,9 +2169,80 @@ public sealed class GameWorkspaceProfileTests : IDisposable
             timer.Stop();
             Console.WriteLine($"{phase} {timer.Elapsed.TotalMilliseconds:F2}ms allocated {GC.GetTotalAllocatedBytes(true)-allocated} retained delta {GC.GetTotalMemory(true)-memory}");
             Assert.Equal(551, result.Mods.Count());
-            Assert.Equal(phase == "warm", result.FromCache);
-            Assert.Equal(phase != "warm", result.IsAuthoritative);
+            Assert.False(result.FromCache);
+            Assert.True(result.IsAuthoritative);
+            CensusProgress progress = null;
+            var count = 0;
+            await result.Census.RunAsync(row =>
+            {
+                Assert.Equal("verified", row.State);
+                count += row.References.Count;
+            }, value => progress = value, default);
+            Assert.Equal(551, count);
+            Assert.Equal(551, progress.Archives);
+            Assert.Equal(551, progress.Names);
+            Assert.Equal(phase == "cold", progress.Written > 0);
         }
+    }
+
+    [Fact]
+    public async Task Verified_inventory_fans_out_and_reclassifies_without_another_walk()
+    {
+        var data = Directory.CreateDirectory(Path.Combine(profile.FullName, "data")).FullName;
+        var mod = Directory.CreateDirectory(Path.Combine(data, "mod")).FullName;
+        var nested = Directory.CreateDirectory(Path.Combine(mod, "real", "gfx", "deep")).FullName;
+        var payload = Path.Combine(nested, "file.txt");
+        File.WriteAllText(payload, "a");
+        foreach (var name in new[] { "one", "two" })
+            File.WriteAllText(Path.Combine(mod, name + ".mod"), $"name=\"{name}\"\npath=\"mod/real\"");
+
+        using var container = Open();
+        var storage = container.GetInstance<IStorageProvider>();
+        RegisterGame(container, storage, "Fixture", "test", data);
+        var prefs = storage.GetPreferences();
+        prefs.Game = "Fixture";
+        storage.SetPreferences(prefs);
+        var game = container.GetInstance<IGameService>().GetSelected();
+        var service = container.GetInstance<IModService>();
+        var prior = File.ReadAllBytes(StoreFile);
+        game.ChecksumFolders = ["common"];
+        async Task<ISourceCensus> Scan() =>
+            (await service.InspectCatalogAsync(game, profile.FullName, false, default)).Census;
+
+        async Task<CensusProgress> Check(ISourceCensus census, AchievementStatus expected, int listings)
+        {
+            CensusProgress last = null;
+            SourceObservation observed = null;
+            await census.RunAsync(item => observed = item, info => last = info, default);
+            Assert.Equal(2, observed.References.Count);
+            Assert.Equal(expected, observed.Status);
+            Assert.True(last.Finished);
+            Assert.False(last.Degraded);
+            Assert.Equal(listings, last.Listings);
+            return last;
+        }
+
+        var first = await Scan();
+        await Check(first, AchievementStatus.Compatible, 1);
+        game.ChecksumFolders = ["COMMON", "common"];
+        Assert.Same(first, first.WithRules(game));
+        game.ChecksumFolders = ["gfx", "common"];
+        var next = first.WithRules(game);
+        Assert.NotEqual(first.Rules, next.Rules);
+        await Check(next, AchievementStatus.NotCompatible, 0);
+        game.ChecksumFolders = ["COMMON", "GFX", "gfx"];
+        Assert.Same(next, next.WithRules(game));
+        game.ChecksumFolders = ["common"];
+        await Check(next.WithRules(game), AchievementStatus.Compatible, 0);
+        File.WriteAllText(payload, "b");
+        Assert.Equal(0, (await Check(await Scan(), AchievementStatus.Compatible, 1)).Written);
+        var extra = Directory.CreateDirectory(Path.Combine(mod, "real", "common_extra")).FullName;
+        File.Move(payload, Path.Combine(extra, "a.txt"));
+        var changed = await Check(await Scan(), AchievementStatus.NotCompatible, 1);
+        Assert.Equal((1, 1), (changed.Added, changed.Removed));
+        File.Delete(Path.Combine(extra, "a.txt"));
+        await Check(await Scan(), AchievementStatus.AttemptedEvaluation, 1);
+        Assert.Equal(prior, File.ReadAllBytes(StoreFile));
     }
 
     private Container Open()

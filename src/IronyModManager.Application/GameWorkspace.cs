@@ -102,6 +102,17 @@ public sealed partial class GameWorkspace(IGameService games, IModService mods, 
         }
 
         cancellationToken.ThrowIfCancellationRequested();
+        if (requireAdmission)
+        {
+            var current = await InspectAsync(selected.Abrv, true, root, cancellationToken);
+            lock (selectionLock)
+            {
+                if (installed == null && current.Discovery is { Authoritative: false })
+                    return new(selected.Abrv, false, safety.IsLocked(selected), []);
+                if (installed?.Revision != current.Revision) throw new DiscoveryException("unavailable", "Discovery unavailable.");
+                return new(selected.Abrv, installed.Authoritative, safety.IsLocked(selected), installed.Mods.ToArray());
+            }
+        }
         InvalidateInstalled();
         PrepareDiscovery(selected);
         var result = await mods.RefreshInstalledModsReadOnlyAsync(selected);

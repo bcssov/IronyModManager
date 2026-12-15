@@ -888,6 +888,9 @@
     "Retry": "Suche wiederholen"
   },
   "Workspace": {
+    "Census": "Mod-Dateien werden überprüft",
+    "CensusFailed": "Einige Mod-Dateilisten konnten nicht überprüft werden.",
+    "CacheFailed": "Der Dateilisten-Cache konnte nicht gespeichert werden.",
     "InspectGame": "Spiel prüfen",
     "Configuration": "Konfiguration",
     "Sources": "Mod-Quellen",
