@@ -1006,6 +1006,7 @@ namespace IronyModManager.Shared
             public const string SteamFailed = Prefix + "SteamFailed";
             public const string BrowserFailed = Prefix + "BrowserFailed";
             public const string Changed = Prefix + "Changed";
+            public const string NoModActions = Prefix + "NoModActions";
             public const string SavedPath = Prefix + "SavedPath";
             public const string Unconfirmed = Prefix + "Unconfirmed";
             public const string OpenInSteam = Prefix + "OpenInSteam";

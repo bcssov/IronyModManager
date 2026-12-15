@@ -771,6 +771,7 @@
     "SteamFailed": "无法打开 Steam。请检查注册设置。",
     "BrowserFailed": "无法打开浏览器。",
     "Changed": "目标不可用或已更改。请重新打开菜单。",
+    "NoModActions": "此模组没有可用操作。",
     "SavedPath": "复制已保存的路径",
     "Unconfirmed": "发送尚未确认，请先检查再重试。",
     "OpenInSteam": "在 Steam 中打开",

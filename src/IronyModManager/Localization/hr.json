@@ -772,6 +772,7 @@
     "SteamFailed": "Steam se ne može otvoriti. Provjeri registraciju.",
     "BrowserFailed": "Preglednik se ne može otvoriti.",
     "Changed": "Cilj je nedostupan ili izmijenjen. Ponovno otvori izbornik.",
+    "NoModActions": "Nema dostupnih radnji za ovaj mod.",
     "SavedPath": "Kopiraj spremljenu putanju",
     "Unconfirmed": "Slanje nije potvrđeno. Provjeri prije ponavljanja.",
     "OpenInSteam": "Otvori u steamu",

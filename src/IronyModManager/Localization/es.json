@@ -772,6 +772,7 @@
     "SteamFailed": "No se pudo abrir Steam. Comprueba su registro.",
     "BrowserFailed": "No se pudo abrir el navegador.",
     "Changed": "Destino no disponible o modificado. Vuelve a abrir el menú.",
+    "NoModActions": "No hay acciones disponibles para este mod.",
     "SavedPath": "Copiar ruta guardada",
     "Unconfirmed": "Envío sin confirmar. Comprueba antes de reintentar.",
     "OpenInSteam": "Abrir en Steam",

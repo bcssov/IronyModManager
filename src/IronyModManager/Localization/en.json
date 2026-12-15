@@ -772,6 +772,7 @@
     "SteamFailed": "Could not open Steam. Check its registration.",
     "BrowserFailed": "Could not open the browser.",
     "Changed": "Target unavailable or changed. Reopen the menu.",
+    "NoModActions": "No actions available for this mod.",
     "SavedPath": "Copy saved path",
     "Unconfirmed": "Dispatch unconfirmed. Check before trying again.",
     "OpenInSteam": "Open In Steam",

@@ -772,6 +772,7 @@
     "SteamFailed": "Steam konnte nicht geöffnet werden. Registrierung prüfen.",
     "BrowserFailed": "Browser konnte nicht geöffnet werden.",
     "Changed": "Ziel fehlt oder wurde geändert. Menü erneut öffnen.",
+    "NoModActions": "Für diese Mod sind keine Aktionen verfügbar.",
     "SavedPath": "Gespeicherten Pfad kopieren",
     "Unconfirmed": "Aufruf unbestätigt. Vor dem Wiederholen prüfen.",
     "OpenInSteam": "In Steam Öffnen",
