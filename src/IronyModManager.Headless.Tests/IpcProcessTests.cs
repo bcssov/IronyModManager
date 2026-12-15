@@ -561,8 +561,10 @@ public sealed partial class EngineProcessTests
         items.AsArray().Add(JsonSerializer.SerializeToNode(new { Type = "IronyModManager.Models.AppState", Name = "AppState", Value = new { CollectionJumpOnPositionChange = true } }));
         var collections = IdentityRows(items, "ModCollection");
         collections.Clear();
-        collections.Add(JsonSerializer.SerializeToNode(new { Game = "Stellaris", Name = "Review", IsSelected = true,
+        collections.Add(JsonSerializer.SerializeToNode(new { Game = "Stellaris", Name = "Review", IsSelected = true, PatchModEnabled = false,
             Mods = new[] { "mod/a.mod", "mod/gone.mod", "mod/gone.mod" }, ModNames = new[] { "First", "Second", "Gone" } }));
+        Directory.CreateDirectory(Path.Combine(mods, "a", "common"));
+        File.WriteAllBytes(Path.Combine(mods, "a", "common", "a.txt"), "abc\n"u8.ToArray());
         foreach (var name in new[] { "a", "b", "c" })
         {
             Directory.CreateDirectory(Path.Combine(mods, name));
@@ -598,6 +600,31 @@ public sealed partial class EngineProcessTests
             descending = false, offset = 0, limit = 80, installedIds };
         async Task<JsonElement> Page() => (await Call("collections.page", query)).GetProperty("result");
         var first = await Page();
+        Assert.True(first.GetProperty("hashCollection").GetBoolean());
+        var reportId = Guid.NewGuid();
+        var reportScope = new { workspaceId, gameId, revision = first.GetProperty("revision"), query.scan, inspection = first.GetProperty("inspection") };
+        async Task<JsonElement> Report(string operation, byte[] data = null)
+        {
+            var response = await Call("reports.v1", new { id = reportId, scope = reportScope, operation, offset = 0, size = data?.Length ?? 0, data });
+            return response.GetProperty("result");
+        }
+        var exported = await Report("collection");
+        Assert.Equal("ready", exported.GetProperty("status").GetString());
+        Assert.Equal(2, exported.GetProperty("stats").GetProperty("excluded").GetInt32());
+        var body = (await Report("read")).GetProperty("data").GetBytesFromBase64();
+        using (var doc = JsonDocument.Parse(body))
+        {
+            var only = Assert.Single(doc.RootElement.EnumerateArray());
+            Assert.Equal("a", only.GetProperty("Name").GetString());
+            var digest = Assert.Single(only.GetProperty("Reports").EnumerateArray());
+            Assert.Equal("ee25d9a9f3bea83e45224ad2eba26662", digest.GetProperty("Hash").GetString());
+        }
+        await Report("upload", body);
+        Assert.Equal("incomplete", (await Report("verify")).GetProperty("status").GetString());
+        await Report("discard");
+        await Report("upload", Encoding.UTF8.GetBytes("[]"));
+        Assert.Equal("invalid", (await Report("verify")).GetProperty("status").GetString());
+        Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
         var id = first.GetProperty("active").GetProperty("id");
         JsonObject Intent(JsonElement page, string[] ids, int[] positions) => JsonSerializer.SerializeToNode(new
         {

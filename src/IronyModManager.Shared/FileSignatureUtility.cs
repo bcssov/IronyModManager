@@ -91,22 +91,27 @@ namespace IronyModManager.Shared
                 return false;
             }
 
-            var ms = new MemoryStream();
+            using var ms = new MemoryStream();
             stream.Seek(0, SeekOrigin.Begin);
             stream.CopyTo(ms);
             stream.Seek(0, SeekOrigin.Begin);
             ms.Seek(0, SeekOrigin.Begin);
+            return Detect(filename, ms, ids, extensions);
+        }
+
+        // Reports own the seekable stream. Inspect the same bytes without cloning the payload.
+        public static bool IsReportText(string filename, Stream stream) =>
+            Detect(filename, stream, textIds, Constants.TextExtensions);
+
+        private static bool Detect(string filename, Stream ms, string[] ids, string[] extensions)
+        {
             if (whitelistedTextExtensions.Any(e => filename.EndsWith(e, StringComparison.OrdinalIgnoreCase) && extensions.Any(a => a.Equals(e, StringComparison.OrdinalIgnoreCase))))
             {
-                ms.Close();
-                ms.Dispose();
                 return true;
             }
             else if (PommaLabs.MimeTypes.MimeTypeMap.TryGetMimeType(ms, Path.GetFileName(filename), out var mimeType))
             {
                 var result = ids.Any(p => mimeType.StartsWith(p, StringComparison.OrdinalIgnoreCase) && IsValidTextFile(ms));
-                ms.Close();
-                ms.Dispose();
                 return result;
             }
             else
@@ -114,14 +119,10 @@ namespace IronyModManager.Shared
                 mimeType = MimeTypes.GetMimeType(filename);
                 if (mimeType != MimeTypes.FallbackMimeType)
                 {
-                    ms.Close();
-                    ms.Dispose();
                     return ids.Any(p => mimeType.StartsWith(p, StringComparison.OrdinalIgnoreCase));
                 }
             }
 
-            ms.Close();
-            ms.Dispose();
             return extensions.Any(s => filename.EndsWith(s, StringComparison.OrdinalIgnoreCase));
         }
 

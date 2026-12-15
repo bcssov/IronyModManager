@@ -14,6 +14,8 @@ public sealed record PhysicalSource(SourceKind Kind, string Identity = null, lon
     }
 }
 
+public sealed record ContentDigest(string File, string Hash, long Bytes);
+
 public sealed class SourceIdentity
 {
     public string Observe(string path, bool directory)

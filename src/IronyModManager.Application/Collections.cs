@@ -46,7 +46,8 @@ public sealed record CollectionPage(Guid WorkspaceId, string Stamp, string GameI
     int Offset, int Filtered, MemberRow[] Rows, string[] Included, string Authority, string LockReason,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string NameOrder, bool CanUndo = false, bool CanRedo = false, bool CanDeselectAll = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string Coverage = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? Inspection = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? Inspection = null,
+    bool HashCollection = false, bool HashGame = false);
 
 public sealed partial class GameWorkspace
 {
@@ -181,7 +182,9 @@ public sealed partial class GameWorkspace
                 projection.Included.Count > 0,
                 target != null && !string.IsNullOrWhiteSpace(query.Search) && mods.QueryContainsAchievements(query.Search)
                     ? restriction != null || dataset == null ? "incomplete" : dataset.Coverage() : null,
-                target != null && target == library.Active && authority == "current" && restriction == null ? projection.Inspection : null);
+                target != null && target == library.Active && authority == "current" && restriction == null ? projection.Inspection : null,
+                target != null && target == library.Active && projection.Rows.Any(r => !r.Mod.IsVirtual),
+                System.IO.File.Exists(game.ExecutableLocation));
         }
     }
 

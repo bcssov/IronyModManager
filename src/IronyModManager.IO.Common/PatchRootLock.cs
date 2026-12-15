@@ -60,12 +60,12 @@ internal sealed class PatchRootLock : IDisposable
     internal static Identity DescriptorIdentity(SafeFileHandle file) =>
         OperatingSystem.IsWindows() ? ReadWindowsIdentity(file, false) : ReadUnixIdentity(file, false);
 
-    internal static SafeFileHandle OpenDescriptor(string path, bool delete = false, bool write = false)
+    internal static SafeFileHandle OpenDescriptor(string path, bool delete = false, bool write = false, bool readOnly = false)
     {
         if (OperatingSystem.IsWindows())
         {
             // GENERIC_READ | FILE_WRITE_ATTRIBUTES, share read only. Never follow the final link.
-            var handle = CreateFile(path, 0x80000100u | (delete ? 0x10000u : 0u) | (write ? 0x40000000u : 0u), 1, IntPtr.Zero, 3, 0x00200000, IntPtr.Zero);
+            var handle = CreateFile(path, (readOnly ? 0x80000000u : 0x80000100u) | (delete ? 0x10000u : 0u) | (write ? 0x40000000u : 0u), 1, IntPtr.Zero, 3, 0x00200000, IntPtr.Zero);
             if (!handle.IsInvalid) return handle;
             handle.Dispose();
             throw NativeFailure();

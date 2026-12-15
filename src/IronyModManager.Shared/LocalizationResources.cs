@@ -8,6 +8,34 @@ namespace IronyModManager.Shared
 {
     public static class LocalizationResources
     {
+        public static class ContentReport
+        {
+            public const string Prefix = "ContentReport.";
+            public const string Ready = Prefix + "Ready";
+            public const string Match = Prefix + "Match";
+            public const string Different = Prefix + "Different";
+            public const string Incomplete = Prefix + "Incomplete";
+            public const string Ambiguous = Prefix + "Ambiguous";
+            public const string Invalid = Prefix + "Invalid";
+            public const string Failed = Prefix + "Failed";
+            public const string Scope = Prefix + "Scope";
+            public const string Hashing = Prefix + "Hashing";
+            public const string Comparing = Prefix + "Comparing";
+            public const string Writing = Prefix + "Writing";
+            public const string Groups = Prefix + "Groups";
+            public const string Files = Prefix + "Files";
+            public const string Excluded = Prefix + "Excluded";
+            public const string Unavailable = Prefix + "Unavailable";
+            public const string Errors = Prefix + "Errors";
+            public const string Changed = Prefix + "Changed";
+            public const string Missing = Prefix + "Missing";
+            public const string Extra = Prefix + "Extra";
+            public const string MissingGroups = Prefix + "MissingGroups";
+            public const string ExtraGroups = Prefix + "ExtraGroups";
+            public const string Copy = Prefix + "Copy";
+            public const string Legend = Prefix + "Legend";
+            public const string TooLarge = Prefix + "TooLarge";
+        }
         public static class ClipboardOrder
         {
             public const string Prefix = "ClipboardOrder.";

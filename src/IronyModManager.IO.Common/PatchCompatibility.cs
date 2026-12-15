@@ -332,6 +332,49 @@ public sealed class PatchCompatibility
         }
     }
 
+    // Read-only observation. Never create a control directory or a lock file.
+    public void CheckReportRoot(string path, bool patch)
+    {
+        if (!Path.IsPathFullyQualified(path) || path.Split(Path.DirectorySeparatorChar).Any(IsReserved))
+            throw new PatchCompatibilityException();
+        var directory = Directory.Exists(path) ? path : Path.GetDirectoryName(path);
+        CheckPath(directory, false);
+        for (var p = directory; p != null; p = Path.GetDirectoryName(p))
+        {
+            if ((!patch || p != path) && Probe(Path.Combine(p, EmbeddedFile)) != null)
+                throw new PatchCompatibilityException();
+            var control = Path.Combine(p, OwnershipDirectory);
+            if (!CheckPath(control, true)) continue;
+            var leaf = Path.GetRelativePath(p, path).Split(Path.DirectorySeparatorChar)[0];
+            if (Probe(Path.Combine(control, PendingFile)) != null ||
+                (!patch || Path.GetDirectoryName(path) != p) && (leaf == "." || HasOwnerSlot(control, leaf)))
+                throw new PatchCompatibilityException();
+        }
+    }
+
+    public FileStream OpenReportInput(string path)
+    {
+        CheckPath(Path.GetDirectoryName(path), false);
+        var handle = PatchRootLock.OpenDescriptor(path, readOnly: true);
+        try
+        {
+            PatchRootLock.DescriptorIdentity(handle);
+            return new FileStream(handle, FileAccess.Read, 32768);
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
+    }
+
+    public void CheckReportInput(FileStream stream, string path)
+    {
+        using var entry = OpenReportInput(path);
+        if (PatchRootLock.DescriptorIdentity(entry.SafeFileHandle) != PatchRootLock.DescriptorIdentity(stream.SafeFileHandle))
+            throw new IOException("Report input replaced.");
+    }
+
     public void VerifyDescriptorEntry(string path)
     {
         var root = Path.GetDirectoryName(path);

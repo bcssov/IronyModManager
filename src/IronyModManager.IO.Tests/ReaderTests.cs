@@ -228,6 +228,42 @@ namespace IronyModManager.IO.Tests
         /// </summary>
         /// <seealso cref="IronyModManager.IO.Common.Readers.IFileReader" />
         /// <seealso cref="IronyModManager.IO.IFileReader" />
+        [Theory]
+        [InlineData(".zip")]
+        [InlineData(".bin")]
+        public void Report_reads_logical_archive_entries_and_detects_collisions(string extension)
+        {
+            var root = Directory.CreateTempSubdirectory();
+            try
+            {
+                var reader = new Reader([new ArchiveFileReader(new Logger())], new Logger());
+                var path = Path.Combine(root.FullName, "legacy" + extension);
+                void Write(params string[] names)
+                {
+                    using var stream = File.Create(path);
+                    using var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create);
+                    foreach (var name in names)
+                    {
+                        using var item = zip.CreateEntry(name).Open();
+                        item.Write("abc\n"u8);
+                    }
+                }
+                Write("old.mod", "common/Ž.txt");
+                var before = File.ReadAllBytes(path);
+                var hash = Assert.Single(reader.HashContent(path, ["common"], false, default));
+                Assert.Equal(Path.Combine("common", "Ž.txt"), hash.File);
+                Assert.Equal("ee25d9a9f3bea83e45224ad2eba26662", hash.Hash);
+                Assert.Equal(before, File.ReadAllBytes(path));
+                Write("common/x.txt", "common/X.txt");
+                Assert.ThrowsAny<Exception>(() => reader.HashContent(path, ["common"], false, default));
+                Write("common/x.txt", "common/x.txt");
+                Assert.ThrowsAny<Exception>(() => reader.HashContent(path, ["common"], false, default));
+                File.WriteAllText(path, "corrupt");
+                Assert.ThrowsAny<Exception>(() => reader.HashContent(path, ["common"], false, default));
+            }
+            finally { root.Delete(true); }
+        }
+
         private class Reader1 : IFileReader
         {
             /// <summary>

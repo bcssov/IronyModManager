@@ -31,6 +31,7 @@ namespace IronyModManager.IO.Common.Readers
 
         IReadOnlyList<IFileInfo> DescriptorInventory(string path);
 
+        IReadOnlyList<ContentDigest> HashContent(string path, string[] prefixes, bool patch, System.Threading.CancellationToken token);
         string[] Inventory(string path, System.Threading.CancellationToken token);
 
 
