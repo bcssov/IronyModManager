@@ -151,6 +151,10 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
                 {
                     throw InvalidParameters();
                 }
+            case "mods.names.v1":
+                RequireInitialized();
+                try { return operations.Workspace.InspectNames(Read<NameQuery>(request.Parameters)); }
+                catch (DiscoveryException) { throw new RpcMethodException(new(-32018, "Registration scan superseded.")); }
             case "workspace.reconciled.v1":
                 RequireInitialized();
                 try { return operations.Workspace.Reconciled(Read<RecoveryScan>(request.Parameters).Scan); }
@@ -365,7 +369,7 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
     private InitializeResult DescribeSession() =>
         new(Version, DescribeEngine(),
             ["engine.info", "games.list", "game.context", "game.detect", "game.select", "game.configure", "workspace.recheck",
-                "workspace.reconciled.v1", "workspace.inventory.v1", "workspace.subscribe.v1", "workspace.members.v1", "workspace.installed.v1", "workspace.credit.v1",
+                "mods.names.v1", "workspace.reconciled.v1", "workspace.inventory.v1", "workspace.subscribe.v1", "workspace.members.v1", "workspace.installed.v1", "workspace.credit.v1",
             "workspace.installed", "workspace.members", "workspace.next", "workspace.working", "workspace.flush", "workspace.inspect", "mods.page", "collections.page", "collections.select", "collections.edit", "collections.result", "collections.membership.v1", "collections.order.v1", "collections.interactive.v1", "collections.deselectAll.v1", "mods.targets.v1", "mods.review.v1", "mods.alias.v1", "mods.alias.result.v1", "mods.reload.review.v1", "mods.reload.plan.v1", "mods.reload.v1", "mods.reload.result.v1", "mods.attributes.review.v1", "mods.attributes.v1", "mods.attributes.result.v1", "mods.discover", "preferences.locale.get", "preferences.locale.set",
                 "preferences.appearance.get", "session.shutdown", "$/cancelRequest", "onboarding.inspect",
                 "onboarding.complete", "profile.lifecycle.v1", "profile.upgrade.v4", "migration.close"],

@@ -896,6 +896,9 @@
     "Cancelled": "Save cancelled"
   },
   "InstalledBrowser": {
+    "DuplicateNames": "Duplicate names",
+    "NameWarning": "Registered mods share the same original name. A game may skip a mod even if the other is inactive. Display aliases do not change the original name.",
+    "CloseNames": "Close",
     "Search": "Search name, alias or ID",
     "Sort": "Sort by",
     "Ascending": "Ascending",

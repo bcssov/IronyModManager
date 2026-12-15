@@ -20,7 +20,7 @@ internal sealed class DescriptorCatalog(IStorageProvider storage, IGame game, st
 {
     private sealed record Entry(string File, long Size, DateTime? Modified, string Digest,
         string Name, string Version, string FileName, long? Id, ModSource Source, bool Locked,
-        string Descriptor, string Path, bool Valid);
+        string Descriptor, string Path, bool Valid, string ModVersion, bool VersionFallback);
     private sealed record Snapshot(string Key, string Checksum, Entry[] Rows);
 
     private readonly ConcurrentDictionary<string, Entry> next = new(StringComparer.Ordinal);
@@ -117,6 +117,8 @@ internal sealed class DescriptorCatalog(IStorageProvider storage, IGame game, st
         mod.Game = game.Type;
         mod.Name = e.Name;
         mod.Version = e.Version;
+        mod.ModVersion = e.ModVersion;
+        mod.VersionFallback = e.VersionFallback;
         mod.FileName = e.FileName;
         mod.RemoteId = e.Id;
         mod.Source = e.Source;
@@ -154,7 +156,7 @@ internal sealed class DescriptorCatalog(IStorageProvider storage, IGame game, st
     {
         if (file.DescriptorProof != null) Proofs[mod] = file.DescriptorProof;
         next[file.FileName] = new(file.FileName, file.Size, file.LastModified, digest, mod.Name, mod.Version,
-            mod.FileName, mod.RemoteId, mod.Source, mod.IsLocked, mod.DescriptorFile, mod.FullPath, mod.IsValid);
+            mod.FileName, mod.RemoteId, mod.Source, mod.IsLocked, mod.DescriptorFile, mod.FullPath, mod.IsValid, mod.ModVersion, mod.VersionFallback);
     }
 
     public void Publish()

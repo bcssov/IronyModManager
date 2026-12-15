@@ -896,6 +896,9 @@
     "Cancelled": "Guardado cancelado"
   },
   "InstalledBrowser": {
+    "DuplicateNames": "Nombres repetidos",
+    "NameWarning": "Varios mods registrados tienen el mismo nombre original. El juego puede omitir un mod aunque el otro esté inactivo. Los alias no cambian el nombre original.",
+    "CloseNames": "Cerrar",
     "Search": "Buscar nombre, alias o ID",
     "Sort": "Ordenar por",
     "Ascending": "Ascendente",

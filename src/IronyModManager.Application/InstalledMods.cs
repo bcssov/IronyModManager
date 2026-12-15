@@ -10,6 +10,10 @@ using IronyModManager.Services.Common;
 
 namespace IronyModManager.Application;
 
+public sealed record NameQuery(Guid WorkspaceId, string GameId, long Revision, int Offset);
+public sealed record NameParticipant(int Group, string Descriptor, string Name, string Source, string RemoteId, bool Valid);
+public sealed record NamePage(NameQuery Query, int Total, NameParticipant[] Rows);
+
 public sealed record InstalledQuery(Guid WorkspaceId, long Revision, string GameId, string Search, string Sort, bool Descending, int Offset, int Limit, string Mode = null, Guid? Library = null);
 
 public sealed record InstalledRow(string Id, string Descriptor, string Name, string Alias, string Version,
@@ -20,6 +24,17 @@ public sealed record InstalledPage(Guid WorkspaceId, long Revision, string GameI
 
 public sealed partial class GameWorkspace
 {
+    public NamePage InspectNames(NameQuery query)
+    {
+        lock (selectionLock)
+        {
+            if (query == null || query.WorkspaceId != workspaceId || installed == null ||
+                query.Revision != installed.Revision || string.IsNullOrEmpty(query.GameId) || !installed.IsGame(query.GameId))
+                throw new DiscoveryException("expired", "Discovery changed.");
+            return installed.Names(query);
+        }
+    }
+
     private static string DescriptorId(string game, string descriptor) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(game.ToUpperInvariant() + "\0" + descriptor.ToUpperInvariant())));
 
@@ -183,6 +198,18 @@ public sealed partial class GameWorkspace
         public string Sources => sources;
         public string LockReason => lockReason;
         public bool IsGame(string id) => game.Abrv.Equals(id, StringComparison.OrdinalIgnoreCase);
+
+        // Keep this read independent of the installed filter, selection and mutation tickets.
+        public NamePage Names(NameQuery query)
+        {
+            var entries = result.DuplicateNames;
+            if (!result.IsAuthoritative || result.FromCache || query.Offset < 0 || query.Offset >= entries.Length)
+                throw new DiscoveryException("expired", "No current registration group.");
+            var rows = entries.Skip(query.Offset).Take(48).Select(entry =>
+                new NameParticipant(entry.Group, entry.Mod.DescriptorFile, Label(entry.Mod.Name, 256),
+                    entry.Mod.Source.ToString(), entry.Mod.RemoteId?.ToString(CultureInfo.InvariantCulture), entry.Mod.IsValid));
+            return new(query, entries.Length, rows.ToArray());
+        }
 
         public bool Matches(InstalledQuery query) => generation == query.Revision && game.Abrv == query.GameId;
 

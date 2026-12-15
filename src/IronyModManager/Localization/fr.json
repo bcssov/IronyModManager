@@ -896,6 +896,9 @@
     "Cancelled": "Enregistrement annulé"
   },
   "InstalledBrowser": {
+    "DuplicateNames": "Noms identiques",
+    "NameWarning": "Des mods enregistrés ont le même nom d’origine. Le jeu peut ignorer un mod même si l’autre est inactif. Les alias ne changent pas le nom d’origine.",
+    "CloseNames": "Fermer",
     "Search": "Rechercher un nom, alias ou ID",
     "Sort": "Trier par",
     "Ascending": "Croissant",

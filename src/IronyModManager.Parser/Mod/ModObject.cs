@@ -103,6 +103,12 @@ namespace IronyModManager.Parser.Mod
         [DescriptorProperty("user_dir", true)]
         public IEnumerable<string> UserDir { get; set; }
 
+        /// <summary>The author's version, independent of game compatibility.</summary>
+        public string ModVersion { get; set; }
+
+        /// <summary>Legacy version-only descriptor. Its display fallback must not become supported_version.</summary>
+        public bool VersionFallback { get; set; }
+
         /// <summary>
         /// Gets or sets the version.
         /// </summary>

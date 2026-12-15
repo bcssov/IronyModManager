@@ -14,7 +14,7 @@ public sealed record WorkspaceSnapshot(Guid WorkspaceId, long Revision, string A
 public sealed record WorkspaceConfiguration(bool HasSettings, bool DataOverride, string Executable,
     string Installation, bool HasArguments, DiscoverySources Sources, bool CanRefresh);
 
-public sealed record WorkspaceDiscovery(bool Authoritative, bool Cached, int Total, string[] Preview, bool Synchronizing = false);
+public sealed record WorkspaceDiscovery(bool Authoritative, bool Cached, int Total, string[] Preview, bool Synchronizing = false, int? DuplicateNames = null);
 
 public sealed partial class GameWorkspace
 {
@@ -84,7 +84,9 @@ public sealed partial class GameWorkspace
                 if (label.Length <= 256) return label;
                 return label[..(char.IsHighSurrogate(label[254]) ? 254 : 255)] + "…";
             }).ToArray();
-            discovery = new(result.IsAuthoritative, result.FromCache, result.Mods.Count(), preview);
+            discovery = new(result.IsAuthoritative, result.FromCache, result.Mods.Count(), preview,
+                DuplicateNames: result.IsAuthoritative && !result.FromCache && result.DuplicateNames.Length > 0
+                    ? result.DuplicateNames[^1].Group : null);
         }
 
         var reason = safety.GetLock(game)?.Reason.ToString();

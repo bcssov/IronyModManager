@@ -298,3 +298,7 @@ Acceptance should compare resulting stored collections, ordered IDs, safety stat
 ## Task 35 workspace contract
 
 Content actions preserve one history step per effective intent. Publication is deferred and checkpointed. Scrolling, browsing and selection do not edit the profile. A provisional catalog cannot grant new write or native file authority. See [workspace snapshots](workspace-snapshots.md) for the current contract and qualification limits.
+
+### Duplicate registered names
+
+V2 adds a nonblocking installed inventory warning for exact canonical names, including inactive registrations. The alias remains display metadata. No automatic resolution or game launch is involved. Regeneration preserves the current source mod version separately from its supported game version.

@@ -2087,6 +2087,13 @@ namespace IronyModManager.Services.Tests
             };
 
             service.AreModDefinitionsEquivalent(mod, equivalent).Should().BeTrue();
+            mod.Version = string.Empty;
+            equivalent.Version = null;
+            mod.ModVersion = equivalent.ModVersion = "5.1";
+            service.AreModDefinitionsEquivalent(mod, equivalent).Should().BeTrue();
+            equivalent.ModVersion = "5.2";
+            service.AreModDefinitionsEquivalent(mod, equivalent).Should().BeFalse();
+            equivalent.ModVersion = "5.1";
             equivalent.Version = "2";
             service.AreModDefinitionsEquivalent(mod, equivalent).Should().BeFalse();
         }

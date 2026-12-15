@@ -118,7 +118,10 @@ namespace IronyModManager.Parser.Mod
 
                 obj.Picture = GetValue<string>(data.Values, "picture") ?? string.Empty;
                 obj.Name = GetValue<string>(data.Values, "name") ?? string.Empty;
-                obj.Version = GetValue<string>(data.Values, "supported_version", "version") ?? string.Empty;
+                obj.ModVersion = GetValue<string>(data.Values, "version");
+                var supported = GetValue<string>(data.Values, "supported_version");
+                obj.VersionFallback = string.IsNullOrEmpty(supported) && !string.IsNullOrEmpty(obj.ModVersion);
+                obj.Version = obj.VersionFallback ? obj.ModVersion : supported ?? string.Empty;
                 obj.Tags = GetValues<string>(data.Values, "tags");
                 obj.RemoteId = GetValue<long?>(data.Values, "remote_file_id");
                 obj.Dependencies = GetValues<string>(data.Values, "dependencies");
@@ -172,6 +175,7 @@ namespace IronyModManager.Parser.Mod
                 }
 
                 obj.Name = result.Name;
+                obj.ModVersion = result.Version;
                 obj.Version = result.SupportedGameVersion;
                 obj.Tags = result.Tags;
                 if (long.TryParse(result.Id, out var id))

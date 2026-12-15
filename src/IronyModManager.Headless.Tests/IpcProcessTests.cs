@@ -171,6 +171,54 @@ public sealed partial class EngineProcessTests
     }
 
     [Fact]
+    public async Task Registered_names_are_exact_scan_scoped_and_independent_of_filter_and_membership()
+    {
+        var source = NewDirectory("legacy");
+        var data = NewDirectory("data");
+        var mods = Directory.CreateDirectory(Path.Combine(data, "mod")).FullName;
+        var file = Path.Combine(source, "Database_1.28.json");
+        WriteExecutionFixture(file, "Keep", "2026-01-01T00:00:00Z", data);
+        var items = JsonNode.Parse(File.ReadAllText(file));
+        items.AsArray().Single(i => (string)i["Name"] == "Preferences")["Value"]["Game"] = "Stellaris";
+        IdentityRows(items, "ModCollection").Clear();
+        File.WriteAllText(file, items.ToJsonString());
+        Directory.CreateDirectory(Path.Combine(mods, "shared"));
+        void Register(int i, string name) => File.WriteAllText(Path.Combine(mods, $"{i}.mod"),
+            $"name=\"{name}\"\npath=\"mod/{(i == 2 ? "missing" : "shared")}\"");
+        string[] names = ["ŽMOD", "ŽMOD", "ŽMOD", "žmod", "Z\u030cMOD", "", "", " ", "Solo"];
+        for (var i = 0; i < names.Length; i++) Register(i, names[i]);
+        await using var ipc = StartIpc(data, legacyRoot: source);
+        var review = await InspectOnboarding(ipc);
+        Assert.Equal("Completed", await CompleteOnboarding(ipc, review, "migrate", review.GetProperty("token").GetString(), "hr", "light"));
+        await InitializeIpc(ipc);
+        async Task<JsonElement> Call(string method, object parameters)
+        {
+            await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 222, method, @params = parameters }));
+            return await ipc.ReceiveAsync();
+        }
+        var gameId = "Stellaris";
+        async Task<JsonElement> Scan() => (await Call("workspace.inspect", new { gameId, refresh = true })).GetProperty("result");
+        var scan = await Scan();
+        Assert.Equal(1, scan.GetProperty("discovery").GetProperty("duplicateNames").GetInt32());
+        var workspaceId = scan.GetProperty("workspaceId");
+        var revision = scan.GetProperty("revision");
+        await Call("mods.page", new { workspaceId, gameId, revision, search = "Solo", sort = "name", descending = false, offset = 0, limit = 80 });
+        var query = new { workspaceId, gameId, revision, offset = 0 };
+        var rows = (await Call("mods.names.v1", query)).GetProperty("result").GetProperty("rows").EnumerateArray().ToArray();
+        Assert.Equal(3, rows.Length);
+        Assert.All(rows, row => Assert.Equal("ŽMOD", row.GetProperty("name").GetString()));
+        Assert.Equal(3, rows.Select(row => row.GetProperty("descriptor").GetString()).Distinct().Count());
+        File.Delete(Path.Combine(mods, "2.mod"));
+        Register(1, "Changed");
+        var updated = (await Scan()).GetProperty("discovery");
+        Assert.True(!updated.TryGetProperty("duplicateNames", out var count) || count.ValueKind == JsonValueKind.Null);
+        Register(1, "ŽMOD");
+        Assert.Equal(1, (await Scan()).GetProperty("discovery").GetProperty("duplicateNames").GetInt32());
+        Assert.Equal(-32018, (await Call("mods.names.v1", query)).GetProperty("error").GetProperty("code").GetInt32());
+        await StopIpc(ipc);
+    }
+
+    [Fact]
     public async Task Reload_confirms_a_filter_revalidates_outputs_and_rebinds_without_an_active_collection()
     {
         var source = NewDirectory("legacy");
@@ -194,7 +242,20 @@ public sealed partial class EngineProcessTests
         var archive = Path.Combine(mods, "legacy.bin");
         using (var zip = System.IO.Compression.ZipFile.Open(archive, System.IO.Compression.ZipArchiveMode.Create))
         using (var writer = new StreamWriter(zip.CreateEntry("old.mod").Open()))
-            writer.WriteLine("name=\"Legacy\"");
+            writer.WriteLine("name=\"Legacy\"\nversion=\"7.3.0\"");
+        var backup = Path.Combine(fresh, "old.zip");
+        var pdx = Path.Combine(Directory.CreateDirectory(Path.Combine(mods, "pdx_4180")).FullName, "unrelated.zip");
+        foreach (var path in new[] { backup, pdx })
+        {
+            using var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
+            using var writer = new StreamWriter(zip.CreateEntry("descriptor.mod").Open());
+            writer.WriteLine(path == pdx ? "name=\"Paradox sample\"" : "name=\"Backup\"");
+        }
+        var backupBytes = File.ReadAllBytes(backup);
+        var pdxBytes = File.ReadAllBytes(pdx);
+        File.WriteAllText(Path.Combine(fresh, "alternative.mod"), "name=\"Wrong\"");
+        var fallback = Directory.CreateDirectory(Path.Combine(mods, "portraits")).FullName;
+        File.WriteAllText(Path.Combine(fallback, "more_presapient_portraits.mod"), "name=\"Premium Presapient Portraits\"");
         var originalArchive = File.ReadAllBytes(archive);
         var sourceFile = Path.Combine(fresh, "descriptor.mod");
         File.WriteAllText(sourceFile, "name=\"New mod\"");
@@ -239,10 +300,10 @@ public sealed partial class EngineProcessTests
         var plan = await Plan();
         Assert.Equal(1, plan.GetProperty("delete").GetInt32());
         Assert.Equal(1, plan.GetProperty("withoutReplacement").GetInt32());
-        Assert.Equal(2, plan.GetProperty("create").GetInt32());
+        Assert.Equal(4, plan.GetProperty("create").GetInt32());
         Assert.True(File.Exists(orphan));
         Assert.False(File.Exists(output));
-        File.WriteAllText(sourceFile, "name=\"Revised\"");
+        File.WriteAllText(sourceFile, "name=\"Revised\"\nversion=\"7.3.0\"\nsupported_version=\"v4.6.*\"");
         var stale = new { ticket = plan.GetProperty("confirmation"), attempt = Guid.NewGuid(), action = "reloadAll" };
         Assert.Equal("stale", (await Call("mods.reload.v1", stale)).GetProperty("result").GetProperty("status").GetString());
         Assert.True(File.Exists(orphan));
@@ -255,15 +316,32 @@ public sealed partial class EngineProcessTests
         var effects = (await Call("mods.reload.v1", apply)).GetProperty("result");
         Assert.Equal("missing", effects.GetProperty("status").GetString());
         Assert.Equal(1, effects.GetProperty("deleted").GetInt32());
-        Assert.Equal(2, effects.GetProperty("created").GetInt32());
+        Assert.Equal(4, effects.GetProperty("created").GetInt32());
         Assert.False(File.Exists(orphan));
         Assert.Contains("Revised", File.ReadAllText(output));
+        Assert.Contains("version=\"7.3.0\"", File.ReadAllLines(output));
+        Assert.Contains("supported_version=\"v4.6.*\"", File.ReadAllLines(output));
         Assert.Equal(effects.GetRawText(), (await Call("mods.reload.result.v1", apply)).GetProperty("result").GetRawText());
         Assert.Equal("keep", File.ReadAllText(Path.Combine(mods, "a", "fixture.txt")));
         Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
         var local = Path.Combine(mods, "legacy.mod");
         Assert.Contains("legacy.bin", File.ReadAllText(local));
+        Assert.Contains("version=\"7.3.0\"", File.ReadAllLines(local));
+        Assert.DoesNotContain("supported_version", File.ReadAllText(local));
         Assert.Equal(originalArchive, File.ReadAllBytes(archive));
+        Assert.Equal(backupBytes, File.ReadAllBytes(backup));
+        Assert.False(File.Exists(Path.Combine(mods, "old.mod")));
+        Assert.Equal(pdxBytes, File.ReadAllBytes(pdx));
+        var pdxText = File.ReadAllText(Path.Combine(mods, "pdx_4180.mod"));
+        Assert.Contains("unrelated.zip", pdxText);
+        Assert.Contains("4180", pdxText);
+        Assert.Contains("Premium Presapient Portraits", File.ReadAllText(Path.Combine(mods, "portraits.mod")));
+        var postScan = query.scan.GetInt64() + 2;
+        var post = (await Call("mods.page", new { workspaceId, gameId, revision = postScan,
+            search = "", sort = "name", descending = false, offset = 0, limit = 80 })).GetProperty("result");
+        var paradox = post.GetProperty("rows").EnumerateArray().Single(row => row.GetProperty("descriptor").GetString() == "mod/pdx_4180.mod");
+        Assert.Equal("Paradox", paradox.GetProperty("source").GetString());
+        Assert.Equal("4180", paradox.GetProperty("remoteId").GetString());
         Assert.True(new FileInfo(local).IsReadOnly);
         File.SetAttributes(local, FileAttributes.Normal);
         await StopIpc(ipc);

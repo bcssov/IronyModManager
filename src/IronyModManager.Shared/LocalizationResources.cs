@@ -1150,6 +1150,9 @@ namespace IronyModManager.Shared
         public static class InstalledBrowser
         {
             public const string Prefix = "InstalledBrowser.";
+            public const string DuplicateNames = Prefix + "DuplicateNames";
+            public const string NameWarning = Prefix + "NameWarning";
+            public const string CloseNames = Prefix + "CloseNames";
             public const string Search = Prefix + "Search";
             public const string Sort = Prefix + "Sort";
             public const string Ascending = Prefix + "Ascending";

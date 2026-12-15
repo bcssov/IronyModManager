@@ -91,6 +91,12 @@ namespace IronyModManager.Shared.Models
         /// <value>The user dir.</value>
         IEnumerable<string> UserDir { get; set; }
 
+        /// <summary>The author's version, independent of game compatibility.</summary>
+        string ModVersion { get; set; }
+
+        /// <summary>Legacy version-only descriptor. Its display fallback must not become supported_version.</summary>
+        bool VersionFallback { get; set; }
+
         /// <summary>
         /// Gets or sets the version.
         /// </summary>

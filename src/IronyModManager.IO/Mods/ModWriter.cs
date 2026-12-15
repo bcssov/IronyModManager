@@ -459,6 +459,7 @@ namespace IronyModManager.IO.Mods
                 foreach (var prop in props)
                 {
                     var attr = Attribute.GetCustomAttribute(prop, typeof(DescriptorPropertyAttribute), true) as DescriptorPropertyAttribute;
+                    if (content.VersionFallback && prop.Name == nameof(IMod.Version)) continue;
                     var val = prop.GetValue(content, null);
                     if (val is IEnumerable<string> col)
                     {
@@ -552,7 +553,7 @@ namespace IronyModManager.IO.Mods
                     SupportedGameVersion = content.Version,
                     Tags = content.Tags != null ? content.Tags.ToList() : [],
                     ShortDescription = string.Empty,
-                    Version = string.Empty,
+                    Version = content.ModVersion ?? string.Empty,
                     GameCustomData = customData
                 };
                 var json = JsonConvert.SerializeObject(metaData, Formatting.Indented);

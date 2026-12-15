@@ -65,6 +65,7 @@ namespace IronyModManager.Parser.Tests
             result.Tags.First().Should().Be("Gameplay");
             result.Tags.Last().Should().Be("Fixes");
             result.Version.Should().Be("2.5.*");
+            result.ModVersion.Should().Be("version");
             result.UserDir.Count().Should().Be(1);
             result.UserDir.FirstOrDefault().Should().Be("dir");
             result.ReplacePath.Count().Should().Be(1);
@@ -201,7 +202,7 @@ namespace IronyModManager.Parser.Tests
             sb.AppendLine(@"{");
             sb.AppendLine(@"  ""name"" : ""Test"",");
             sb.AppendLine(@"  ""id"" : ""test"",");
-            sb.AppendLine(@"  ""version"" : """",");
+            sb.AppendLine(@"  ""version"" : ""9.4"",");
             sb.AppendLine(@"  ""supported_game_version"" : ""1.0.3"",");
             sb.AppendLine(@"  ""short_description"" : """",");
             sb.AppendLine(@"  ""tags"" : [""test"", ""test2"",],");
@@ -229,6 +230,7 @@ namespace IronyModManager.Parser.Tests
             result.Tags.First().Should().Be("test");
             result.Tags.Last().Should().Be("test2");
             result.Version.Should().Be("1.0.3");
+            result.ModVersion.Should().Be("9.4");
             result.UserDir.Count().Should().Be(1);
             result.UserDir.FirstOrDefault().Should().Be("1");
             result.ReplacePath.Count().Should().Be(1);

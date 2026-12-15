@@ -896,6 +896,9 @@
     "Cancelled": "Spremanje otkazano"
   },
   "InstalledBrowser": {
+    "DuplicateNames": "Ista imena",
+    "NameWarning": "Registrirani modovi imaju isto izvorno ime. Igra može preskočiti mod čak i kad drugi nije aktivan. Nadimci ne mijenjaju izvorno ime.",
+    "CloseNames": "Zatvori",
     "Search": "Pretraži naziv, alias ili ID",
     "Sort": "Sortiraj po",
     "Ascending": "Uzlazno",

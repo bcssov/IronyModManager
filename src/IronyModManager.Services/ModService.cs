@@ -684,6 +684,7 @@ namespace IronyModManager.Services
                 return new InstalledModsResult
                 {
                     IsAuthoritative = true, Mods = result,
+                    DuplicateNames = new RegisteredNames().Find(result),
                     Census = catalog == null ? null : new SourceCensus(Reader, StorageProvider, catalog, game,
                         identities, DiscoveryDirectories(game).ToArray())
                 };
@@ -1545,7 +1546,9 @@ namespace IronyModManager.Services
                 return false;
             }
 
-            return mod.DescriptorFile.Equals(otherMod.DescriptorFile, StringComparison.OrdinalIgnoreCase) && mod.Version.Equals(otherMod.Version) &&
+            return mod.DescriptorFile.Equals(otherMod.DescriptorFile, StringComparison.OrdinalIgnoreCase) &&
+                   (mod.Version ?? string.Empty) == (otherMod.Version ?? string.Empty) &&
+                   mod.VersionFallback == otherMod.VersionFallback && (mod.ModVersion ?? string.Empty) == (otherMod.ModVersion ?? string.Empty) &&
                    mod.Name.Equals(otherMod.Name) && mod.Dependencies.ListsSame(otherMod.Dependencies) && mod.RemoteId.GetValueOrDefault().Equals(otherMod.RemoteId.GetValueOrDefault()) &&
                    mod.ReplacePath.ListsSame(otherMod.ReplacePath) && mod.UserDir.ListsSame(otherMod.UserDir) && (mod.JsonId ?? string.Empty).Equals(otherMod.JsonId ?? string.Empty, StringComparison.OrdinalIgnoreCase);
         }

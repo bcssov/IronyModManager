@@ -227,6 +227,13 @@ namespace IronyModManager.Models
         [DescriptorProperty(Constants.DescriptorUserDir, true)]
         public virtual IEnumerable<string> UserDir { get; set; }
 
+        /// <summary>The author's version, independent of game compatibility.</summary>
+        [DescriptorProperty("version")]
+        public virtual string ModVersion { get; set; }
+
+        /// <summary>Legacy version-only descriptor. Its display fallback must not become supported_version.</summary>
+        public virtual bool VersionFallback { get; set; }
+
         /// <summary>
         /// Gets or sets the version.
         /// </summary>

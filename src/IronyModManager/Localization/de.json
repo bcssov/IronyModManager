@@ -896,6 +896,9 @@
     "Cancelled": "Speichern abgebrochen"
   },
   "InstalledBrowser": {
+    "DuplicateNames": "Gleiche Namen",
+    "NameWarning": "Registrierte Mods haben denselben Originalnamen. Das Spiel kann eine Mod überspringen, auch wenn die andere inaktiv ist. Aliasse ändern den Originalnamen nicht.",
+    "CloseNames": "Schließen",
     "Search": "Name, Alias oder ID suchen",
     "Sort": "Sortieren nach",
     "Ascending": "Aufsteigend",

@@ -895,6 +895,9 @@
     "Cancelled": "已取消保存"
   },
   "InstalledBrowser": {
+    "DuplicateNames": "模组重名",
+    "NameWarning": "已注册的模组具有相同的原名。即使另一个模组未启用，游戏也可能跳过其中一个模组。显示别名不会更改原名。",
+    "CloseNames": "关闭",
     "Search": "搜索名称、别名或 ID",
     "Sort": "排序依据",
     "Ascending": "升序",
