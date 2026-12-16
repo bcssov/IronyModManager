@@ -580,6 +580,10 @@
       "Title": "Kolekcija izvezena",
       "Message": "{CollectionName} je izvezena."
     },
+    "CollectionExportFailed": {
+      "Title": "Izvoz kolekcije nije uspio",
+      "Message": "Irony nije mogao dovršiti izvoz kolekcije."
+    },
     "CollectionImported": {
       "Title": "Collection uvezena",
       "Message": "{CollectionName} je uvezena."
