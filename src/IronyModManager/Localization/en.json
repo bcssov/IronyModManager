@@ -580,6 +580,10 @@
       "Title": "Collection Exported",
       "Message": "{CollectionName} has been exported."
     },
+    "CollectionExportFailed": {
+      "Title": "Collection Export Failed",
+      "Message": "Irony could not complete the collection export."
+    },
     "CollectionImported": {
       "Title": "Collection Imported",
       "Message": "{CollectionName} has been imported."

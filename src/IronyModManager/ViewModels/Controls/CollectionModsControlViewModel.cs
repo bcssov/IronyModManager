@@ -1179,35 +1179,59 @@ namespace IronyModManager.ViewModels.Controls
         protected virtual async Task ExportCollectionAsync(string path, ImportProviderType providerType)
         {
             var id = interaction.BeginOperation();
-            var overlayProgress = IronyFormatter.Format(interaction.GetText(LocalizationResources.Collection_Mods.Overlay_Import_Export_Progress), new { PercentDone = 0.ToLocalizedPercentage() });
-            await TriggerOverlayAsync(id, true, interaction.GetText(LocalizationResources.Collection_Mods.Overlay_Exporting_Message), overlayProgress);
-            var collection = modCollectionService.Get(SelectedModCollection.Name);
-            if (providerType == ImportProviderType.ParadoxLauncherJson)
+            var collectionName = SelectedModCollection.Name;
+            var exported = false;
+            try
             {
-                await Task.Run(async () => await modCollectionService.ExportParadoxLauncherJsonAsync(path, collection).ConfigureAwait(false)).ConfigureAwait(false);
+                var overlayProgress = IronyFormatter.Format(interaction.GetText(LocalizationResources.Collection_Mods.Overlay_Import_Export_Progress), new { PercentDone = 0.ToLocalizedPercentage() });
+                await TriggerOverlayAsync(id, true, interaction.GetText(LocalizationResources.Collection_Mods.Overlay_Exporting_Message), overlayProgress);
+                var collection = modCollectionService.Get(collectionName);
+                if (providerType == ImportProviderType.ParadoxLauncherJson)
+                {
+                    exported = await Task.Run(() => modCollectionService.ExportParadoxLauncherJsonAsync(path, collection)).ConfigureAwait(false);
+                }
+                else if (providerType == ImportProviderType.ParadoxLauncherJson202110)
+                {
+                    exported = await Task.Run(() => modCollectionService.ExportParadoxLauncher202110JsonAsync(path, collection)).ConfigureAwait(false);
+                }
+                else
+                {
+                    try
+                    {
+                        operationProgressCoordinator.SubscribeCollectionTransfer(id, false, Disposables, TriggerOverlay);
+                        exported = await Task.Run(() => modCollectionService.ExportAsync(path, collection,
+                            providerType == ImportProviderType.DefaultOrderOnly, providerType == ImportProviderType.DefaultWithAllMods)).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        operationProgressCoordinator.CompleteCollectionTransfer();
+                    }
+                }
             }
-            else if (providerType == ImportProviderType.ParadoxLauncherJson202110)
+            catch (OperationCanceledException)
             {
-                await Task.Run(async () => await modCollectionService.ExportParadoxLauncher202110JsonAsync(path, collection).ConfigureAwait(false)).ConfigureAwait(false);
+                return;
+            }
+            catch (Exception ex)
+            {
+                DIResolver.Get<ILogger>().Error(ex, "Collection export failed.");
+            }
+            finally
+            {
+                await TriggerOverlayAsync(id, false);
+            }
+
+            if (exported)
+            {
+                var title = interaction.GetText(LocalizationResources.Notifications.CollectionExported.Title);
+                var message = IronyFormatter.Format(interaction.GetText(LocalizationResources.Notifications.CollectionExported.Message), new { CollectionName = collectionName });
+                interaction.Notify(title, message, NotificationType.Success);
             }
             else
             {
-                operationProgressCoordinator.SubscribeCollectionTransfer(id, false, Disposables, TriggerOverlay);
-                try
-                {
-                    await Task.Run(async () => await modCollectionService.ExportAsync(path, collection, providerType == ImportProviderType.DefaultOrderOnly, providerType == ImportProviderType.DefaultWithAllMods).ConfigureAwait(false))
-                        .ConfigureAwait(false);
-                }
-                finally
-                {
-                    operationProgressCoordinator.CompleteCollectionTransfer();
-                }
+                interaction.Notify(interaction.GetText(LocalizationResources.Notifications.CollectionExportFailed.Title),
+                    interaction.GetText(LocalizationResources.Notifications.CollectionExportFailed.Message), NotificationType.Error);
             }
-
-            var title = interaction.GetText(LocalizationResources.Notifications.CollectionExported.Title);
-            var message = IronyFormatter.Format(interaction.GetText(LocalizationResources.Notifications.CollectionExported.Message), new { CollectionName = collection.Name });
-            interaction.Notify(title, message, NotificationType.Success);
-            await TriggerOverlayAsync(id, false);
         }
 
         /// <summary>
