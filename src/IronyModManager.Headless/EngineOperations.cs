@@ -43,6 +43,9 @@ internal sealed class EngineOperations
         (ProxyUtil.GetUnproxiedType(games).FullName, ProxyUtil.GetUnproxiedType(mods).FullName,
             ProxyUtil.GetUnproxiedType(safety).FullName);
 
+    public string MergeLabel(string locale,string key) =>
+        localization.GetResource(locale,"Collection_Mods.MergeCollection." + key);
+
     public string LocalizedTitle => localization.GetResource("en", "App.Title");
 
 }

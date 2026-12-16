@@ -23,11 +23,16 @@ internal sealed partial class CollectionPatchWork(string profile)
     private OwnershipSlot slot;
     public string NewBinding => plan?.Delete == false ? plan.RootId : null;
 
-    public IDisposable Lock(IGame game, bool optional = false)
+    public IDisposable Lock(IGame game, bool optional = false, bool merge = false)
     {
         if (optional && (string.IsNullOrEmpty(game.UserDirectory) || !Directory.Exists(game.UserDirectory))) return null;
         var dataId = PatchCompatibility.DirectoryId(game.UserDirectory);
         locked = Roots(game).Select(r => new PhysicalRoot(game.UserDirectory, dataId, r, PatchCompatibility.DirectoryId(r))).ToArray();
+        if (merge && game.ModDescriptorType != ModDescriptorType.DescriptorMod)
+        {
+            var registry = Path.Combine(game.UserDirectory,Shared.Constants.JsonModDirectory);
+            locked = [.. locked, new PhysicalRoot(game.UserDirectory,dataId,registry,PatchCompatibility.DirectoryId(registry))];
+        }
         return ownership.Acquire(locked);
     }
     private readonly string journal = Path.Combine(profile, "collection-work.json");
@@ -153,6 +158,13 @@ internal sealed partial class CollectionPatchWork(string profile)
         }
     }
 
+    private Dictionary<string,string> replacements;
+    public void CopyMergedPatch(string source,string destination,Dictionary<string,string> names,CancellationToken token)
+    {
+        replacements = names;
+        Copy(source,destination,source,token);
+    }
+
     private void Copy(string source, string target, string original, CancellationToken token)
     {
         foreach (var entry in new DirectoryInfo(source).EnumerateFileSystemInfos())
@@ -161,6 +173,7 @@ internal sealed partial class CollectionPatchWork(string profile)
             if ((entry.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("Linked patch content.");
             if (PatchCompatibility.IsReserved(entry.Name) && !(source == original && entry.Name == PatchCompatibility.EmbeddedFile))
                 throw new IOException("Reserved patch entry.");
+            if (replacements != null && source == original && entry.Name == PatchCompatibility.EmbeddedFile) continue;
             var output = Path.Combine(target, entry.Name);
             if (entry is DirectoryInfo)
             {
@@ -179,7 +192,7 @@ internal sealed partial class CollectionPatchWork(string profile)
                 using var pack = gzip ? new GZipStream(file, CompressionMode.Compress, true) : null;
                 JsonSerializer.Serialize((Stream)pack ?? file, state);
             }
-            else input.CopyTo(file);
+            else input.CopyToAsync(file,token).GetAwaiter().GetResult();
             file.Flush(true);
         }
     }
@@ -187,6 +200,26 @@ internal sealed partial class CollectionPatchWork(string profile)
     private void Rebind(JsonNode node, string original, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (replacements != null)
+        {
+            if (node is JsonObject fields)
+            {
+                foreach (var pair in fields.ToArray())
+                {
+                    if (pair.Value is JsonValue field && field.TryGetValue<string>(out var value) && replacements.TryGetValue(value,out var to))
+                        fields[pair.Key] = to;
+                    else Rebind(pair.Value,original,token);
+                }
+            }
+            else if (node is JsonArray items)
+            {
+                for (int i=0;i<items.Count;i++)
+                    if (items[i] is JsonValue field && field.TryGetValue<string>(out var value) && replacements.TryGetValue(value,out var to))
+                        items[i] = to;
+                    else Rebind(items[i],original,token);
+            }
+            return;
+        }
         var old = Path.GetFileName(original);
         if (node is JsonObject obj)
         {
@@ -223,8 +256,8 @@ internal sealed partial class CollectionPatchWork(string profile)
 
     public void Recover(IGame game, IEnumerable<IModCollection> rows, Func<string, string, string, bool> exclusive)
     {
-        using var held = Lock(game);
         using var header = JsonDocument.Parse(File.ReadAllBytes(journal));
+        using var held = Lock(game,merge:header.RootElement.TryGetProperty("Merge",out var merge) && merge.ValueKind==JsonValueKind.Object);
         if (header.RootElement.TryGetProperty("ImportToken", out _))
         {
             RecoverImport(header.RootElement.Deserialize<ImportPlan>(), game, rows, exclusive);

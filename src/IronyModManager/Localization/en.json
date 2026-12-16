@@ -1,5 +1,12 @@
 {
   "CollectionFiles": {
+    "Artifacts": "Generated files and descriptors",
+    "ReplaceFiles": "These files will be replaced. Collection Undo cannot restore them.",
+    "RemoveFiles": "These files and the collection will be deleted. Collection Undo cannot restore them.",
+    "Validate": "Checking generated files…",
+    "Ownership": "Cannot verify the destination or its ownership. Check for matching names, changed files and open archives.",
+    "NoSources": "No readable mods. Check the source files and refresh.",
+    "Compressing": "Compressing mods…",
     "Files": "Collection file",
     "Order": "Irony v2 · Order and member data only",
     "Standard": "Irony v2 · Order and patch if present",

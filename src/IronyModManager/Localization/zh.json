@@ -1,5 +1,12 @@
 {
   "CollectionFiles": {
+    "Artifacts": "生成的文件和描述符",
+    "ReplaceFiles": "这些文件将被替换。集合的撤销操作无法恢复这些文件。",
+    "RemoveFiles": "这些文件和集合将被删除。集合的撤销操作无法恢复它们。",
+    "Validate": "正在检查生成的文件…",
+    "Ownership": "无法验证目标或其所有权。请检查同名项、已更改的文件和打开的压缩包。",
+    "NoSources": "没有可读取的模组。请检查源文件并刷新。",
+    "Compressing": "正在压缩模组…",
     "Files": "合集文件",
     "Order": "Irony v2 · 仅包含顺序和成员数据",
     "Standard": "Irony v2 · 顺序及已有补丁",

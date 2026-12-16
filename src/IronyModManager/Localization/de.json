@@ -1,5 +1,12 @@
 {
   "CollectionFiles": {
+    "Artifacts": "Erzeugte Dateien und Deskriptoren",
+    "ReplaceFiles": "Diese Dateien werden ersetzt. Dies lässt sich in der Sammlung nicht rückgängig machen.",
+    "RemoveFiles": "Diese Dateien und die Sammlung werden gelöscht. Dies lässt sich in der Sammlung nicht rückgängig machen.",
+    "Validate": "Erzeugte Dateien werden geprüft…",
+    "Ownership": "Ziel oder Eigentümer nicht verifizierbar. Prüfe gleiche Namen, geänderte Dateien und geöffnete Archive.",
+    "NoSources": "Keine lesbaren Mods. Prüfe die Quelldateien und aktualisiere die Ansicht.",
+    "Compressing": "Mods werden komprimiert…",
     "Files": "Sammlungsdatei",
     "Order": "Irony v2 · Nur Reihenfolge und Mitgliedsdaten",
     "Standard": "Irony v2 · Reihenfolge und ggf. Patch",

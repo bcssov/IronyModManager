@@ -548,6 +548,100 @@ public sealed partial class EngineProcessTests
         Assert.Equal("Missing", rows[2].GetProperty("alias").GetString());
     }
 
+    [Theory]
+    [InlineData("merge")]
+    [InlineData("compress")]
+    public async Task Merge_is_reviewed_exact_and_reconciled(string format)
+    {
+        var source = NewDirectory("legacy");
+        var data = NewDirectory("data");
+        var mods = Directory.CreateDirectory(Path.Combine(data,"mod")).FullName;
+        var file = Path.Combine(source,"Database_1.28.json");
+        WriteExecutionFixture(file,"Keep","2026-01-01T00:00:00Z",data);
+        var items = JsonNode.Parse(File.ReadAllText(file));
+        var settings = items.AsArray().Single(i => (string)i["Name"]=="Preferences")["Value"];
+        settings["Game"] = "Stellaris";
+        settings["MergeCollectionModNameTemplate"] = "{Name} {Merged}";
+        settings["MergedCollectionNameTemplate"] = "{Name} - {Merged}";
+        var rows = IdentityRows(items,"ModCollection");
+        rows.Clear();
+        rows.Add(JsonSerializer.SerializeToNode(new { Game="Stellaris",Name="Original",IsSelected=true,PatchModEnabled=false,
+            Mods=new[]{"mod/a.mod","mod/b.mod","mod/gone.mod","mod/a.mod"},ModNames=new[]{"a","b","gone","a"} }));
+        foreach (var name in new[]{"a","b"})
+        {
+            var common = Directory.CreateDirectory(Path.Combine(mods,name,"common")).FullName;
+            File.WriteAllText(Path.Combine(common,"winner.txt"),name);
+            File.WriteAllText(Path.Combine(mods,name+".mod"),$"name=\"{name}\"\npath=\"mod/{name}\"\nversion=\"1.2\"\nsupported_version=\"4.*\"\n"+
+                (name=="a" ? "dependencies={ \"b\" }" : ""));
+        }
+        File.WriteAllText(file,items.ToJsonString());
+        await using var ipc = StartIpc(data,legacyRoot:source);
+        var migration = await InspectOnboarding(ipc);
+        Assert.Equal("Completed",await CompleteOnboarding(ipc,migration,"migrate",migration.GetProperty("token").GetString(),"en","light"));
+        await InitializeIpc(ipc);
+        async Task<JsonElement> Call(string method,object args)
+        {
+            await ipc.SendAsync(JsonSerializer.Serialize(new{jsonrpc="2.0",id=26,method,@params=args}));
+            return (await ipc.ReceiveAsync()).GetProperty("result");
+        }
+        var context = (await Call("game.context",new{})).GetProperty("context");
+        var gameId = context.GetProperty("activeGameId").GetString();
+        var scan = await Call("workspace.inspect",new{gameId,refresh=true});
+        var workspaceId = scan.GetProperty("workspaceId");
+        var query = new { workspaceId,gameId,stamp=context.GetProperty("stamp"),scan=scan.GetProperty("revision"),
+            revision=(string)null,collectionId=(string)null,catalogOffset=0,search="",sort="order",descending=false,
+            offset=0,limit=80,installedIds=Array.Empty<string>() };
+        var first = await Call("collections.page",query);
+        var scope = new {workspaceId,gameId,revision=first.GetProperty("revision"),query.scan,inspection=first.GetProperty("inspection")};
+        var id = Guid.NewGuid();
+        Task<JsonElement> Command(string operation,string ticket=null) =>
+            Call("collections.files.v1",new{id,scope,operation,format,ticket});
+        var before = File.ReadAllBytes(StoreFile);
+        var preview = await Command("preview");
+        var review = preview.GetProperty("review");
+        Assert.Equal("Original (Merged)",review.GetProperty("name").GetString());
+        Assert.Equal(1,review.GetProperty("missing").GetInt32());
+        var leaf = review.GetProperty("artifact").GetString();
+        var folder = Path.Combine(mods,leaf);
+        Assert.False(Directory.Exists(folder));
+        await Command("discard");
+        Assert.Equal("stale",(await Command("apply",preview.GetProperty("ticket").GetString())).GetProperty("status").GetString());
+        Assert.Equal(before,File.ReadAllBytes(StoreFile));
+        var sibling = Directory.CreateDirectory(folder+"_2");
+        var keep = Path.Combine(sibling.FullName,"keep.txt");
+        File.WriteAllText(keep,"keep");
+        var ticket = (await Command("preview")).GetProperty("ticket").GetString();
+        Assert.Equal("changed",(await Command("apply",ticket)).GetProperty("status").GetString());
+        Assert.Equal("changed",(await Command("result",ticket)).GetProperty("status").GetString());
+        Assert.Equal("stale",(await Command("apply",ticket)).GetProperty("status").GetString());
+        if (format=="merge")
+        {
+            Assert.Equal("a",File.ReadAllText(Path.Combine(folder,"common","winner.txt")));
+            Assert.True(File.Exists(Path.Combine(folder,"descriptor.mod")));
+        }
+        else
+        {
+            foreach (var descriptor in Directory.GetFiles(mods,"*Merged_Original*.mod"))
+            {
+                var attributes = File.GetAttributes(descriptor);
+                File.SetAttributes(descriptor,attributes & ~FileAttributes.ReadOnly);
+                Assert.True(attributes.HasFlag(FileAttributes.ReadOnly));
+            }
+            Assert.Equal(2,Directory.GetFiles(folder,"*.zip").Length);
+            foreach (var output in Directory.GetFiles(folder,"*.zip"))
+            {
+                using var zip = System.IO.Compression.ZipFile.OpenRead(output);
+                using var reader = new StreamReader(zip.GetEntry("descriptor.mod").Open());
+                var text = reader.ReadToEnd();
+                Assert.Contains("1.2",text);
+                Assert.Contains("4.*",text);
+                Assert.Contains("(Merged Original)",text);
+            }
+        }
+        Assert.Equal("keep",File.ReadAllText(keep));
+        Assert.Equal("b",File.ReadAllText(Path.Combine(mods,"b","common","winner.txt")));
+    }
+
     [Fact]
     public async Task Collection_context_migrates_focus_and_removes_only_one_missing_slot()
     {

@@ -17,7 +17,7 @@ public sealed partial class GameWorkspace
     public void ForgetFile() => reviewedFile = null;
 
     public FileOperation ReviewFile(ReportScope scope, DiscoveryRoot root, string profile, string format,
-        string path, string name, Stream output, CancellationToken token)
+        string path, string name, Stream output, CancellationToken token, Action<string> phase = null, Func<string,string> label = null)
     {
         lock (selectionLock)
         {
@@ -25,6 +25,16 @@ public sealed partial class GameWorkspace
             if (!ReportCurrent(scope, root, out var game) || installed.Plan?.MatchesCatalog(game, installed.Mods, token) != true)
                 return new("stale");
             var service = (ICollectionFileService)collections;
+            if (output == null && format is "merge" or "compress" or "purgeMerge")
+            {
+                if (scope.Inspection == null || projection == null || format != "purgeMerge" &&
+                    projection.Rows.Any(r=>r.Availability=="ambiguous")) return new("stale");
+                reviewedFile = service.ReviewMerge(game,format,label("MergedCollectionPrefix"),label("MergeCompressModPrefix"),
+                    library.Active.Model,projection.Rows.Select(r=>r.Mod).ToArray(),library.Entries.Select(e=>e.Model).ToArray(),
+                    installed.Mods.ToArray(),profile,phase,token);
+                if (!ReportCurrent(scope,root,out _) || !installed.Plan.MatchesCatalog(game,installed.Mods,token)) return new("stale");
+                return new("preview",reviewedFile.Review);
+            }
             if (output == null)
             {
                 var proposal = service.Preview(game,path,format,name,library.Entries.Select(e => e.Model).ToArray(),
@@ -55,7 +65,9 @@ public sealed partial class GameWorkspace
     {
         var proposal = reviewedFile;
         reviewedFile = null;
+        var merging = proposal?.Review.Format is "merge" or "compress" or "purgeMerge";
         var installedCount = 0;
+        (string Descriptor, string Path)[] generated = null;
         var status = "changed";
         lock (selectionLock)
         {
@@ -66,16 +78,24 @@ public sealed partial class GameWorkspace
             CollectionEditOutcome result;
             try
             {
-                result = ((ICollectionFileService)collections).Import(game, proposal,library.Entries.Select(e => e.Model).ToArray(),
+                result = merging ? ((ICollectionFileService)collections).Merge(game,proposal,library.Entries.Select(e=>e.Model).ToArray(),
+                    profile,Current,()=>{ beginCommit(); committed=true; },phase,token) : ((ICollectionFileService)collections).Import(game, proposal,library.Entries.Select(e => e.Model).ToArray(),
                     profile,Current,() => { beginCommit(); committed = true; phase("commit"); },token);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                if (!committed && !File.Exists(Path.Combine(profile,"collection-work.json"))) throw;
+                if (!committed && !File.Exists(Path.Combine(profile,"collection-work.json")))
+                {
+                    if (merging && ex is not OperationCanceledException) return new("stale");
+                    throw;
+                }
                 recoveryRequired = true;
                 return new("recovery");
             }
             if (result.Rows == null) return new(result.Status);
+            if (proposal.Review.Format is "merge" or "compress")
+                generated = result.Rows.Single(row => row.IsSelected).Members
+                    .Select(member => (member.Descriptor, Path.GetFullPath(member.Path))).ToArray();
             projection = null;
             history.Clear();
             library = BuildLibrary(result.Rows,library.Stamp,root,CancellationToken.None);
@@ -100,12 +120,24 @@ public sealed partial class GameWorkspace
                 catch (Exception ex) when (ex is not OutOfMemoryException) { status = "partial"; }
             }
         }
-        if (proposal.Bundle == null && !proposal.Review.Patch) return new(status,proposal.Review);
+        if (!merging && proposal.Bundle == null && !proposal.Review.Patch) return new(status,proposal.Review);
         phase("reconciling");
         try
         {
             var snapshot = await InspectAsync(scope.GameId,true,root,CancellationToken.None,replacing:scope.Scan);
-            if (snapshot.Discovery?.Authoritative == true) return new(status,proposal.Review,Installed:installedCount);
+            if (snapshot.Discovery?.Authoritative == true)
+            {
+                if (generated != null)
+                {
+                    lock (selectionLock)
+                    {
+                        var bindings = installed.Mods.Where(mod => mod.IsValid && !string.IsNullOrEmpty(mod.FullPath))
+                            .Select(mod => (mod.DescriptorFile, Path.GetFullPath(mod.FullPath))).ToHashSet();
+                        if (!generated.All(bindings.Contains)) return new("recovery", proposal.Review);
+                    }
+                }
+                return new(status,proposal.Review,Installed:installedCount);
+            }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { }
         return new("recovery",proposal.Review,Installed:installedCount);

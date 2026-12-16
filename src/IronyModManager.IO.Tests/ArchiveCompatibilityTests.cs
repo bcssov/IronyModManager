@@ -440,6 +440,42 @@ namespace IronyModManager.IO.Tests
             result.Members.Should().Equal(steam,paradox,steam);
         }
 
+        [Theory]
+        [InlineData("zip")]
+        [InlineData("bin")]
+        public void Merge_reads_real_archives_and_honours_precedence_and_replace_path(string extension)
+        {
+            var archive = CreateArchive("legacy." + extension, z =>
+            {
+                z.AddEntry("common/old.txt", "old"u8.ToArray());
+                z.AddEntry("common/winner.txt", "old"u8.ToArray());
+                z.AddEntry("events/é.txt", "event"u8.ToArray());
+                z.AddEntry("not_game.txt", "ignored"u8.ToArray());
+            });
+            var before = File.ReadAllBytes(archive);
+            var source = Path.Combine(testDirectory, "local");
+            Directory.CreateDirectory(Path.Combine(source, "common"));
+            File.WriteAllText(Path.Combine(source, "common", "winner.txt"), "new");
+            var output = Directory.CreateDirectory(Path.Combine(testDirectory,"stage")).FullName;
+            IMergePayload io = CreateCollectionExporter();
+            MergeInput[] sources = [new(archive,false,null,null,[]), new(source,false,null,null,["common"])];
+            string[] prefixes = ["COMMON","events"];
+            var preview = io.Generate(sources,prefixes,null,default);
+            Assert.Equal(preview,io.Generate(sources,prefixes,output,default));
+            Assert.False(File.Exists(Path.Combine(output,"common","old.txt")));
+            Assert.False(File.Exists(Path.Combine(output,"not_game.txt")));
+            Assert.Equal("new",File.ReadAllText(Path.Combine(output,"common","winner.txt")));
+            Assert.Equal("event",File.ReadAllText(Path.Combine(output,"events","é.txt")));
+            var inner = "name=\"Sample\""u8.ToArray();
+            io.Generate([new(archive,false,"test.zip",inner,[])],prefixes,output,default);
+            using var zip = System.IO.Compression.ZipFile.OpenRead(Path.Combine(output,"test.zip"));
+            Assert.Equal(4,zip.Entries.Count);
+            using var descriptor = new StreamReader(zip.GetEntry("descriptor.mod").Open());
+            Assert.Equal(Encoding.UTF8.GetString(inner),descriptor.ReadToEnd());
+            Assert.Equal(before,File.ReadAllBytes(archive));
+            Assert.Throws<OperationCanceledException>(() => io.Generate(sources,prefixes,null,new(true)));
+        }
+
         private static ModCollectionExporter CreateCollectionExporter()
         {
             var messageBus = new Mock<IMessageBus>();

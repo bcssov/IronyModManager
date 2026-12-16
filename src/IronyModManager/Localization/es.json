@@ -1,5 +1,12 @@
 {
   "CollectionFiles": {
+    "Artifacts": "Archivos y descriptores generados",
+    "ReplaceFiles": "Se reemplazarán estos archivos. Deshacer en la colección no los restaurará.",
+    "RemoveFiles": "Se eliminarán estos archivos y la colección. Deshacer en la colección no los restaurará.",
+    "Validate": "Comprobando los archivos generados…",
+    "Ownership": "No se puede verificar el destino o su propiedad. Revisa los nombres coincidentes, los archivos modificados y los archivos comprimidos abiertos.",
+    "NoSources": "No hay mods legibles. Comprueba los archivos de origen y actualiza la vista.",
+    "Compressing": "Comprimiendo mods…",
     "Files": "Archivo de colección",
     "Order": "Irony v2 · Solo orden y datos de miembros",
     "Standard": "Irony v2 · Orden y parche si existe",

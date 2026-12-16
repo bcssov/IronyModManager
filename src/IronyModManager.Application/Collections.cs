@@ -47,7 +47,7 @@ public sealed record CollectionPage(Guid WorkspaceId, string Stamp, string GameI
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string NameOrder, bool CanUndo = false, bool CanRedo = false, bool CanDeselectAll = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string Coverage = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? Inspection = null,
-    bool HashCollection = false, bool HashGame = false);
+    bool HashCollection = false, bool HashGame = false, int MergeModes = 0, bool Generated = false);
 
 public sealed partial class GameWorkspace
 {
@@ -184,7 +184,11 @@ public sealed partial class GameWorkspace
                     ? restriction != null || dataset == null ? "incomplete" : dataset.Coverage() : null,
                 target != null && target == library.Active && authority == "current" && restriction == null ? projection.Inspection : null,
                 target != null && target == library.Active && projection.Rows.Any(r => !r.Mod.IsVirtual),
-                System.IO.File.Exists(game.ExecutableLocation));
+                System.IO.File.Exists(game.ExecutableLocation),
+            target != null && target == library.Active && authority == "current" && restriction == null &&
+            projection.Rows.Any(r=>!r.Mod.IsVirtual) ? (int)game.SupportedMergeTypes : 0,
+            target != null && target == library.Active && target.Model.MergedFolderName != null &&
+            catalogProfile != null && File.Exists(Path.Combine(catalogProfile,"merged-" + target.Model.OwnershipId.ToString("N") + ".json")));
         }
     }
 

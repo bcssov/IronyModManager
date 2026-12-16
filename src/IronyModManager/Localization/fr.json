@@ -1,5 +1,12 @@
 {
   "CollectionFiles": {
+    "Artifacts": "Fichiers et descripteurs générés",
+    "ReplaceFiles": "Ces fichiers seront remplacés. Annuler dans la collection ne les restaurera pas.",
+    "RemoveFiles": "Ces fichiers et la collection seront supprimés. Annuler dans la collection ne les restaurera pas.",
+    "Validate": "Vérification des fichiers générés…",
+    "Ownership": "Impossible de vérifier la destination ou son propriétaire. Vérifiez les noms identiques, les fichiers modifiés et les archives ouvertes.",
+    "NoSources": "Aucun mod lisible. Vérifiez les fichiers sources et actualisez la vue.",
+    "Compressing": "Compression des mods…",
     "Files": "Fichier de collection",
     "Order": "Irony v2 · Ordre et données des membres uniquement",
     "Standard": "Irony v2 · Ordre et correctif éventuel",

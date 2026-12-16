@@ -11,6 +11,13 @@ namespace IronyModManager.Shared
         public static class CollectionFiles
         {
             public const string Prefix = "CollectionFiles.";
+            public const string Artifacts = Prefix + "Artifacts";
+            public const string ReplaceFiles = Prefix + "ReplaceFiles";
+            public const string RemoveFiles = Prefix + "RemoveFiles";
+            public const string Validate = Prefix + "Validate";
+            public const string Ownership = Prefix + "Ownership";
+            public const string NoSources = Prefix + "NoSources";
+            public const string Compressing = Prefix + "Compressing";
             public const string Files = Prefix + "Files";
             public const string Order = Prefix + "Order";
             public const string Standard = Prefix + "Standard";

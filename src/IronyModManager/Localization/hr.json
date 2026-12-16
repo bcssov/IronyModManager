@@ -1,5 +1,12 @@
 {
   "CollectionFiles": {
+    "Artifacts": "Generirane datoteke i descriptori",
+    "ReplaceFiles": "Ove će datoteke biti zamijenjene. Poništavanje u kolekciji ne može ih vratiti.",
+    "RemoveFiles": "Ove datoteke i kolekcija bit će obrisane. Poništavanje u kolekciji ne može ih vratiti.",
+    "Validate": "Provjera generiranih datoteka…",
+    "Ownership": "Nije moguće potvrditi odredište ili vlasništvo. Provjeri ista imena, izmijenjene datoteke i otvorene arhive.",
+    "NoSources": "Nema čitljivih modova. Provjeri izvorne datoteke i osvježi prikaz.",
+    "Compressing": "Sažimanje modova…",
     "Files": "Datoteka kolekcije",
     "Order": "Irony v2 · Samo redoslijed i podaci članova",
     "Standard": "Irony v2 · Redoslijed i zakrpa ako postoji",

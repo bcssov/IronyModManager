@@ -7,12 +7,16 @@ namespace IronyModManager.Services.Common;
 
 public sealed record FileReview(string Format, string SourceName, string SourceGame, string Game, string Name,
     int Members, int Resolved, int Missing, int Ambiguous, int Repeated, bool Enabled, bool Patch,
-    long PatchBytes, int Bundles, long ModBytes, bool Replace, bool ReplacePatch, bool Compatible, int Omitted = 0);
+    long PatchBytes, int Bundles, long ModBytes, bool Replace, bool ReplacePatch, bool Compatible, int Omitted = 0, string Artifact = null, int PreviousDescriptors = 0, string[] Skipped = null, string[] Outputs = null);
 
 public sealed record FileProposal(FileReview Review, object Authority, string Bundle, string[] Assets);
 
 public interface ICollectionFileService
 {
+    FileProposal ReviewMerge(IGame game, string mode, string prefix, string modPrefix, IModCollection source,
+        IMod[] members, IModCollection[] rows, IMod[] installed, string profile, Action<string> phase, CancellationToken token);
+    CollectionEditOutcome Merge(IGame game, FileProposal offer, IModCollection[] expected, string profile,
+        Func<bool> current, Action beginCommit, Action<string> phase, CancellationToken token);
     FileProposal Preview(IGame game, string path, string format, string name, IModCollection[] rows,
         IMod[] installed, string profile, CancellationToken token);
     FileReview Export(IGame game, IModCollection model, IMod[] members, string format, Stream target, CancellationToken token);

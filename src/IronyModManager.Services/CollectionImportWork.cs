@@ -15,7 +15,7 @@ namespace IronyModManager.Services;
 internal sealed partial class CollectionPatchWork
 {
     internal sealed record ImportPlan(Guid ImportToken, string Game, PhysicalRoot Root, string Id, Guid Owner,
-        string Key, string Previous, Guid Record, string Bundle, string ExistingDigest, string InputDigest = null, string PatchStage = null, string ModsStage = null);
+        string Key, string Previous, Guid Record, string Bundle, string ExistingDigest, string InputDigest = null, string PatchStage = null, string ModsStage = null, MergePlan Merge = null);
     private ImportPlan pendingImport;
 
     // Ordinary mod payloads have a fresh, exclusive destination. Only patches use ownership records.
@@ -95,7 +95,7 @@ internal sealed partial class CollectionPatchWork
             throw new IOException("Import directory changed.");
     }
 
-    public void StageImport(ImportPlan job, ICollectionFiles files, string file, PortableOrder order, CancellationToken token, Dictionary<string,string> rename)
+    public void StageImport(ImportPlan job, ICollectionFiles files, string file, PortableOrder order, CancellationToken token, Dictionary<string,string> rename, Action<string> stageMerge = null)
     {
         if (!locked.Contains(job.Root) || Pending) throw new IOException();
         job.Root.Verify();
@@ -106,10 +106,11 @@ internal sealed partial class CollectionPatchWork
             Directory.CreateDirectory(path);
             return PatchCompatibility.DirectoryId(path);
         }
-        var patch = job.Key == null ? null : Temporary(job, "-patch");
+        var patch = job.Key == null || job.Merge?.DropPatch == true ? null : Temporary(job, "-patch");
         var mods = job.Bundle == null ? null : Temporary(job, "-mods");
         job = job with { InputDigest = order.Digest, PatchStage = patch == null ? null : CreateStage("-patch"),
             ModsStage = mods == null ? null : CreateStage("-mods") };
+        if (job.Merge != null) job = PrepareMerge(job);
         var temp = journal + "." + job.ImportToken.ToString("N");
         using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
         {
@@ -126,6 +127,7 @@ internal sealed partial class CollectionPatchWork
             PatchOwnership.Create(Path.Combine(patch, PatchCompatibility.EmbeddedFile), ownership.Marker);
         }
         if (mods != null) VerifyFolder(mods, job.ModsStage);
+        if (stageMerge != null) { stageMerge(patch); return; }
         files.Unpack(file, order, patch, mods, token);
         foreach (var (source, destination) in rename)
         {
@@ -156,15 +158,19 @@ internal sealed partial class CollectionPatchWork
             }
             else if (!PatchOwnership.Matches(target.OwnerPath, ownership.Record(target, job.ImportToken, true)))
                 throw new IOException();
-            VerifyFolder(Temporary(job, "-patch"), job.PatchStage);
+            if (job.PatchStage != null) VerifyFolder(Temporary(job, "-patch"), job.PatchStage);
             if (job.Previous != null)
             {
                 VerifyFolder(target.Patch, job.Previous);
                 Directory.Move(target.Patch, Temporary(job, "-backup"));
             }
-            Directory.Move(Temporary(job, "-patch"), target.Patch);
-            VerifyFolder(target.Patch, job.PatchStage);
+            if (job.PatchStage != null)
+            {
+                Directory.Move(Temporary(job, "-patch"), target.Patch);
+                VerifyFolder(target.Patch, job.PatchStage);
+            }
         }
+        if (job.Merge != null) PublishMerge(job);
         if (job.Bundle != null)
         {
             var path = Path.Combine(job.Root.Path, job.Bundle);
@@ -187,10 +193,14 @@ internal sealed partial class CollectionPatchWork
         var done = store.RootElement.TryGetProperty("collectionCommit", out var receipt) &&
             receipt.GetString() == Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(journal)));
         var row = rows.SingleOrDefault(r => r.CollectionId == job.Id);
-        if (done && row == null || row != null && (row.OwnershipId != job.Owner ||
-            job.Key != null && (row.PatchDirectoryName != job.Key || (done || job.Record != Guid.Empty) && row.OwnershipRoot != job.Root.Id)) ||
+        if (done && (row == null) != (job.Merge?.Delete == true) || row != null && (row.OwnershipId != job.Owner ||
+            job.Key != null && (row.PatchDirectoryName != job.Key || (done && job.Merge?.DropPatch == true ? row.OwnershipRoot != null : (done || job.Record != Guid.Empty) && row.OwnershipRoot != job.Root.Id))) ||
             job.Bundle != null && (done != (row?.MergedFolderName == job.Bundle) ||
                 rows.Any(r => r.CollectionId != job.Id && r.MergedFolderName == job.Bundle))) throw new IOException();
+        if (job.Merge is { } merge && (job.Bundle != null || merge.DropPatch && job.Previous == null ||
+            done && !merge.Delete && row?.MergedFolderName != merge.Leaf ||
+            rows.Any(other=>other.CollectionId!=job.Id && StringComparer.OrdinalIgnoreCase.Equals(other.MergedFolderName,merge.Leaf))))
+            throw new IOException("Merged destination ownership changed.");
         pendingImport = job;
         FinishImport(done);
     }
@@ -241,7 +251,29 @@ internal sealed partial class CollectionPatchWork
             }
             Clean(stage, identity);
         }
-        if (job.Key != null)
+        if (job.Merge != null) FinishMerge(job, committed);
+        if (job.Merge?.DropPatch == true)
+        {
+            var target = new OwnershipSlot(job.Root, job.Key, job.Owner, null);
+            var backup = Temporary(job, "-backup");
+            if (committed)
+            {
+                if (Exists(target.Patch, true)) throw new IOException();
+                Clean(backup, job.Previous);
+                ownership.Release(target, job.Record, false);
+            }
+            else
+            {
+                if (ownership.VerifyCommitted(target) != job.Record) throw new IOException();
+                if (Exists(backup,true))
+                {
+                    VerifyFolder(backup,job.Previous);
+                    Directory.Move(backup,target.Patch);
+                }
+                VerifyFolder(target.Patch,job.Previous);
+            }
+        }
+        else if (job.Key != null)
         {
             var target = new OwnershipSlot(job.Root, job.Key, job.Owner, null);
             ownership.CheckSlot(target, false);

@@ -37,7 +37,14 @@ internal sealed partial class RpcEngine
         var current = transfer?.Id == request.Id && transfer.Scope == request.Scope &&
             Environment.TickCount64 - transfer.Access < 600000;
         var workspace = operations.Workspace;
-        void Phase(string phase) { ReportPhase = phase; SourceChanged(); }
+        long timing = 0;
+        void Phase(string phase)
+        {
+            OperationTiming.End("files-" + ReportPhase,timing);
+            timing = OperationTiming.Start();
+            ReportPhase = phase;
+            SourceChanged();
+        }
         if (request.Operation == "result")
             return lastImport?.Id == request.Id && request.Ticket == lastImport.Ticket && request.Scope == lastImport.Scope ?
                 importResult : new FileOperation("unconfirmed");
@@ -79,7 +86,8 @@ internal sealed partial class RpcEngine
                     FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 131072, FileOptions.DeleteOnClose);
             transferFile = new(request.Id, request.Scope, streamOut);
             var result = workspace.ReviewFile(request.Scope,discoveryRoot,profilePath,request.Format,
-                request.Path,request.Name,streamOut,work.Token);
+                request.Path,request.Name,streamOut,work.Token,Phase,
+                key => operations.MergeLabel(host.Preferences.GetLocale().Locale,key));
             if (result.Status is not ("preview" or "ready")) ClearFile();
             else
             {
@@ -94,8 +102,11 @@ internal sealed partial class RpcEngine
             if (request == lastImport && ex is OperationCanceledException && work.Token.IsCancellationRequested)
                 return importResult = new("cancelled");
             if (ex is OperationCanceledException or RpcMethodException) throw;
+            if (request.Operation == "preview" && request.Format is "merge" or "compress" or "purgeMerge")
+                return new FileOperation(ex is InvalidOperationException && ex.Message is "space" or "sources" ?
+                    ex.Message : ex is InvalidDataException ? "sources" : "destination");
             return new FileOperation(request.Operation == "apply" ? "unconfirmed" : "failed");
         }
-        finally { if (ReportPhase != null) { ReportPhase = null; SourceChanged(); } }
+        finally { if (ReportPhase != null) { OperationTiming.End("files-" + ReportPhase,timing); ReportPhase = null; SourceChanged(); } }
     }
 }
