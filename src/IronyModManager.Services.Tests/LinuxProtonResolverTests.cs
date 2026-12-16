@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -216,8 +215,8 @@ namespace IronyModManager.Services.Tests
             var toolLibrary = Root("tool-library");
             var game = FileAt(gameLibrary, "steamapps/common/HOI4/hoi4.exe");
             var expected = Proton(primary ? client : toolLibrary, "Proton 10.0");
-            var builder = typeof(ProcessRunner).GetMethod("CreateProtonStartInfo", BindingFlags.NonPublic | BindingFlags.Static);
-            var psi = (ProcessStartInfo)builder!.Invoke(null, new object[] { game, client, "proton_10", 394360L, new[] { gameLibrary, toolLibrary }, "-debug" });
+            var psi = ProcessRunner.CreateProtonStartInfo(game, client, "proton_10", 394360L,
+                new[] { gameLibrary, toolLibrary }, "-debug");
             psi.FileName.Should().Be(expected);
             psi.Environment["STEAM_COMPAT_CLIENT_INSTALL_PATH"].Should().Be(client);
             psi.Environment["STEAM_COMPAT_DATA_PATH"].Should().Be(Path.Combine(gameLibrary, "steamapps", "compatdata", "394360"));

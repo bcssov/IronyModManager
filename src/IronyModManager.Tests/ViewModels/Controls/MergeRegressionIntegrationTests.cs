@@ -177,7 +177,9 @@ namespace IronyModManager.Tests.ViewModels.Controls
                 var config = new Mock<IDomainConfiguration>();
                 config.Setup(p => p.GetOptions()).Returns(new DomainConfigurationOptions());
                 DISetup.Container.RegisterInstance(config.Object);
-                var game = new Game { Type = "merge-regression", UserDirectory = "user", GameFolders = ["common"], SupportedMergeTypes = SupportedMergeTypes.Basic | SupportedMergeTypes.Zip };
+                var root = Directory.CreateTempSubdirectory("irony-merge-");
+                root.CreateSubdirectory("mod");
+                var game = new Game { Type = "merge-regression", UserDirectory = root.FullName, GameFolders = ["common"], SupportedMergeTypes = SupportedMergeTypes.Basic | SupportedMergeTypes.Zip };
                 var gameService = new Mock<IGameService>();
                 gameService.Setup(p => p.GetSelected()).Returns(game);
                 foreach (var name in new[] { "A", "B", "C", "D", "E" })
@@ -192,6 +194,7 @@ namespace IronyModManager.Tests.ViewModels.Controls
                     Mods = Members.Select(p => p.DescriptorFile).ToList(), ModPaths = Members.Select(p => p.FullPath).ToList() };
                 var storage = new Mock<IStorageProvider>();
                 storage.Setup(p => p.GetModCollections()).Returns([Collection]);
+                storage.Setup(p => p.CollectionLinks()).Returns([(game.Type, "Merged Original", "output", "IronyModManager_output", null)]);
                 CollectionService.Setup(p => p.GetAll()).Returns([Collection]);
                 CollectionService.Setup(p => p.Create()).Returns(() => new ModCollection());
                 CollectionService.Setup(p => p.Save(It.IsAny<IModCollection>())).Callback((IModCollection c) => Saved = c).Returns(true);
@@ -231,6 +234,7 @@ namespace IronyModManager.Tests.ViewModels.Controls
                 ViewModel = new TestViewModel(gameService.Object, merge, CollectionService.Object, Patch.Object, localization.Object, Notifications.Object, shutdown.Object)
                     { ActiveCollection = Collection, SelectedMods = Members, AllowModSelection = true };
                 disposables = ViewModel.Initialize();
+                disposables.Add(Disposable.Create(() => root.Delete(true)));
             }
 
             public async Task<CommandResult<ModifyCollectionControlViewModel.ModifyAction>> ExecuteAsync(bool compress)

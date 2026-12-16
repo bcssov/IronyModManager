@@ -390,7 +390,7 @@ namespace IronyModManager.Tests.ViewModels.Controls
                 search.Setup(p => p.Parse("en", It.IsAny<string>())).Returns(() => new SearchParserResult());
                 ModService createService(ICache modCache, IGameStateSafetyService safetyService) =>
                     new(languages.Object, search.Object, logger, modCache, null, reader, parser, writer.Object,
-                        games.Object, Mock.Of<IStorageProvider>(), mapper.Object, probe, safetyService, () => new Mod(), () => Mock.Of<IModAlias>());
+                        games.Object, Mock.Of<IStorageProvider>(), mapper.Object, probe, safetyService, () => new Mod(), () => Mock.Of<IModAlias>(), () => new Mod());
 
                 var service = createService(cache, safety);
                 var view = CreateViewModel(service, games.Object, safety);
