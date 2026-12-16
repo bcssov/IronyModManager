@@ -414,6 +414,14 @@
 
   },
   "Mod_Actions": {
+    "Started": "Game process started",
+    "Loss": "Refreshing before launch will delete these descriptors without a replacement. Continue?",
+    "Written": "Launcher files written",
+    "Partial": "Some files may have changed. Check the launcher files and refresh before retrying.",
+    "Failed": "Check the game folder, patch ownership and launcher databases. Close the launcher and try again.",
+    "Arguments": "Launch arguments",
+    "Writing": "Writing launcher files…",
+    "NoActive": "No collection is active. The current launcher order will be used.",
     "Apply": "Apply",
     "Overlay_Apply_Message": "Please wait while applying mod collection...",
     "ConflictSolver": {

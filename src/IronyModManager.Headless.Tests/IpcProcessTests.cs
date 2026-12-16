@@ -548,6 +548,82 @@ public sealed partial class EngineProcessTests
         Assert.Equal("Missing", rows[2].GetProperty("alias").GetString());
     }
 
+    [Fact]
+    public async Task Game_order_stages_both_databases_and_preserves_canonical_occurrences()
+    {
+        var source = NewDirectory("legacy");
+        var data = NewDirectory("data");
+        var mods = Directory.CreateDirectory(Path.Combine(data,"mod")).FullName;
+        var file = Path.Combine(source,"Database_1.28.json");
+        WriteExecutionFixture(file,"Keep","2026-01-01T00:00:00Z",data);
+        var items = JsonNode.Parse(File.ReadAllText(file));
+        var settings = items.AsArray().Single(i => (string)i["Name"]=="Preferences")["Value"];
+        settings["Game"] = "Stellaris";
+        var rows = IdentityRows(items,"ModCollection");
+        rows.Clear();
+        rows.Add(JsonSerializer.SerializeToNode(new { Game="Stellaris",Name="Original",IsSelected=true,PatchModEnabled=false,
+            Mods=new[]{"mod/a.mod","mod/b.mod","mod/gone.mod","mod/a.mod"},ModNames=new[]{"a","b","gone","a"} }));
+        foreach (var name in new[]{"a","b"})
+        {
+            var common = Directory.CreateDirectory(Path.Combine(mods,name,"common")).FullName;
+            File.WriteAllText(Path.Combine(common,"winner.txt"),name);
+            File.WriteAllText(Path.Combine(mods,name+".mod"),$"name=\"{name}\"\npath=\"mod/{name}\"\nversion=\"1.2\"\nsupported_version=\"4.*\"\n"+
+                (name=="a" ? "dependencies={ \"b\" }" : ""));
+        }
+        File.WriteAllText(file,items.ToJsonString());
+        await using var ipc = StartIpc(data,legacyRoot:source);
+        var migration = await InspectOnboarding(ipc);
+        Assert.Equal("Completed",await CompleteOnboarding(ipc,migration,"migrate",migration.GetProperty("token").GetString(),"en","light"));
+        await InitializeIpc(ipc);
+        async Task<JsonElement> Call(string method,object args)
+        {
+            await ipc.SendAsync(JsonSerializer.Serialize(new{jsonrpc="2.0",id=26,method,@params=args}));
+            return (await ipc.ReceiveAsync()).GetProperty("result");
+        }
+        var context = (await Call("game.context",new{})).GetProperty("context");
+        var gameId = context.GetProperty("activeGameId").GetString();
+        var scan = await Call("workspace.inspect",new{gameId,refresh=true});
+        var workspaceId = scan.GetProperty("workspaceId");
+        var query = new { workspaceId,gameId,stamp=context.GetProperty("stamp"),scan=scan.GetProperty("revision"),
+            revision=(string)null,collectionId=(string)null,catalogOffset=0,search="",sort="order",descending=false,
+            offset=0,limit=80,installedIds=Array.Empty<string>() };
+        var first = await Call("collections.page",query);
+        var scope = new {workspaceId,gameId,revision=first.GetProperty("revision"),query.scan,inspection=first.GetProperty("inspection")};
+        var id = Guid.NewGuid();
+        Task<JsonElement> Command(string operation,string ticket=null) =>
+            Call("game.run.v1",new{id,scope,operation,mode="apply",ticket});
+        var before = File.ReadAllBytes(StoreFile);
+        var dlc = Path.Combine(data,"dlc_load.json");
+        var beta = Path.Combine(data,"launcher-v2_openbeta.sqlite");
+        File.WriteAllText(dlc,JsonSerializer.Serialize(new{custom=42,disabled_dlcs=new[]{"dlc/test.dlc"}}));
+        var original = File.ReadAllBytes(dlc);
+        File.WriteAllText(beta,"invalid database");
+        var arm = await Command("arm");
+        var ticket = arm.GetProperty("ticket").GetString();
+        Assert.Equal("stale",(await Command("execute",Guid.NewGuid().ToString())).GetProperty("status").GetString());
+        Assert.Equal("failed",(await Command("execute",ticket)).GetProperty("status").GetString());
+        Assert.Equal(original,File.ReadAllBytes(dlc));
+        Assert.False(File.Exists(Path.Combine(data,"launcher-v2.sqlite")));
+        File.Delete(beta);
+        for (var i=0;i<2;i++)
+        {
+            id = Guid.NewGuid();
+            ticket = (await Command("arm")).GetProperty("ticket").GetString();
+            var result = await Command("execute",ticket);
+            Assert.Equal("applied",result.GetProperty("status").GetString());
+            Assert.Equal(1,result.GetProperty("skipped").GetInt32());
+            Assert.Equal(result.GetRawText(),(await Command("result",ticket)).GetRawText());
+            Assert.Equal(result.GetRawText(),(await Command("execute",ticket)).GetRawText());
+            var json = JsonNode.Parse(File.ReadAllText(dlc));
+            Assert.Equal(42,(int)json["custom"]);
+            Assert.Equal("dlc/test.dlc",(string)json["disabled_dlcs"][0]);
+            Assert.Equal(new[]{"mod/a.mod","mod/b.mod","mod/a.mod"},json["enabled_mods"].AsArray().Select(m=>(string)m));
+            Assert.True(File.Exists(beta));
+            Assert.True(File.Exists(Path.Combine(data,"launcher-v2.sqlite")));
+            Assert.Equal(before,File.ReadAllBytes(StoreFile));
+        }
+    }
+
     [Theory]
     [InlineData("merge")]
     [InlineData("compress")]

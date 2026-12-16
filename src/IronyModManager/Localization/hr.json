@@ -414,6 +414,14 @@
 
   },
   "Mod_Actions": {
+    "Started": "Postupak pokretanja igre je započeo",
+    "Loss": "Osvježavanje prije pokretanja obrisat će ove deskriptore bez zamjene. Nastaviti?",
+    "Written": "Zapisane datoteke pokretača",
+    "Partial": "Neke su datoteke možda promijenjene. Provjerite datoteke pokretača i osvježite prije novog pokušaja.",
+    "Failed": "Provjerite mapu igre, vlasništvo zakrpe i baze pokretača. Zatvorite pokretač pa pokušajte ponovno.",
+    "Arguments": "Argumenti pokretanja",
+    "Writing": "Zapisivanje datoteka pokretača…",
+    "NoActive": "Nema aktivne kolekcije. Koristit će se trenutni redoslijed iz pokretača.",
     "Apply": "Primjeni",
     "Overlay_Apply_Message": "Pričekajte dok se primjenjuje kolekcija...",
     "ConflictSolver": {

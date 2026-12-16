@@ -127,7 +127,10 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
             return false;
         }
 
-        if (request.Method is ("collections.files.v1" or "reports.v1" or "collections.edit" or "collections.select" or "mods.targets.v1" or "mods.review.v1" or "mods.alias.v1" or "mods.attributes.v1" or "mods.attributes.review.v1" or "mods.reload.review.v1" or "mods.reload.plan.v1" or "mods.reload.v1") && engine.GateClosed)
+        if (request.Method is ("game.run.v1" or "collections.files.v1" or "reports.v1" or "collections.edit" or "collections.select" or "mods.targets.v1" or "mods.review.v1" or "mods.alias.v1" or "mods.attributes.v1" or "mods.attributes.review.v1" or "mods.reload.review.v1" or "mods.reload.plan.v1" or "mods.reload.v1") && engine.GateClosed &&
+                !(request.Method == "game.run.v1" && request.Parameters.ValueKind == JsonValueKind.Object &&
+                  request.Parameters.TryGetProperty("operation", out var op) && op.ValueKind == JsonValueKind.String &&
+                  op.GetString() == "result"))
         {
             await frames.WriteAsync(new RpcFailure(request.Id, new(-32018, "Reconciliation pending.")));
             return false;

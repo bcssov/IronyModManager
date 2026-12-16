@@ -21,7 +21,7 @@ namespace IronyModManager.IO.Common.Mods
     /// <summary>
     /// Interface IModWriter
     /// </summary>
-    public interface IModWriter
+    public interface IModWriter : IGameOutput
     {
         #region Methods
 

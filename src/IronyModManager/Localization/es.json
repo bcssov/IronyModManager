@@ -414,6 +414,14 @@
 
   },
   "Mod_Actions": {
+    "Started": "Proceso del juego iniciado",
+    "Loss": "La actualización previa al inicio eliminará estos descriptores sin reemplazo. ¿Continuar?",
+    "Written": "Archivos del lanzador escritos",
+    "Partial": "Es posible que algunos archivos hayan cambiado. Revisa los archivos del lanzador y actualiza antes de volver a intentarlo.",
+    "Failed": "Comprueba la carpeta del juego, la propiedad del parche y las bases del lanzador. Cierra el lanzador e inténtalo de nuevo.",
+    "Arguments": "Argumentos de inicio",
+    "Writing": "Escribiendo archivos del lanzador…",
+    "NoActive": "No hay ninguna colección activa. Se usará el orden actual del lanzador.",
     "Apply": "Aplicar",
     "Overlay_Apply_Message": "Espere mientras aplica la colección de mods...",
     "ConflictSolver": {

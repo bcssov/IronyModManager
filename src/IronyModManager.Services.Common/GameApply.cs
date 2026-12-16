@@ -1,0 +1,18 @@
+using System;
+using System.Threading;
+using IronyModManager.Models.Common;
+
+namespace IronyModManager.Services.Common;
+
+public sealed record GameRun(string Status, int Written = 0, int Unchanged = 0, int Skipped = 0,
+    int Deleted = 0, int Installed = 0, bool PatchChanged = false, bool Applied = false,
+    bool Close = false, Guid? Ticket = null, int Missing = 0, string[] Losses = null, bool Refresh = false);
+
+public interface IGameApply
+{
+    bool CanPrepareLaunch(IGame game, IModCollection active, string profile);
+    string CheckDispatch(IGame game, string mode);
+    GameRun ApplyOrder(IGame game, IModCollection active, IMod[] enabled, IMod[] installed,
+        string profile, Func<bool> current, Action commit, Action<string> phase, CancellationToken token);
+    bool Dispatch(IGame game, string profile, bool resume, Func<bool> current);
+}

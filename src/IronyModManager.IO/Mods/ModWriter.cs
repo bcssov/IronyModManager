@@ -38,7 +38,7 @@ namespace IronyModManager.IO.Mods
     /// </summary>
     /// <seealso cref="IronyModManager.IO.Common.Mods.IModWriter" />
     [ExcludeFromCoverage("Skipping testing IO logic.")]
-    public class ModWriter : IModWriter
+    public partial class ModWriter : IModWriter
     {
         #region Fields
 

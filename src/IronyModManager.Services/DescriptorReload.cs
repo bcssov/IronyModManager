@@ -177,7 +177,8 @@ public partial class ModService
             }))));
             var create = files.Count(f => f.After != null && (f.Before == null || f.Delete));
             report = new("planned", evidence, remove.Count, create, writes.Count - create,
-                files.Count(f => f.Delete && f.After == null), Unchanged: unchanged);
+                files.Count(f => f.Delete && f.After == null), Unchanged: unchanged,
+                Losses: files.Where(f => f.Delete && f.After == null).Select(f => Path.GetFileName(f.Path)).ToArray());
             if (confirmation == null) return report;
             if (confirmation != evidence) return new("stale");
 

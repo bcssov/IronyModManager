@@ -203,7 +203,7 @@ namespace IronyModManager.Shared
         /// <summary>
         /// Builds the direct Proton launch configuration without starting a process.
         /// </summary>
-        private static ProcessStartInfo CreateProtonStartInfo(string path, string baseSteamPath, string protonVersion, long appId, IEnumerable<string> steamLibraryRoots, string args)
+        public static ProcessStartInfo CreateProtonStartInfo(string path, string baseSteamPath, string protonVersion, long appId, IEnumerable<string> steamLibraryRoots, string args)
         {
             if (!File.Exists(path))
             {

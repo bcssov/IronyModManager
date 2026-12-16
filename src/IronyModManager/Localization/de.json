@@ -414,6 +414,14 @@
 
   },
   "Mod_Actions": {
+    "Started": "Spielprozess gestartet",
+    "Loss": "Die Aktualisierung vor dem Start löscht diese Deskriptoren ersatzlos. Fortfahren?",
+    "Written": "Geschriebene Launcher-Dateien",
+    "Partial": "Einige Dateien wurden möglicherweise geändert. Prüfen Sie die Launcher-Dateien und aktualisieren Sie vor dem nächsten Versuch.",
+    "Failed": "Prüfen Sie Spielordner, Patch-Zuordnung und Launcher-Datenbanken. Schließen Sie den Launcher und versuchen Sie es erneut.",
+    "Arguments": "Startargumente",
+    "Writing": "Launcher-Dateien werden geschrieben…",
+    "NoActive": "Keine aktive Sammlung. Die aktuelle Launcher-Reihenfolge wird verwendet.",
     "Apply": "Anwenden",
     "Overlay_Apply_Message": "Bitte warten Sie, während die Mod-Kollektion angewendet wird...",
     "ConflictSolver": {

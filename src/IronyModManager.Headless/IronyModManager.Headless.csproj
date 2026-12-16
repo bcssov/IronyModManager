@@ -25,6 +25,7 @@
     <ProjectReference Include="../IronyModManager.Storage/IronyModManager.Storage.csproj" Aliases="RuntimeModule" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="../../References/CopyAll/Databases/empty_paradox_launcher.sqlite" Link="Databases/empty_paradox_launcher.sqlite" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="nlog.config" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../IronyModManager/Localization/*.json" Link="Localization/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

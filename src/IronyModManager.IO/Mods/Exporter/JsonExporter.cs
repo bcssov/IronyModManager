@@ -525,29 +525,30 @@ namespace IronyModManager.IO.Mods.Exporter
         /// <param name="isEnabled">if set to <c>true</c> [is enabled].</param>
         private void SyncData(DLCLoad dlcLoad, GameData gameData, ModRegistryCollection modRegistry, IMod mod, bool isEnabled)
         {
+            var descriptor = mod.DescriptorFile;
             ModRegistry pdxMod;
 
             // Populate registry
-            if (!modRegistry.Values.Any(p => p.GameRegistryId.Equals(mod.DescriptorFile, StringComparison.OrdinalIgnoreCase)))
+            if (!modRegistry.Values.Any(p => p.GameRegistryId.Equals(descriptor, StringComparison.OrdinalIgnoreCase)))
             {
                 pdxMod = new ModRegistry { Id = Guid.NewGuid().ToString() };
                 modRegistry.Add(pdxMod.Id, pdxMod);
             }
             else
             {
-                pdxMod = modRegistry.Values.FirstOrDefault(p => p.GameRegistryId.Equals(mod.DescriptorFile, StringComparison.OrdinalIgnoreCase));
+                pdxMod = modRegistry.Values.FirstOrDefault(p => p.GameRegistryId.Equals(descriptor, StringComparison.OrdinalIgnoreCase));
             }
 
             MapModData(pdxMod, mod);
 
             // Populate game data
-            var entry = modRegistry.Values.FirstOrDefault(p => p.GameRegistryId.Equals(mod.DescriptorFile, StringComparison.OrdinalIgnoreCase));
+            var entry = modRegistry.Values.FirstOrDefault(p => p.GameRegistryId.Equals(descriptor, StringComparison.OrdinalIgnoreCase));
             gameData.ModsOrder.Add(entry!.Id);
 
             // Populate dlc
             if (isEnabled)
             {
-                dlcLoad.EnabledMods.Add(mod.DescriptorFile);
+                dlcLoad.EnabledMods.Add(descriptor);
             }
         }
 

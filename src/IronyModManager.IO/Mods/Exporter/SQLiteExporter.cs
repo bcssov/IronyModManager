@@ -200,7 +200,7 @@ namespace IronyModManager.IO.Mods.Exporter
             var db = GetDbPath(parameters);
             if (!File.Exists(db))
             {
-                DiskOperations.CopyFile(Constants.Empty_sql_db_path, db);
+                DiskOperations.CopyFile(Path.Combine(AppContext.BaseDirectory, Constants.Empty_sql_db_path), db);
             }
         }
 
@@ -220,7 +220,7 @@ namespace IronyModManager.IO.Mods.Exporter
         /// <returns>IDbConnection.</returns>
         private IDbConnection GetConnection(ModWriterParameters parameters)
         {
-            return new SqliteConnection($"Data Source=\"{GetDbPath(parameters)}\"").EnsureOpen();
+            return new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = GetDbPath(parameters), Pooling = false }.ToString()).EnsureOpen();
         }
 
         /// <summary>

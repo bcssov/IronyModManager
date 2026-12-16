@@ -506,6 +506,14 @@ namespace IronyModManager.Shared
         public static class Mod_Actions
         {
             public const string Prefix = "Mod_Actions.";
+            public const string Started = Prefix + "Started";
+            public const string Loss = Prefix + "Loss";
+            public const string Written = Prefix + "Written";
+            public const string Partial = Prefix + "Partial";
+            public const string Failed = Prefix + "Failed";
+            public const string Arguments = Prefix + "Arguments";
+            public const string Writing = Prefix + "Writing";
+            public const string NoActive = Prefix + "NoActive";
             public const string Apply = Prefix + "Apply";
             public const string Overlay_Apply_Message = Prefix + "Overlay_Apply_Message";
             public static class ConflictSolver

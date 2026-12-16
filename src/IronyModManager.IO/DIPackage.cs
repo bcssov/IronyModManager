@@ -75,6 +75,7 @@ namespace IronyModManager.IO
             container.Register<IDriveInfoProvider, DriveInfoProvider>();
             container.Register<IGameIndexer, GameIndexer>();
             container.Register<ICollectionImportResult, CollectionImportResult>();
+            container.Register<IGameProcess, GameProcess>();
             container.Register<ISteam, SteamHandler>();
             container.Register<IParadoxLauncher, ParadoxLauncherHandler>();
         }

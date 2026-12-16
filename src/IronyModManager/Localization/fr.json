@@ -414,6 +414,14 @@
 
   },
   "Mod_Actions": {
+    "Started": "Processus du jeu démarré",
+    "Loss": "L’actualisation avant le lancement supprimera ces descripteurs sans les remplacer. Continuer ?",
+    "Written": "Fichiers du lanceur écrits",
+    "Partial": "Des fichiers ont pu changer. Vérifiez les fichiers du lanceur et actualisez avant de réessayer.",
+    "Failed": "Vérifiez le dossier du jeu, le propriétaire du correctif et les bases du lanceur. Fermez le lanceur et réessayez.",
+    "Arguments": "Arguments de lancement",
+    "Writing": "Écriture des fichiers du lanceur…",
+    "NoActive": "Aucune collection active. L’ordre actuel du lanceur sera utilisé.",
     "Apply": "Appliquer",
     "Overlay_Apply_Message": "Veuillez patienter pendant l'application de la liste des mods...",
     "ConflictSolver": {
