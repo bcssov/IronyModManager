@@ -715,6 +715,14 @@
     }
   },
   "DLC": {
+    "Reading": "正在读取 DLC…",
+    "Stale": "DLC 或启动器设置已更改。请刷新列表。",
+    "Empty": "未找到可见的 DLC。",
+    "Unavailable": "请检查游戏可执行文件和 DLC 文件夹。",
+    "Invalid": "无法读取 DLC 列表或启动器设置。",
+    "Failed": "无法保存 DLC 设置。请检查写入权限并刷新。",
+    "Saved": "已保存 DLC 设置。",
+    "Hint": "关闭时保存更改。切换全部 DLC 时立即保存。",
     "Toggle": "切换 DLC"
   },
   "Notifications": {

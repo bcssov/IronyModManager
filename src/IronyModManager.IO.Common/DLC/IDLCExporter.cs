@@ -22,9 +22,18 @@ namespace IronyModManager.IO.Common.DLC
     /// <summary>
     /// Interface IDLCExporter
     /// </summary>
+    public sealed record DlcFile(string Path, string[] Lines);
+    public sealed record DlcSource(string Digest, DlcFile[] Files);
+    public sealed record DlcState(string Digest, string[] Disabled);
+
     public interface IDLCExporter
     {
         #region Methods
+
+        DlcSource Discover(string root, System.Threading.CancellationToken token);
+        DlcState Observe(DLCParameters parameters);
+        void Publish(DLCParameters parameters, string expected, string[] visible, System.Action commit);
+
 
         /// <summary>
         /// Exports the DLC asynchronous.

@@ -716,6 +716,14 @@
     }
   },
   "DLC": {
+    "Reading": "Učitavanje DLC-ova…",
+    "Stale": "DLC ili postavke pokretača su promijenjeni. Osvježi popis.",
+    "Empty": "Nema vidljivih DLC-ova.",
+    "Unavailable": "Provjeri izvršnu datoteku igre i mapu DLC-a.",
+    "Invalid": "Nije moguće pročitati popis DLC-ova ili postavke pokretača.",
+    "Failed": "Spremanje DLC postavki nije uspjelo. Provjeri prava pisanja i osvježi.",
+    "Saved": "DLC postavke su spremljene.",
+    "Hint": "Zatvaranje sprema promjene. Uključi/isključi DLC sprema odmah.",
     "Toggle": "Uključi/isključi DLC"
   },
   "Notifications": {

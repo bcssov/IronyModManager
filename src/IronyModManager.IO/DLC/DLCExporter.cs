@@ -29,7 +29,7 @@ namespace IronyModManager.IO.DLC
     /// </summary>
     /// <seealso cref="IronyModManager.IO.Common.DLC.IDLCExporter" />
     [ExcludeFromCoverage("Skipping testing IO logic.")]
-    public class DLCExporter : IDLCExporter
+    public partial class DLCExporter : IDLCExporter
     {
         #region Fields
 

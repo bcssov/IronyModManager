@@ -716,6 +716,14 @@
     }
   },
   "DLC": {
+    "Reading": "DLCs werden gelesen…",
+    "Stale": "DLCs oder Launcher-Einstellungen geändert. Liste aktualisieren.",
+    "Empty": "Keine sichtbaren DLCs gefunden.",
+    "Unavailable": "Spielprogramm und DLC-Ordner prüfen.",
+    "Invalid": "DLC-Liste oder Launcher-Einstellungen nicht lesbar.",
+    "Failed": "DLC-Einstellungen nicht gespeichert. Schreibrechte prüfen und aktualisieren.",
+    "Saved": "DLC-Einstellungen gespeichert.",
+    "Hint": "Schließen speichert Änderungen. DLC umschalten speichert sofort.",
     "Toggle": "DLC umschalten"
   },
   "Notifications": {

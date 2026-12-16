@@ -896,6 +896,14 @@ namespace IronyModManager.Shared
         public static class DLC
         {
             public const string Prefix = "DLC.";
+            public const string Reading = Prefix + "Reading";
+            public const string Stale = Prefix + "Stale";
+            public const string Empty = Prefix + "Empty";
+            public const string Unavailable = Prefix + "Unavailable";
+            public const string Invalid = Prefix + "Invalid";
+            public const string Failed = Prefix + "Failed";
+            public const string Saved = Prefix + "Saved";
+            public const string Hint = Prefix + "Hint";
             public const string Toggle = Prefix + "Toggle";
         }
         public static class Notifications

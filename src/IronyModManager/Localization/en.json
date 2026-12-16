@@ -716,6 +716,14 @@
     }
   },
   "DLC": {
+    "Reading": "Reading DLC…",
+    "Stale": "DLC or launcher settings changed. Refresh the list.",
+    "Empty": "No visible DLC found.",
+    "Unavailable": "Check the game executable and DLC folder.",
+    "Invalid": "Cannot read the DLC list or launcher settings.",
+    "Failed": "Could not save DLC settings. Check write access and refresh.",
+    "Saved": "DLC settings saved.",
+    "Hint": "Close saves changes. Toggle DLC saves immediately.",
     "Toggle": "Toggle DLC"
   },
   "Notifications": {

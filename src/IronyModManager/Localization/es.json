@@ -716,6 +716,14 @@
     }
   },
   "DLC": {
+    "Reading": "Leyendo DLC…",
+    "Stale": "Los DLC o los ajustes del lanzador han cambiado. Actualiza la lista.",
+    "Empty": "No hay DLC visibles.",
+    "Unavailable": "Comprueba el ejecutable del juego y la carpeta de DLC.",
+    "Invalid": "No se pueden leer los DLC o los ajustes del lanzador.",
+    "Failed": "No se pudieron guardar los ajustes de DLC. Comprueba los permisos y actualiza.",
+    "Saved": "Ajustes de DLC guardados.",
+    "Hint": "Cerrar guarda los cambios. Alternar DLC guarda de inmediato.",
     "Toggle": "Alternar DLC"
   },
   "Notifications": {

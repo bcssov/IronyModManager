@@ -33,7 +33,7 @@ namespace IronyModManager.Services.Common
     /// </summary>
     /// <seealso cref="IronyModManager.Services.Common.IBaseService" />
     [GameStateSafetyContract]
-    public interface IModService : IBaseService, IGameApply
+    public interface IModService : IBaseService, IGameApply, IGameDlc
     {
         ReportResult ContentReport(IGame game, IModCollection active, CollectionMember[] members, ISourceCensus census,
             string operation, byte[] input, System.Action<string> phase, System.Threading.CancellationToken token);

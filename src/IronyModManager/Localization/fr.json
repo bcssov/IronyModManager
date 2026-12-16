@@ -716,6 +716,14 @@
     }
   },
   "DLC": {
+    "Reading": "Lecture des DLC…",
+    "Stale": "Les DLC ou les réglages du lanceur ont changé. Actualisez la liste.",
+    "Empty": "Aucun DLC visible.",
+    "Unavailable": "Vérifiez l’exécutable du jeu et le dossier des DLC.",
+    "Invalid": "Lecture des DLC ou des réglages du lanceur impossible.",
+    "Failed": "Échec de l’enregistrement des DLC. Vérifiez les droits d’écriture et actualisez.",
+    "Saved": "Réglages des DLC enregistrés.",
+    "Hint": "Fermer enregistre les modifications. Basculer le DLC les enregistre immédiatement.",
     "Toggle": "Basculer le DLC"
   },
   "Notifications": {

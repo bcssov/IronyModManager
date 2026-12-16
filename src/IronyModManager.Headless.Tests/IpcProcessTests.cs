@@ -549,6 +549,69 @@ public sealed partial class EngineProcessTests
     }
 
     [Fact]
+    public async Task Dlc_edits_require_a_current_catalog_and_preserve_order_and_profile()
+    {
+        var source = NewDirectory("legacy");
+        var data = NewDirectory("data");
+        var mods = Directory.CreateDirectory(Path.Combine(data,"mod")).FullName;
+        var file = Path.Combine(source,"Database_1.28.json");
+        WriteExecutionFixture(file,"Keep","2026-01-01T00:00:00Z",data);
+        var items = JsonNode.Parse(File.ReadAllText(file));
+        var settings = items.AsArray().Single(i => (string)i["Name"]=="Preferences")["Value"];
+        settings["Game"] = "Stellaris";
+        var install = NewDirectory("install");
+        var exe = Path.Combine(install, "fixture.exe");
+        File.WriteAllText(exe, "fixture");
+        IdentityRows(items, "GameSettings")[0]["ExecutableLocation"] = exe;
+        var regular = Directory.CreateDirectory(Path.Combine(install, "dlc", "one")).FullName;
+        var builtin = Directory.CreateDirectory(Path.Combine(install, "builtin_dlc")).FullName;
+        var descriptor = Path.Combine(regular, "one.dlc");
+        File.WriteAllText(descriptor, "name=\"Zenith\"");
+        File.WriteAllText(Path.Combine(builtin, "two.dlc"), "name=\"Aurora\"");
+        var output = Path.Combine(data, "dlc_load.json");
+        var order = new[] { "mod/a.mod", "mod/b.mod", "mod/a.mod" };
+        File.WriteAllText(output, JsonSerializer.Serialize(new { enabled_mods = order,
+            disabled_dlcs = new[] { "DLC/one/one.dlc", "unknown.dlc" }, custom = 42 }));
+        File.WriteAllText(file,items.ToJsonString());
+        await using var ipc = StartIpc(data,legacyRoot:source);
+        var migration = await InspectOnboarding(ipc);
+        Assert.Equal("Completed",await CompleteOnboarding(ipc,migration,"migrate",migration.GetProperty("token").GetString(),"en","light"));
+        await InitializeIpc(ipc);
+        async Task<JsonElement> Call(string method,object args)
+        {
+            await ipc.SendAsync(JsonSerializer.Serialize(new{jsonrpc="2.0",id=26,method,@params=args}));
+            return (await ipc.ReceiveAsync()).GetProperty("result");
+        }
+        var context = (await Call("game.context",new{})).GetProperty("context");
+        var gameId = context.GetProperty("activeGameId").GetString();
+        var scan = await Call("workspace.inspect",new{gameId,refresh=true});
+        var workspaceId = scan.GetProperty("workspaceId");
+        Task<JsonElement> Edit(string ticket = null, bool[] enabled = null) =>
+            Call("game.dlc.v1", new { workspaceId, gameId, scan = scan.GetProperty("revision"), ticket, enabled });
+        var before = File.ReadAllBytes(StoreFile);
+        var original = File.ReadAllBytes(output);
+        var first = await Edit();
+        Assert.Equal("ready", first.GetProperty("status").GetString());
+        var rows = first.GetProperty("rows");
+        Assert.Equal("Aurora", rows[0].GetProperty("name").GetString());
+        Assert.True(rows[0].GetProperty("enabled").GetBoolean());
+        Assert.False(rows[1].GetProperty("enabled").GetBoolean());
+        File.AppendAllText(descriptor, " ");
+        var stale = await Edit(first.GetProperty("ticket").GetString(), [false, true]);
+        Assert.Equal("stale", stale.GetProperty("status").GetString());
+        Assert.Equal(original, File.ReadAllBytes(output));
+        var ticket = (await Edit()).GetProperty("ticket").GetString();
+        var saved = await Edit(ticket, [false, true]);
+        Assert.Equal("saved", saved.GetProperty("status").GetString());
+        Assert.Equal("stale", (await Edit(ticket, [true, true])).GetProperty("status").GetString());
+        var json = JsonNode.Parse(File.ReadAllText(output));
+        Assert.Equal(42, (int)json["custom"]);
+        Assert.Equal(order, json["enabled_mods"].AsArray().Select(v => (string)v));
+        Assert.Equal(new[] { "unknown.dlc", "builtin_dlc/two.dlc" }, json["disabled_dlcs"].AsArray().Select(v => (string)v));
+        Assert.Equal(before, File.ReadAllBytes(StoreFile));
+    }
+
+    [Fact]
     public async Task Game_order_stages_both_databases_and_preserves_canonical_occurrences()
     {
         var source = NewDirectory("legacy");
