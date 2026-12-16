@@ -6,8 +6,9 @@ The local v2 branch was created from the then-current develop HEAD, **258eaaf72a
 
 | v1 source | Last reviewed ref | Baseline |
 | --- | --- | --- |
-| develop | 6c321ce5a4a9fc11cff0cced7b79fcab9d2dc6da | Reviewed through the v1.28.116 merge in Forward-port #002. |
-| master | f92030e52d34e0b1e4742d9697f39892ef0db08e | Reviewed through v1.28.116 in Forward-port #001. |
+| develop | ba71676abe589530f758124ebdec2cd1daad665e | Reviewed through the v1.28.117 merge in #003. |
+| master | 49f5b6a4f6633582dd042b8bd7da7a12696c0c5c | Reviewed through v1.28.117 in #003. |
+| v1-v2-compatibility | a1fe3b567d9ef223b545fc07c8c1cc03d8a0afa6 | Separate first-parent review in #003. |
 
 ## Ongoing review
 
@@ -21,6 +22,8 @@ Record coherent changes by issue or related SHAs. Use **Forward-ported**, **Alre
 | --- | --- | --- | --- | --- |
 | [v1.28.116](https://github.com/bcssov/IronyModManager/releases/tag/v1.28.116) · f92030e52d34e0b1e4742d9697f39892ef0db08e | Forward-port #001 · [#630](https://github.com/bcssov/IronyModManager/issues/630) · Stellaris 4.6 name lists | **Forward-ported** | v2 Release validation passed. Focused IO 50 passed, 0 skipped. Focused Services 185 passed, 1 skipped. Full IO 155 passed, 9 skipped. Full Services 637 passed, 1 skipped. Headless 47 passed, 0 skipped. Zero failures. | Applied the reviewed provider and test changes unchanged. Name lists use standard script encoding rules for validation and patch output. Localization keeps its BOM requirement. [Upstream compatibility reference](https://github.com/DragonKnightOfBreeze/Paradox-Language-Support/issues/456) |
 | develop · 6c321ce5a4a9fc11cff0cced7b79fcab9d2dc6da merging master · f92030e52d34e0b1e4742d9697f39892ef0db08e | Forward-port #002 · [#630](https://github.com/bcssov/IronyModManager/issues/630) · v1.28.116 Stellaris 4.6 name-list compatibility | **Already covered** | [Forward-port #001](https://github.com/bcssov/IronyModManager/commit/21c91733f73a77befd2a583f7a097d819f484f2a) has the identical provider and both test patches. Windows Release rerun at 6ef7d9add653dd034ae13e04a3a8409e4118ff23 passed all 19 StellarisDefinitionInfoProviderTests and all 4 Should_classify_Stellaris_mod_file_encoding cases. | The develop first-parent diff equals the master patch. No merge-only changes, additional dependencies, adaptations or deferred work. |
+| [v1.28.117](https://github.com/bcssov/IronyModManager/commit/49f5b6a4f6633582dd042b8bd7da7a12696c0c5c) | #003 · Whole Collection ZIP | **Forward-ported** | ArchiveCompatibilityTests, collectionFiles.test.ts, collections.smoke.ts | Reserve outgoing payload names once per payload. Preserve Task 45 slot bindings and input validation. |
+| [develop](https://github.com/bcssov/IronyModManager/commit/ba71676abe589530f758124ebdec2cd1daad665e) and [compatibility](https://github.com/bcssov/IronyModManager/commit/a1fe3b567d9ef223b545fc07c8c1cc03d8a0afa6) | #003 · integration | **Already covered** | Same IO and archive test delta. Compatibility-specific refusal remains an unsuccessful terminal outcome. | V1 desktop code, generated strings and versioning **Intentionally excluded**. |
 
 Forward-port #002 advanced the develop review cursor from 258eaaf72a597f35e9c4a175383c790e3c018bf8 to 6c321ce5a4a9fc11cff0cced7b79fcab9d2dc6da. The master cursor remained f92030e52d34e0b1e4742d9697f39892ef0db08e. The sole difference between the v1 tips was the pre-existing version.json split (1.28 on master and 1.29-alpha on develop). V1 versioning remains **Intentionally excluded**. This review required only a tracking update.
 
@@ -28,3 +31,11 @@ Forward-port #002 advanced the develop review cursor from 258eaaf72a597f35e9c4a1
 ## Compatibility branch review
 
 Reviewed v1-v2-compatibility at 8d0b86c1636a666da243e4a04229e2e525967e85 independently of ordinary maintenance history. [Selective matrix and adaptations](compatibility-reconciliation.md) cover the compatibility contracts. Neither maintenance cursor advances. No v1 desktop composition, activation bus, update path or distribution change is imported.
+
+## Reconciliation #003 · Whole Collection ZIP
+
+The master patch directly follows f92030e5. The develop and compatibility merges have first parents 6c321ce5 and 8d0b86c1 respectively and the same second parent 49f5b6a4. Each range contains only that patch and, where applicable, the merge. The develop first-parent patch matches master. The compatibility delta additionally preserves the dedicated patch compatibility rejection and its desktop test. The version.json split on develop is unchanged.
+
+At 75fc3e2a, ModCollectionExporter.ExportAsync failed in Ionic AddEntry before SaveProgress for equal names. The first legacy path is retained. Further collisions use _2, _3 and so on before the original extension, with ordinal case-insensitive reservation and canonical Unicode normalization for comparisons only. Task 45 already exported distinct sources as mod_000000 and subsequent keys. It now shares the reservation policy while continuing to reuse the same BundleKey for a repeated physical source. Missing slots stay in the manifest. See [collection file contracts](collection-files.md).
+
+The desktop already awaited the operation and cleared busy state in finally. FileDesk now distinguishes cancellation, stale scope and recovery and rechecks authority after asynchronous destination inspection. Only completed publication is saved. The v1 overlay, subscriptions and seven translations are superseded by the existing v2 progress dialog, typed outcomes and localized messages. No incoming paths are repaired or deduplicated.

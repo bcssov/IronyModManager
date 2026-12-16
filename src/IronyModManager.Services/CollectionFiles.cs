@@ -26,6 +26,7 @@ public partial class ModCollectionService : ICollectionFileService
         var external = format is "launcher" or "launcherOld";
         var whole = format == "whole";
         var sources = new Dictionary<string,PortableAsset>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var payloads = new OutgoingPayloadNames();
         var output = new List<PortableMember>();
         for (var i = 0; i < members.Length; i++)
         {
@@ -46,7 +47,7 @@ public partial class ModCollectionService : ICollectionFileService
                 if (!sources.TryGetValue(mod.FullPath, out var item))
                 {
                     var extension = File.Exists(mod.FullPath) ? Path.GetExtension(mod.FullPath) : "";
-                    var key = "mod_" + sources.Count.ToString("D6") + extension;
+                    var key = payloads.Reserve("mod_" + sources.Count.ToString("D6"), extension);
                     sources.Add(mod.FullPath, item = new(key, mod.FullPath));
                 }
                 bundle = item.Key;

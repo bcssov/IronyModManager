@@ -248,16 +248,19 @@ namespace IronyModManager.IO.Mods
                     zip.AddEntry(Path.Combine(Common.Constants.ModExportPath, Shared.Constants.ModNamePrefixOverride), prefixDataStream);
                 }
 
+                var collectionPrefix = parameters.Mod.Name.GenerateShortFileNameHashId(4).GenerateValidFileName();
+                var payloads = new OutgoingPayloadNames();
                 foreach (var mod in parameters.ExportMods!)
                 {
                     if (Directory.Exists(mod.FullPath))
                     {
+                        var archiveName = payloads.Reserve(collectionPrefix + "_" + mod.Name.GenerateValidFileName().GenerateShortFileNameHashId(8));
                         var files = Directory.GetFiles(mod.FullPath, "*.*", SearchOption.AllDirectories);
                         if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX) && !ulimitBypass)
                         {
                             foreach (var item in files)
                             {
-                                var file = Path.Combine(Common.Constants.ModExportPath, parameters.Mod.Name.GenerateShortFileNameHashId(4).GenerateValidFileName() + "_" + mod.Name.GenerateValidFileName().GenerateShortFileNameHashId(8),
+                                var file = Path.Combine(Common.Constants.ModExportPath, archiveName,
                                     item.Replace(mod.FullPath, string.Empty).Trim('\\').Trim('/'));
                                 if (item.EndsWith(Shared.Constants.DescriptorJsonMetadata) && parameters.DescriptorType is DescriptorType.JsonMetadata or DescriptorType.JsonMetadataV2)
                                 {
@@ -287,7 +290,7 @@ namespace IronyModManager.IO.Mods
                         {
                             foreach (var item in files)
                             {
-                                var file = Path.Combine(Common.Constants.ModExportPath, parameters.Mod.Name.GenerateShortFileNameHashId(4).GenerateValidFileName() + "_" + mod.Name.GenerateValidFileName().GenerateShortFileNameHashId(8),
+                                var file = Path.Combine(Common.Constants.ModExportPath, archiveName,
                                     item.Replace(mod.FullPath, string.Empty).Trim('\\').Trim('/'));
                                 if (item.EndsWith(Shared.Constants.DescriptorJsonMetadata) && parameters.DescriptorType is DescriptorType.JsonMetadata or DescriptorType.JsonMetadataV2)
                                 {
@@ -312,13 +315,13 @@ namespace IronyModManager.IO.Mods
                     }
                     else if (File.Exists(mod.FullPath) && parameters.DescriptorType == DescriptorType.DescriptorMod) // Zips not allowed in json metadata type games (vicky 3)
                     {
+                        var archiveName = payloads.Reserve(collectionPrefix + "_" + Path.GetFileNameWithoutExtension(mod.FullPath).GenerateShortFileNameHashId(8), Path.GetExtension(mod.FullPath));
                         if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX) && !ulimitBypass)
                         {
                             var fs = new OnDemandFileStream(mod.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
                             var ms = new MemoryStream();
                             await fs.CopyToAsync(ms);
-                            var file = Path.Combine(Common.Constants.ModExportPath,
-                                parameters.Mod.Name.GenerateShortFileNameHashId(4).GenerateValidFileName() + "_" + Path.GetFileNameWithoutExtension(mod.FullPath).GenerateShortFileNameHashId(8) + Path.GetExtension(mod.FullPath));
+                            var file = Path.Combine(Common.Constants.ModExportPath, archiveName);
                             var entry = zip.AddEntry(file, ms);
                             entry.AlternateEncoding = Encoding.UTF8;
                             entry.AlternateEncodingUsage = ZipOption.AsNecessary;
@@ -329,8 +332,7 @@ namespace IronyModManager.IO.Mods
                         else
                         {
                             var fs = new OnDemandFileStream(mod.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-                            var file = Path.Combine(Common.Constants.ModExportPath,
-                                parameters.Mod.Name.GenerateShortFileNameHashId(4).GenerateValidFileName() + "_" + Path.GetFileNameWithoutExtension(mod.FullPath).GenerateShortFileNameHashId(8) + Path.GetExtension(mod.FullPath));
+                            var file = Path.Combine(Common.Constants.ModExportPath, archiveName);
                             var entry = zip.AddEntry(file, fs);
                             entry.AlternateEncoding = Encoding.UTF8;
                             entry.AlternateEncodingUsage = ZipOption.AsNecessary;

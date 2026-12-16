@@ -14,6 +14,12 @@ The reference is [v1 at 8d0b86c1](https://github.com/bcssov/IronyModManager/tree
 
 JSON output uses UTF-8. Input accepts UTF-8 and recognized BOMs. Native and external content is classified by signature and structure, independently of suffix. Canonical identities precede names. Matching never uses aliases. Historical names and supported provenance remain available without inventing new installed mods. No imported owner, slot or foreign collection identity is authoritative.
 
+## Whole Collection outgoing names
+
+[Reconciliation #003](forward-ports.md#reconciliation-003--whole-collection-zip) incorporates the [v1.28.117 correction](https://github.com/bcssov/IronyModManager/commit/49f5b6a4f6633582dd042b8bd7da7a12696c0c5c). Reserve an outgoing name once for the complete folder or archive. Compare NFC-normalized names with ordinal case insensitivity, keeping the original spelling on disk. A collision takes the first free suffix starting with _2 before the extension. The reservation lasts for one export.
+
+The shared legacy-style writer retains the hash-based names. The Task 45 writer retains its numbered physical-source keys. It binds repeated occurrences of a source to one payload and preserves unavailable members without a key. Never infer identity from a suffix on import. Older unkeyed archives can still be ambiguous, especially when an occurrence was unavailable at export time. An ambiguous assignment or duplicate incoming entry remains a refusal.
+
 ## Review and publication
 
 The negotiated collections.files.v1 extension uses the existing ordered stdio worker. Electron main owns native pickers, scopes a job to the inspected workspace and keeps source paths, archive bytes and the engine ticket out of the renderer. Only the active inspected collection can be exported. A selected game and authoritative workspace are required for import. The user can choose a fresh name. The preview identifies the actual game, source, create or replace, membership, patch and local package effects. A mismatched game cannot be applied. No leases are held during user review. The operation rechecks the context, revision, scan, registered catalog and source evidence. A lost apply reply is read back by attempt and ticket. Never replay a physical command on uncertainty.

@@ -30,14 +30,21 @@ using IronyModManager.IO.Readers;
 using IronyModManager.IO.Updater;
 using IronyModManager.Shared;
 using IronyModManager.Shared.MessageBus;
+using IronyModManager.Models.Common;
+using IronyModManager.Shared.Configuration;
+using IronyModManager.Tests.Common;
 using Moq;
 using Xunit;
 
 namespace IronyModManager.IO.Tests
 {
+    [CollectionDefinition("Native archive compatibility", DisableParallelization = true)]
+    public sealed class NativeArchiveCompatibilityCollection { }
+
     /// <summary>
     /// Characterizes Irony's supported ZIP behavior independently of the archive implementation.
     /// </summary>
+    [Collection("Native archive compatibility")]
     public sealed class ArchiveCompatibilityTests : IDisposable
     {
         private readonly string testDirectory;
@@ -422,6 +429,173 @@ namespace IronyModManager.IO.Tests
             File.AppendAllText(path, "changed");
             Action extract = () => codec.Unpack(path,preview,patch,mods,default);
             extract.Should().Throw<InvalidDataException>();
+        }
+
+        private static void ConfigureArchiveExport()
+        {
+            DISetup.SetupContainer();
+            var configuration = new Mock<IDomainConfiguration>();
+            configuration.Setup(p => p.GetOptions()).Returns(new DomainConfigurationOptions());
+            DISetup.Container.RegisterInstance(configuration.Object);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Whole_collection_should_preserve_payloads_and_manifest_members(bool withMissingAndDuplicateName)
+        {
+            ConfigureArchiveExport();
+            var exportMods = new List<IMod>();
+            var folderNames = withMissingAndDuplicateName ? new[] { "first", "second", "missing" } : ["first", "second"];
+            var modPaths = folderNames.Select(p => Path.Combine(testDirectory, p)).ToArray();
+            var payloads = new[] { "name=First", "name=Second" };
+            for (var index = 0; index < modPaths.Length; index++)
+            {
+                if (index < payloads.Length)
+                {
+                    Directory.CreateDirectory(modPaths[index]);
+                    File.WriteAllText(Path.Combine(modPaths[index], "descriptor.mod"), payloads[index]);
+                }
+                var mod = new Mock<IMod>();
+                mod.SetupGet(p => p.FullPath).Returns(modPaths[index]);
+                mod.SetupGet(p => p.Name).Returns(withMissingAndDuplicateName ? "Better Faction Info" : folderNames[index]);
+                exportMods.Add(mod.Object);
+            }
+
+            var members = folderNames.Select(p => $"mod/{p}.mod").ToArray();
+            var collection = new Mock<IModCollection>();
+            collection.SetupGet(m => m.Name).Returns("Mods");
+            collection.SetupGet(m => m.Mods).Returns(members);
+            var output = Path.Combine(testDirectory, "all.zip");
+            var bus = new Mock<IMessageBus>();
+            var progress = new List<ModExportProgressEvent>();
+            bus.Setup(p => p.Publish(It.IsAny<ModExportProgressEvent>())).Callback<ModExportProgressEvent>(progress.Add);
+            var exporter = new ModCollectionExporter(Mock.Of<IModWriter>(), Mock.Of<ILogger>(), bus.Object, Mock.Of<IMapper>());
+
+            (await exporter.ExportAsync(new ModCollectionExporterParams
+            {
+                File = output,
+                Mod = collection.Object,
+                ModDirectory = Path.Combine(testDirectory, "patch"),
+                DescriptorType = DescriptorType.DescriptorMod,
+                ExportMods = exportMods,
+                ModNameOverride = "(Mods) "
+            })).Should().BeTrue();
+
+            using var archive = System.IO.Compression.ZipFile.OpenRead(output);
+            var descriptors = archive.Entries.Where(p => p.FullName.EndsWith("/descriptor.mod", StringComparison.Ordinal)).ToList();
+            descriptors.Select(p => p.FullName).Should().OnlyHaveUniqueItems().And.HaveCount(2);
+            if (withMissingAndDuplicateName)
+            {
+                Assert.Equal("irony_exported_mods/d5f4_3312c566/descriptor.mod", descriptors[0].FullName);
+                Assert.Equal("irony_exported_mods/d5f4_3312c566_2/descriptor.mod", descriptors[1].FullName);
+            }
+            descriptors.Select(p =>
+            {
+                using var reader = new StreamReader(p.Open());
+                return reader.ReadToEnd();
+            }).Should().BeEquivalentTo(payloads);
+            using var manifest = new StreamReader(archive.GetEntry("exported.json")!.Open());
+            using var json = System.Text.Json.JsonDocument.Parse(manifest.ReadToEnd());
+            json.RootElement.GetProperty("Mods").EnumerateArray().Select(p => p.GetString()).Should().Equal(members);
+            progress.Should().NotBeEmpty();
+            File.ReadAllText(Path.Combine(modPaths[0], "descriptor.mod")).Should().Be(payloads[0]);
+            File.ReadAllText(Path.Combine(modPaths[1], "descriptor.mod")).Should().Be(payloads[1]);
+            Directory.Exists(Path.Combine(testDirectory, "missing")).Should().BeFalse();
+        }
+
+        [Fact]
+        public void Outgoing_names_reserve_normalized_paths_and_existing_suffixes_per_export()
+        {
+            var names = new OutgoingPayloadNames();
+            Assert.Equal("Café.ZIP", names.Reserve("Café", ".ZIP"));
+            Assert.Equal("CAFÉ_2.zip", names.Reserve("CAFÉ_2", ".zip"));
+            Assert.Equal("cafe\u0301_3.Zip", names.Reserve("cafe\u0301", ".Zip"));
+            Assert.Equal("Café_4.zip", names.Reserve("Café", ".zip"));
+            Assert.Equal("Café.bin", names.Reserve("Café", ".bin"));
+            Assert.Equal("Café.ZIP", new OutgoingPayloadNames().Reserve("Café", ".ZIP"));
+        }
+
+        [Theory]
+        [InlineData(".zip")]
+        [InlineData(".bin")]
+        public async Task Legacy_whole_preserves_each_archive_with_the_same_stem(string extension)
+        {
+            ConfigureArchiveExport();
+            var mods = new List<IMod>();
+            for (var i = 0; i < 3; i++)
+            {
+                var folder = Directory.CreateDirectory(Path.Combine(testDirectory, "src" + i));
+                var path = Path.Combine(folder.FullName, "shared" + extension);
+                using (var zip = new ZipFile())
+                {
+                    zip.AddEntry("descriptor.mod", "name=Example" + i);
+                    zip.Save(path);
+                }
+                var mod = new Mock<IMod>();
+                mod.SetupGet(x => x.FullPath).Returns(path);
+                mods.Add(mod.Object);
+            }
+
+            var collection = new Mock<IModCollection>();
+            collection.SetupGet(x => x.Name).Returns("Mods");
+            var output = Path.Combine(testDirectory, "all.zip");
+            Assert.True(await CreateCollectionExporter().ExportAsync(new ModCollectionExporterParams
+            {
+                File = output, Mod = collection.Object, ModDirectory = Path.Combine(testDirectory, "patch"),
+                DescriptorType = DescriptorType.DescriptorMod, ExportMods = mods, ModNameOverride = "(Mods) "
+            }));
+            using var archive = System.IO.Compression.ZipFile.OpenRead(output);
+            var entries = archive.Entries.Where(x => x.FullName.EndsWith(extension, StringComparison.Ordinal)).ToArray();
+            Assert.Equal(3, entries.Length);
+            var stem = entries[0].FullName[..^extension.Length];
+            for (var i = 0; i < mods.Count; i++)
+            {
+                Assert.Equal(stem + (i == 0 ? "" : "_" + (i + 1)) + extension, entries[i].FullName);
+                using var buffer = new MemoryStream();
+                using var input = entries[i].Open();
+                input.CopyTo(buffer);
+                Assert.Equal(File.ReadAllBytes(mods[i].FullPath), buffer.ToArray());
+            }
+        }
+
+        [Fact]
+        public void Native_whole_roundtrips_distinct_payloads_repeats_and_missing_slots()
+        {
+            var codec = CreateCollectionExporter();
+            var assets = Enumerable.Range(0, 3).Select(i =>
+            {
+                var dir = Directory.CreateDirectory(Path.Combine(testDirectory, "source" + i)).FullName;
+                File.WriteAllBytes(Path.Combine(dir, "descriptor.mod"), [(byte)i, 255, 0]);
+                return new PortableAsset("mod_" + i.ToString("D6"), dir);
+            }).ToArray();
+            PortableMember Member(int i) => new($"mod/{i}.mod", "Better Faction Info", null, null, null, Bundle: assets[i].Key);
+            PortableMember[] members = [Member(0), new("mod/gone.mod", "Missing", null, null, null), Member(1), Member(0), Member(2)];
+            var file = Path.Combine(testDirectory, "whole.zip");
+            using (var stream = File.Create(file))
+                codec.Write(stream, new("whole", "Mods", "Stellaris", members), null, assets, default);
+            var review = codec.Inspect(file, null, default);
+            Assert.Equal("native", review.Format);
+            Assert.Equal(members.Select(x => (x.Descriptor, x.Bundle)), review.Members.Select(x => (x.Descriptor, x.Bundle)));
+            var target = Directory.CreateDirectory(Path.Combine(testDirectory, "unpack")).FullName;
+            codec.Unpack(file, review, null, target, default);
+            foreach (var asset in assets)
+                Assert.Equal(File.ReadAllBytes(Path.Combine(asset.Path, "descriptor.mod")),
+                    File.ReadAllBytes(Path.Combine(target, asset.Key, "descriptor.mod")));
+        }
+
+        [Fact]
+        public void Incoming_case_collisions_are_rejected_without_renaming()
+        {
+            var path = Path.Combine(testDirectory, "bad.zip");
+            using (var archive = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                using (var output = new StreamWriter(archive.CreateEntry("exported.json").Open()))
+                    output.Write("""{"Name":"Mods","Game":"Stellaris","Mods":["mod/a.mod"]}""");
+                archive.CreateEntry("irony_exported_mods/a/descriptor.mod");
+                archive.CreateEntry("irony_exported_mods/A/Descriptor.mod");
+            }
+            Assert.Throws<InvalidDataException>(() => CreateCollectionExporter().Inspect(path, null, default));
         }
 
         [Theory]
