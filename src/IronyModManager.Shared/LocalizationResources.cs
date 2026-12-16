@@ -778,6 +778,12 @@ namespace IronyModManager.Shared
                 public const string Title = Prefix + "Title";
                 public const string Message = Prefix + "Message";
             }
+            public static class CollectionExportFailed
+            {
+                public const string Prefix = "Notifications.CollectionExportFailed.";
+                public const string Title = Prefix + "Title";
+                public const string Message = Prefix + "Message";
+            }
             public static class CollectionImported
             {
                 public const string Prefix = "Notifications.CollectionImported.";

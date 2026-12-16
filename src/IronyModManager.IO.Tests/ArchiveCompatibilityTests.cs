@@ -14,6 +14,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -28,7 +29,10 @@ using IronyModManager.IO.Common.Mods;
 using IronyModManager.IO.Mods;
 using IronyModManager.IO.Readers;
 using IronyModManager.IO.Updater;
+using IronyModManager.Models.Common;
 using IronyModManager.Shared;
+using IronyModManager.Shared.Configuration;
+using IronyModManager.Tests.Common;
 using IronyModManager.Shared.MessageBus;
 using Moq;
 using Xunit;
@@ -38,6 +42,12 @@ namespace IronyModManager.IO.Tests
     /// <summary>
     /// Characterizes Irony's supported ZIP behavior independently of the archive implementation.
     /// </summary>
+    [CollectionDefinition("Native archive compatibility", DisableParallelization = true)]
+    public sealed class NativeArchiveCompatibilityCollection
+    {
+    }
+
+    [Collection("Native archive compatibility")]
     public sealed class ArchiveCompatibilityTests : IDisposable
     {
         private readonly string testDirectory;
@@ -518,6 +528,66 @@ namespace IronyModManager.IO.Tests
             }
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Whole_collection_should_preserve_payloads_and_manifest_members(bool withMissingAndDuplicateName)
+        {
+            DISetup.SetupContainer();
+            var configuration = new Mock<IDomainConfiguration>();
+            configuration.Setup(p => p.GetOptions()).Returns(new DomainConfigurationOptions());
+            DISetup.Container.RegisterInstance(configuration.Object);
+            var exportMods = new List<IMod>();
+            var folderNames = withMissingAndDuplicateName ? new[] { "first", "second", "missing" } : ["first", "second"];
+            var modPaths = folderNames.Select(p => Path.Combine(testDirectory, p)).ToArray();
+            var payloads = new[] { "name=First", "name=Second" };
+            for (var index = 0; index < modPaths.Length; index++)
+            {
+                if (index < payloads.Length)
+                {
+                    Directory.CreateDirectory(modPaths[index]);
+                    File.WriteAllText(Path.Combine(modPaths[index], "descriptor.mod"), payloads[index]);
+                }
+                var mod = new Mock<IMod>();
+                mod.SetupGet(p => p.FullPath).Returns(modPaths[index]);
+                mod.SetupGet(p => p.Name).Returns(withMissingAndDuplicateName ? "Same Name" : folderNames[index]);
+                exportMods.Add(mod.Object);
+            }
+
+            var members = folderNames.Select(p => $"mod/{p}.mod").ToArray();
+            var collection = new ExportCollection { Name = "Mods", Mods = members };
+            var output = Path.Combine(testDirectory, "all.zip");
+            var bus = new Mock<IMessageBus>();
+            var progress = new List<ModExportProgressEvent>();
+            bus.Setup(p => p.Publish(It.IsAny<ModExportProgressEvent>())).Callback<ModExportProgressEvent>(progress.Add);
+            var exporter = new ModCollectionExporter(Mock.Of<IModWriter>(), Mock.Of<ILogger>(), bus.Object, Mock.Of<IMapper>());
+
+            (await exporter.ExportAsync(new ModCollectionExporterParams
+            {
+                File = output,
+                Mod = collection,
+                ModDirectory = Path.Combine(testDirectory, "patch"),
+                DescriptorType = DescriptorType.DescriptorMod,
+                ExportMods = exportMods,
+                ModNameOverride = "(Mods) "
+            })).Should().BeTrue();
+
+            using var archive = System.IO.Compression.ZipFile.OpenRead(output);
+            var descriptors = archive.Entries.Where(p => p.FullName.EndsWith("/descriptor.mod", StringComparison.Ordinal)).ToList();
+            descriptors.Select(p => p.FullName).Should().OnlyHaveUniqueItems().And.HaveCount(2);
+            descriptors.Select(p =>
+            {
+                using var reader = new StreamReader(p.Open());
+                return reader.ReadToEnd();
+            }).Should().BeEquivalentTo(payloads);
+            using var manifest = new StreamReader(archive.GetEntry("exported.json")!.Open());
+            using var json = System.Text.Json.JsonDocument.Parse(manifest.ReadToEnd());
+            json.RootElement.GetProperty("Mods").EnumerateArray().Select(p => p.GetString()).Should().Equal(members);
+            progress.Should().NotBeEmpty();
+            File.ReadAllText(Path.Combine(modPaths[0], "descriptor.mod")).Should().Be(payloads[0]);
+            File.ReadAllText(Path.Combine(modPaths[1], "descriptor.mod")).Should().Be(payloads[1]);
+            Directory.Exists(Path.Combine(testDirectory, "missing")).Should().BeFalse();
+        }
 
         public void Dispose()
         {
@@ -525,6 +595,24 @@ namespace IronyModManager.IO.Tests
             {
                 Directory.Delete(testDirectory, true);
             }
+        }
+
+        private sealed class ExportCollection : IModCollection
+        {
+            public string Game { get; set; }
+            public bool IsSelected { get; set; }
+            public string MergedFolderName { get; set; }
+            public IEnumerable<IModCollectionSourceInfo> ModIds { get; set; }
+            public IEnumerable<string> ModNames { get; set; }
+            public IEnumerable<string> ModPaths { get; set; }
+            public IEnumerable<string> Mods { get; set; }
+            public string Name { get; set; }
+            public bool PatchModEnabled { get; set; }
+            public event PropertyChangedEventHandler PropertyChanged;
+            public event PropertyChangingEventHandler PropertyChanging;
+            public void OnPropertyChanged(string methodName) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(methodName));
+            public void OnPropertyChanging(string methodName) => PropertyChanging?.Invoke(this, new PropertyChangingEventArgs(methodName));
+            public bool IsMatch(string term) => false;
         }
 
         private string CreateArchive(string name, Action<ZipFile> configure)

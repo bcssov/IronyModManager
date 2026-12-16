@@ -14,6 +14,7 @@ using IronyModManager.DI;
 using IronyModManager.Common.Events;
 using IronyModManager.Implementation.AppState;
 using IronyModManager.Implementation;
+using IronyModManager.Implementation.Actions;
 using IronyModManager.Implementation.Hotkey;
 using IronyModManager.Implementation.MessageBus.Events;
 using IronyModManager.IO.Common.Mods;
@@ -22,6 +23,7 @@ using IronyModManager.Models;
 using IronyModManager.Models.Common;
 using IronyModManager.Parser.Common.Mod.Search;
 using IronyModManager.Services.Common;
+using IronyModManager.Shared;
 using IronyModManager.Tests.Common;
 using IronyModManager.ViewModels.Controls;
 using Moq;
@@ -1001,10 +1003,54 @@ namespace IronyModManager.Tests.ViewModels.Controls
             return modService;
         }
 
+        [Theory]
+        [InlineData("completed", NotificationType.Success)]
+        [InlineData("refused", NotificationType.Error)]
+        [InlineData("faulted", NotificationType.Error)]
+        [InlineData("cancelled", null)]
+        [InlineData("incompatible", NotificationType.Error)]
+        public async Task Whole_collection_export_should_close_the_overlay_and_report_its_outcome(string outcome, NotificationType? notification)
+        {
+            DISetup.SetupContainer();
+            var collectionService = new Mock<IModCollectionService>();
+            var collection = new ModCollection { Name = "Mods" };
+            collectionService.Setup(p => p.Get(collection.Name)).Returns(collection);
+            var result = outcome switch
+            {
+                "completed" => Task.FromResult(true),
+                "refused" => Task.FromResult(false),
+                "faulted" => Task.FromException<bool>(new System.IO.IOException("Collection export failed.")),
+                "incompatible" => Task.FromException<bool>(new PatchCompatibilityException()),
+                _ => Task.FromCanceled<bool>(new System.Threading.CancellationToken(true))
+            };
+            collectionService.Setup(p => p.ExportAsync("test.zip", collection, false, true)).Returns(result);
+            var interaction = new Mock<CollectionModsInteraction>(null, null, null, null, null);
+            interaction.Setup(p => p.GetText(It.IsAny<string>())).Returns((string key) => key);
+            var view = CreateViewModel(Mock.Of<IModService>(), collectionService, new Mock<IModPatchCollectionService>(),
+                new Mock<IGameService>(), exportInteraction: interaction.Object);
+            view.InitializeState(new Game { Type = "Stellaris" }, collection, []);
+
+            await view.ExportWholeCollectionForTestAsync();
+
+            view.ExportOverlayVisibility.Should().Equal(true, false);
+            if (notification.HasValue)
+            {
+                interaction.Verify(p => p.Notify(It.IsAny<string>(), It.IsAny<string>(), notification.Value, It.IsAny<int>(), It.IsAny<Action>()), Times.Once);
+            }
+            if (outcome == "incompatible")
+            {
+                interaction.Verify(p => p.Notify(LocalizationResources.Compatibility.Title, LocalizationResources.Compatibility.Patch,
+                    NotificationType.Error, It.IsAny<int>(), It.IsAny<Action>()), Times.Once);
+            }
+            interaction.Verify(p => p.Notify(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<NotificationType>(), It.IsAny<int>(), It.IsAny<Action>()),
+                notification.HasValue ? Times.Once() : Times.Never());
+        }
+
         private static TestCollectionModsControlViewModel CreateViewModel(IModService modService,
             Mock<IModCollectionService> collectionService, Mock<IModPatchCollectionService> patchService,
             Mock<IGameService> gameService, IEnumerable<IMod> previousMods = null,
-            CollectionModReconciliationCoordinator reconciliation = null, string localizationText = "{State}")
+            CollectionModReconciliationCoordinator reconciliation = null, string localizationText = "{State}",
+            CollectionModsInteraction exportInteraction = null)
         {
             var search = new SearchModsControlViewModel();
             var sort = new SortOrderControlViewModel(Mock.Of<ILocalizationManager>());
@@ -1045,7 +1091,7 @@ namespace IronyModManager.Tests.ViewModels.Controls
                 collectionService.Object, patchService.Object, modService, gameService.Object,
                 new AddNewCollectionControlViewModel(null, collectionService.Object, patchService.Object),
                 new ExportModCollectionControlViewModel(gameService.Object, null), modify.Object,
-                interaction.Object, factory.Object);
+                exportInteraction ?? interaction.Object, factory.Object);
         }
 
         private static CollectionModsControlViewModel CreateCastleProxiedViewModel(IModService modService,
@@ -1115,6 +1161,27 @@ namespace IronyModManager.Tests.ViewModels.Controls
 
         private sealed class TestCollectionModsControlViewModel : CollectionModsControlViewModel
         {
+            public List<bool> ExportOverlayVisibility { get; } = [];
+
+            public Task ExportWholeCollectionForTestAsync()
+            {
+                captureExportOverlay = true;
+                return ExportCollectionAsync("test.zip", ImportProviderType.DefaultWithAllMods);
+            }
+
+            private bool captureExportOverlay;
+
+            protected override Task TriggerOverlayAsync(long id, bool isVisible, string message = null, string progress = null)
+            {
+                if (!captureExportOverlay)
+                {
+                    return base.TriggerOverlayAsync(id, isVisible, message, progress);
+                }
+
+                ExportOverlayVisibility.Add(isVisible);
+                return Task.CompletedTask;
+            }
+
             public void RecognizeSortOrderForTest(IModCollection collection) => RecognizeSortOrder(collection);
 
             public Task ImportCollectionForTestAsync() => ImportCollectionAsync(null, ImportProviderType.Paradox);

@@ -591,6 +591,10 @@
       "Title": "合集已导出",
       "Message": "{CollectionName} 已导出。"
     },
+    "CollectionExportFailed": {
+      "Title": "合集导出失败",
+      "Message": "Irony 无法完成合集导出。"
+    },
     "CollectionImported": {
       "Title": "合集已导入",
       "Message": "{CollectionName} 已导入。"

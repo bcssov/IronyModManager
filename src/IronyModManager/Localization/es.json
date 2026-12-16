@@ -592,6 +592,10 @@
       "Title": "Colección Exportada",
       "Message": "{CollectionName} ha sido exportada."
     },
+    "CollectionExportFailed": {
+      "Title": "Error al exportar la colección",
+      "Message": "Irony no pudo completar la exportación de la colección."
+    },
     "CollectionImported": {
       "Title": "Colección Importada",
       "Message": "{CollectionName} ha sido importada."
