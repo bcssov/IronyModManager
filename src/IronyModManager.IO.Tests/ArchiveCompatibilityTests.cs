@@ -383,6 +383,63 @@ namespace IronyModManager.IO.Tests
             return path;
         }
 
+        [Theory]
+        [InlineData("../out")]
+        [InlineData("CON.txt")]
+        [InlineData(".irony-patch.json")]
+        [InlineData("x/.irony-ownership-v1/owner")]
+        [InlineData("x/a.")]
+        public void Inspection_rejects_nonportable_destinations(string key)
+        {
+            var archive = CreateArchive("unsafe.zip", zip =>
+            {
+                zip.AddEntry("exported.json", """{"Name":"A","Game":"Stellaris","Mods":[]}""");
+                zip.AddEntry(key, "not a control");
+            });
+            Action inspect = () => CreateCollectionExporter().Inspect(archive, null, default);
+            inspect.Should().Throw<Exception>();
+        }
+
+        [Fact]
+        public void Whole_collection_separates_mods_and_patch_and_pins_reviewed_bytes()
+        {
+            var path = CreateArchive("full.zip", zip =>
+            {
+                zip.AddEntry("exported.json", """{"Name":"A","Game":"Stellaris","Mods":["mod/a.mod","mod/a.mod"]}""");
+                zip.AddEntry("common/test.txt", "patch");
+                zip.AddEntry("irony_exported_mods/a/common/test.txt", "payload");
+            });
+            var codec = CreateCollectionExporter();
+            var preview = codec.Inspect(path, null, default);
+            preview.Members.Should().HaveCount(2);
+            preview.Patch.Should().BeTrue();
+            preview.Bundles.Should().Equal("a");
+            var patch = Directory.CreateDirectory(Path.Combine(testDirectory, "patch")).FullName;
+            var mods = Directory.CreateDirectory(Path.Combine(testDirectory, "mods")).FullName;
+            codec.Unpack(path,preview,patch,mods,default);
+            File.ReadAllText(Path.Combine(patch,"common","test.txt")).Should().Be("patch");
+            File.ReadAllText(Path.Combine(mods,"a","common","test.txt")).Should().Be("payload");
+            File.AppendAllText(path, "changed");
+            Action extract = () => codec.Unpack(path,preview,patch,mods,default);
+            extract.Should().Throw<InvalidDataException>();
+        }
+
+        [Theory]
+        [InlineData("launcher")]
+        [InlineData("launcherOld")]
+        public void Launcher_roundtrip_preserves_provider_and_duplicate_order(string format)
+        {
+            var path = Path.Combine(testDirectory,"playset.json");
+            var codec = CreateCollectionExporter();
+            PortableMember steam = new(null,"Š",null,12,null);
+            PortableMember paradox = new(null,"Š",null,null,12);
+            using (var file = File.Create(path))
+                codec.Write(file,new(format,"Playset","stellaris",[steam,paradox,steam]),null,[],default);
+            var result = codec.Inspect(path,null,default);
+            result.Format.Should().Be(format);
+            result.Members.Should().Equal(steam,paradox,steam);
+        }
+
         private static ModCollectionExporter CreateCollectionExporter()
         {
             var messageBus = new Mock<IMessageBus>();

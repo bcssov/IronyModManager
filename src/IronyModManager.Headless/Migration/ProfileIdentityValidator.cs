@@ -33,7 +33,7 @@ internal sealed class ProfileIdentityValidator
                 .Select(slot => slot.Descriptor))));
 
     // Only v2 can encode an explicitly unbound named occurrence. Legacy Mods still require keys.
-    private bool NameOnly(StoredMember slot) => slot.Descriptor == null && slot.Path == null && slot.Source == null &&
+    private bool NameOnly(StoredMember slot) => slot.Descriptor == null && (slot.Path == null || slot.Fields == (MemberFields)15 && !string.IsNullOrWhiteSpace(slot.Path)) && slot.Source == null &&
         slot.Fields.HasFlag(MemberFields.Name) && !string.IsNullOrWhiteSpace(slot.Name);
 
     private IdentityProblem Check(IEnumerable<string> gameTypes,

@@ -44,7 +44,7 @@ namespace IronyModManager.IO.Mods
     /// <seealso cref="IronyModManager.IO.Common.Mods.IModCollectionExporter" />
     /// <remarks>Initializes a new instance of the <see cref="ModCollectionExporter" /> class.</remarks>
     [ExcludeFromCoverage("Skipping testing IO logic.")]
-    public class ModCollectionExporter(IModWriter modWriter, ILogger logger, IMessageBus messageBus, IMapper mapper) : IModCollectionExporter
+    public partial class ModCollectionExporter(IModWriter modWriter, ILogger logger, IMessageBus messageBus, IMapper mapper) : IModCollectionExporter, ICollectionFiles
     {
         #region Fields
 

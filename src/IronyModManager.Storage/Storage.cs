@@ -389,6 +389,12 @@ namespace IronyModManager.Storage
         /// </summary>
         /// <param name="modCollections">The mod collections.</param>
         /// <returns><c>true</c> if XXXX, <c>false</c> otherwise.</returns>
+        public void PublishImportedCollections(IEnumerable<IModCollection> rows)
+        {
+            // Even a byte-identical membership can accompany a new physical patch transaction.
+            lock (dbLock) Database.PublishWorking(Mapper.Map<List<IModCollection>>(rows), Database.ModAliases);
+        }
+
         public virtual bool SetModCollections(IEnumerable<IModCollection> modCollections)
         {
             lock (dbLock)

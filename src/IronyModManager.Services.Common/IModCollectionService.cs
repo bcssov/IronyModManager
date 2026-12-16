@@ -25,7 +25,7 @@ namespace IronyModManager.Services.Common
     /// </summary>
     /// <seealso cref="IronyModManager.Services.Common.IBaseService" />
     [GameStateSafetyContract]
-    public interface IModCollectionService : IBaseService
+    public interface IModCollectionService : IBaseService, ICollectionFileService
     {
         #region Methods
 

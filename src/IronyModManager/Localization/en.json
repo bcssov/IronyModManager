@@ -1,4 +1,22 @@
 {
+  "CollectionFiles": {
+    "Files": "Collection file",
+    "Order": "Irony v2 · Order and member data only",
+    "Standard": "Irony v2 · Order and patch if present",
+    "Whole": "Irony v2 · Order, patch if present and mod files",
+    "External": "Launcher JSON includes remote mods in order. Local files, patch and history are omitted.",
+    "Replace": "Replace and activate",
+    "Resolved": "Resolved",
+    "Install": "Install local mods and descriptors",
+    "NoPatch": "No patch files in archive",
+    "Wrong": "The source belongs to another game.",
+    "Failed": "Check the format, permissions, destination and patch ownership.",
+    "Partial": "Collection saved. Descriptor installation is incomplete. Refresh and check installed mods.",
+    "Done": "Collection saved and activated",
+    "Omitted": "Omitted",
+    "Target": "Destination name (optional)",
+    "Waiting": "Checking files and preparing the collection…"
+  },
   "ContentReport": {
     "Ready": "Report preview",
     "Match": "Verified match",

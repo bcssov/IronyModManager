@@ -23,7 +23,7 @@ public partial class ModService
     // A review retains only the digest. Repeat discovery and serialization under D/R
     // before comparing the exact effects. No handles survive the confirmation dialog.
     public ReloadEffects ReloadDescriptors(IGame game, ISourceCensus scan, IMod[] installed, IMod[] delete,
-        string confirmation, Func<bool> current, Action<string> progress, CancellationToken token)
+        string confirmation, Func<bool> current, Action<string> progress, CancellationToken token, string[] package = null)
     {
         var report = new ReloadEffects("refused");
         var attempted = false;
@@ -64,7 +64,13 @@ public partial class ModService
             }
             Discover(Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory), ModSource.Local);
             if (!string.IsNullOrWhiteSpace(game.CustomModDirectory)) Discover(GetModDirectoryRootPath(game), ModSource.Local);
-            foreach (var root in workshop) Discover(root, ModSource.Steam);
+            if (package == null) foreach (var root in workshop) Discover(root, ModSource.Steam);
+            else
+            {
+                var wanted = package.ToHashSet(comparer);
+                sources.RemoveAll(x => x.Mod == null || !wanted.Contains(x.Mod.FullPath));
+                Require(sources.Count == package.Length && wanted.SetEquals(sources.Select(x => x.Mod.FullPath)));
+            }
 
             string PathOf(IMod mod)
             {
@@ -92,6 +98,7 @@ public partial class ModService
                 token.ThrowIfCancellationRequested();
                 var path = group.Key;
                 old.TryGetValue(path, out var before);
+                if (package != null) Require(before == null && !live.ContainsKey(path));
                 // The display catalog intentionally omits dependencies, replace_path,
                 // user_dir and JSON IDs. Compare against freshly parsed definitions.
                 IMod existing = null;
@@ -113,6 +120,7 @@ public partial class ModService
                 writes.Add(path, candidate);
             }
 
+            if (package != null) Require(writes.Count == package.Length);
             var affected = delete.Concat(writes.Values).Concat(writes.Keys.Where(old.ContainsKey).Select(k => old[k])).ToArray();
             var targets = GetDescriptorPatchTargets(game, affected).ToList();
             if (json)

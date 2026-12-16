@@ -1,0 +1,113 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using IronyModManager.Services.Common;
+
+namespace IronyModManager.Application;
+
+public sealed record FileOperation(string Status, FileReview Review = null, long Size = 0,
+    string[] ProtectedRoots = null, int Installed = 0, Guid? Ticket = null);
+
+public sealed partial class GameWorkspace
+{
+    private FileProposal reviewedFile;
+
+    public void ForgetFile() => reviewedFile = null;
+
+    public FileOperation ReviewFile(ReportScope scope, DiscoveryRoot root, string profile, string format,
+        string path, string name, Stream output, CancellationToken token)
+    {
+        lock (selectionLock)
+        {
+            reviewedFile = null;
+            if (!ReportCurrent(scope, root, out var game) || installed.Plan?.MatchesCatalog(game, installed.Mods, token) != true)
+                return new("stale");
+            var service = (ICollectionFileService)collections;
+            if (output == null)
+            {
+                var proposal = service.Preview(game,path,format,name,library.Entries.Select(e => e.Model).ToArray(),
+                    installed.Mods.ToArray(),profile,token);
+                if (!proposal.Review.Compatible) return new("incompatible", proposal.Review);
+                reviewedFile = proposal;
+                return new("preview",proposal.Review);
+            }
+            if (scope.Inspection == null || projection == null || projection.Rows.Any(r => r.Availability == "ambiguous") && format != "order")
+                return new("stale");
+            var review = service.Export(game,library.Active.Model,projection.Rows.Select(r => r.Mod).ToArray(),format,output,token);
+            if (!ReportCurrent(scope,root,out _) || !installed.Plan.MatchesCatalog(game,installed.Mods,token)) return new("stale");
+            var paths = new[] { profile,game.UserDirectory,game.CustomModDirectory,Path.GetDirectoryName(game.ExecutableLocation) }
+                .Concat(game.WorkshopDirectory ?? [])
+                .Where(p => !string.IsNullOrWhiteSpace(p)).Distinct().ToArray();
+            var roots = paths;
+            paths = roots.Concat(installed.Mods.Select(m => m.FullPath).Where(p =>
+                !string.IsNullOrWhiteSpace(p) && !roots.Any(r => p.StartsWith(Path.TrimEndingDirectorySeparator(r) +
+                    Path.DirectorySeparatorChar,OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal))))
+                .Where(p => !string.IsNullOrWhiteSpace(p)).Distinct().ToArray();
+            if (paths.Sum(p => (long)p.Length) > 120000) return new("failed");
+            return new("ready",review,output.Length,paths);
+        }
+    }
+
+    public async Task<FileOperation> ApplyFile(ReportScope scope, DiscoveryRoot root, string profile,
+        Action beginCommit, Action<string> phase, CancellationToken token)
+    {
+        var proposal = reviewedFile;
+        reviewedFile = null;
+        var installedCount = 0;
+        var status = "changed";
+        lock (selectionLock)
+        {
+            if (proposal == null || !ReportCurrent(scope,root,out var game) || !Drain()) return new("stale");
+            bool Current() => ReportCurrent(scope,root,out _) && installed.Plan?.MatchesCatalog(game,installed.Mods,token) == true;
+            if (!Current()) return new("stale");
+            var committed = false;
+            CollectionEditOutcome result;
+            try
+            {
+                result = ((ICollectionFileService)collections).Import(game, proposal,library.Entries.Select(e => e.Model).ToArray(),
+                    profile,Current,() => { beginCommit(); committed = true; phase("commit"); },token);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                if (!committed && !File.Exists(Path.Combine(profile,"collection-work.json"))) throw;
+                recoveryRequired = true;
+                return new("recovery");
+            }
+            if (result.Rows == null) return new(result.Status);
+            projection = null;
+            history.Clear();
+            library = BuildLibrary(result.Rows,library.Stamp,root,CancellationToken.None);
+            if (proposal.Bundle != null)
+            {
+                phase("install");
+                status = "partial";
+                var paths = proposal.Assets.Select(p => Path.Combine(proposal.Bundle,p)).ToArray();
+                var dataset = installed;
+                ReloadEffects Run(string evidence) => mods.ReloadDescriptors(game,dataset.Plan,dataset.Mods.ToArray(),[],
+                    evidence,() => installed == dataset,phase,CancellationToken.None,paths);
+                try
+                {
+                    var plan = Run(null);
+                    if (plan.Status == "planned" && plan.Create == paths.Length && plan.Update == 0)
+                    {
+                        var applied = Run(plan.Evidence);
+                        installedCount = applied.Created;
+                        if (applied.Status == "complete" && applied.Created == paths.Length) status = "changed";
+                    }
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException) { status = "partial"; }
+            }
+        }
+        if (proposal.Bundle == null && !proposal.Review.Patch) return new(status,proposal.Review);
+        phase("reconciling");
+        try
+        {
+            var snapshot = await InspectAsync(scope.GameId,true,root,CancellationToken.None,replacing:scope.Scan);
+            if (snapshot.Discovery?.Authoritative == true) return new(status,proposal.Review,Installed:installedCount);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { }
+        return new("recovery",proposal.Review,Installed:installedCount);
+    }
+}

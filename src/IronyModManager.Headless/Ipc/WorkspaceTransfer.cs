@@ -22,6 +22,7 @@ internal sealed partial class RpcEngine
 
     private void Invalidate()
     {
+        if (transferFile != null) ClearFile();
         memberStream.Reset();
         installedStream.Reset();
         Interlocked.Increment(ref watermark);

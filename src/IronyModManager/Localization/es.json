@@ -1,4 +1,22 @@
 {
+  "CollectionFiles": {
+    "Files": "Archivo de colección",
+    "Order": "Irony v2 · Solo orden y datos de miembros",
+    "Standard": "Irony v2 · Orden y parche si existe",
+    "Whole": "Irony v2 · Orden, parche si existe y archivos de mods",
+    "External": "El JSON del lanzador contiene el orden de los mods remotos. Omite archivos locales, parche e historial.",
+    "Replace": "Reemplazar y activar",
+    "Resolved": "Resueltos",
+    "Install": "Instalar mods locales y descriptores",
+    "NoPatch": "El archivo no contiene parche",
+    "Wrong": "El origen pertenece a otro juego.",
+    "Failed": "Comprueba el formato, los permisos, el destino y la propiedad del parche.",
+    "Partial": "Colección guardada. Faltan descriptores por instalar. Actualiza y revisa los mods instalados.",
+    "Done": "Colección guardada y activada",
+    "Omitted": "Omitidos",
+    "Target": "Nombre de destino (opcional)",
+    "Waiting": "Comprobando archivos y preparando la colección…"
+  },
   "ContentReport": {
     "Ready": "Vista previa del informe",
     "Match": "Coincidencia verificada",

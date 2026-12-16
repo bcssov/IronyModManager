@@ -8,6 +8,26 @@ namespace IronyModManager.Shared
 {
     public static class LocalizationResources
     {
+        public static class CollectionFiles
+        {
+            public const string Prefix = "CollectionFiles.";
+            public const string Files = Prefix + "Files";
+            public const string Order = Prefix + "Order";
+            public const string Standard = Prefix + "Standard";
+            public const string Whole = Prefix + "Whole";
+            public const string External = Prefix + "External";
+            public const string Replace = Prefix + "Replace";
+            public const string Resolved = Prefix + "Resolved";
+            public const string Install = Prefix + "Install";
+            public const string NoPatch = Prefix + "NoPatch";
+            public const string Wrong = Prefix + "Wrong";
+            public const string Failed = Prefix + "Failed";
+            public const string Partial = Prefix + "Partial";
+            public const string Done = Prefix + "Done";
+            public const string Omitted = Prefix + "Omitted";
+            public const string Target = Prefix + "Target";
+            public const string Waiting = Prefix + "Waiting";
+        }
         public static class ContentReport
         {
             public const string Prefix = "ContentReport.";

@@ -608,7 +608,26 @@ public sealed partial class EngineProcessTests
             var response = await Call("reports.v1", new { id = reportId, scope = reportScope, operation, offset = 0, size = data?.Length ?? 0, data });
             return response.GetProperty("result");
         }
-        var exported = await Report("collection");
+        async Task<JsonElement> Native(string operation, string path = null, string ticket = null)
+            {
+                var response = await Call("collections.files.v1", new { id = reportId, scope = reportScope, operation, path, format = "order", ticket });
+                return response.GetProperty("result");
+            }
+            var output = await Native("export");
+            Assert.Equal("ready", output.GetProperty("status").GetString());
+            var archive = Path.Combine(source,"review.zip");
+            File.WriteAllBytes(archive,(await Native("read")).GetProperty("data").GetBytesFromBase64());
+            var proposal = await Native("preview",archive);
+            Assert.Equal("preview",proposal.GetProperty("status").GetString());
+            var summary = proposal.GetProperty("review");
+            Assert.Equal(3,summary.GetProperty("members").GetInt32());
+            Assert.Equal(2,summary.GetProperty("missing").GetInt32());
+            Assert.Equal(1,summary.GetProperty("repeated").GetInt32());
+            Assert.True(summary.GetProperty("replace").GetBoolean());
+            await Native("discard");
+            Assert.Equal("stale",(await Native("apply",ticket:proposal.GetProperty("ticket").GetString())).GetProperty("status").GetString());
+            Assert.Equal(bytes,File.ReadAllBytes(StoreFile));
+            var exported = await Report("collection");
         Assert.Equal("ready", exported.GetProperty("status").GetString());
         Assert.Equal(2, exported.GetProperty("stats").GetProperty("excluded").GetInt32());
         var body = (await Report("read")).GetProperty("data").GetBytesFromBase64();

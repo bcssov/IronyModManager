@@ -61,7 +61,7 @@ namespace IronyModManager.Services.Common
 
         [GameStateSafetyExempt("Fresh descriptor diff under explicit admission and physical ownership guards.")]
         ReloadEffects ReloadDescriptors(IGame game, ISourceCensus scan, IMod[] installed, IMod[] delete,
-            string confirmation, System.Func<bool> current, System.Action<string> progress, System.Threading.CancellationToken token);
+            string confirmation, System.Func<bool> current, System.Action<string> progress, System.Threading.CancellationToken token, string[] package = null);
 
         [GameStateSafetyExempt("Descriptor menu policy over scanned rows only.")]
         bool AllowsAttribute(IGame game, IMod mod);

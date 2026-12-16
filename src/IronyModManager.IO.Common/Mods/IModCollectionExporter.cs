@@ -21,7 +21,7 @@ namespace IronyModManager.IO.Common.Mods
     /// <summary>
     /// Interface IModCollectionExporter
     /// </summary>
-    public interface IModCollectionExporter
+    public interface IModCollectionExporter : ICollectionFiles
     {
         #region Methods
 

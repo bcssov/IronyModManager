@@ -14,7 +14,7 @@ using IronyModManager.IO.Common;
 namespace IronyModManager.Services;
 
 // One outstanding directory effect under the profile lock. The atomic profile is the commit record.
-internal sealed class CollectionPatchWork(string profile)
+internal sealed partial class CollectionPatchWork(string profile)
 {
     private sealed record Plan(Guid Token, string Game, string Root, string Key, string Id, bool Delete,
         Guid Owner, string RootId, Guid OwnerTransaction, string DirectoryId);
@@ -224,6 +224,12 @@ internal sealed class CollectionPatchWork(string profile)
     public void Recover(IGame game, IEnumerable<IModCollection> rows, Func<string, string, string, bool> exclusive)
     {
         using var held = Lock(game);
+        using var header = JsonDocument.Parse(File.ReadAllBytes(journal));
+        if (header.RootElement.TryGetProperty("ImportToken", out _))
+        {
+            RecoverImport(header.RootElement.Deserialize<ImportPlan>(), game, rows, exclusive);
+            return;
+        }
         plan = JsonSerializer.Deserialize<Plan>(File.ReadAllBytes(journal)) ?? throw new InvalidDataException();
         if (plan.Token == Guid.Empty || plan.Game != game.Type || !Roots(game).Contains(plan.Root) ||
             !CollectionPatch.Valid(plan.Key) || plan.Key.Length == CollectionPatch.Prefix.Length || plan.Key.EndsWith('.') ||

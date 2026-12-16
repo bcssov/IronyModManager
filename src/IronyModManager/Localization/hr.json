@@ -1,4 +1,22 @@
 {
+  "CollectionFiles": {
+    "Files": "Datoteka kolekcije",
+    "Order": "Irony v2 · Samo redoslijed i podaci članova",
+    "Standard": "Irony v2 · Redoslijed i zakrpa ako postoji",
+    "Whole": "Irony v2 · Redoslijed, moguća zakrpa i datoteke modova",
+    "External": "Launcher JSON sadrži redoslijed udaljenih modova. Izostavlja lokalne datoteke, zakrpu i povijesne podatke.",
+    "Replace": "Zamijeni i aktiviraj",
+    "Resolved": "Pronađeno",
+    "Install": "Instaliraj lokalne modove i deskriptore",
+    "NoPatch": "Arhiva ne sadrži zakrpu",
+    "Wrong": "Izvor pripada drugoj igri.",
+    "Failed": "Provjeri format, dozvole, odredište i vlasništvo zakrpe.",
+    "Partial": "Kolekcija je spremljena. Instalacija deskriptora nije dovršena. Osvježi i provjeri instalirane modove.",
+    "Done": "Kolekcija je spremljena i aktivirana",
+    "Omitted": "Izostavljeno",
+    "Target": "Naziv odredišta (neobavezno)",
+    "Waiting": "Provjeravam datoteke i pripremam kolekciju…"
+  },
   "ContentReport": {
     "Ready": "Pregled izvještaja",
     "Match": "Potvrđeno podudaranje",

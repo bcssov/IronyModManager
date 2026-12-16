@@ -1,4 +1,22 @@
 {
+  "CollectionFiles": {
+    "Files": "Sammlungsdatei",
+    "Order": "Irony v2 · Nur Reihenfolge und Mitgliedsdaten",
+    "Standard": "Irony v2 · Reihenfolge und ggf. Patch",
+    "Whole": "Irony v2 · Reihenfolge, ggf. Patch und Moddateien",
+    "External": "Launcher-JSON enthält die Reihenfolge der Online-Mods. Lokale Dateien, Patch und historische Daten entfallen.",
+    "Replace": "Ersetzen und aktivieren",
+    "Resolved": "Zugeordnet",
+    "Install": "Lokale Mods und Deskriptoren installieren",
+    "NoPatch": "Kein Patch im Archiv",
+    "Wrong": "Die Quelle gehört zu einem anderen Spiel.",
+    "Failed": "Format, Berechtigungen, Ziel und Patch-Zuordnung prüfen.",
+    "Partial": "Sammlung gespeichert. Deskriptoren unvollständig installiert. Aktualisieren und installierte Mods prüfen.",
+    "Done": "Sammlung gespeichert und aktiviert",
+    "Omitted": "Ausgelassen",
+    "Target": "Zielname (optional)",
+    "Waiting": "Dateien werden geprüft und die Sammlung vorbereitet…"
+  },
   "ContentReport": {
     "Ready": "Berichtsvorschau",
     "Match": "Übereinstimmung bestätigt",

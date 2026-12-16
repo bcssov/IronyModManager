@@ -1,4 +1,22 @@
 {
+  "CollectionFiles": {
+    "Files": "Fichier de collection",
+    "Order": "Irony v2 · Ordre et données des membres uniquement",
+    "Standard": "Irony v2 · Ordre et correctif éventuel",
+    "Whole": "Irony v2 · Ordre, correctif éventuel et fichiers des mods",
+    "External": "Le JSON du lanceur contient l’ordre des mods distants. Il exclut les fichiers locaux, le correctif et l’historique.",
+    "Replace": "Remplacer et activer",
+    "Resolved": "Identifiés",
+    "Install": "Installer les mods locaux et les descripteurs",
+    "NoPatch": "Aucun correctif dans l’archive",
+    "Wrong": "La source appartient à un autre jeu.",
+    "Failed": "Vérifiez le format, les autorisations, la destination et le propriétaire du correctif.",
+    "Partial": "Collection enregistrée. Installation des descripteurs incomplète. Actualisez et vérifiez les mods installés.",
+    "Done": "Collection enregistrée et activée",
+    "Omitted": "Omis",
+    "Target": "Nom de destination (facultatif)",
+    "Waiting": "Vérification des fichiers et préparation de la collection…"
+  },
   "ContentReport": {
     "Ready": "Aperçu du rapport",
     "Match": "Correspondance vérifiée",

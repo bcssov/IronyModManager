@@ -139,6 +139,8 @@ namespace IronyModManager.Storage.Common
         /// <returns><c>true</c> if XXXX, <c>false</c> otherwise.</returns>
         bool SetModCollections(IEnumerable<IModCollection> modCollections);
 
+        void PublishImportedCollections(IEnumerable<IModCollection> rows);
+
         /// <summary>
         /// Sets Irony-local mod display-name preferences.
         /// </summary>

@@ -1,4 +1,22 @@
 {
+  "CollectionFiles": {
+    "Files": "合集文件",
+    "Order": "Irony v2 · 仅包含顺序和成员数据",
+    "Standard": "Irony v2 · 顺序及已有补丁",
+    "Whole": "Irony v2 · 顺序、已有补丁和模组文件",
+    "External": "启动器 JSON 包含远程模组的顺序，省略本地文件、补丁和历史数据。",
+    "Replace": "替换并激活",
+    "Resolved": "已匹配",
+    "Install": "安装本地模组和描述文件",
+    "NoPatch": "压缩包不含补丁",
+    "Wrong": "源文件属于另一款游戏。",
+    "Failed": "请检查格式、权限、目标位置和补丁归属。",
+    "Partial": "合集已保存。描述文件安装不完整，请刷新并检查已安装的模组。",
+    "Done": "合集已保存并激活",
+    "Omitted": "已省略",
+    "Target": "目标名称（可选）",
+    "Waiting": "正在检查文件并准备合集…"
+  },
   "ContentReport": {
     "Ready": "报告预览",
     "Match": "验证匹配",
