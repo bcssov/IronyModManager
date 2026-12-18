@@ -16,6 +16,8 @@ internal sealed class StagedProfileStore
     public string WriteAndValidate(string stagingPath, LegacyProfile profile, MappedPreferences mapped, Personalization choices = null, OwnershipPlan plan = null)
     {
         string expected;
+        var installed = profile?.AppState?.InstalledModsSearchTerm;
+        var members = profile?.AppState?.CollectionModsSearchTerm;
         var jump = profile?.AppState?.CollectionJumpOnPositionChange ?? false;
         using (var host = new EngineHost(stagingPath, null, runPostStartup: false, receipt: plan?.Receipt))
         {
@@ -70,10 +72,12 @@ internal sealed class StagedProfileStore
             if (choices != null && !host.Get<ApplicationPreferences>().ConfigureOnboarding(preferences, choices.Locale, choices.Appearance))
                 throw new InvalidDataException("The selected application preferences are unsupported.");
 
-            if (jump)
+            if (jump || installed != null || members != null)
             {
                 var state = storage.GetAppState();
-                state.CollectionJumpOnPositionChange = true;
+                state.CollectionJumpOnPositionChange = jump;
+                state.InstalledModsSearchTerm = installed;
+                state.CollectionModsSearchTerm = members;
                 if (!storage.SetAppState(state)) throw new InvalidDataException("Navigation preference rejected.");
             }
             expected = SerializeProfile(collections, aliases, games, preferences);
@@ -89,7 +93,9 @@ internal sealed class StagedProfileStore
         var reopened = validation.Get<IStorageProvider>();
         var actual = SerializeProfile(reopened.GetModCollections().ToArray(), reopened.GetModAliases().ToArray(),
             reopened.GetGameSettings().ToArray(), reopened.GetPreferences());
-        if (reopened.GetAppState().CollectionJumpOnPositionChange != jump || !string.Equals(expected, actual, StringComparison.Ordinal))
+        var presentation = reopened.GetAppState();
+        if (presentation.InstalledModsSearchTerm != installed || presentation.CollectionModsSearchTerm != members ||
+            presentation.CollectionJumpOnPositionChange != jump || !string.Equals(expected, actual, StringComparison.Ordinal))
         {
             throw new InvalidDataException("The reopened v2 profile differs from the converted data.");
         }

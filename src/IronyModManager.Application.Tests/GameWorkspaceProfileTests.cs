@@ -580,6 +580,12 @@ public sealed class GameWorkspaceProfileTests : IDisposable
         var result = Read(query with { Search = "Faraway" });
         var search = timer.Elapsed.TotalMilliseconds;
         Assert.Equal(521, Assert.Single(result.Rows).Position);
+            var find = query with { Search = "Faraway", Find = true };
+            var located = ws.BrowseCollections(find, null, default, complete: true);
+            Assert.Equal(refs, located.Rows.Select(r => r.Descriptor));
+            Assert.Equal(521, Assert.Single(located.Rows, r => r.Match).Position);
+            Assert.Equal(551, Read(find with { Search = "no-such-name" }).Filtered);
+            Assert.Equal(521, Assert.Single(Read(find with { Offset = 480 }).Rows, r => r.Match).Position);
         Assert.Equal(row.Id, Assert.Single(result.Included));
         timer.Restart();
         var sorted = Read(query with { Sort = "name", Descending = true });

@@ -935,6 +935,11 @@
       "Apply": "Aplicar",
       "Reset": "Restablecer",
       "Cancel": "Cancelar",
+      "ClearSearch": "Borrar búsqueda",
+      "PreviousMatch": "Resultado anterior",
+      "NextMatch": "Resultado siguiente",
+      "SaveFailed": "No se pudo guardar la búsqueda.",
+      "TooLong": "Búsqueda demasiado larga.",
       "CustomQuery": "Esta consulta personalizada no se puede representar por completo. Permanecerá sin cambios a menos que aplique o restablezca este filtro."
     }
   },

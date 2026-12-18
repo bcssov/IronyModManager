@@ -934,6 +934,11 @@
       "Apply": "应用",
       "Reset": "重置",
       "Cancel": "取消",
+      "ClearSearch": "清空搜索",
+      "PreviousMatch": "上一个匹配项",
+      "NextMatch": "下一个匹配项",
+      "SaveFailed": "无法保存搜索。",
+      "TooLong": "搜索内容过长。",
       "CustomQuery": "此自定义查询无法完整显示。除非应用或重置此筛选，否则查询将保持不变。"
     }
   },

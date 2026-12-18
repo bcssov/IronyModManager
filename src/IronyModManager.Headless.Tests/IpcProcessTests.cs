@@ -782,6 +782,51 @@ public sealed partial class EngineProcessTests
     }
 
     [Fact]
+    public async Task Search_terms_migrate_independently_and_survive_restart_without_rewriting_equal_preferences()
+    {
+        var source = NewDirectory("legacy");
+        var data = NewDirectory("data");
+        var file = Path.Combine(source, "Database_1.28.json");
+        WriteExecutionFixture(file, "Keep", "2026-01-01T00:00:00Z", data);
+        var items = JsonNode.Parse(File.ReadAllText(file));
+        var state = new { CollectionJumpOnPositionChange = true, InstalledModsSearchTerm = "  Ž && izvor:steam", CollectionModsSearchTerm = "custom:ABC" };
+        items.AsArray().Add(JsonSerializer.SerializeToNode(new { Type = "IronyModManager.Models.AppState", Name = "AppState", Value = state }));
+        File.WriteAllText(file, items.ToJsonString());
+        var legacy = File.ReadAllBytes(file);
+        async Task<JsonElement> Search(IpcChild child, string installed = null, string members = null)
+        {
+            await child.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 19, method = "mods.search.v1", @params = new { installed, members } }));
+            return await child.ReceiveAsync();
+        }
+
+        await using var ipc = StartIpc(data, legacyRoot: source);
+        var review = await InspectOnboarding(ipc);
+        Assert.Equal("Completed", await CompleteOnboarding(ipc, review, "migrate", review.GetProperty("token").GetString(), "hr", "light"));
+        await InitializeIpc(ipc);
+        var before = File.ReadAllBytes(StoreFile);
+        var original = (await Search(ipc)).GetProperty("result");
+        Assert.Equal(state.InstalledModsSearchTerm, original.GetProperty("installed").GetString());
+        Assert.Equal(state.CollectionModsSearchTerm, original.GetProperty("members").GetString());
+        Assert.Equal(original.GetRawText(), (await Search(ipc, state.InstalledModsSearchTerm)).GetProperty("result").GetRawText());
+        AssertError(await Search(ipc, "", new string('x', 257)), -32602, 19);
+        Assert.Equal(before, File.ReadAllBytes(StoreFile));
+        Assert.Equal(state.CollectionModsSearchTerm, (await Search(ipc, "")).GetProperty("result").GetProperty("members").GetString());
+        var query = new string('ž', 256);
+        Assert.Equal("", (await Search(ipc, members: query)).GetProperty("result").GetProperty("installed").GetString());
+        await StopIpc(ipc);
+
+        await using var reopened = StartIpc(data);
+        await InitializeIpc(reopened);
+        var restored = (await Search(reopened)).GetProperty("result");
+        Assert.Equal(query, restored.GetProperty("members").GetString());
+        Assert.Equal("", restored.GetProperty("installed").GetString());
+        await reopened.SendAsync("""{"jsonrpc":"2.0","id":20,"method":"collections.focus.v1","params":{"enabled":null}}""");
+        Assert.True((await reopened.ReceiveAsync()).GetProperty("result").GetBoolean());
+        Assert.Equal(legacy, File.ReadAllBytes(file));
+        await StopIpc(reopened);
+    }
+
+    [Fact]
     public async Task Collection_context_migrates_focus_and_removes_only_one_missing_slot()
     {
         var source = NewDirectory("legacy");

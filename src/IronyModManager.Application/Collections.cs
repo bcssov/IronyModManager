@@ -34,12 +34,14 @@ public sealed record CollectionQuery(
     [property: JsonRequired] int Offset,
     [property: JsonRequired] int Limit,
     [property: JsonRequired] string[] InstalledIds,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Anchor = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Anchor = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Find = false);
 
 public sealed record CollectionInfo(string Id, string Name, int Count, bool Selected, bool PatchEnabled, bool Collision);
 
 public sealed record MemberRow(int Position, string Descriptor, string Name, string Alias, string Version,
-    string Source, string RemoteId, string InstalledId, string Availability);
+    string Source, string RemoteId, string InstalledId, string Availability,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Match = false);
 
 public sealed record CollectionPage(Guid WorkspaceId, string Stamp, string GameId, long Scan, Guid Revision,
     string Selection, CollectionInfo Active, CollectionInfo Inspected, int CatalogOffset, int Count, CollectionInfo[] Choices,
@@ -145,6 +147,7 @@ public sealed partial class GameWorkspace
             var dataset = query.Scan == 0 ? null : installed;
             var authority = dataset == null ? "unknown" : dataset.Authoritative ? "current" : "cached";
             var restriction = safety.GetLock(game)?.Reason.ToString();
+            HashSet<int> hits = null;
             Occurrence[] ordered = [];
             string[] included = [];
             if (target == null) projection = null;
@@ -152,7 +155,12 @@ public sealed partial class GameWorkspace
             {
                 if (projection?.Id != target.Info.Id || projection.Scan != query.Scan)
                     projection = Resolve(target, dataset, authority, token);
-                ordered = projection.Order(query, mods, dataset, restriction, token);
+                // Search locates occurrences in the complete editable order. Legacy page
+                // consumers can still explicitly request a filtered projection.
+                if (query.Find && !string.IsNullOrWhiteSpace(query.Search))
+                    hits = projection.Order(query with { Sort = "order", Descending = false }, mods, dataset, restriction, token)
+                        .Select(row => row.Position).ToHashSet();
+                ordered = projection.Order(query.Find ? query with { Search = "" } : query, mods, dataset, restriction, token);
                 included = complete ? projection.Included.ToArray() : query.InstalledIds.Where(projection.Included.Contains).ToArray();
             }
             var offset = query.Offset;
@@ -167,7 +175,7 @@ public sealed partial class GameWorkspace
             var mapping = OperationTiming.Start();
             var rows = ordered.Skip(offset).Take(complete ? ordered.Length : query.Limit).Select(o => new MemberRow(o.Position,
                 Display(o.Descriptor, 512), Display(o.Mod.Name), Display(o.Mod.NameOverride), Display(o.Mod.Version, 64),
-                o.Mod.Source.ToString(), o.Mod.RemoteId?.ToString(CultureInfo.InvariantCulture), o.Id, o.Availability)).ToArray();
+                o.Mod.Source.ToString(), o.Mod.RemoteId?.ToString(CultureInfo.InvariantCulture), o.Id, o.Availability, hits?.Contains(o.Position) == true)).ToArray();
             token.ThrowIfCancellationRequested();
             OperationTiming.End("map", mapping, rows.Length);
             var nameOrder = target != null && target == library.Active && authority == "current" && restriction == null

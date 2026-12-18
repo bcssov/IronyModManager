@@ -935,6 +935,11 @@
       "Apply": "Primijeni",
       "Reset": "Poništi",
       "Cancel": "Odustani",
+      "ClearSearch": "Očisti pretragu",
+      "PreviousMatch": "Prethodni pogodak",
+      "NextMatch": "Sljedeći pogodak",
+      "SaveFailed": "Pretragu nije moguće spremiti.",
+      "TooLong": "Upit je predugačak.",
       "CustomQuery": "Ovaj prilagođeni upit nije moguće potpuno prikazati. Ostat će nepromijenjen osim ako primijenite ili poništite ovaj filtar."
     }
   },

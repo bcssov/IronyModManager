@@ -935,6 +935,11 @@
       "Apply": "Appliquer",
       "Reset": "Réinitialiser",
       "Cancel": "Annuler",
+      "ClearSearch": "Effacer la recherche",
+      "PreviousMatch": "Résultat précédent",
+      "NextMatch": "Résultat suivant",
+      "SaveFailed": "Impossible d’enregistrer la recherche.",
+      "TooLong": "Recherche trop longue.",
       "CustomQuery": "Cette requête personnalisée ne peut pas être représentée entièrement. Elle restera inchangée sauf si vous appliquez ou réinitialisez ce filtre."
     }
   },

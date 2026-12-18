@@ -1187,6 +1187,11 @@ namespace IronyModManager.Shared
                 public const string Apply = Prefix + "Apply";
                 public const string Reset = Prefix + "Reset";
                 public const string Cancel = Prefix + "Cancel";
+                public const string ClearSearch = Prefix + "ClearSearch";
+                public const string PreviousMatch = Prefix + "PreviousMatch";
+                public const string NextMatch = Prefix + "NextMatch";
+                public const string SaveFailed = Prefix + "SaveFailed";
+                public const string TooLong = Prefix + "TooLong";
                 public const string CustomQuery = Prefix + "CustomQuery";
             }
         }

@@ -935,6 +935,11 @@
       "Apply": "Anwenden",
       "Reset": "Zurücksetzen",
       "Cancel": "Abbrechen",
+      "ClearSearch": "Suche löschen",
+      "PreviousMatch": "Vorheriger Treffer",
+      "NextMatch": "Nächster Treffer",
+      "SaveFailed": "Suche konnte nicht gespeichert werden.",
+      "TooLong": "Suchanfrage zu lang.",
       "CustomQuery": "Diese benutzerdefinierte Abfrage kann nicht vollständig dargestellt werden. Sie bleibt unverändert, sofern Sie diesen Filter nicht anwenden oder zurücksetzen."
     }
   },
