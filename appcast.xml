@@ -4,10 +4,10 @@
 		<title>Irony Mod Manager</title>
 		<language>en</language>
 		<item>
-			<title>1.28.117</title>
+			<title>1.28.118</title>
 			<description>## Current Release Notes
 
-* Fix exporting whole collection with missing placeholder mods
+* Fixed missing standard mod directory bootstrap
 
 ## Release Notes 1.28
 
@@ -52,14 +52,14 @@
 * Improve macOS update experience with manual release-page updates
 * Improve conflict analysis equivalence filtering
 </description>
-			<pubDate>Wed, 16 Dec 2026 13:31:34 +01:00</pubDate>
-			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.117/linux-x64.zip" sparkle:version="1.28.117.18933" sparkle:shortVersionString="1.28.117" length="109366007" sparkle:os="linux" type="application/zip" sparkle:signature="gJsTGj9eVra0kLgRMymPDN6u3BySUncDGwhSWKqW3aNwHuZUPkpE5PbM5VZWjij2RnlSly2wgkcst6Nkpn9PBw=="/>
+			<pubDate>Sat, 19 Dec 2026 13:34:37 +01:00</pubDate>
+			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.118/linux-x64.zip" sparkle:version="1.28.118.43235" sparkle:shortVersionString="1.28.118" length="109365796" sparkle:os="linux" type="application/zip" sparkle:signature="rL70jHF5GjjPs2l4PkpjBKxGWZL4BfQOfsokGVaLZ4S0sPQzg1odO+Ck9l7RW8mEgJndRotKJ4EvlG9KpZUJCg=="/>
 		</item>
 		<item>
-			<title>1.28.117</title>
+			<title>1.28.118</title>
 			<description>## Current Release Notes
 
-* Fix exporting whole collection with missing placeholder mods
+* Fixed missing standard mod directory bootstrap
 
 ## Release Notes 1.28
 
@@ -104,14 +104,14 @@
 * Improve macOS update experience with manual release-page updates
 * Improve conflict analysis equivalence filtering
 </description>
-			<pubDate>Wed, 16 Dec 2026 13:31:48 +01:00</pubDate>
-			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.117/osx-x64.zip" sparkle:version="1.28.117.18933" sparkle:shortVersionString="1.28.117" length="96893977" sparkle:os="osx" type="application/zip" sparkle:signature="HQn0hM5/TincD03jmsUbFCwXU7klZW6ychiDqzpfpwIxUcscnYjfJcNuQpBZGFDJQclJwppJ6qoPTm66/FggAA=="/>
+			<pubDate>Sat, 19 Dec 2026 13:34:51 +01:00</pubDate>
+			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.118/osx-x64.zip" sparkle:version="1.28.118.43235" sparkle:shortVersionString="1.28.118" length="96893842" sparkle:os="osx" type="application/zip" sparkle:signature="WsiiqvSgj13CieUplsuDPr1+/47lll87VQes+lL3yQn2GXtqkjjsgTSmCM7TaLYX9G2t9pRr6SynMXvRln6cCA=="/>
 		</item>
 		<item>
-			<title>1.28.117</title>
+			<title>1.28.118</title>
 			<description>## Current Release Notes
 
-* Fix exporting whole collection with missing placeholder mods
+* Fixed missing standard mod directory bootstrap
 
 ## Release Notes 1.28
 
@@ -156,14 +156,14 @@
 * Improve macOS update experience with manual release-page updates
 * Improve conflict analysis equivalence filtering
 </description>
-			<pubDate>Wed, 16 Dec 2026 13:31:55 +01:00</pubDate>
-			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.117/win-x64-setup.zip" sparkle:version="1.28.117.18933" sparkle:shortVersionString="1.28.117" length="78615738" sparkle:os="windows" type="application/zip" sparkle:signature="nhdvb9IEb9k0RuC2YtZv79vhexL1YSS9t8wT/b4SBE2F0xBHORbg+xXbHPXcoA84M0bVgd6ZU3KVyGBaVy/0CA=="/>
+			<pubDate>Sat, 19 Dec 2026 13:34:59 +01:00</pubDate>
+			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.118/win-x64-setup.zip" sparkle:version="1.28.118.43235" sparkle:shortVersionString="1.28.118" length="78626220" sparkle:os="windows" type="application/zip" sparkle:signature="6owCIkNCK7lOFew0aNpuoa3hL384LepKR8Ic4Rfz4Km0XSJySBXlOPH3zL/ltyXkwyTUna9RbsV409tmFz0RCQ=="/>
 		</item>
 		<item>
-			<title>1.28.117</title>
+			<title>1.28.118</title>
 			<description>## Current Release Notes
 
-* Fix exporting whole collection with missing placeholder mods
+* Fixed missing standard mod directory bootstrap
 
 ## Release Notes 1.28
 
@@ -208,8 +208,8 @@
 * Improve macOS update experience with manual release-page updates
 * Improve conflict analysis equivalence filtering
 </description>
-			<pubDate>Wed, 16 Dec 2026 13:32:08 +01:00</pubDate>
-			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.117/win-x64.zip" sparkle:version="1.28.117.18933" sparkle:shortVersionString="1.28.117" length="109929894" sparkle:os="windows" type="application/zip" sparkle:signature="r2zOQmJwssiYpZnaKOtGhjIchpiBdJzFBPYsbL3FLRwU3OiUux6jg800vRydW5C5wfpv1Ww3jKd0pSlDSELpDQ=="/>
+			<pubDate>Sat, 19 Dec 2026 13:35:11 +01:00</pubDate>
+			<enclosure url="https://github.com/bcssov/IronyModManager/releases/download/v1.28.118/win-x64.zip" sparkle:version="1.28.118.43235" sparkle:shortVersionString="1.28.118" length="109929646" sparkle:os="windows" type="application/zip" sparkle:signature="iSEhJ2ZmN9iVxcfnmQvxnUqqqmWa1O26Xvexr/cgY4UQYzNDo87aoezdwan0MaOL6Snf+wQKWq0it2q1HodnDw=="/>
 		</item>
 	</channel>
 </rss>
