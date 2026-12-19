@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System;
 using AutoMapper;
 using AwesomeAssertions;
+using IronyModManager.IO.Common;
 using IronyModManager.IO.Common.Mods;
 using IronyModManager.IO.FileSystem;
 using IronyModManager.IO.Mods;
@@ -369,14 +370,20 @@ namespace IronyModManager.Tests.ViewModels.Controls
                     UserDir = mod.UserDir ?? []
                 });
                 var diskWriter = new ModWriter(logger, mapper.Object, new IronyModManager.IO.DriveInfoProvider(logger), Mock.Of<IMessageBus>());
-                var blockBootstrap = true;
+                var blockJsonBootstrap = true;
+                var gameLockDirectory = Path.Combine(data, PatchCompatibility.GameDirectory);
+                if (!json)
+                {
+                    // DescriptorMod bootstrap uses the physical guard rather than the JSON writer.
+                    File.WriteAllText(gameLockDirectory, "occupied guard path");
+                }
                 var writer = new Mock<IModWriter>();
                 writer.Setup(p => p.FormatPrefixModName(It.IsAny<string>(), It.IsAny<string>()))
                     .Returns((string prefix, string name) => diskWriter.FormatPrefixModName(prefix, name));
                 writer.Setup(p => p.CanWriteToModDirectoryAsync(It.IsAny<ModWriterParameters>()))
                     .Returns((ModWriterParameters p) => diskWriter.CanWriteToModDirectoryAsync(p));
                 writer.Setup(p => p.CreateModDirectoryAsync(It.IsAny<ModWriterParameters>()))
-                    .Returns((ModWriterParameters p) => blockBootstrap && p.Path == descriptorDirectory
+                    .Returns((ModWriterParameters p) => blockJsonBootstrap && p.Path == descriptorDirectory
                         ? Task.FromResult(false)
                         : diskWriter.CreateModDirectoryAsync(p));
                 writer.Setup(p => p.WriteDescriptorAsync(It.IsAny<ModWriterParameters>(), It.IsAny<bool>()))
@@ -401,7 +408,13 @@ namespace IronyModManager.Tests.ViewModels.Controls
                 view.LastRefreshAuthoritative.Should().BeFalse();
                 view.Mods.Should().BeEmpty();
 
-                blockBootstrap = false;
+                safety.GetLock(game).Reason.Should().Be(GameStateLockReason.WriteAccessFailure);
+                blockJsonBootstrap = false;
+                if (!json)
+                {
+                    File.ReadAllText(gameLockDirectory).Should().Be("occupied guard path");
+                    File.Delete(gameLockDirectory);
+                }
                 if (!json || recovery != DirectoryRecoveryCase.NewDescriptor)
                 {
                     Directory.CreateDirectory(output);

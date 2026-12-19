@@ -691,9 +691,11 @@ namespace IronyModManager.Services
         private async Task<bool> ValidateDiscoverySourcesAsync(IGame game, GameStateLockInfo revalidationLock)
         {
             var dataDirectory = game.UserDirectory;
-            var descriptorDirectory = Path.Combine(dataDirectory,
-                game.ModDescriptorType == ModDescriptorType.DescriptorMod ? Shared.Constants.ModDirectory : Shared.Constants.JsonModDirectory);
-            var hasGeneratedDescriptorDirectory = game.ModDescriptorType is ModDescriptorType.JsonMetadata or ModDescriptorType.JsonMetadataV2;
+            var descriptorDirectoryName = game.ModDescriptorType == ModDescriptorType.DescriptorMod
+                ? Shared.Constants.ModDirectory : Shared.Constants.JsonModDirectory;
+            var descriptorDirectory = Path.Combine(dataDirectory, descriptorDirectoryName);
+            var hasGeneratedDescriptorDirectory = game.ModDescriptorType is ModDescriptorType.DescriptorMod or
+                ModDescriptorType.JsonMetadata or ModDescriptorType.JsonMetadataV2;
             var sources = new List<string> { descriptorDirectory };
             sources.AddRange(game.WorkshopDirectory?.Where(p => !string.IsNullOrWhiteSpace(p)) ?? []);
             if (!string.IsNullOrWhiteSpace(game.CustomModDirectory))
@@ -725,12 +727,13 @@ namespace IronyModManager.Services
 
             // Only write after the other authoritative sources have passed discovery.
             return !initializeDescriptorDirectory ||
-                   await InitializeDescriptorDirectoryAsync(game, revalidationLock, dataDirectory, descriptorDirectory);
+                   await InitializeDescriptorDirectoryAsync(game, revalidationLock, dataDirectory, descriptorDirectoryName);
         }
 
         private async Task<bool> InitializeDescriptorDirectoryAsync(IGame game, GameStateLockInfo revalidationLock,
-            string dataDirectory, string descriptorDirectory)
+            string dataDirectory, string descriptorDirectoryName)
         {
+            var descriptorDirectory = Path.Combine(dataDirectory, descriptorDirectoryName);
             bool ownsBootstrap() => revalidationLock != null
                 ? gameStateSafetyService.IsCurrentRevalidation(game, revalidationLock)
                 : !gameStateSafetyService.IsLocked(game);
@@ -773,14 +776,28 @@ namespace IronyModManager.Services
 
             try
             {
+                if (descriptorDirectoryName == Shared.Constants.ModDirectory)
+                {
+                    var targets = new List<PatchTarget> { new(descriptorDirectory, null, GameData: dataDirectory, ProvisionStandard: true) };
+                    if (!string.IsNullOrWhiteSpace(game.CustomModDirectory))
+                    {
+                        // A pending reservation at the effective mod root must also block bootstrap.
+                        targets.Add(new PatchTarget(game.CustomModDirectory, null, GameData: dataDirectory));
+                    }
+
+                    using var provisioning = new PatchCompatibility().TryAcquireForStandardProvisioning(ownsBootstrap, [.. targets]);
+                    return provisioning != null && ownsBootstrap();
+                }
+
                 // Creation can also return false if the directory appeared since the earlier probe.
                 await ModWriter.CreateModDirectoryAsync(new ModWriterParameters
                 {
                     RootDirectory = dataDirectory,
-                    Path = Shared.Constants.JsonModDirectory
+                    Path = descriptorDirectoryName
                 });
             }
-            catch (Exception exception) when (fileSystemStateProbe.IsFileSystemAccessFailure(exception))
+            catch (Exception exception) when (exception is PatchCompatibilityException ||
+                                              fileSystemStateProbe.IsFileSystemAccessFailure(exception))
             {
                 LockFileSystemFailure(game, revalidationLock, GameStateLockReason.WriteAccessFailure, descriptorDirectory, exception);
                 return false;

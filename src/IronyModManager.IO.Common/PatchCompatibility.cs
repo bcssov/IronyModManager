@@ -26,8 +26,21 @@ public sealed class PatchCompatibility
 
     private static readonly AsyncLocal<Lease> active = new();
 
-    public IDisposable Acquire(params PatchTarget[] targets)
+    public IDisposable Acquire(params PatchTarget[] targets) => Acquire(targets, null);
+
+    public IDisposable TryAcquireForStandardProvisioning(Func<bool> ownsProvisioning, params PatchTarget[] targets)
     {
+        ArgumentNullException.ThrowIfNull(ownsProvisioning);
+        return Acquire(targets, ownsProvisioning);
+    }
+
+    private IDisposable Acquire(PatchTarget[] targets, Func<bool> ownsProvisioning)
+    {
+        if (ownsProvisioning?.Invoke() == false)
+        {
+            return null;
+        }
+
         try
         {
             var resolved = targets.Select(Normalize).ToArray();
@@ -61,7 +74,7 @@ public sealed class PatchCompatibility
                 var roots = GetRoots(resolved.Where(target => CheckPath(target.Root, target.OptionalRoot || target.ProvisionStandard))
                     .Select(target => target.Root));
                 ValidateOverlap(gameRoots, roots, resolved);
-                foreach (var target in resolved.Where(target => roots.ContainsKey(target.Root)))
+                foreach (var target in resolved.Where(target => target.ProvisionStandard || roots.ContainsKey(target.Root)))
                 {
                     InspectExisting(target);
                 }
@@ -72,6 +85,12 @@ public sealed class PatchCompatibility
                     {
                         throw new PatchCompatibilityException();
                     }
+                    if (ownsProvisioning?.Invoke() == false)
+                    {
+                        lease.Dispose();
+                        return null;
+                    }
+
                     Directory.CreateDirectory(target.Root);
                     CheckPath(target.Root, false);
                 }
