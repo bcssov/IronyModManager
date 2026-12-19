@@ -56,7 +56,7 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
         host?.Preferences.ApplyThreadCulture();
         if (operations?.Workspace.RecoveryRequired == true && request.Method is not ("game.run.v1" or "collections.files.v1" or "collections.result" or "session.shutdown"))
             throw new RpcMethodException(new(-32019, "Collection recovery required."));
-        if (request.Method is "workspace.inspect" or "workspace.recheck" or "game.select" or "game.configure" or
+        if (request.Method is "workspace.prepare.v1" or "workspace.inspect" or "workspace.recheck" or "game.select" or "game.configure" or
             "mods.reload.v1" or "mods.attributes.v1" or "mods.alias.v1" or "collections.edit" or "collections.select" or "mods.discover" or "preferences.locale.set" or "session.shutdown") Invalidate();
         switch (request.Method)
         {
@@ -110,6 +110,16 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
                 var save = Read<ConfigureParameters>(request.Parameters);
                 if (save.Draft == null) throw InvalidParameters();
                 return operations.Workspace.ChangeGame(save.Stamp, save.GameId, save.Draft, discoveryRoot, work.BeginCommit);
+            case "workspace.prepare.v1":
+                RequireInitialized();
+                var prepare = Read<SelectParameters>(request.Parameters);
+                if (prepare.Stamp?.Length != 64 || prepare.GameId?.Length is not (> 0 and <= 64)) throw InvalidParameters();
+                try
+                {
+                    return await operations.Workspace.InspectAsync(prepare.GameId, true, discoveryRoot, token,
+                        preparationStamp: prepare.Stamp, beginCommit: work.BeginCommit);
+                }
+                catch (DiscoveryException) { throw new RpcMethodException(new(-32018, "Workspace preparation expired.")); }
             case "workspace.recheck":
             case "workspace.inspect":
                 RequireInitialized();
@@ -403,7 +413,7 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
     // Shared by read-only qualification and the final handshake. Never construct a host here.
     private InitializeResult DescribeSession() =>
         new(Version, DescribeEngine(),
-            ["engine.info", "games.list", "game.context", "game.detect", "game.select", "game.configure", "workspace.recheck",
+            ["engine.info", "games.list", "game.context", "game.detect", "game.select", "game.configure", "workspace.recheck", "workspace.prepare.v1",
                 "game.dlc.v1", "game.intent.v1", "game.run.v1", "collections.files.v1", "reports.v1", "collections.clipboard.v1", "mods.search.v1", "collections.focus.v1", "collections.removeVirtual.v1", "mods.names.v1", "workspace.reconciled.v1", "workspace.inventory.v1", "workspace.subscribe.v1", "workspace.members.v1", "workspace.installed.v1", "workspace.credit.v1",
             "workspace.installed", "workspace.members", "workspace.next", "workspace.working", "workspace.flush", "workspace.inspect", "mods.page", "collections.page", "collections.select", "collections.edit", "collections.result", "collections.membership.v1", "collections.order.v1", "collections.interactive.v1", "collections.deselectAll.v1", "mods.targets.v1", "mods.review.v1", "mods.alias.v1", "mods.alias.result.v1", "mods.reload.review.v1", "mods.reload.plan.v1", "mods.reload.v1", "mods.reload.result.v1", "mods.attributes.review.v1", "mods.attributes.v1", "mods.attributes.result.v1", "mods.discover", "preferences.locale.get", "preferences.locale.set",
                 "preferences.appearance.get", "session.shutdown", "$/cancelRequest", "onboarding.inspect",

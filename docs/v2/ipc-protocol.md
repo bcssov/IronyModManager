@@ -36,6 +36,7 @@ The engine process starts in a waiting state. Call `session.initialize` before e
 | `game.detect` | { stamp, folder, dataPicker } | Normalize a picked data directory or detect configuration from installation. |
 | `game.select` | { stamp, gameId } | Save active preference only. |
 | `game.configure` | { stamp, gameId, draft } | Save active game settings only. |
+| `workspace.prepare.v1` | `{ "gameId": "Stellaris", "stamp": "…" }` | Active configuration only. Prepare the standard root when eligible, then return a full refresh snapshot. Stale authority returns -32018. |
 | `workspace.recheck` | Same as workspace.inspect | Use refresh true with a game for guarded read-only source verification. |
 | `workspace.inspect` | `{ "gameId": "Stellaris", "refresh": false }` | Optional [workspace observation](#optional-workspace-inspection). |
 | `collections.select` | Reviewed game and collection context | Optional [stored collection selection](#stored-collection-selection). |
@@ -101,6 +102,8 @@ The client can then send discovery and shutdown requests.
 ```
 
 ### Game transitions
+
+The optional `workspace.prepare.v1` capability requires both description and initialization. The desktop supplies the stamp from initial game.context or a confirmed selection or source configuration change. Older engines retain inspection and recheck. Ordinary Refresh, Retry and the explicit Recheck button retain read-only discovery for a displayed snapshot. The engine resolves all paths. A refused operation can return a snapshot with the actual lock reason and observed source states. A current configuration lock can coexist with an authoritative read. Preparation never releases a safety lock or automatically retries an uncertain write.
 
 These optional RPC 1.0 methods require an initialized session. The desktop requires matching catalogs, workspace.inspect, mods.page and all five new capabilities on the qualified connection at description and initialization. Without the group retain the supported inspection, preview or discovery surface. No new profile schema or minimum binary version is required.
 

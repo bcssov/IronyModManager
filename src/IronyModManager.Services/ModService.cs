@@ -858,13 +858,29 @@ namespace IronyModManager.Services
             return new DiscoverySources(data, descriptor, steam, custom);
         }
 
+        public virtual async Task PrepareStandardDirectoryAsync(IGame game, string profile, GameStateLockInfo configurationLock, Action authorize)
+        {
+            ArgumentNullException.ThrowIfNull(authorize);
+            if (game.ModDescriptorType != ModDescriptorType.DescriptorMod) return;
+            using var mutex = await modReadLock.LockAsync();
+            if (configurationLock != null
+                ? !gameStateSafetyService.IsCurrentRevalidation(game, configurationLock)
+                : gameStateSafetyService.IsLocked(game)) return;
+            // A valid earlier catalog (even an empty one) proves this binding
+            // was already observed. Never replace a lost source on restart.
+            if (new DescriptorCatalog(StorageProvider, game, profile, modFactory, default).Load()) return;
+            authorize();
+            await ValidateDiscoverySourcesAsync(game, configurationLock, authorize: authorize);
+        }
+
         private async Task<bool> ValidateDiscoverySourcesAsync(IGame game, GameStateLockInfo revalidationLock,
-            bool allowDescriptorInitialization = true)
+            bool allowDescriptorInitialization = true, Action authorize = null)
         {
             var dataDirectory = game.UserDirectory;
             var sources = DiscoveryDirectories(game);
             var descriptorDirectory = sources[0];
-            var hasGeneratedDescriptorDirectory = game.ModDescriptorType is ModDescriptorType.JsonMetadata or ModDescriptorType.JsonMetadataV2;
+            var hasGeneratedDescriptorDirectory = game.ModDescriptorType is ModDescriptorType.DescriptorMod or
+                ModDescriptorType.JsonMetadata or ModDescriptorType.JsonMetadataV2;
 
             var initializeDescriptorDirectory = false;
             foreach (var source in sources.Distinct(StringComparer.Ordinal))
@@ -891,15 +907,19 @@ namespace IronyModManager.Services
 
             // Only write after the other authoritative sources have passed discovery.
             return !initializeDescriptorDirectory ||
-                   await InitializeDescriptorDirectoryAsync(game, revalidationLock, dataDirectory, descriptorDirectory);
+                   await InitializeDescriptorDirectoryAsync(game, revalidationLock, dataDirectory, descriptorDirectory, authorize);
         }
 
         private async Task<bool> InitializeDescriptorDirectoryAsync(IGame game, GameStateLockInfo revalidationLock,
-            string dataDirectory, string descriptorDirectory)
+            string dataDirectory, string descriptorDirectory, Action authorize)
         {
-            bool ownsBootstrap() => revalidationLock != null
-                ? gameStateSafetyService.IsCurrentRevalidation(game, revalidationLock)
-                : !gameStateSafetyService.IsLocked(game);
+            bool ownsBootstrap()
+            {
+                authorize?.Invoke();
+                return revalidationLock != null
+                    ? gameStateSafetyService.IsCurrentRevalidation(game, revalidationLock)
+                    : !gameStateSafetyService.IsLocked(game);
+            }
 
             var parent = fileSystemStateProbe.CheckDirectory(dataDirectory);
             if (parent.State != FileSystemPathState.Available)
@@ -939,6 +959,21 @@ namespace IronyModManager.Services
 
             try
             {
+                if (game.ModDescriptorType == ModDescriptorType.DescriptorMod)
+                {
+                    var targets = new List<PatchTarget> { new(descriptorDirectory, null, GameData: dataDirectory, ProvisionStandard: true) };
+                    if (!string.IsNullOrWhiteSpace(game.CustomModDirectory))
+                    {
+                        // A pending reservation at the effective mod root must also block bootstrap.
+                        targets.Add(new PatchTarget(game.CustomModDirectory, null, GameData: dataDirectory));
+                    }
+
+                    using var provisioning = new PatchCompatibility().TryAcquireForStandardProvisioning(ownsBootstrap, [.. targets]);
+                    if (provisioning == null || !ownsBootstrap()) return false;
+                    if (fileSystemStateProbe.CheckDirectory(descriptorDirectory).State == FileSystemPathState.Available) return true;
+                    throw new PatchCompatibilityException();
+                }
+
                 // Creation can also return false if the directory appeared since the earlier probe.
                 await ModWriter.CreateModDirectoryAsync(new ModWriterParameters
                 {
@@ -946,7 +981,8 @@ namespace IronyModManager.Services
                     Path = Shared.Constants.JsonModDirectory
                 });
             }
-            catch (Exception exception) when (fileSystemStateProbe.IsFileSystemAccessFailure(exception))
+            catch (Exception exception) when (exception is PatchCompatibilityException ||
+                                              fileSystemStateProbe.IsFileSystemAccessFailure(exception))
             {
                 LockFileSystemFailure(game, revalidationLock, GameStateLockReason.WriteAccessFailure, descriptorDirectory, exception);
                 return false;

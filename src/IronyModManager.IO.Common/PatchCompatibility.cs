@@ -31,7 +31,14 @@ public sealed class PatchCompatibility
     // Only the ownership coordinator may inspect pending evidence under a held lock.
     internal IDisposable Coordinate(PatchTarget[] targets) => Acquire(targets, true);
 
-    private IDisposable Acquire(PatchTarget[] targets, bool recover)
+    public IDisposable TryAcquireForStandardProvisioning(Func<bool> ownsProvisioning, params PatchTarget[] targets)
+    {
+        ArgumentNullException.ThrowIfNull(ownsProvisioning);
+        if (!ownsProvisioning()) return null;
+        return Acquire(targets, false, ownsProvisioning);
+    }
+
+    private IDisposable Acquire(PatchTarget[] targets, bool recover, Func<bool> ownsProvisioning = null)
     {
         try
         {
@@ -66,13 +73,26 @@ public sealed class PatchCompatibility
                 var roots = GetRoots(resolved.Where(target => CheckPath(target.Root, target.OptionalRoot || target.ProvisionStandard))
                     .Select(target => target.Root));
                 ValidateOverlap(gameRoots, roots, resolved);
-                foreach (var target in resolved.Where(target => roots.ContainsKey(target.Root)))
+                foreach (var target in resolved.Where(target => roots.ContainsKey(target.Root) || ownsProvisioning != null && target.ProvisionStandard))
                 {
                     InspectExisting(target, recover);
                 }
 
+                // Bootstrap holds D, then the existing R leases before creating the missing
+                // standard R. All locks are nonblocking. Never borrow recovery privileges.
+                if (ownsProvisioning != null && roots.Count != 0)
+                {
+                    LockRoots(roots, OwnershipDirectory, lease);
+                    Recheck(resolved.Where(target => roots.ContainsKey(target.Root)), roots);
+                }
+
                 foreach (var target in resolved.Where(target => target.ProvisionStandard && !roots.ContainsKey(target.Root)))
                 {
+                    if (ownsProvisioning?.Invoke() == false)
+                    {
+                        lease.Dispose();
+                        return null;
+                    }
                     if (PatchRootLock.IdentifyDirectory(target.GameData) != gameRoots[target.GameData])
                     {
                         throw new PatchCompatibilityException();
@@ -87,7 +107,7 @@ public sealed class PatchCompatibility
                     throw new PatchCompatibilityException();
                 }
                 ValidateOverlap(gameRoots, finalRoots, resolved);
-                LockRoots(finalRoots, OwnershipDirectory, lease);
+                LockRoots(finalRoots, OwnershipDirectory, lease, ownsProvisioning == null ? null : roots);
                 if (gameRoots.Any(pair => PatchRootLock.IdentifyDirectory(pair.Key) != pair.Value))
                 {
                     throw new PatchCompatibilityException();
@@ -136,7 +156,8 @@ public sealed class PatchCompatibility
         }
     }
 
-    private static void LockRoots(SortedDictionary<string, PatchRootLock.Identity> roots, string lockDirectory, Lease lease)
+    private static void LockRoots(SortedDictionary<string, PatchRootLock.Identity> roots, string lockDirectory, Lease lease,
+        SortedDictionary<string, PatchRootLock.Identity> held = null)
     {
         foreach (var (root, identity) in roots.GroupBy(pair => pair.Value).Select(group => group.First()))
         {
@@ -144,6 +165,7 @@ public sealed class PatchCompatibility
             {
                 throw new PatchCompatibilityException();
             }
+            if (held?.ContainsValue(identity) == true) continue;
             var control = Path.Combine(root, lockDirectory);
             if (!CheckPath(control, true))
             {

@@ -1471,6 +1471,84 @@ public sealed partial class EngineProcessTests
         await StopIpc(ipc);
     }
 
+    [Theory]
+    [InlineData("fresh")]
+    [InlineData("configured")]
+    [InlineData("occupied")]
+    [InlineData("protected")]
+    [InlineData("locked")]
+    [InlineData("parent")]
+    public async Task Standard_bootstrap_requires_current_active_authority(string mode)
+    {
+        var data = Path.Combine(root, "first-use");
+        var mod = Path.Combine(data, "mod");
+        if (mode != "parent") Directory.CreateDirectory(data);
+        if (mode == "occupied") File.WriteAllText(mod, "keep");
+        if (mode == "protected") File.WriteAllText(Path.Combine(data, ".irony-patch.json"), "keep");
+        await using var ipc = StartIpc(mode == "configured" ? null : data);
+        var init = await InitializeIpc(ipc);
+        Assert.Contains("workspace.prepare.v1", init.GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()));
+        async Task<JsonElement> Call(string method, object parameters)
+        {
+            await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 42, method, @params = parameters }));
+            return await ipc.ReceiveAsync();
+        }
+
+        const string gameId = "Stellaris";
+        var context = (await Call("game.context", new { })).GetProperty("result").GetProperty("context");
+        var stamp = context.GetProperty("stamp").GetString();
+        if (context.GetProperty("activeGameId").GetString() != gameId)
+            stamp = (await Call("game.select", new { gameId, stamp })).GetProperty("result").GetProperty("context").GetProperty("stamp").GetString();
+        if (mode == "configured")
+        {
+            var draft = new { executable = "", data, custom = "", arguments = "", closeAfterLaunch = true, refreshDescriptors = false };
+            var saved = (await Call("game.configure", new { gameId, stamp, draft })).GetProperty("result");
+            Assert.Equal("changed", saved.GetProperty("status").GetString());
+            AssertError(await Call("workspace.prepare.v1", new { gameId, stamp }), -32018, 42);
+            stamp = saved.GetProperty("context").GetProperty("stamp").GetString();
+        }
+        var profile = File.ReadAllBytes(StoreFile);
+        AssertError(await Call("workspace.prepare.v1", new { gameId, stamp = new string('0', 64) }), -32018, 42);
+        AssertError(await Call("workspace.prepare.v1", new { gameId = "vic3", stamp }), -32018, 42);
+        await Call("workspace.inspect", new { gameId, refresh = mode == "locked" });
+        Assert.False(Directory.Exists(mod));
+        if (mode is "fresh" or "locked") Assert.Empty(Directory.GetFileSystemEntries(data));
+        var result = (await Call("workspace.prepare.v1", new { gameId, stamp })).GetProperty("result");
+        Assert.Equal(mode is "fresh" or "configured", result.GetProperty("discovery").GetProperty("authoritative").GetBoolean());
+        Assert.Equal(mode is "fresh" or "configured", Directory.Exists(mod));
+        if (mode == "configured") Assert.Equal("ConfigurationChanged", result.GetProperty("lockReason").GetString());
+        Assert.False(Directory.Exists(Path.Combine(data, "irony-mod")));
+        if (mode == "fresh")
+        {
+            Assert.Equal("available", result.GetProperty("configuration").GetProperty("sources").GetProperty("descriptors").GetString());
+            Assert.Equal(0, result.GetProperty("discovery").GetProperty("total").GetInt32());
+            Assert.True(File.Exists(Path.Combine(mod, ".irony-ownership-v1", "guard.lock")));
+            Directory.Move(mod, mod + "-offline");
+            var lost = (await Call("workspace.prepare.v1", new { gameId, stamp })).GetProperty("result");
+            Assert.Equal("ExpectedSourceMissing", lost.GetProperty("lockReason").GetString());
+            Assert.False(Directory.Exists(mod));
+        }
+        else Assert.False(string.IsNullOrEmpty(result.GetProperty("lockReason").GetString()));
+        if (mode == "parent") Assert.False(Directory.Exists(data));
+        if (mode == "occupied") Assert.Equal("keep", File.ReadAllText(mod));
+        if (mode == "protected") Assert.Equal("keep", File.ReadAllText(Path.Combine(data, ".irony-patch.json")));
+        Assert.Equal(profile, File.ReadAllBytes(StoreFile));
+        await StopIpc(ipc);
+        if (mode != "fresh") return;
+
+        await using var reopened = StartIpc(data);
+        await InitializeIpc(reopened);
+        await reopened.SendAsync("""{"jsonrpc":"2.0","id":43,"method":"game.context"}""");
+        var next = (await reopened.ReceiveAsync()).GetProperty("result").GetProperty("context");
+        await reopened.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 44, method = "workspace.prepare.v1",
+            @params = new { gameId, stamp = next.GetProperty("stamp") } }));
+        var offline = (await reopened.ReceiveAsync()).GetProperty("result");
+        Assert.Equal("ExpectedSourceMissing", offline.GetProperty("lockReason").GetString());
+        Assert.True(offline.GetProperty("discovery").GetProperty("cached").GetBoolean());
+        Assert.False(Directory.Exists(mod));
+        await StopIpc(reopened);
+    }
+
     [Fact]
     public async Task Ipc_workspace_projects_only_bounded_rows_and_retains_known_empty_cache()
     {

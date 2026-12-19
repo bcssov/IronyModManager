@@ -22,7 +22,8 @@ public sealed partial class GameWorkspace
     private long revision;
 
     // A null inspection is identity-only. Never scan games just to restore the picker.
-    public async Task<WorkspaceSnapshot> InspectAsync(string gameId, bool refresh, DiscoveryRoot root, CancellationToken token, bool recheck = false, long? replacing = null)
+    public async Task<WorkspaceSnapshot> InspectAsync(string gameId, bool refresh, DiscoveryRoot root, CancellationToken token, bool recheck = false, long? replacing = null,
+        string preparationStamp = null, Action beginCommit = null)
     {
         token.ThrowIfCancellationRequested();
         GameCatalog catalog;
@@ -33,6 +34,10 @@ public sealed partial class GameWorkspace
             if (replacing != null && installed?.Revision != replacing)
                 throw new DiscoveryException("expired", "Retired recovery.");
             catalog = ObserveCatalog(root);
+            if (beginCommit != null && (!requireAdmission || !refresh || recheck || replacing != null ||
+                string.IsNullOrEmpty(gameId) || Context(root, out var selectedGame, catalog).Stamp != preparationStamp ||
+                selectedGame?.Abrv != gameId))
+                throw new DiscoveryException("expired", "Workspace preparation superseded.");
             observation = ++revision;
             if (refresh || installed != null && (!installed.IsGame(gameId) || installed.Root != root))
             {
@@ -56,6 +61,40 @@ public sealed partial class GameWorkspace
         var sources = mods.InspectSources(game);
         var eligible = sources.Data is "available" or "missing" or "unavailable" &&
             sources.Custom != "invalid" && sources.Workshop != "invalid";
+        // A committed configuration change can prepare its new source while the
+        // exact configuration lock is current. The following scan cannot unlock it.
+        var configurationLock = beginCommit != null ? safety.GetLock(game) : null;
+        if (configurationLock != null && safety.IsCurrentRevalidation(game, configurationLock))
+            recheck = true;
+
+        // Only an explicit active-game command may bootstrap. A root lost during
+        // this session must still surface as missing, not as a new empty catalog.
+        if (beginCommit != null && eligible && sources is { Data: "available", Descriptors: "missing" })
+        {
+            bool first;
+            lock (selectionLock)
+                first = !cacheSources.TryGetValue(game.Type, out var previous) || previous != SourceKey(game);
+            if (first)
+            {
+                void Authorize()
+                {
+                    lock (selectionLock)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        if (generation != inspectionGeneration || Context(root, out var current).Stamp != preparationStamp ||
+                            current?.Abrv != gameId)
+                            throw new DiscoveryException("expired", "Workspace preparation superseded.");
+                        ApplyRoot(current, root);
+                        if (SourceKey(current) != SourceKey(game))
+                            throw new DiscoveryException("expired", "Sources changed.");
+                        beginCommit();
+                    }
+                }
+
+                await mods.PrepareStandardDirectoryAsync(game, catalogProfile, configurationLock, Authorize);
+                sources = mods.InspectSources(game);
+            }
+        }
         var executable = game.ExecutableLocation;
         var launch = entry.SteamLaunch ? "steam" : string.IsNullOrWhiteSpace(executable) ? "unset" :
             !Path.IsPathFullyQualified(executable) || executable.IndexOfAny(Path.GetInvalidPathChars()) >= 0 ? "invalid" :
