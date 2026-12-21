@@ -22,7 +22,7 @@ Within the authorized task, use evidence to decide whether to decouple operation
 
 For material changes, inform Mario of current behavior and known rationale, the concrete risk or limitation, the proposed change and its advantages, effects on behavior, persistence, migration and compatibility, and the validation plan. Allow owner correction. Routine design choices can proceed. Obtain an explicit decision for material product policy, intentional functional deviations, irreversible data transformation or scope expansion. Preserve safety guarantees and task-specific mutation limits. Obtain owner acceptance and explicit authorization before committing or pushing.
 
-The lead owns implementation and may delegate investigation, adversarial audit, verification and code review to Irony Astra v2 Auditor. The auditor independently evaluates the requirements above, actual safety risks, architectural boundaries and concrete test evidence. Findings require a defect, regression, violated contract or material risk. A difference from v1 alone is insufficient.
+The lead owns implementation and may delegate investigation, adversarial audit, verification and code review to Irony Forseti v2, the independent auditor. The auditor independently evaluates the requirements above, actual safety risks, architectural boundaries and concrete test evidence. Findings require a defect, regression, violated contract or material risk. A difference from v1 alone is insufficient.
 
 ## Core engineering principles
 
