@@ -598,6 +598,75 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.Equal([custom.Replace('\\', '/') + "/", local.Replace('\\', '/') + "/"], Paths());
     }
 
+    // Describes Apply while irony-mod still exists. #120 S3 removes the registration file, not the order.
+    [Theory]
+    [InlineData(ModDescriptorType.JsonMetadata, "content_load.json")]
+    [InlineData(ModDescriptorType.JsonMetadataV2, "playsets.json")]
+    public async Task Json_apply_puts_an_enabled_patch_mod_last(ModDescriptorType type, string file)
+    {
+        using var game = new SourceGame(this, type);
+        var custom = game.Add(game.Custom, "zulu", "Zulu");
+        var local = game.Add(game.Local, "one", "One");
+        game.Collection(("irony-mod/zulu.json", custom), ("irony-mod/one.json", local));
+        var row = game.Storage.GetModCollections().Single();
+        var key = row.PatchDirectoryName;
+        var patch = Directory.CreateDirectory(Path.Combine(game.Local, key)).FullName;
+        OwnFixture(row, game.Data, game.Local, patch, Guid.NewGuid());
+        var payload = Path.Combine(patch, "common", "fix.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(payload));
+        File.WriteAllText(payload, "a = 1");
+        void Enable(bool enabled)
+        {
+            row.PatchModEnabled = enabled;
+            Assert.True(game.Storage.SetModCollections([row]));
+            game.Restart();
+        }
+        async Task<GameRun> Apply()
+        {
+            await game.Healthy();
+            var page = game.Page();
+            return await game.Workspace.RunAsync(new(page.WorkspaceId, "test", page.Revision, game.Scan, page.Inspection), null, profile.FullName,
+                "apply", null, () => { }, _ => { }, default);
+        }
+        string[] Order()
+        {
+            var root = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(game.Data, file))).RootElement;
+            var list = type == ModDescriptorType.JsonMetadata ? root.GetProperty("enabledMods") : root.GetProperty("playsets")[0].GetProperty("orderedListMods");
+            return list.EnumerateArray().Select(m => m.GetProperty("path").GetString().Replace('\\', '/').TrimEnd('/')).ToArray();
+        }
+        var mods = new[] { custom, local }.Select(p => p.Replace('\\', '/')).ToArray();
+        var registration = Path.Combine(game.Data, "irony-mod", key + ".json");
+        // The launcher database of JsonMetadata games needs the mappings the host registers at startup.
+        var orm = game.Get<IronyModManager.IO.Common.Mods.IModWriter>().GetType().Assembly.GetTypes().Single(t => typeof(PostStartup).IsAssignableFrom(t));
+        ((PostStartup)Activator.CreateInstance(orm)).OnPostStartup();
+        var metadata = Path.Combine(patch, ".metadata", "metadata.json");
+
+        Enable(true);
+        var run = await Apply();
+        Assert.Equal("applied", run.Status);
+        Assert.True(run.PatchChanged);
+        Assert.Equal([.. mods, patch.Replace('\\', '/')], Order());
+        Assert.Equal(key, System.Text.Json.JsonDocument.Parse(File.ReadAllText(metadata)).RootElement.GetProperty("name").GetString());
+        Assert.Equal([registration], Directory.GetFiles(Path.Combine(game.Data, "irony-mod"), "*.json"));
+
+        // The patch is not a mod of its own, and applying again changes nothing.
+        await game.Healthy();
+        Assert.Equal(["One", "Zulu"], game.Installed().Select(r => r.Name).Order());
+        run = await Apply();
+        Assert.Equal("applied", run.Status);
+        Assert.False(run.PatchChanged);
+        Assert.Equal([.. mods, patch.Replace('\\', '/')], Order());
+
+        // Disabling removes it from the order and drops the registration, but keeps the patch itself.
+        Enable(false);
+        run = await Apply();
+        Assert.Equal("applied", run.Status);
+        Assert.True(run.PatchChanged);
+        Assert.Equal(mods, Order());
+        Assert.False(File.Exists(registration));
+        Assert.Equal("a = 1", File.ReadAllText(payload));
+    }
+
     [Theory]
     [InlineData("custom")]
     [InlineData("local")]
