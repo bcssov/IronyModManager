@@ -308,7 +308,7 @@ namespace IronyModManager.Tests.ViewModels.Controls
         [InlineData(ModDescriptorType.DescriptorMod, DirectoryRecoveryCase.ExistingDescriptor)]
         [InlineData(ModDescriptorType.JsonMetadata, DirectoryRecoveryCase.NoWorkshopMods)]
         [InlineData(ModDescriptorType.DescriptorMod, DirectoryRecoveryCase.NoWorkshopMods)]
-        [InlineData(ModDescriptorType.JsonMetadata, DirectoryRecoveryCase.PartialWriteFailure)]
+        [InlineData(ModDescriptorType.DescriptorMod, DirectoryRecoveryCase.PartialWriteFailure)]
         public async Task Data_directory_recovery_should_publish_synchronized_workshop_mods_before_unlocking(
             ModDescriptorType descriptorType, DirectoryRecoveryCase recovery)
         {
@@ -423,7 +423,14 @@ namespace IronyModManager.Tests.ViewModels.Controls
                 {
                     var seedService = createService(new Cache(), new GameStateSafetyService(probe, logger));
                     var seeded = await seedService.InstallModsAsync([]);
-                    seeded.Should().ContainSingle(result => result.Installed && !result.Invalid);
+                    if (json)
+                    {
+                        seeded.Should().BeNullOrEmpty();
+                    }
+                    else
+                    {
+                        seeded.Should().ContainSingle(result => result.Installed && !result.Invalid);
+                    }
                     writer.Invocations.Clear();
                 }
 
@@ -436,7 +443,8 @@ namespace IronyModManager.Tests.ViewModels.Controls
                         isCurrent().Should().BeTrue();
                         view.LastRefreshAuthoritative.Should().BeFalse();
                         readRegularCache().Should().BeNull();
-                        Directory.EnumerateFiles(output, "*" + extension).Should().HaveCount(expectedMods);
+                        // JSON games read their mods from the source folders and install no descriptors.
+                        Directory.EnumerateFiles(output, "*" + extension).Should().HaveCount(json ? 0 : expectedMods);
                         return view.RevalidateModsAsync(game, revalidationLock, isCurrent, skipOverlay: true);
                     },
                     reset: null,
@@ -481,7 +489,7 @@ namespace IronyModManager.Tests.ViewModels.Controls
                     installed.IsValid.Should().BeTrue();
                 }
                 writer.Verify(p => p.WriteDescriptorAsync(It.IsAny<ModWriterParameters>(), It.IsAny<bool>()),
-                    recovery == DirectoryRecoveryCase.NewDescriptor ? Times.Once() : Times.Never());
+                    !json && recovery == DirectoryRecoveryCase.NewDescriptor ? Times.Once() : Times.Never());
 
                 IEnumerable<IMod> readRegularCache() => cache.Get<IEnumerable<IMod>>(
                     new CacheGetParameters { Region = "Mods", Prefix = game.Type, Key = "RegularMods" });

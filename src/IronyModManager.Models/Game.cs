@@ -143,6 +143,12 @@ namespace IronyModManager.Models
         public virtual ModDescriptorType ModDescriptorType { get; set; }
 
         /// <summary>
+        /// Gets a value indicating whether Irony manages generated descriptor files for this game.
+        /// </summary>
+        /// <value><c>true</c> if descriptor files exist; otherwise, <c>false</c>.</value>
+        public virtual bool HasDescriptorFiles => ModDescriptorType == ModDescriptorType.DescriptorMod;
+
+        /// <summary>
         /// Gets or sets the name.
         /// </summary>
         /// <value>The name.</value>

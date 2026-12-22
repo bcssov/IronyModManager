@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json.Serialization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -6,7 +7,8 @@ using IronyModManager.Services.Common;
 
 namespace IronyModManager.Application;
 
-public sealed record ReloadReview(DescriptorReview Menu, DescriptorOffer Reload);
+public sealed record ReloadReview(DescriptorReview Menu, DescriptorOffer Reload,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DescriptorOffer Refresh = null);
 public sealed record ReloadReport(DescriptorCommand Command, string Status, Guid? Confirmation = null,
     int Delete = 0, int Create = 0, int Update = 0, int WithoutReplacement = 0, int Deleted = 0, int Created = 0,
     int Updated = 0, int Unchanged = 0, string Problem = null);
@@ -37,7 +39,10 @@ public sealed partial class GameWorkspace
             reloadReview = null;
             reviewedAlias = null;
             attributeReview = null;
+            refreshReview = null;
             var menu = request.Target.InstalledId == null ? null : ReviewAttributes(request, root, token);
+            Context(root, out var game);
+            if (game?.HasDescriptorFiles == false) return new(menu, null, OfferRefresh(request.Target, root));
             var scope = ReloadContext(request.Target, root) ? installed.Scope(request, true) : null;
             if (scope != null) reloadReview = new(scope);
             return new(menu, scope?.Offer);
@@ -54,6 +59,8 @@ public sealed partial class GameWorkspace
         ModTargetQuery query;
         lock (selectionLock)
         {
+            Context(root, out var selected);
+            if (selected?.HasDescriptorFiles == false) return new(command, "unsupported");
             var review = reloadReview;
             var prior = review?.Scope;
             if (prior?.Offer.Ticket != command.Ticket || execute != (review.Evidence != null) ||

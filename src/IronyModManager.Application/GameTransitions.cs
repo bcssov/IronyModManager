@@ -68,7 +68,7 @@ public sealed partial class GameWorkspace
             else
             {
                 if (draft == before.Draft) return new("unchanged", before);
-                if (!Valid(draft, before)) return new("invalid", before);
+                if (!Valid(draft, before) || draft.RefreshDescriptors && !target.HasDescriptorFiles) return new("invalid", before);
                 // With no explicit data override a different executable may change
                 // the launcher-derived data root even when the draft paths match.
                 sourcesChanged = before.Draft.Data != draft.Data || before.Draft.Custom != draft.Custom ||
@@ -79,7 +79,8 @@ public sealed partial class GameWorkspace
                 target.CustomModDirectory = draft.Custom;
                 target.LaunchArguments = draft.Arguments;
                 target.CloseAppAfterGameLaunch = draft.CloseAfterLaunch;
-                target.RefreshDescriptors = draft.RefreshDescriptors;
+                // An imported value stays stored but has no effect without descriptor files.
+                if (target.HasDescriptorFiles) target.RefreshDescriptors = draft.RefreshDescriptors;
             }
 
             beginCommit();
@@ -135,9 +136,9 @@ public sealed partial class GameWorkspace
         var saved = entry?.Saved;
         var draft = game == null ? null : new GameDraft(saved?.ExecutableLocation ?? "", saved?.UserDirectory ?? "",
             saved?.CustomModDirectory ?? "", saved?.LaunchArguments ?? "", saved?.CloseAppAfterGameLaunch ?? true,
-            saved?.RefreshDescriptors ?? false);
+            saved?.RefreshDescriptors == true && game.HasDescriptorFiles);
         var effective = game == null ? null : new GameDraft(game.ExecutableLocation ?? "", game.UserDirectory ?? "",
-            game.CustomModDirectory ?? "", game.LaunchArguments ?? "", game.CloseAppAfterGameLaunch, game.RefreshDescriptors);
+            game.CustomModDirectory ?? "", game.LaunchArguments ?? "", game.CloseAppAfterGameLaunch, game.RefreshDescriptors && game.HasDescriptorFiles);
         var defaults = game == null ? null : games.RegisteredDefaults(game);
         var reset = defaults == null ? null : new GameDraft(defaults.ExecutableLocation ?? "", defaults.UserDirectory ?? "", "", defaults.LaunchArguments ?? "", true, false);
         var stamp = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(

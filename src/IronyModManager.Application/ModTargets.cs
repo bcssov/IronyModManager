@@ -36,6 +36,7 @@ public sealed partial class GameWorkspace
         {
             reloadReview = null;
             attributeReview = null;
+            refreshReview = null;
             reviewedAlias = null;
             var reply = ResolveTargets(query, root, token, out var mod, out var eligible);
             if (!eligible) return new(reply, null);
@@ -62,15 +63,16 @@ public sealed partial class GameWorkspace
                 if (!ReferenceEquals(mod, review.Mod)) return new(edit, "stale");
                 if (!eligible) return new(edit, "blocked");
                 token.ThrowIfCancellationRequested();
-                var status = working.Alias(mod, edit.Value, beginCommit);
+                var status = working.Alias(mod, installed?.Mods.Where(m => m.Game == mod.Game) ?? [], edit.Value, beginCommit);
                 if (status == "changed")
                 {
                     installed.Rename(mod);
+                    // A missing member can share a key with an installed copy, or hold the alias that copy inherits.
+                    var shown = installed.Mods.Where(m => m.Game == mod.Game).Select(m => (Mod: m, Alias: m.NameOverride)).ToArray();
+                    working.ApplyAliases(shown.Select(s => s.Mod).Concat(projection?.Rows.Select(r => r.Mod) ?? []).ToHashSet<IMod>(System.Collections.Generic.ReferenceEqualityComparer.Instance));
+                    foreach (var (changed, _) in shown.Where(s => s.Mod.NameOverride != s.Alias)) installed.Rename(changed);
                     if (projection != null)
                     {
-                        foreach (var row in projection.Rows)
-                            if (string.Equals(row.Mod.DescriptorFile, mod.DescriptorFile, StringComparison.OrdinalIgnoreCase))
-                                row.Mod.NameOverride = mod.NameOverride;
                         projection = new Projection(projection.Id, projection.Scan, projection.Rows, projection.Included);
                     }
                 }

@@ -19,7 +19,7 @@ using Xunit;
 
 namespace IronyModManager.Application.Tests;
 
-public sealed class GameWorkspaceProfileTests : IDisposable
+public sealed partial class GameWorkspaceProfileTests : IDisposable
 {
     private readonly DirectoryInfo profile = Directory.CreateTempSubdirectory("irony-application-");
 

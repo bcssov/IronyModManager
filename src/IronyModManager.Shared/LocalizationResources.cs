@@ -1132,6 +1132,7 @@ namespace IronyModManager.Shared
             public const string Failed = Prefix + "Failed";
             public const string Cancelled = Prefix + "Cancelled";
             public const string Uncertain = Prefix + "Uncertain";
+            public const string Refresh = Prefix + "Refresh";
             public const string CheckNew = Prefix + "CheckNew";
             public const string Delete = Prefix + "Delete";
             public const string Delete_All = Prefix + "Delete_All";

@@ -332,6 +332,17 @@ Negotiate mods.reload.review.v1, mods.reload.plan.v1, mods.reload.v1 and mods.re
 - Execute uses a fresh attempt and the confirmation ticket for the same action. Completed counters deleted, created and updated are separate from planned totals. Status complete, missing, refused, stale, failed, uncertain, cancelled or recovery describes the outcome. Missing means known absence of replacements. An unverifiable effect is uncertain. Problem identifies the affected descriptor when known. A latest-attempt lookup with the identical command returns its receipt. A conflicting command is stale and an unknown lookup is unconfirmed. Never replay an uncertain write.
 - The ordered worker serializes plans and effects. Intake, cancellation and coalesced workspace.changed.v1 progress remain separate. The optional reload signal is planning, deleting, installing or reconciling and may skip phases. It is not a receipt. Use workspace.reconciled.v1 and fresh projections on the replacement scan. Lost publication requires reading current state. Control frames retain the ordinary size limit.
 
+### Games without descriptor files (#120)
+
+Victoria 3 and Europa Universalis V keep `.metadata/metadata.json` inside each mod folder. Negotiate `workspace.descriptorFiles.v1` on description and initialization. It adds the boolean `descriptorFiles` to the workspace configuration. False means there are no descriptors to install, lock or delete. Attribute and reload reviews then carry no offer. `mods.reload.plan.v1` and `mods.reload.v1` answer `unsupported`. `game.configure` refuses `refreshDescriptors: true`. An imported value stays stored, reads as false and has no effect on Apply.
+
+Negotiate `mods.refresh.v1` and `mods.refresh.result.v1` together. For these games `mods.reload.review.v1` adds a `refresh` offer with ticket, single and bulk flags. The field is absent when there is no offer, including every game with descriptor files and every locked or stale workspace.
+
+- `mods.refresh.v1` takes the ticket, a fresh attempt UUID and action refresh or refreshAll. Both read Workshop, `<data>/mod` and the custom folder completely, because a copy found in one source can change the key of a row from another.
+- Status is refreshed, unavailable, stale or unsupported. Unavailable means a source could not be read and the workspace is now locked. Stale publishes nothing.
+- It writes no game or mod file and takes no lease. It never releases a safety lock.
+- `mods.refresh.result.v1` returns the last receipt for the identical command, stale for a conflicting one and unconfirmed for an unknown one. The refreshed list arrives through the ordinary publication path.
+
 ## Registered name inspection
 
 Negotiate `mods.names.v1` on description and initialization. The optional discovery field `duplicateNames` counts groups. Only a positive value from authoritative discovery opens inspection. Absence alone makes no assertion about completeness. The read takes workspaceId, gameId, revision and a zero-based participant offset. It echoes the query, returns total participant count and up to 48 rows with scan-local group number, name label (256 characters), descriptor, source, decimal remoteId if present and validity. Groups can span pages. Reject expired scans, invalid offsets and cached results. Discard superseded replies. Inspection leaves filter and mutation authority unchanged.

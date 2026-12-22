@@ -70,11 +70,11 @@ public sealed partial class GameWorkspace
                     (library.Active != null) != scope.Inspection.HasValue || library.Active == null && !launch ||
                     projection?.Rows.Any(row => row.Availability == "ambiguous") == true) return result;
                 if (confirmation != null && (previous?.Ticket != confirmation || previous.Scope != scope ||
-                    previous.Mode != mode || !launch || !game.RefreshDescriptors)) return result;
+                    previous.Mode != mode || !launch || !game.RefreshDescriptors || !game.HasDescriptorFiles)) return result;
                 if (service.CheckDispatch(game, mode) is string failure) return new(failure);
                 phase("flush");
                 if (!Drain()) return new("save");
-                if (launch && game.RefreshDescriptors)
+                if (launch && game.RefreshDescriptors && game.HasDescriptorFiles)
                 {
                     phase("planning");
                     var dataset = installed;

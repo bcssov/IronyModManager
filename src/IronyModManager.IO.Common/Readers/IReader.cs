@@ -31,6 +31,17 @@ namespace IronyModManager.IO.Common.Readers
 
         IReadOnlyList<IFileInfo> DescriptorInventory(string path);
 
+        /// <summary>
+        /// Finds mod folders by their metadata file, at most two levels below a root. Any entry
+        /// that cannot be classified or read throws; it is never reported as an absent mod.
+        /// </summary>
+        IReadOnlyList<MetadataFolder> MetadataInventory(string root, string metadata, System.Threading.CancellationToken token);
+
+        /// <summary>
+        /// Reads one folder's metadata file. Returns null only when the file is verifiably absent.
+        /// </summary>
+        IFileInfo ReadMetadata(string folder, string metadata);
+
         IReadOnlyList<ContentDigest> HashContent(string path, string[] prefixes, bool patch, System.Threading.CancellationToken token);
         string[] Inventory(string path, System.Threading.CancellationToken token);
 

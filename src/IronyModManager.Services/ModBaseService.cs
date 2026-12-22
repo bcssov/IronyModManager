@@ -46,7 +46,7 @@ namespace IronyModManager.Services
     /// Implements the <see cref="IronyModManager.Services.BaseService" />
     /// </summary>
     /// <seealso cref="IronyModManager.Services.BaseService" />
-    public abstract class ModBaseService(
+    public abstract partial class ModBaseService(
         ICache cache,
         IEnumerable<IDefinitionInfoProvider> definitionInfoProviders,
         IReader reader,
@@ -689,11 +689,20 @@ namespace IronyModManager.Services
             {
                 return mods;
             }
+            else if (!game.HasDescriptorFiles)
+            {
+                var sources = ReadSourceMods(game, ignorePatchMods, catalog);
+                if (useCache)
+                {
+                    Cache.Set(new CacheAddParameters<IEnumerable<IMod>> { Region = ModsCacheRegion, Prefix = game.Type, Key = GetModsCacheKey(ignorePatchMods), Value = sources });
+                }
+                return sources;
+            }
             else
             {
                 var result = new ConcurrentBag<IMod>();
                 var aliases = StorageProvider.GetModAliases()?.Where(p => p.Game.Equals(game.Type, StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
-                var directory = Path.Combine(game.UserDirectory, game.ModDescriptorType == ModDescriptorType.DescriptorMod ? Shared.Constants.ModDirectory : Shared.Constants.JsonModDirectory);
+                var directory = Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory);
                 var installedMods = catalog == null ? Reader.Read(directory) : Reader.DescriptorInventory(directory);
                 if (installedMods?.Count() > 0)
                 {
@@ -711,7 +720,7 @@ namespace IronyModManager.Services
                         mod.Name = string.IsNullOrWhiteSpace(mod.Name) ? string.Empty : mod.Name;
                         mod.Version = string.IsNullOrWhiteSpace(mod.Version) ? string.Empty : mod.Version;
                         mod.IsLocked = installedMod.IsReadOnly;
-                        mod.DescriptorFile = game.ModDescriptorType == ModDescriptorType.DescriptorMod ? $"{Shared.Constants.ModDirectory}/{installedMod.FileName}" : $"{Shared.Constants.JsonModDirectory}/{installedMod.FileName}";
+                        mod.DescriptorFile = $"{Shared.Constants.ModDirectory}/{installedMod.FileName}";
                         mod.Source = GetModSource(installedMod);
                         if (mod.Source == ModSource.Paradox)
                         {
@@ -938,6 +947,20 @@ namespace IronyModManager.Services
             // while holding the lease, including cross-game references.
             var leaves = StorageProvider.CollectionLinks()?.Select(c => c.Patch).ToHashSet(StringComparer.OrdinalIgnoreCase);
             return targets.Select(t => t with { RequireAbsent = leaves == null || leaves.Contains(t.Leaf) }).ToArray();
+        }
+
+        /// <summary>
+        /// Gets the steam mod identifier.
+        /// </summary>
+        /// <param name="path">The path.</param>
+        /// <returns>System.Int32.</returns>
+        protected virtual long GetSteamModId(string path)
+        {
+            var name = Path.GetFileNameWithoutExtension(path);
+#pragma warning disable CA1806 // Do not ignore method results
+            long.TryParse(name.Replace(Constants.Steam_mod_id, string.Empty), out var id);
+#pragma warning restore CA1806 // Do not ignore method results
+            return id;
         }
 
         /// <summary>

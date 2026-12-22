@@ -144,6 +144,13 @@ namespace IronyModManager.Models.Common
         ModDescriptorType ModDescriptorType { get; set; }
 
         /// <summary>
+        /// Gets a value indicating whether Irony manages generated descriptor files for this game.
+        /// Derived from <see cref="ModDescriptorType" />; it is never stored or registered.
+        /// </summary>
+        /// <value><c>true</c> if descriptor files exist; otherwise, <c>false</c>.</value>
+        bool HasDescriptorFiles { get; }
+
+        /// <summary>
         /// Gets or sets the name.
         /// </summary>
         /// <value>The name.</value>

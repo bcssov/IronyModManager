@@ -25,6 +25,7 @@ public partial class ModService
     public ReloadEffects ReloadDescriptors(IGame game, ISourceCensus scan, IMod[] installed, IMod[] delete,
         string confirmation, Func<bool> current, Action<string> progress, CancellationToken token, string[] package = null)
     {
+        if (!game.HasDescriptorFiles) return new("unsupported");
         var report = new ReloadEffects("refused");
         var attempted = false;
         string problem = null;

@@ -889,6 +889,7 @@
     "Failed": "失败",
     "Cancelled": "已取消",
     "Uncertain": "未确认",
+    "Refresh": "刷新模组列表",
     "CheckNew": "检查新模组",
     "Delete": "删除并重载",
     "Delete_All": "全部删除并重载",

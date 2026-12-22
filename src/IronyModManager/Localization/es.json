@@ -890,6 +890,7 @@
     "Failed": "Fallidos",
     "Cancelled": "Cancelados",
     "Uncertain": "Sin confirmar",
+    "Refresh": "Actualizar lista de modificaciones",
     "CheckNew": "Ver nuevas modificaciones",
     "Delete": "Eliminar y Recargar",
     "Delete_All": "Eliminar Todo y volver a cargar",

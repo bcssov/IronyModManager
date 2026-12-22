@@ -81,7 +81,12 @@ internal sealed class SourceCensus : ISourceCensus
     private string Key(params object[] values) =>
         Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(values)));
 
-    private bool Healthy() => roots.Select((root, i) => reader.ProbeSource(root).Identity == identities[i]).All(x => x);
+    private bool Healthy() => roots.Select((root, i) =>
+    {
+        var observed = reader.ProbeSource(root);
+        // Denied and unavailable roots have no identity either. They never match an absent binding.
+        return identities[i] != null && (observed.Kind == SourceKind.Absent ? ModSources.Missing : observed.Identity) == identities[i];
+    }).All(x => x);
 
     // A clipboard replacement may omit many members. Recheck even unseen registrations
     // because a newly registered homonym can invalidate a previously unique resolution.
@@ -90,9 +95,8 @@ internal sealed class SourceCensus : ISourceCensus
         try
         {
             if (!RootsCurrent(game) || registrations == null) return false;
-            var directory = Path.Combine(game.UserDirectory, game.ModDescriptorType == ModDescriptorType.DescriptorMod
-                ? Shared.Constants.ModDirectory : Shared.Constants.JsonModDirectory);
-            var files = reader.DescriptorInventory(directory);
+            var files = game.HasDescriptorFiles ? reader.DescriptorInventory(Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory))
+                : new ModSources(reader, game, token).Read().Select(e => e.Folder.File).ToArray();
             if (files.Count != registrations.Count) return false;
             foreach (var file in files)
             {

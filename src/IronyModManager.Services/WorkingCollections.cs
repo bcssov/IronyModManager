@@ -45,23 +45,30 @@ public partial class ModCollectionService
                 foreach (var group in mods.GroupBy(m => m.Game, StringComparer.OrdinalIgnoreCase))
                 {
                     var entries = byGame[group.Key].ToLookup(a => a.DescriptorFile, StringComparer.OrdinalIgnoreCase);
+                    var installed = new ModAliases(byGame[group.Key], group.Where(m => !m.IsVirtual).Select(m => m.DescriptorFile));
+                    // A missing member shows only its own alias.
                     foreach (var mod in group)
-                        mod.NameOverride = entries[mod.DescriptorFile].FirstOrDefault()?.NameOverride;
+                        mod.NameOverride = (mod.IsVirtual ? entries[mod.DescriptorFile].FirstOrDefault() : installed.Find(mod.DescriptorFile))?.NameOverride;
                 }
             }
         }
 
-        public string Alias(IMod mod, string input, Action beginCommit)
+        public string Alias(IMod mod, IEnumerable<IMod> installed, string input, Action beginCommit)
         {
             lock (gate)
             {
                 if (!CanAlias(mod)) return "blocked";
                 var old = Aliases.SingleOrDefault(a => Matches(a, mod));
                 var value = string.IsNullOrWhiteSpace(input) ? null : input.Trim();
-                if (old?.NameOverride != mod.NameOverride) return "stale";
-                if (old == null && value == null || value != null && value == old?.NameOverride) return "unchanged";
+                // An alias inherited from a vanished copy is edited by giving this mod its own entry.
+                var descriptors = installed.Select(m => m.DescriptorFile).ToArray();
+                IModAlias Shown() => mod.IsVirtual ? Aliases.FirstOrDefault(a => Matches(a, mod)) :
+                    new ModAliases(Aliases.Where(a => string.Equals(a.Game, mod.Game, StringComparison.OrdinalIgnoreCase)), descriptors).Find(mod.DescriptorFile);
+                var shown = Shown();
+                if (shown?.NameOverride != mod.NameOverride) return "stale";
+                if (shown == null && value == null || value != null && value == shown?.NameOverride) return "unchanged";
                 var next = Aliases.ToList();
-                if (value == null) next.Remove(old);
+                if (value == null) next.Remove(shown);
                 else
                 {
                     var entry = create();
@@ -76,7 +83,8 @@ public partial class ModCollectionService
                 aliases = replacement;
                 aliasesDirty = true;
                 Schedule();
-                mod.NameOverride = value;
+                // Clearing its own alias can uncover an inherited one.
+                mod.NameOverride = Shown()?.NameOverride;
                 return "changed";
             }
         }

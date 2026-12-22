@@ -890,6 +890,7 @@
     "Failed": "Failed",
     "Cancelled": "Cancelled",
     "Uncertain": "Unconfirmed",
+    "Refresh": "Refresh Mod List",
     "CheckNew": "Check New Mods",
     "Delete": "Delete And Reload",
     "Delete_All": "Delete All And Reload",

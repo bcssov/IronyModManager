@@ -32,7 +32,7 @@ public sealed partial class GameWorkspace
         {
             var review = ReviewMod(request.Target, root, token);
             Context(root, out var game);
-            if (installed is { Authoritative: true, LockReason: null, Plan: not null } && !safety.IsLocked(game))
+            if (installed is { Authoritative: true, LockReason: null, Plan: not null } && game?.HasDescriptorFiles == true && !safety.IsLocked(game))
                 attributeReview = installed.Scope(request);
             return new(review, attributeReview?.Offer);
         }
@@ -45,6 +45,8 @@ public sealed partial class GameWorkspace
             throw new DiscoveryException("invalid", "Invalid descriptor command.");
         lock (selectionLock)
         {
+            Context(root, out var selected);
+            if (selected?.HasDescriptorFiles == false) return new(command, "unsupported");
             var review = attributeReview;
             if (review?.Offer.Ticket != command.Ticket) return new(command, "stale");
             attributeReview = null;

@@ -127,7 +127,7 @@ public partial class ModCollectionService
         // Cached browse records deliberately omit dependency, replace_path and metadata fields.
         if (!delete)
         {
-            var inventory = Reader.DescriptorInventory(Path.Combine(game.UserDirectory,registry))
+            var inventory = !game.HasDescriptorFiles ? null : Reader.DescriptorInventory(Path.Combine(game.UserDirectory,registry))
                 .ToDictionary(x=>x.FileName,StringComparer.Ordinal);
             var parsed = new Dictionary<string,IMod>(StringComparer.Ordinal);
             var args = new ModParserArgs { BaseSteamDirectory = game.BaseSteamGameDirectory,
@@ -138,8 +138,20 @@ public partial class ModCollectionService
                 var sourceMod = sources[i];
                 if (!parsed.TryGetValue(sourceMod.DescriptorFile,out var full))
                 {
-                    var file = inventory[Path.GetFileName(sourceMod.DescriptorFile)];
-                    full = Mapper.Map<IMod>(ModParser.Parse(file.Content,MapDescriptorModType(game.ModDescriptorType),args));
+                    if (inventory == null)
+                    {
+                        // The mod folder is the only source. The caller matches the complete catalog,
+                        // including every metadata proof, before and after this read.
+                        var metadata = Reader.ReadMetadata(sourceMod.FullPath,Shared.Constants.DescriptorJsonMetadata) ??
+                            throw new IOException("Source metadata disappeared.");
+                        full = ParseMetadata(game,metadata);
+                        full.FileName = sourceMod.FileName;
+                    }
+                    else
+                    {
+                        var file = inventory[Path.GetFileName(sourceMod.DescriptorFile)];
+                        full = Mapper.Map<IMod>(ModParser.Parse(file.Content,MapDescriptorModType(game.ModDescriptorType),args));
+                    }
                     if ((full.Name ?? "") != sourceMod.Name || (full.FileName ?? "") != sourceMod.FileName)
                         throw new IOException("Registration changed.");
                     full.FullPath = sourceMod.FullPath;

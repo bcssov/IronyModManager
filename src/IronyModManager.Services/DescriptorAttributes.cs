@@ -15,7 +15,7 @@ public partial class ModService
 {
     public bool AllowsAttribute(IGame game, IMod mod)
     {
-        if (mod == null || mod.IsVirtual || mod.Game != game.Type || string.IsNullOrWhiteSpace(mod.DescriptorFile) ||
+        if (!game.HasDescriptorFiles || mod == null || mod.IsVirtual || mod.Game != game.Type || string.IsNullOrWhiteSpace(mod.DescriptorFile) ||
             IsPatchModInternal(mod.Name)) return false;
         var path = mod.FullPath ?? "";
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;

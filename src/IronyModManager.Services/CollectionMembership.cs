@@ -93,10 +93,14 @@ public partial class ModCollectionService
                     string.IsNullOrWhiteSpace(m.DescriptorFile))) return new("blocked");
                 var descriptors = rows.Take(count).Select(r => r.Descriptor).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 var added = new List<StoredMember>(additions.Count);
+            var keys = new ModKeys();
+            // Copies can share a legacy key, so a stored row with this key may name another copy.
+            // The inspected projection already decided inclusion by resolving every stored row.
+            var chosen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var (mod, included) in additions)
                 {
                     token.ThrowIfCancellationRequested();
-                    if (included || !descriptors.Add(mod.DescriptorFile)) continue;
+                    if (included || !(keys.IsSourceKey(mod.DescriptorFile) ? chosen : descriptors).Add(mod.DescriptorFile)) continue;
                     // Each historical column is a prefix. Preserve gaps and insert before any metadata-only tail.
                     var fields = count == 0 ? MemberFields.Descriptor | MemberFields.Name | MemberFields.Path | MemberFields.Source
                         : rows[count - 1].Fields;

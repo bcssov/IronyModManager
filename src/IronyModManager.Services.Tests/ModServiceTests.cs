@@ -2808,7 +2808,7 @@ namespace IronyModManager.Services.Tests
         [InlineData(true, true, ModDescriptorType.JsonMetadata)]  // B: the generated descriptor root exists and is empty.
         [InlineData(true, false, ModDescriptorType.JsonMetadata)] // C: only the normal mod root is missing.
         [InlineData(false, true, ModDescriptorType.JsonMetadataV2)]
-        public async Task Json_descriptor_discovery_should_bootstrap_the_generated_directory(
+        public async Task Json_discovery_should_list_sources_and_only_create_the_transitional_directory(
             bool descriptorDirectoryExists, bool modDirectoryExists, ModDescriptorType descriptorType)
         {
             DISetup.SetupContainer();
@@ -2870,11 +2870,10 @@ namespace IronyModManager.Services.Tests
                 parser.Setup(p => p.Parse(It.IsAny<IEnumerable<string>>(), It.IsAny<DescriptorModType>(), It.IsAny<ModParserArgs>()))
                     .Returns(new ModObject());
                 var reader = new Mock<IReader>();
-                var jsonReader = new JsonModFileReader();
-                reader.Setup(p => p.Read(descriptorDirectory, It.IsAny<IEnumerable<string>>(), It.IsAny<bool>()))
-                    .Returns(() => jsonReader.Read(descriptorDirectory));
-                reader.Setup(p => p.GetFileInfo(workshopMod, Shared.Constants.DescriptorJsonMetadata))
-                    .Returns(() => new FileInfo { Content = File.ReadAllLines(metadata) });
+                var diskReader = new Reader([], logger);
+                reader.Setup(p => p.ProbeSource(It.IsAny<string>())).Returns((string path) => diskReader.ProbeSource(path));
+                reader.Setup(p => p.MetadataInventory(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<System.Threading.CancellationToken>()))
+                    .Returns((string root, string file, System.Threading.CancellationToken token) => diskReader.MetadataInventory(root, file, token));
 
                 var diskWriter = new ModWriter(logger, mapper.Object, new IO.DriveInfoProvider(logger), Mock.Of<IMessageBus>());
                 var writer = new Mock<IModWriter>();
@@ -2889,11 +2888,11 @@ namespace IronyModManager.Services.Tests
                 var service = GetService(new Mock<IStorageProvider>(), parser, reader, mapper, writer,
                     new Mock<IGameService>(), fileSystemStateProbe: observedProbe, gameStateSafetyService: safety);
 
-                // Revalidate with no generated descriptors to read or differences to write.
+                // The folder requirement is removed in a later slice. The list itself comes from the sources.
                 var refreshLock = safety.BeginRevalidation(game, "Data Directory changed");
                 var refresh = await service.RevalidateInstalledModsAsync(game, refreshLock);
                 refresh.IsAuthoritative.Should().BeTrue();
-                refresh.Mods.Should().BeEmpty();
+                refresh.Mods.Should().ContainSingle().Which.DescriptorFile.Should().Be("irony-mod/ugc_123456.json");
                 checkedSources[0].Path.Should().Be(descriptorDirectory);
                 checkedSources[0].State.Should().Be(descriptorDirectoryExists
                     ? FileSystemPathState.Available : FileSystemPathState.Missing);
@@ -2911,27 +2910,58 @@ namespace IronyModManager.Services.Tests
                     Directory.Delete(descriptorDirectory);
                     var startup = await service.RefreshInstalledModsAsync(game);
                     startup.IsAuthoritative.Should().BeTrue();
-                    startup.Mods.Should().BeEmpty();
+                    startup.Mods.Should().ContainSingle();
                     safety.IsLocked(game).Should().BeFalse();
-                    Directory.Delete(descriptorDirectory);
                 }
 
-                writer.Invocations.Clear();
-                var syncLock = safety.BeginRevalidation(game, "Synchronize before refresh");
-                (await service.InstallModsAsync(game, [], syncLock)).Should().BeTrue();
-
-                writer.Verify(p => p.CreateModDirectoryAsync(It.Is<ModWriterParameters>(
-                    value => value.RootDirectory == data && value.Path == Shared.Constants.ModDirectory)), Times.Once);
-                writer.Verify(p => p.CreateModDirectoryAsync(It.Is<ModWriterParameters>(
-                    value => value.RootDirectory == data && value.Path == Shared.Constants.JsonModDirectory)),
-                    Times.Exactly(descriptorDirectoryExists ? 1 : 2));
-                Directory.Exists(modDirectory).Should().BeTrue();
-                Directory.EnumerateFiles(descriptorDirectory, "*.json").Should().ContainSingle();
-                var refreshed = await service.RevalidateInstalledModsAsync(game, syncLock);
-                refreshed.IsAuthoritative.Should().BeTrue();
-                refreshed.Mods.Should().ContainSingle();
-                safety.CompleteRevalidation(game, syncLock).Should().BeTrue();
+                writer.Verify(p => p.WriteDescriptorAsync(It.IsAny<ModWriterParameters>(), It.IsAny<bool>()), Times.Never);
+                Directory.EnumerateFileSystemEntries(descriptorDirectory).Should().BeEmpty();
+                Directory.Exists(modDirectory).Should().Be(modDirectoryExists);
                 safety.IsLocked(game).Should().BeFalse();
+            }
+            finally
+            {
+                temp.Delete(recursive: true);
+            }
+        }
+
+        [Theory]
+        [InlineData(SourceKind.Denied, false)]
+        [InlineData(SourceKind.Unavailable, false)]
+        [InlineData(SourceKind.Unsafe, false)]
+        [InlineData(SourceKind.Ambiguous, false)]
+        [InlineData(SourceKind.Unsupported, false)]
+        [InlineData(SourceKind.Archive, false)]
+        [InlineData(SourceKind.Directory, true)]
+        public async Task Json_local_folder_that_cannot_be_read_should_lock(SourceKind kind, bool readFails)
+        {
+            DISetup.SetupContainer();
+            var temp = Directory.CreateTempSubdirectory("IronyJsonSource-");
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(temp.FullName, Shared.Constants.JsonModDirectory));
+                var local = Path.Combine(temp.FullName, Shared.Constants.ModDirectory);
+                var game = new Game
+                {
+                    Type = Shared.Constants.GamesTypes.Victoria3.Id, ModDescriptorType = ModDescriptorType.JsonMetadata,
+                    UserDirectory = temp.FullName, CustomModDirectory = string.Empty, WorkshopDirectory = []
+                };
+                var reader = new Mock<IReader>();
+                reader.Setup(p => p.ProbeSource(It.IsAny<string>())).Returns((string path) =>
+                    new PhysicalSource(path == local ? kind : SourceKind.Directory, "id"));
+                reader.Setup(p => p.MetadataInventory(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<System.Threading.CancellationToken>()))
+                    .Returns(() => readFails ? throw new IOException("Device error.") : []);
+                var probe = new Mock<IFileSystemStateProbe>();
+                probe.Setup(p => p.CheckDirectory(It.IsAny<string>())).Returns((string path) => new FileSystemStateProbe().CheckDirectory(path));
+                probe.Setup(p => p.IsFileSystemAccessFailure(It.IsAny<Exception>())).Returns((Exception ex) => new FileSystemStateProbe().IsFileSystemAccessFailure(ex));
+                var safety = new GameStateSafetyService(probe.Object, Mock.Of<ILogger>());
+                var service = GetService(new Mock<IStorageProvider>(), new Mock<IModParser>(), reader, new Mock<IMapper>(), new Mock<IModWriter>(),
+                    new Mock<IGameService>(), fileSystemStateProbe: probe, gameStateSafetyService: safety);
+
+                var result = await service.RefreshInstalledModsAsync(game);
+
+                result.IsAuthoritative.Should().BeFalse();
+                safety.GetLock(game).Reason.Should().Be(GameStateLockReason.DiscoveryUnavailable);
             }
             finally
             {

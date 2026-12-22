@@ -650,8 +650,9 @@ namespace IronyModManager.Services
             try
             {
                 Cache.Invalidate(new CacheInvalidateParameters { Region = ModsCacheRegion, Prefix = game.Type, Keys = [regularCacheKey, allCacheKey] });
-                string[] Bindings() => DiscoveryDirectories(game).Select(path => Reader.ProbeSource(path) is { Kind: SourceKind.Directory } dir
-                    ? dir.Identity : throw new IOException("Unavailable descriptor root.")).ToArray();
+                string[] Bindings() => !game.HasDescriptorFiles ? new ModSources(Reader, game, default).Identities() :
+                    DiscoveryDirectories(game).Select(path => Reader.ProbeSource(path) is { Kind: SourceKind.Directory } dir
+                        ? dir.Identity : throw new IOException("Unavailable descriptor root.")).ToArray();
                 string[] identities;
                 List<IMod> result;
                 for (int attempt = 0; ; attempt++)
@@ -686,7 +687,8 @@ namespace IronyModManager.Services
                     IsAuthoritative = true, Mods = result,
                     DuplicateNames = new RegisteredNames().Find(result),
                     Census = catalog == null ? null : new SourceCensus(Reader, StorageProvider, catalog, game,
-                        identities, DiscoveryDirectories(game).ToArray())
+                        identities, game.HasDescriptorFiles ? DiscoveryDirectories(game).ToArray() :
+                            new ModSources(Reader, game, default).Roots().Select(r => r.Path).ToArray())
                 };
             }
             catch (Exception exception) when (fileSystemStateProbe.IsFileSystemAccessFailure(exception))
@@ -747,14 +749,11 @@ namespace IronyModManager.Services
 
             var installed = installedMods?.Where(p => !p.IsVirtual).ToList() ?? [];
             var previous = previousMods?.ToList() ?? [];
-            var installedDescriptors = installed.Where(p => !string.IsNullOrWhiteSpace(p.DescriptorFile))
-                .ToLookup(p => p.DescriptorFile, StringComparer.OrdinalIgnoreCase);
-            var installedPaths = installed.Where(p => !string.IsNullOrWhiteSpace(p.FullPath))
-                .ToLookup(p => p.FullPath, StringComparer.OrdinalIgnoreCase);
             var previousDescriptors = previous.Where(p => !string.IsNullOrWhiteSpace(p.DescriptorFile))
                 .ToLookup(p => p.DescriptorFile, StringComparer.OrdinalIgnoreCase);
             var previousPaths = previous.Where(p => !string.IsNullOrWhiteSpace(p.FullPath))
                 .ToLookup(p => p.FullPath, StringComparer.OrdinalIgnoreCase);
+            var lookup = new ModLookup(installed);
             var result = new List<IMod>();
             ILookup<string, IModAlias> aliases = null;
             var descriptors = collection.Mods?.ToList() ?? [];
@@ -762,15 +761,18 @@ namespace IronyModManager.Services
             var names = collection.ModNames?.ToList() ?? [];
             var ids = collection.ModIds?.ToList() ?? [];
 
+            var displaced = lookup.Displaced(descriptors, paths);
+
             for (var index = 0; index < descriptors.Count; index++)
             {
                 token.ThrowIfCancellationRequested();
                 var descriptor = descriptors[index] ?? string.Empty;
                 var path = paths.Count == descriptors.Count ? paths[index] ?? string.Empty : string.Empty;
-                var candidates = installedDescriptors.Contains(descriptor) ? installedDescriptors[descriptor] : installedPaths[path];
+                var candidates = lookup.Find(descriptor, path);
                 var mod = candidates.FirstOrDefault();
+                if (displaced.Contains(index)) mod = null;
                 if (ambiguous != null && mod != null &&
-                    (candidates.Skip(1).Any() || string.IsNullOrWhiteSpace(mod.DescriptorFile) || installedDescriptors[mod.DescriptorFile].Skip(1).Any()))
+                    (candidates.Skip(1).Any() || string.IsNullOrWhiteSpace(mod.DescriptorFile) || lookup.Descriptors[mod.DescriptorFile].Skip(1).Any()))
                 {
                     ambiguous.Add(index);
                     mod = null;
@@ -854,7 +856,15 @@ namespace IronyModManager.Services
                 workshop.Contains("invalid") ? "invalid" :
                 workshop.Contains("unavailable") ? "unavailable" :
                 workshop.Contains("missing") ? "missing" : "available";
-            var descriptor = data is "invalid" or "unset" ? data : Inspect(DiscoveryDirectories(game)[0]);
+            // Without descriptor files this reports the local mod folder. Its absence is a normal state.
+            string Local() => Reader.ProbeSource(Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory)).Kind switch
+            {
+                SourceKind.Directory => "available",
+                SourceKind.Absent => "missing",
+                _ => "unavailable"
+            };
+            var descriptor = data is "invalid" or "unset" ? data :
+                game.HasDescriptorFiles ? Inspect(DiscoveryDirectories(game)[0]) : Local();
             return new DiscoverySources(data, descriptor, steam, custom);
         }
 
@@ -1852,20 +1862,6 @@ namespace IronyModManager.Services
                 .ToList();
 
             return [.. filtered];
-        }
-
-        /// <summary>
-        /// Gets the steam mod identifier.
-        /// </summary>
-        /// <param name="path">The path.</param>
-        /// <returns>System.Int32.</returns>
-        protected virtual long GetSteamModId(string path)
-        {
-            var name = Path.GetFileNameWithoutExtension(path);
-#pragma warning disable CA1806 // Do not ignore method results
-            long.TryParse(name.Replace(Constants.Steam_mod_id, string.Empty), out var id);
-#pragma warning restore CA1806 // Do not ignore method results
-            return id;
         }
 
         /// <summary>

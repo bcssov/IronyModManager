@@ -68,12 +68,15 @@ public sealed partial class GameWorkspace
         var merging = proposal?.Review.Format is "merge" or "compress" or "purgeMerge";
         var installedCount = 0;
         (string Descriptor, string Path)[] generated = null;
+        string[] unpacked = null;
+        var descriptorFiles = true;
         var status = "changed";
         lock (selectionLock)
         {
             if (proposal == null || !ReportCurrent(scope,root,out var game) || !Drain()) return new("stale");
             bool Current() => ReportCurrent(scope,root,out _) && installed.Plan?.MatchesCatalog(game,installed.Mods,token) == true;
             if (!Current()) return new("stale");
+            descriptorFiles = game.HasDescriptorFiles;
             var committed = false;
             CollectionEditOutcome result;
             try
@@ -104,12 +107,14 @@ public sealed partial class GameWorkspace
                 phase("install");
                 status = "partial";
                 var paths = proposal.Assets.Select(p => Path.Combine(proposal.Bundle,p)).ToArray();
+                // Without descriptor files the refresh below registers the unpacked folders.
+                if (!descriptorFiles) unpacked = paths;
                 var dataset = installed;
                 ReloadEffects Run(string evidence) => mods.ReloadDescriptors(game,dataset.Plan,dataset.Mods.ToArray(),[],
                     evidence,() => installed == dataset,phase,CancellationToken.None,paths);
                 try
                 {
-                    var plan = Run(null);
+                    var plan = descriptorFiles ? Run(null) : new ReloadEffects("discovery");
                     if (plan.Status == "planned" && plan.Create == paths.Length && plan.Update == 0)
                     {
                         var applied = Run(plan.Evidence);
@@ -127,12 +132,25 @@ public sealed partial class GameWorkspace
             var snapshot = await InspectAsync(scope.GameId,true,root,CancellationToken.None,replacing:scope.Scan);
             if (snapshot.Discovery?.Authoritative == true)
             {
+                if (unpacked != null)
+                {
+                    lock (selectionLock)
+                    {
+                        var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+                        var found = installed.Mods.Where(mod => mod.IsValid && !string.IsNullOrEmpty(mod.FullPath))
+                            .Select(mod => Path.GetFullPath(mod.FullPath)).ToHashSet(comparer);
+                        installedCount = unpacked.Count(path => found.Contains(Path.GetFullPath(path)));
+                        if (installedCount == unpacked.Length) status = "changed";
+                    }
+                }
                 if (generated != null)
                 {
                     lock (selectionLock)
                     {
+                        // A copy with the same folder name may own the plain key; the path identifies the result.
+                        if (!descriptorFiles) generated = generated.Select(g => ("", g.Path)).ToArray();
                         var bindings = installed.Mods.Where(mod => mod.IsValid && !string.IsNullOrEmpty(mod.FullPath))
-                            .Select(mod => (mod.DescriptorFile, Path.GetFullPath(mod.FullPath))).ToHashSet();
+                            .Select(mod => (descriptorFiles ? mod.DescriptorFile : "", Path.GetFullPath(mod.FullPath))).ToHashSet();
                         if (!generated.All(bindings.Contains)) return new("recovery", proposal.Review);
                     }
                 }

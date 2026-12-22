@@ -103,9 +103,15 @@ public partial class ModCollectionService : ICollectionFileService
         var rename = bundles.Select((key,i) => (key, value: "imm_" + transaction.ToString("N") + "_" + i +
             (Path.GetExtension(key).ToLowerInvariant() is ".zip" or ".bin" ? Path.GetExtension(key) : ""))).ToDictionary(t => t.key,t => t.value);
         var descriptors = installed.ToLookup(m => m.DescriptorFile, StringComparer.OrdinalIgnoreCase);
+        var keys = new ModKeys();
+        var copies = new ModLookup(installed);
         var paths = installed.ToLookup(m => m.FullPath?.Replace('\\','/'), StringComparer.OrdinalIgnoreCase);
         var nativePaths = installed.Where(m => !string.IsNullOrWhiteSpace(m.FullPath)).ToLookup(m => m.FullPath,StringComparer.OrdinalIgnoreCase);
         var completePaths = input.Members.All(m => (m.Fields & (int)MemberFields.Path) != 0);
+        // Same order as stored members. A foreign file's path never overrides its provider id.
+        IMod[] Copies(PortableMember member) => !keys.IsSourceKey(member.Descriptor) ? [] :
+            copies.Find(member.Descriptor, native ? completePaths ? member.Path : null :
+                member.SteamId == null && member.ParadoxId == null ? member.Path : null).ToArray();
         var ids = installed.ToLookup(m => (m.Source,m.RemoteId));
         var repeated = 0;
         var resolved = 0;
@@ -113,6 +119,7 @@ public partial class ModCollectionService : ICollectionFileService
         var used = new HashSet<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var slots = new List<StoredMember>();
+        var bound = new HashSet<int>();
         var bundledSlots = 0;
         var legacyBindings = new Dictionary<string,PortableMember>();
         var legacyKeys = new Dictionary<string,string>();
@@ -158,8 +165,7 @@ public partial class ModCollectionService : ICollectionFileService
             var source = member.HasSource || !native && (member.SteamId != null || member.ParadoxId != null)
                 ? GetModelInstance<IModCollectionSourceInfo>() : null;
             if (source != null) { source.SteamId = member.SteamId; source.ParadoxId = member.ParadoxId; }
-            string Local(string stem) => game.ModDescriptorType == ModDescriptorType.DescriptorMod ?
-                "mod/" + stem + ".mod" : Shared.Constants.JsonModDirectory + "/" + stem + ".json";
+            string Local(string stem) => keys.Create(game.ModDescriptorType, stem);
             if (bundle != null)
             {
                 if (input.Format == "legacy")
@@ -179,7 +185,8 @@ public partial class ModCollectionService : ICollectionFileService
             }
             else
             {
-                var candidates = !string.IsNullOrEmpty(descriptor) && descriptors.Contains(descriptor) ? descriptors[descriptor] :
+                var candidates = Copies(member) is { Length: > 0 } found ? found :
+                    !string.IsNullOrEmpty(descriptor) && descriptors.Contains(descriptor) ? descriptors[descriptor] :
                     native ? completePaths && !string.IsNullOrWhiteSpace(location) ? nativePaths[location] : Enumerable.Empty<IMod>() :
                     member.SteamId != null ? ids[(ModSource.Steam, member.SteamId)] :
                     member.ParadoxId != null ? ids[(ModSource.Paradox, member.ParadoxId)] :
@@ -193,6 +200,7 @@ public partial class ModCollectionService : ICollectionFileService
                 if (matches.Length == 1)
                 {
                     resolved++;
+                    bound.Add(slots.Count);
                     if (!native)
                     {
                         descriptor = matches[0].DescriptorFile;
@@ -215,6 +223,8 @@ public partial class ModCollectionService : ICollectionFileService
         }
         if (used.Count != bundles.Length) throw new InvalidDataException("Unmapped packaged mod.");
         draft.Members = slots;
+        // The imported list shows these as missing.
+        resolved -= copies.Displaced(draft.Mods?.ToArray() ?? [], draft.ModPaths?.ToArray() ?? []).Count(bound.Contains);
         var review = new FileReview(input.Format,input.Name,input.Game,game.Type,draft.Name,slots.Count,resolved,
             slots.Count - resolved - ambiguous - bundledSlots,ambiguous,repeated,draft.PatchModEnabled,
             input.Patch,input.PatchBytes,bundles.Length,input.ModBytes,existing != null,physical?.Previous != null,compatible);

@@ -27,7 +27,9 @@ internal sealed class DescriptorCatalog(IStorageProvider storage, IGame game, st
     private Dictionary<string, Entry> previous;
     private readonly string key = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
     {
-        Format = 1, Parser = 1, game.Type, game.UserDirectory, game.ModDescriptorType, game.CustomModDirectory,
+        // Rows of games without descriptor files now come from their sources. Other games keep their key:
+        // an existing catalog proves that the mod folder was seen, and the key also names the file inventory.
+        Format = game.HasDescriptorFiles ? 1 : 2, Parser = 1, game.Type, game.UserDirectory, game.ModDescriptorType, game.CustomModDirectory,
         game.WorkshopDirectory, game.SteamAppId, game.BaseSteamGameDirectory, game.LinuxProtonVersion
     })));
 
@@ -35,6 +37,7 @@ internal sealed class DescriptorCatalog(IStorageProvider storage, IGame game, st
 
     public string Scope => key;
     public string Profile => profile;
+    public CancellationToken Token => token;
     public ConcurrentDictionary<IMod, PhysicalSource> Sources { get; } = new(System.Collections.Generic.ReferenceEqualityComparer.Instance);
 
     public ConcurrentDictionary<IMod, DescriptorProof> Proofs { get; } = new(System.Collections.Generic.ReferenceEqualityComparer.Instance);
@@ -116,14 +119,15 @@ internal sealed class DescriptorCatalog(IStorageProvider storage, IGame game, st
     public IMod[] Preview()
     {
         if (previous == null) return null;
-        var aliases = storage.GetModAliases().Where(a => string.Equals(a.Game, game.Type, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var aliases = new ModAliases(storage.GetModAliases().Where(a => string.Equals(a.Game, game.Type, StringComparison.OrdinalIgnoreCase)),
+            previous.Values.Select(e => e.Descriptor));
         return previous.Values.Select(e =>
         {
             token.ThrowIfCancellationRequested();
             var mod = Restore(e);
             mod.FullPath = e.Path;
             mod.IsValid = e.Valid;
-            mod.NameOverride = aliases.FirstOrDefault(a => string.Equals(a.DescriptorFile, e.Descriptor, StringComparison.OrdinalIgnoreCase))?.NameOverride;
+            mod.NameOverride = aliases.Find(e.Descriptor)?.NameOverride;
             return mod;
         }).ToArray();
     }

@@ -890,6 +890,7 @@
     "Failed": "Échecs",
     "Cancelled": "Annulés",
     "Uncertain": "Non confirmés",
+    "Refresh": "Actualiser la liste des mods",
     "CheckNew": "Vérifier les nouveaux mods",
     "Delete": "Supprimer et recharger",
     "Delete_All": "Tout supprimer et recharger",

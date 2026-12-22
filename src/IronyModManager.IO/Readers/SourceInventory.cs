@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using IronyModManager.DI;
+using IronyModManager.IO.Common;
 using IronyModManager.IO.Common.Readers;
+using IronyModManager.Shared;
 
 namespace IronyModManager.IO.Readers;
 
@@ -52,6 +55,70 @@ public partial class Reader
         var reader = readers.OfType<BaseSpecializedDiskReader>().FirstOrDefault(r =>
             r.SearchOption == SearchOption.TopDirectoryOnly && r.CanRead(path));
         return reader?.Read(path, null)?.ToArray() ?? throw new IOException("Incomplete descriptor inventory.");
+    }
+
+    public IReadOnlyList<MetadataFolder> MetadataInventory(string root, string metadata, CancellationToken token)
+    {
+        // These overloads throw on inaccessible entries. Never filter with Directory.Exists or File.Exists.
+        static IEnumerable<string> Children(string path) => Directory.EnumerateDirectories(path)
+            .Where(child => !PatchCompatibility.IsReserved(Path.GetFileName(child)));
+
+        // Metadata can be readable by path inside a folder whose content is not. Such a mod is unreadable.
+        static void RequireReadable(string path)
+        {
+            using var content = Directory.EnumerateFileSystemEntries(path).GetEnumerator();
+            content.MoveNext();
+        }
+
+        var result = new List<MetadataFolder>();
+        root = Path.TrimEndingDirectorySeparator(root.StandardizeDirectorySeparator());
+        foreach (var folder in Children(root))
+        {
+            token.ThrowIfCancellationRequested();
+            if (ReadMetadata(folder, metadata) is { } file)
+            {
+                RequireReadable(folder);
+                // A mod folder owns everything below it.
+                result.Add(new(folder, 1, file));
+                continue;
+            }
+
+            foreach (var child in Children(folder))
+            {
+                token.ThrowIfCancellationRequested();
+                if (ReadMetadata(child, metadata) is not { } nested) continue;
+                RequireReadable(child);
+                result.Add(new(child, 2, nested));
+            }
+        }
+
+        return result;
+    }
+
+    public IFileInfo ReadMetadata(string folder, string metadata)
+    {
+        var path = Path.Combine(folder, metadata.StandardizeDirectorySeparator());
+        // A plain file in place of the metadata folder is not a mod and not an access failure.
+        if (Path.GetDirectoryName(path) is { } container && container != folder &&
+            ProbeSource(container).Kind is SourceKind.Absent or SourceKind.Unsupported or SourceKind.Archive) return null;
+        var kind = ProbeSource(path).Kind;
+        // A directory carrying the file's name is not metadata.
+        if (kind is SourceKind.Absent or SourceKind.Directory) return null;
+        if (kind is not (SourceKind.Unsupported or SourceKind.Archive))
+            throw new IOException($"Unreadable mod metadata ({kind}).");
+
+        var observed = new System.IO.FileInfo(path);
+        var content = DescriptorProof.Read(path, out var proof);
+        var info = DIResolver.Get<IFileInfo>();
+        info.FileName = folder;
+        info.IsReadOnly = observed.IsReadOnly;
+        info.Size = observed.Length;
+        info.LastModified = observed.LastWriteTime;
+        info.IsBinary = false;
+        info.Content = content.SplitOnNewLine(false);
+        info.ContentSHA = content.CalculateSHA();
+        info.DescriptorProof = proof;
+        return info;
     }
 
     public string[] Inventory(string path, CancellationToken token)

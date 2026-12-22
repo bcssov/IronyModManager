@@ -1646,6 +1646,68 @@ public sealed partial class EngineProcessTests
     }
 
     [Fact]
+    public async Task Ipc_refreshes_mod_folders_of_a_game_without_descriptor_files()
+    {
+        var data = Directory.CreateDirectory(Path.Combine(root, "victoria-data")).FullName;
+        Directory.CreateDirectory(Path.Combine(data, "irony-mod"));
+        void Mod(string leaf)
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(data, "mod", leaf, ".metadata")).FullName;
+            File.WriteAllText(Path.Combine(folder, "metadata.json"), $$"""{"name":"{{leaf}}","id":"","version":"1"}""");
+        }
+        Mod("first");
+        await using var ipc = StartIpc(data, "vic3");
+        await InitializeIpc(ipc);
+        async Task<JsonElement> Reply(string method, object args)
+        {
+            await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 7, method, @params = args }));
+            return await ipc.ReceiveAsync();
+        }
+        async Task<JsonElement> Call(string method, object args) {
+            var reply = await Reply(method, args);
+            Assert.True(reply.TryGetProperty("result", out var result), method + ": " + reply);
+            return result;
+        }
+        var methods = (await Call("session.describe", new { })).GetProperty("capabilities").EnumerateArray().Select(m => m.GetString()).ToArray();
+        Assert.All(new[] { "mods.refresh.v1", "mods.refresh.result.v1", "workspace.descriptorFiles.v1" }, name => Assert.Contains(name, methods));
+
+        var context = (await Call("game.context", new { })).GetProperty("context");
+        var selection = await Call("game.select", new { stamp = context.GetProperty("stamp"), gameId = "Vic3" });
+        Assert.True(selection.GetProperty("status").GetString() == "changed", selection.GetRawText());
+        var scan = await Call("workspace.inspect", new { gameId = "Vic3", refresh = true });
+        Assert.True(scan.GetProperty("discovery").GetProperty("authoritative").GetBoolean());
+        Assert.False(scan.GetProperty("configuration").GetProperty("descriptorFiles").GetBoolean());
+        context = (await Call("game.context", new { })).GetProperty("context");
+        Assert.Equal("Vic3", context.GetProperty("activeGameId").GetString());
+        var workspaceId = scan.GetProperty("workspaceId");
+        var stamp = context.GetProperty("stamp");
+        var revision = scan.GetProperty("revision");
+        var page = await Call("collections.page", new { workspaceId, gameId = "Vic3", stamp, scan = revision, revision = (string)null,
+            collectionId = (string)null, catalogOffset = 0, search = "", sort = "order", descending = false, offset = 0, limit = 80, installedIds = Array.Empty<string>() });
+        var target = new { workspaceId, gameId = "Vic3", stamp, scan = revision, revision = page.GetProperty("revision"),
+            installedId = (string)null, collectionId = (string)null, position = (int?)null };
+        var review = await Call("mods.reload.review.v1", new { target, search = "", count = 1 });
+        Assert.Equal(JsonValueKind.Null, review.GetProperty("reload").ValueKind);
+        var ticket = review.GetProperty("refresh").GetProperty("ticket");
+        var attempt = Guid.NewGuid();
+        Assert.Equal("unsupported", (await Call("mods.reload.plan.v1", new { ticket, attempt, action = "reloadAll" })).GetProperty("status").GetString());
+        Mod("second");
+
+        var command = new { ticket, attempt, action = "refreshAll" };
+        Assert.Equal("unconfirmed", (await Call("mods.refresh.result.v1", command)).GetProperty("status").GetString());
+        var report = await Call("mods.refresh.v1", command);
+        Assert.Equal("refreshed", report.GetProperty("status").GetString());
+        // A lost reply is confirmed without a second scan.
+        Assert.Equal(report.GetRawText(), (await Call("mods.refresh.v1", command)).GetRawText());
+        Assert.Equal(report.GetRawText(), (await Call("mods.refresh.result.v1", command)).GetRawText());
+        Assert.Equal("stale", (await Call("mods.refresh.v1", new { ticket, attempt = Guid.NewGuid(), action = "refreshAll" })).GetProperty("status").GetString());
+        scan = await Call("workspace.inspect", new { gameId = "Vic3", refresh = true });
+        Assert.Equal(2, scan.GetProperty("discovery").GetProperty("total").GetInt32());
+        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(data, "irony-mod")));
+        await StopIpc(ipc);
+    }
+
+    [Fact]
     public async Task Ipc_correlates_pipelined_requests_and_cancels_a_queued_request()
     {
         await using var ipc = StartIpc();

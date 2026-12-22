@@ -12,7 +12,7 @@ public sealed record WorkspaceSnapshot(Guid WorkspaceId, long Revision, string A
     string GameId, WorkspaceConfiguration Configuration, string LockReason, WorkspaceDiscovery Discovery);
 
 public sealed record WorkspaceConfiguration(bool HasSettings, bool DataOverride, string Executable,
-    string Installation, bool HasArguments, DiscoverySources Sources, bool CanRefresh);
+    string Installation, bool HasArguments, DiscoverySources Sources, bool CanRefresh, bool DescriptorFiles);
 
 public sealed record WorkspaceDiscovery(bool Authoritative, bool Cached, int Total, string[] Preview, bool Synchronizing = false, int? DuplicateNames = null);
 
@@ -103,7 +103,7 @@ public sealed partial class GameWorkspace
         var location = string.IsNullOrWhiteSpace(installation) ? "unset" : !Path.IsPathFullyQualified(installation) ? "invalid" :
             Directory.Exists(installation) ? "available" : "missing";
         var configuration = new WorkspaceConfiguration(entry.HasSettings, overridden, launch, location,
-            !string.IsNullOrWhiteSpace(game.LaunchArguments), sources, eligible);
+            !string.IsNullOrWhiteSpace(game.LaunchArguments), sources, eligible, game.HasDescriptorFiles);
 
         token.ThrowIfCancellationRequested();
         WorkspaceDiscovery discovery = null;
