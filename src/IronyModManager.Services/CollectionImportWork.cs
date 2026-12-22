@@ -197,10 +197,12 @@ internal sealed partial class CollectionPatchWork
             job.Key != null && (row.PatchDirectoryName != job.Key || (done && job.Merge?.DropPatch == true ? row.OwnershipRoot != null : (done || job.Record != Guid.Empty) && row.OwnershipRoot != job.Root.Id))) ||
             job.Bundle != null && (done != (row?.MergedFolderName == job.Bundle) ||
                 rows.Any(r => r.CollectionId != job.Id && r.MergedFolderName == job.Bundle))) throw new IOException();
-        if (job.Merge is { } merge && (job.Bundle != null || merge.DropPatch && job.Previous == null ||
+        if (job.Merge is { } merge && (!ValidRegistry(game,merge.Registry) || job.Bundle != null || merge.DropPatch && job.Previous == null ||
             done && !merge.Delete && row?.MergedFolderName != merge.Leaf ||
             rows.Any(other=>other.CollectionId!=job.Id && StringComparer.OrdinalIgnoreCase.Equals(other.MergedFolderName,merge.Leaf))))
             throw new IOException("Merged destination ownership changed.");
+        // The registrations disappeared with their folder. The merged folders still carry their own proof.
+        if (!game.HasDescriptorFiles && job.Merge?.Registry != null && !Exists(Registry(job),true)) job = WithoutRegistrations(job);
         pendingImport = job;
         FinishImport(done);
     }

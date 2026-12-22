@@ -81,6 +81,8 @@ public partial class ModCollectionService
     {
         var compress = mode == "compress";
         var delete = mode == "purgeMerge";
+        // Merged archives need descriptor files. Games without them load folders only.
+        if (compress && !game.HasDescriptorFiles) throw new InvalidOperationException();
         if (!source.IsSelected || source.Game != game.Type || gameStateSafetyService.IsLocked(game) ||
             members.Length != source.Members.Count || members.Length > 50000 ||
             mode is not ("merge" or "compress" or "purgeMerge") ||
@@ -103,7 +105,7 @@ public partial class ModCollectionService
         if (string.IsNullOrEmpty(leaf) || rows.Any(r=>r.CollectionId != row.CollectionId &&
             string.Equals(r.MergedFolderName,leaf,StringComparison.OrdinalIgnoreCase))) throw new IOException();
         var work = new CollectionPatchWork(profile);
-        using var held = work.Lock(game,merge:true);
+        using var held = work.Lock(game);
         if (work.Pending) throw new IOException();
         var inputs = new List<MergeInput>();
         var products = new List<Product>();
@@ -116,7 +118,8 @@ public partial class ModCollectionService
         var root = physical.Root.Path;
         if (physical.Key != null && !ExclusivePatch(game,row.CollectionId,physical.Key,Path.Combine(root,physical.Key))) throw new IOException();
         var folder = Path.Combine(root,leaf);
-        var registry = game.ModDescriptorType == ModDescriptorType.DescriptorMod ? "mod" : "irony-mod";
+        // For games without descriptor files this is only the prefix of the member key.
+        var registry = game.HasDescriptorFiles ? "mod" : Shared.Constants.JsonModDirectory;
         var ext = registry == "mod" ? ".mod" : ".json";
         var sources = delete ? new List<IMod>() : members.Where(mod=> !mod.IsVirtual).ToList();
         if (!delete && (sources.Count == 0 || sources.Any(mod=> !mod.IsValid || string.IsNullOrEmpty(mod.FullPath))))
@@ -226,7 +229,7 @@ public partial class ModCollectionService
             foreach (var mod in sorted) inputs.Add(new(mod.FullPath,false,null,null,mod.ReplacePath?.ToArray() ?? []));
             if (patch != null) inputs.Add(new(patch,true,null,null,[]));
         }
-        physical = work.InspectMerge(physical,row,leaf,registry,products.Select(p=>p.File).ToArray(),
+        physical = work.InspectMerge(game,physical,row,leaf,game.HasDescriptorFiles ? products.Select(p=>p.File).ToArray() : [],
             delete,previousPatch != null && !copyPatch,token);
         var oldFiles = physical.Merge.Old?.Registrations.Select(r=>registry+"/"+r.File).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
         bool Overlap(string path)
@@ -237,7 +240,10 @@ public partial class ModCollectionService
             var full = Path.GetFullPath(path);
             return Within(full,folder) || Within(folder,full);
         }
-        if (inputs.Any(i=>Overlap(i.Path)) || installed.Any(i=>Overlap(i.FullPath) && !oldFiles.Contains(i.DescriptorFile)))
+        var keys = new ModKeys();
+        bool Replaced(IMod mod) => game.HasDescriptorFiles ? oldFiles.Contains(mod.DescriptorFile) :
+            physical.Merge.Old != null && keys.SameFolder(mod.FullPath,folder);
+        if (inputs.Any(i=>Overlap(i.Path)) || installed.Any(i=>Overlap(i.FullPath) && !Replaced(i)))
             throw new IOException();
         phase("reading");
         var evidence = ((IMergePayload)Files).Generate(inputs.ToArray(),game.GameFolders.ToArray(),null,token);
@@ -249,9 +255,10 @@ public partial class ModCollectionService
         row.MergedFolderName = leaf;
         var review = new FileReview(mode,source.Name,game.Type,game.Type,row.Name,members.Length,sources.Count,
             delete ? 0 : members.Length-sources.Count,0,repeated,row.PatchModEnabled,patch!=null,patchBytes,products.Count,
-            evidence.Bytes,old!=null,previousPatch!=null,true,delete?0:members.Length-sources.Count,leaf,oldFiles.Count,
+            evidence.Bytes,old!=null,previousPatch!=null,true,delete?0:members.Length-sources.Count,leaf,
+            game.HasDescriptorFiles ? oldFiles.Count : physical.Merge.Old == null ? 0 : 1,
             delete ? [] : members.Where(x=>x.IsVirtual).Take(32).Select(x=>x.Name is {Length:>256} n ? n[..256] : x.Name ?? x.DescriptorFile ?? "—").ToArray(),
-            (delete ? oldFiles : products.Select(p=>registry+"/"+p.File)).Take(32).ToArray());
+            (!game.HasDescriptorFiles ? [leaf] : delete ? oldFiles : products.Select(p=>registry+"/"+p.File)).Take(32).ToArray());
         return new(review,new MergeOffer(source,row,physical,inputs.ToArray(),products.ToArray(),evidence,patch,patchProof,names,templates),null,[]);
     }
 
@@ -272,13 +279,13 @@ public partial class ModCollectionService
             if (work.Pending || !Valid() || (old!=null)!=offer.Review.Replace ||
                 !catalog.Select(c=>(c.CollectionId,c.Name,c.IsSelected)).ToHashSet().SetEquals(expected.Select(c=>(c.CollectionId,c.Name,c.IsSelected))) ||
                 catalog.SingleOrDefault(c=>c.IsSelected)?.CollectionId != proof.Source.CollectionId) return new("stale");
-            using var lease = work.Lock(game,merge:true);
-            var files = proof.Products.Select(p=>p.File).ToArray();
+            using var lease = work.Lock(game);
+            var files = game.HasDescriptorFiles ? proof.Products.Select(p=>p.File).ToArray() : [];
             bool Reviewed()
             {
                 if (!Valid()) return false;
                 var physical = work.InspectImport(game,row,job.Key!=null,false,job.ImportToken,token);
-                var actual = work.InspectMerge(physical,old ?? row,plan.Leaf,plan.Registry,files,plan.Delete,plan.DropPatch,token);
+                var actual = work.InspectMerge(game,physical,old ?? row,plan.Leaf,files,plan.Delete,plan.DropPatch,token);
                 return JsonSerializer.Serialize(actual) == JsonSerializer.Serialize(job) &&
                     (job.Key==null || ExclusivePatch(game,row.CollectionId,job.Key,Path.Combine(job.Root.Path,job.Key))) &&
                     (proof.Patch==null || SourcePatch(game,proof.Source)==proof.Patch) &&
@@ -302,13 +309,16 @@ public partial class ModCollectionService
                         foreach (var product in proof.Products)
                         {
                             token.ThrowIfCancellationRequested();
-                            var path = Path.Combine(registry,product.File);
-                            PatchOwnership.Create(path,product.Body);
-                            if (!File.ReadAllBytes(path).SequenceEqual(product.Body)) throw new IOException();
+                            var path = registry == null ? null : Path.Combine(registry,product.File);
+                            if (path != null)
+                            {
+                                PatchOwnership.Create(path,product.Body);
+                                if (!File.ReadAllBytes(path).SequenceEqual(product.Body)) throw new IOException();
+                            }
                             if (offer.Review.Format == "compress") File.SetAttributes(path,File.GetAttributes(path)|FileAttributes.ReadOnly);
                             else
                             {
-                                var inner = Path.Combine(destination,plan.Registry=="mod" ? Shared.Constants.DescriptorFile : Shared.Constants.DescriptorJsonMetadata);
+                                var inner = Path.Combine(destination,game.HasDescriptorFiles ? Shared.Constants.DescriptorFile : Shared.Constants.DescriptorJsonMetadata);
                                 Directory.CreateDirectory(Path.GetDirectoryName(inner));
                                 PatchOwnership.Create(inner,product.Inner);
                             }

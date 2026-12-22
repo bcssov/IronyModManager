@@ -61,6 +61,7 @@ public sealed partial class GameWorkspaceProfileTests
             game.WorkshopDirectory = [Workshop];
             game.ModDescriptorType = type;
             game.SupportedMergeTypes = SupportedMergeTypes.Basic;
+            game.GameFolders = ["common"];
             game.SupportedOperatingSystems = SupportedOperatingSystems.Windows | SupportedOperatingSystems.Linux | SupportedOperatingSystems.OSX;
             Assert.True(Storage.RegisterGame(game));
             var prefs = Storage.GetPreferences();
@@ -598,7 +599,6 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.Equal([custom.Replace('\\', '/') + "/", local.Replace('\\', '/') + "/"], Paths());
     }
 
-    // Describes Apply while irony-mod still exists. #120 S3 removes the registration file, not the order.
     [Theory]
     [InlineData(ModDescriptorType.JsonMetadata, "content_load.json")]
     [InlineData(ModDescriptorType.JsonMetadataV2, "playsets.json")]
@@ -636,9 +636,7 @@ public sealed partial class GameWorkspaceProfileTests
         }
         var mods = new[] { custom, local }.Select(p => p.Replace('\\', '/')).ToArray();
         var registration = Path.Combine(game.Data, "irony-mod", key + ".json");
-        // The launcher database of JsonMetadata games needs the mappings the host registers at startup.
-        var orm = game.Get<IronyModManager.IO.Common.Mods.IModWriter>().GetType().Assembly.GetTypes().Single(t => typeof(PostStartup).IsAssignableFrom(t));
-        ((PostStartup)Activator.CreateInstance(orm)).OnPostStartup();
+        MapLauncher(game);
         var metadata = Path.Combine(patch, ".metadata", "metadata.json");
 
         Enable(true);
@@ -647,7 +645,8 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.True(run.PatchChanged);
         Assert.Equal([.. mods, patch.Replace('\\', '/')], Order());
         Assert.Equal(key, System.Text.Json.JsonDocument.Parse(File.ReadAllText(metadata)).RootElement.GetProperty("name").GetString());
-        Assert.Equal([registration], Directory.GetFiles(Path.Combine(game.Data, "irony-mod"), "*.json"));
+        Assert.False(File.Exists(registration));
+        if (type == ModDescriptorType.JsonMetadata) Assert.Equal([.. mods, patch.Replace('\\', '/')], LauncherPaths(game));
 
         // The patch is not a mod of its own, and applying again changes nothing.
         await game.Healthy();
@@ -657,11 +656,12 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.False(run.PatchChanged);
         Assert.Equal([.. mods, patch.Replace('\\', '/')], Order());
 
-        // Disabling removes it from the order and drops the registration, but keeps the patch itself.
+        // Disabling removes it from the order and changes no patch file.
         Enable(false);
         run = await Apply();
         Assert.Equal("applied", run.Status);
-        Assert.True(run.PatchChanged);
+        Assert.False(run.PatchChanged);
+        if (type == ModDescriptorType.JsonMetadata) Assert.Equal(mods, LauncherPaths(game));
         Assert.Equal(mods, Order());
         Assert.False(File.Exists(registration));
         Assert.Equal("a = 1", File.ReadAllText(payload));
@@ -932,8 +932,7 @@ public sealed partial class GameWorkspaceProfileTests
         var saved = System.Text.Json.JsonDocument.Parse(text).RootElement;
         var list = type == ModDescriptorType.JsonMetadata ? saved.GetProperty("enabledMods") : saved.GetProperty("playsets")[0].GetProperty("orderedListMods");
         Assert.Equal(order, list.EnumerateArray().Select(m => m.GetProperty("path").GetString().TrimEnd('/')));
-        // Until the lease is removed its marker is the only thing written there.
-        Assert.Empty(Directory.GetFiles(Path.Combine(game.Data, "irony-mod"), "*.json"));
+        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(game.Data, "irony-mod")));
     }
 
     [Fact]
@@ -1094,6 +1093,48 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.NotNull(review.Reload);
         Assert.Null(review.Refresh);
         Assert.Equal("unsupported", (await game.Refresh(review.Reload)).Status);
+    }
+
+    private static string MergeLabel(string key) => key == "MergedCollectionPrefix" ? "Merged" : "M";
+
+    [Theory]
+    [InlineData(ModDescriptorType.JsonMetadata)]
+    [InlineData(ModDescriptorType.JsonMetadataV2)]
+    public async Task Json_merge_publishes_one_loadable_folder(ModDescriptorType type)
+    {
+        using var game = new SourceGame(this, type);
+        var first = game.Add(game.Custom, "zulu", "Zulu");
+        var second = game.Add(game.Local, "one", "One");
+        foreach (var (folder, text) in new[] { (first, "a = 1"), (second, "b = 1") })
+        {
+            Directory.CreateDirectory(Path.Combine(folder, "common"));
+            File.WriteAllText(Path.Combine(folder, "common", Path.GetFileName(folder) + ".txt"), text);
+            File.WriteAllText(Path.Combine(folder, "common", "shared.txt"), text);
+        }
+        game.Collection(("irony-mod/zulu.json", first), ("irony-mod/one.json", second));
+        await game.Healthy();
+        var page = game.Page();
+        var scope = new ReportScope(page.WorkspaceId, "test", page.Revision, game.Scan, page.Inspection);
+
+        var review = game.Workspace.ReviewFile(scope, null, profile.FullName, "merge", null, null, null, default, _ => { }, MergeLabel);
+        Assert.Equal("preview", review.Status);
+        var result = await game.Workspace.ApplyFile(scope, null, profile.FullName, () => { }, _ => { }, default);
+        Assert.Equal("changed", result.Status);
+
+        var row = game.Storage.GetModCollections().Single(c => c.IsSelected);
+        var leaf = row.MergedFolderName;
+        var merged = Path.Combine(game.Custom, leaf);
+        Assert.Equal([".metadata/metadata.json", "common/one.txt", "common/shared.txt", "common/zulu.txt"],
+            Directory.GetFiles(merged, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(merged, f).Replace('\\', '/')).Order(StringComparer.Ordinal));
+        // The later mod wins.
+        Assert.Equal("b = 1", File.ReadAllText(Path.Combine(merged, "common", "shared.txt")));
+        Assert.Equal("Merged Order", System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(merged, ".metadata", "metadata.json"))).RootElement.GetProperty("name").GetString());
+        Assert.Equal("Merged Order", row.Name);
+        var member = Assert.Single(row.Members);
+        Assert.Equal(($"irony-mod/{leaf}.json", merged), (member.Descriptor, member.Path));
+        await game.Healthy();
+        Assert.Equal(["Merged Order:available"], game.Members());
+        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(game.Data, "irony-mod")));
     }
 
     [Fact]

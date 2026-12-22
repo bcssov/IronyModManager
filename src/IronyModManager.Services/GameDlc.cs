@@ -32,7 +32,7 @@ public partial class ModService
             var root = DirectoryRoot();
             if (root == null) return new("unavailable");
             var work = new CollectionPatchWork(profile);
-            using var lease = work.Lock(game, merge: true);
+            using var lease = work.Lock(game);
             if (work.Pending || !current()) return new("stale");
             var io = DIResolver.Get<IDLCExporter>();
             var parser = DIResolver.Get<IDLCParser>();

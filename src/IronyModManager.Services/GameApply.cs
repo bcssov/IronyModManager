@@ -34,7 +34,7 @@ public partial class ModService
     public bool CanPrepareLaunch(IGame game, IModCollection active, string profile)
     {
         var work = new CollectionPatchWork(profile);
-        using var lease = work.Lock(game, merge: true);
+        using var lease = work.Lock(game);
         if (work.Pending) return false;
         if (active == null) return true;
         var path = GetPatchModDirectory(game, active);
@@ -62,7 +62,7 @@ public partial class ModService
     public bool Dispatch(IGame game, string profile, bool resume, Func<bool> current)
     {
         var work = new CollectionPatchWork(profile);
-        using var lease = work.Lock(game, merge: true);
+        using var lease = work.Lock(game);
         if (work.Pending || !current() || CheckDispatch(game, "launch") != null) return false;
         var settings = GameService.GetLaunchSettings(game, resume);
         var steam = GameService.IsSteamGame(settings);
@@ -82,7 +82,7 @@ public partial class ModService
         var publishing = false;
         try
         {
-            using var lease = work.Lock(game, merge: true);
+            using var lease = work.Lock(game);
             if (work.Pending || !current()) return new("stale");
             var type = MapDescriptorType(game.ModDescriptorType);
             var ids = enabled.Select(m => m.DescriptorFile).ToHashSet(StringComparer.Ordinal);
@@ -107,13 +107,14 @@ public partial class ModService
                     var external = Path.Combine(game.UserDirectory, patch.DescriptorFile);
                     var inner = Path.Combine(path, type == DescriptorType.DescriptorMod ?
                         Shared.Constants.DescriptorFile : Shared.Constants.DescriptorJsonMetadata);
-                    var outside = PrepareRegistration(external, false);
+                    // Without descriptor files the game loads the patch by its folder.
+                    var outside = game.HasDescriptorFiles ? PrepareRegistration(external, false) : null;
                     var inside = include ? PrepareRegistration(inner, true) : null;
                     publishPatch = () =>
                     {
                         CheckReportPatch(game, active, path);
                         inside?.Invoke();
-                        outside();
+                        outside?.Invoke();
                     };
 
                     Action PrepareRegistration(string file, bool internalFile)

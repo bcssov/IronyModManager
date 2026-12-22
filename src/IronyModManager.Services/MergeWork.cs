@@ -20,8 +20,14 @@ internal sealed partial class CollectionPatchWork
 
     public string TreeDigest(string folder,CancellationToken token) => Fingerprint(folder,token);
     private string Manifest(ImportPlan job) => Path.Combine(profile, "merged-" + job.Owner.ToString("N") + ".json");
-    private string Registry(ImportPlan job) => Path.Combine(job.Root.Data,job.Merge.Registry);
-    private string Registrations(ImportPlan job,bool saved) => Path.Combine(Registry(job),
+    // Games without descriptor files have no registry. Journals and manifests written before
+    // direct source discovery still name irony-mod.
+    private bool ValidRegistry(IGame game,string registry) => game.HasDescriptorFiles ? registry == "mod" : registry is null or "irony-mod";
+    private Artifact WithoutRegistrations(Artifact item) => item == null ? null : item with { RegistryId = null, Registrations = [] };
+    private ImportPlan WithoutRegistrations(ImportPlan job) => job with { Merge = job.Merge with { Registry = null, RegistryId = null,
+        NewFiles = null, SavedFiles = null, Old = WithoutRegistrations(job.Merge.Old), Next = WithoutRegistrations(job.Merge.Next) } };
+    private string Registry(ImportPlan job) => job.Merge.Registry == null ? null : Path.Combine(job.Root.Data,job.Merge.Registry);
+    private string Registrations(ImportPlan job,bool saved) => job.Merge.Registry == null ? null : Path.Combine(Registry(job),
         ".irony-stage-" + job.ImportToken.ToString("N") + (saved ? "-prior" : "-new"));
     private string Output(ImportPlan job) => Path.Combine(job.Root.Path,job.Merge.Leaf);
     private void CheckLeaf(string leaf)
@@ -42,28 +48,32 @@ internal sealed partial class CollectionPatchWork
         return new(file,evidence ?? throw new IOException());
     }
 
-    private void VerifyArtifact(ImportPlan job,Artifact item)
+    private void VerifyArtifact(ImportPlan job,Artifact item) => VerifyArtifact(job,item,job.Merge.Registry,job.Merge.RegistryId);
+
+    private void VerifyArtifact(ImportPlan job,Artifact item,string registry,string registryId)
     {
         if (item.Game != job.Game || item.Collection != job.Id || item.Owner != job.Owner || item.Root != job.Root ||
-            item.Leaf != job.Merge.Leaf || item.RegistryId != job.Merge.RegistryId || item.Registrations.Length is 0 or > 50000)
+            item.Leaf != job.Merge.Leaf || item.RegistryId != registryId || (registry == null) != (registryId == null) ||
+            (registry == null) != (item.Registrations.Length == 0) || item.Registrations.Length > 50000)
             throw new IOException();
         foreach (var registration in item.Registrations)
         {
             CheckLeaf(registration.File);
-            if (!registration.File.EndsWith(job.Merge.Registry == "mod" ? ".mod" : ".json",StringComparison.Ordinal))
+            if (!registration.File.EndsWith(registry == "mod" ? ".mod" : ".json",StringComparison.Ordinal))
                 throw new IOException();
         }
     }
 
-    public ImportPlan InspectMerge(ImportPlan job, IModCollection model, string leaf, string registry,
+    public ImportPlan InspectMerge(IGame game, ImportPlan job, IModCollection model, string leaf,
         string[] descriptors,bool delete,bool dropPatch,CancellationToken token)
     {
         CheckLeaf(leaf);
-        if (registry is not ("mod" or "irony-mod") || !locked.Contains(job.Root)) throw new IOException();
-        var directory = Path.Combine(job.Root.Data,registry);
+        var registry = game.HasDescriptorFiles ? "mod" : null;
+        if ((registry == null) != (descriptors.Length == 0) && !delete || !locked.Contains(job.Root)) throw new IOException();
+        var directory = registry == null ? null : Path.Combine(job.Root.Data,registry);
         var guard = new PatchCompatibility();
-        guard.VerifyDescriptorSource(directory);
-        var plan = new MergePlan(leaf,registry,PatchCompatibility.DirectoryId(directory),null,delete,dropPatch);
+        if (directory != null) guard.VerifyDescriptorSource(directory);
+        var plan = new MergePlan(leaf,registry,directory == null ? null : PatchCompatibility.DirectoryId(directory),null,delete,dropPatch);
         job = job with { Merge = plan };
         var location = Output(job);
         var receipt = Manifest(job);
@@ -80,6 +90,12 @@ internal sealed partial class CollectionPatchWork
             using var input = guard.OpenReportInput(receipt);
             if (input.Length > 32 << 20 || model.MergedFolderName != leaf) throw new IOException();
             var old = JsonSerializer.Deserialize<Artifact>(input) ?? throw new IOException();
+            if (registry == null && old.RegistryId != null)
+            {
+                // The folder alone proves the output. Its old registration files stay untouched.
+                VerifyArtifact(job,old,"irony-mod",old.RegistryId);
+                old = WithoutRegistrations(old);
+            }
             VerifyArtifact(job,old);
             VerifyFolder(location,old.Directory);
             CheckTree(location,token);
@@ -92,6 +108,7 @@ internal sealed partial class CollectionPatchWork
             plan = plan with { Old = old };
         }
         else if (delete || Exists(location,true) || model.MergedFolderName != null && model.MergedFolderName != leaf) throw new IOException();
+        if (registry == null) return job with { Merge = plan };
         foreach (var file in descriptors.Concat(previous).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             CheckLeaf(file);
@@ -119,7 +136,8 @@ internal sealed partial class CollectionPatchWork
         }
         return job with { Merge = job.Merge with {
             Stage = job.Merge.Delete ? null : Create(Temporary(job,"-payload")),
-            NewFiles = Create(Registrations(job,false)), SavedFiles = Create(Registrations(job,true)) } };
+            NewFiles = job.Merge.Registry == null ? null : Create(Registrations(job,false)),
+            SavedFiles = job.Merge.Registry == null ? null : Create(Registrations(job,true)) } };
     }
 
     public void GenerateMerge(Action<string,string> generate,string[] names,CancellationToken token)
@@ -128,7 +146,7 @@ internal sealed partial class CollectionPatchWork
         var folder = Temporary(job,"-payload");
         var files = Registrations(job,false);
         VerifyFolder(folder,job.Merge.Stage);
-        VerifyFolder(files,job.Merge.NewFiles);
+        if (files != null) VerifyFolder(files,job.Merge.NewFiles);
         generate(folder,files);
         CheckTree(folder,token);
         var next = new Artifact(job.Game,job.Id,job.Owner,job.Root,job.Merge.Leaf,job.Merge.Stage,
@@ -152,9 +170,12 @@ internal sealed partial class CollectionPatchWork
     {
         var plan = job.Merge;
         var registry = Registry(job);
-        VerifyFolder(registry,plan.RegistryId);
-        VerifyFolder(Registrations(job,true),plan.SavedFiles);
-        VerifyFolder(Registrations(job,false),plan.NewFiles);
+        if (registry != null)
+        {
+            VerifyFolder(registry,plan.RegistryId);
+            VerifyFolder(Registrations(job,true),plan.SavedFiles);
+            VerifyFolder(Registrations(job,false),plan.NewFiles);
+        }
         if (plan.Old != null)
         {
             VerifyFolder(Output(job),plan.Old.Directory);
@@ -174,9 +195,9 @@ internal sealed partial class CollectionPatchWork
     {
         var plan = job.Merge;
         CheckLeaf(plan.Leaf);
-        if (plan.Registry is not ("mod" or "irony-mod")) throw new IOException();
+        if (plan.Registry is not (null or "mod" or "irony-mod")) throw new IOException();
         var registry = Registry(job);
-        VerifyFolder(registry,plan.RegistryId);
+        if (registry != null) VerifyFolder(registry,plan.RegistryId);
         var saved = Registrations(job,true);
         var created = Registrations(job,false);
         var live = Output(job);
@@ -184,8 +205,8 @@ internal sealed partial class CollectionPatchWork
         var stage = Temporary(job,"-payload");
         if (plan.Old != null) VerifyArtifact(job,plan.Old);
         if (plan.Next != null) VerifyArtifact(job,plan.Next);
-        if (Exists(saved,true)) VerifyFolder(saved,plan.SavedFiles);
-        if (Exists(created,true)) VerifyFolder(created,plan.NewFiles);
+        if (saved != null && Exists(saved,true)) VerifyFolder(saved,plan.SavedFiles);
+        if (created != null && Exists(created,true)) VerifyFolder(created,plan.NewFiles);
         void Retire(string path,string id)
         {
             if (!Exists(path,true)) return;
@@ -241,6 +262,7 @@ internal sealed partial class CollectionPatchWork
             }
             if (!plan.Delete) Retire(stage,plan.Stage);
         }
+        if (registry == null) return;
         foreach (var dir in new[]{created,saved})
         {
             if (!Exists(dir,true)) continue;

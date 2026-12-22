@@ -23,16 +23,23 @@ internal sealed partial class CollectionPatchWork(string profile)
     private OwnershipSlot slot;
     public string NewBinding => plan?.Delete == false ? plan.RootId : null;
 
-    public IDisposable Lock(IGame game, bool optional = false, bool merge = false)
+    public IDisposable Lock(IGame game, bool optional = false) => Lock(game, optional, false);
+
+    // Only a merge interrupted before direct source discovery still owns artifacts under irony-mod.
+    private IDisposable Lock(IGame game, bool optional, bool registrations)
     {
         if (optional && (string.IsNullOrEmpty(game.UserDirectory) || !Directory.Exists(game.UserDirectory))) return null;
         var dataId = PatchCompatibility.DirectoryId(game.UserDirectory);
         locked = Roots(game).Select(r => new PhysicalRoot(game.UserDirectory, dataId, r, PatchCompatibility.DirectoryId(r))).ToArray();
-        if (merge && game.ModDescriptorType != ModDescriptorType.DescriptorMod)
+        if (registrations)
         {
             var registry = Path.Combine(game.UserDirectory,Shared.Constants.JsonModDirectory);
             locked = [.. locked, new PhysicalRoot(game.UserDirectory,dataId,registry,PatchCompatibility.DirectoryId(registry))];
         }
+        // Workshop-only games have no mod root. The game data must stay leased even so.
+        if (locked.Length == 0 && !game.HasDescriptorFiles)
+            return new PatchCompatibility().Acquire(new PatchTarget(Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory), null,
+                OptionalRoot: true, GameData: game.UserDirectory));
         return ownership.Acquire(locked);
     }
     private readonly string journal = Path.Combine(profile, "collection-work.json");
@@ -257,7 +264,10 @@ internal sealed partial class CollectionPatchWork(string profile)
     public void Recover(IGame game, IEnumerable<IModCollection> rows, Func<string, string, string, bool> exclusive)
     {
         using var header = JsonDocument.Parse(File.ReadAllBytes(journal));
-        using var held = Lock(game,merge:header.RootElement.TryGetProperty("Merge",out var merge) && merge.ValueKind==JsonValueKind.Object);
+        using var held = Lock(game, false, !game.HasDescriptorFiles &&
+            header.RootElement.TryGetProperty("Merge",out var merge) && merge.ValueKind==JsonValueKind.Object &&
+            merge.TryGetProperty("Registry",out var registry) && registry.ValueKind==JsonValueKind.String &&
+            Exists(Path.Combine(game.UserDirectory,Shared.Constants.JsonModDirectory),true));
         if (header.RootElement.TryGetProperty("ImportToken", out _))
         {
             RecoverImport(header.RootElement.Deserialize<ImportPlan>(), game, rows, exclusive);
