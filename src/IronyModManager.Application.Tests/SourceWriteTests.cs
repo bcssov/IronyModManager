@@ -359,7 +359,7 @@ public sealed partial class GameWorkspaceProfileTests
     [InlineData("workshop")]
     [InlineData("custom")]
     [InlineData("data")]
-    public async Task Json_lost_source_locks_across_restart(string source)
+    public async Task Json_lost_source_locks(string source)
     {
         using var game = new SourceGame(this);
         var mod = game.Add(source == "custom" ? game.Custom : game.Workshop, "111", "Alpha");
@@ -367,7 +367,8 @@ public sealed partial class GameWorkspaceProfileTests
         await game.Healthy();
         var path = source switch { "workshop" => game.Workshop, "custom" => game.Custom, _ => game.Data };
         Directory.Move(path, path + "-offline");
-        foreach (var restart in new[] { false, true })
+        // A Workshop folder is expected only while the engine that registered it runs. See the next test.
+        foreach (var restart in source == "workshop" ? new[] { false } : [false, true])
         {
             if (restart) game.Restart();
             var snapshot = await game.Read();
@@ -377,6 +378,44 @@ public sealed partial class GameWorkspaceProfileTests
         }
         Assert.Equal(["irony-mod/111.json"], game.Storage.GetModCollections().Single().Mods);
         Directory.Move(path + "-offline", path);
+    }
+
+    // V1 baseline (#120 Revision 4): a Workshop disk that is gone at start does not lock. Its members stay in the
+    // collection as missing, Apply skips and counts them, and they return in the same order with the disk.
+    [Theory]
+    [InlineData(ModDescriptorType.JsonMetadata)]
+    [InlineData(ModDescriptorType.JsonMetadataV2)]
+    public async Task Json_workshop_gone_at_start_leaves_missing_members_that_return(ModDescriptorType type)
+    {
+        using var game = new SourceGame(this, type) { SteamStart = true };
+        string[] mods = [game.Add(game.Workshop, "111", "First"), game.Add(game.Local, "own", "Own"),
+            game.Add(game.Workshop, "222", "Second"), game.Add(game.Custom, "extra", "Extra")];
+        string[] keys = ["irony-mod/ugc_111.json", "irony-mod/own.json", "irony-mod/ugc_222.json", "irony-mod/extra.json"];
+        game.Collection(keys.Zip(mods).ToArray());
+        MapLauncher(game);
+        async Task Check(int skipped, string[] availability, params string[] written)
+        {
+            await game.Healthy();
+            var page = game.Page();
+            Assert.Equal(keys, page.Rows.Select(r => r.Descriptor));
+            Assert.Equal(availability, page.Rows.Select(r => r.Availability));
+            var result = await game.Workspace.RunAsync(new(page.WorkspaceId, "test", page.Revision, game.Scan, page.Inspection), null,
+                profile.FullName, "apply", null, () => { }, _ => { }, default);
+            Assert.Equal("applied", result.Status);
+            Assert.Equal(skipped, result.Skipped);
+            Assert.Equal(written, Exported(game, type, mods));
+            var stored = game.Storage.GetModCollections().Single();
+            Assert.Equal(keys, stored.Mods);
+            Assert.Equal(mods, stored.ModPaths);
+        }
+
+        await Check(0, ["available", "available", "available", "available"], mods);
+        Directory.Move(game.Workshop, game.Workshop + "-offline");
+        game.Restart();
+        await Check(2, ["missing", "available", "missing", "available"], mods[1], mods[3]);
+        Directory.Move(game.Workshop + "-offline", game.Workshop);
+        game.Restart();
+        await Check(0, ["available", "available", "available", "available"], mods);
     }
 
     // With Workshop mods alone there is no mod root to lease, but the game data still has one.

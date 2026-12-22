@@ -1035,7 +1035,6 @@
     "Data": "User data",
     "Descriptors": "Mod descriptors",
     "LocalMods": "Local mod folder",
-    "LostLibrary": "Steam library {Path} cannot be reached. Reconnect the disk or remove the library in Steam, then restart Irony.",
     "Workshop": "Steam Workshop",
     "Custom": "Custom mod folder",
     "Loading": "Reading game information…",

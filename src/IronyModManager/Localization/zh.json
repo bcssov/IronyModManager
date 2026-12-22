@@ -1034,7 +1034,6 @@
     "Data": "用户数据",
     "Descriptors": "模组描述文件",
     "LocalMods": "本地模组文件夹",
-    "LostLibrary": "无法访问 Steam 库 {Path}。请重新连接磁盘或在 Steam 中移除该库，然后重新启动 Irony。",
     "Workshop": "Steam 创意工坊",
     "Custom": "自定义模组文件夹",
     "Loading": "正在读取游戏信息…",

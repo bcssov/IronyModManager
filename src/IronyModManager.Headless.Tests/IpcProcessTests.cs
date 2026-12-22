@@ -1712,13 +1712,13 @@ public sealed partial class EngineProcessTests
         Assert.False(Directory.Exists(Path.Combine(data, "irony-mod")));
     }
 
-    // Steam still lists the library of a disconnected disk. Only a game without descriptor files needs this:
-    // nothing else would say that its Workshop mods are gone.
+    // V1 registers only Workshop folders that exist at start. Steam's own list of a lost library adds no source and no lock.
+    // A Stellaris descriptor that names a path on an unavailable disk is a separate case and still locks.
     [Theory]
     [InlineData("Victoria3", 529340)]
     [InlineData("EuropaUniversalisV", 3450310)]
     [InlineData("Stellaris", 281990)]
-    public async Task Ipc_unreachable_steam_library_locks_only_a_game_it_holds(string type, int app)
+    public async Task Ipc_steam_library_lost_before_start_does_not_lock(string type, int app)
     {
         var data = Directory.CreateDirectory(Path.Combine(root, "library-data")).FullName;
         Directory.CreateDirectory(Path.Combine(data, "mod"));
@@ -1730,70 +1730,23 @@ public sealed partial class EngineProcessTests
             new { Type = "IEnumerable<IronyModManager.Models.GameSettings>", Name = "GameSettings", Value = new[] { new { Type = type, UserDirectory = data } } },
             new { Type = "IEnumerable<IronyModManager.Models.ModCollection>", Name = "ModCollection", Value = Array.Empty<object>() }
         }));
-        var migrate = true;
         var lost = Path.Combine(root, "disk", "library");
-        var other = Path.Combine(root, "other-library");
-        var manifest = Path.Combine(Directory.CreateDirectory(Path.Combine(other, "steamapps")).FullName, $"appmanifest_{app}.acf");
-        var workshop = Path.Combine(lost, "steamapps", "workshop", "content", app.ToString());
-        var list = Path.Combine(Directory.CreateDirectory(Path.Combine(root, "ipc-steam", "config")).FullName, "libraryfolders.vdf");
-        void Libraries(params (string Path, bool Listed)[] entries) => File.WriteAllText(list, "\"libraryfolders\" { " + string.Join(" ", entries.Select((e, i) =>
-            $"\"{i}\" {{ \"path\" {JsonSerializer.Serialize(e.Path)} \"apps\" {{ \"10\" \"1\" {(e.Listed ? $"\"{app}\" \"1\"" : "")} }} }}")) + " }");
-        async Task Check(bool locked, params string[] mods)
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(root, "ipc-steam", "config")).FullName, "libraryfolders.vdf"),
+            $"\"libraryfolders\" {{ \"1\" {{ \"path\" {JsonSerializer.Serialize(lost)} \"apps\" {{ \"{app}\" \"1\" }} }} }}");
+        await using var ipc = StartIpc(legacyRoot: legacy);
+        var plan = await InspectOnboarding(ipc);
+        await CompleteOnboarding(ipc, plan, "migrate", plan.GetProperty("token").GetString(), "en", "light");
+        await InitializeIpc(ipc);
+        async Task<JsonElement> Call(string method, object args)
         {
-            await using var ipc = StartIpc(legacyRoot: legacy);
-            if (migrate)
-            {
-                var plan = await InspectOnboarding(ipc);
-                await CompleteOnboarding(ipc, plan, "migrate", plan.GetProperty("token").GetString(), "en", "light");
-                migrate = false;
-            }
-            await InitializeIpc(ipc);
-            async Task<JsonElement> Call(string method, object args)
-            {
-                await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 8, method, @params = args }));
-                var reply = await ipc.ReceiveAsync();
-                Assert.True(reply.TryGetProperty("result", out var result), method + ": " + reply);
-                return result;
-            }
-            var game = (await Call("game.context", new { })).GetProperty("context").GetProperty("activeGameId").GetString();
-            var snapshot = await Call("workspace.inspect", new { gameId = game, refresh = true });
-            var library = snapshot.GetProperty("configuration").GetProperty("sources").GetProperty("library").GetString();
-            var found = await Call("mods.discover", new { gameId = game });
-            Assert.Equal(locked, found.GetProperty("locked").GetBoolean());
-            Assert.Equal(!locked, snapshot.GetProperty("discovery").GetProperty("authoritative").GetBoolean());
-            Assert.Equal(locked ? "ExpectedSourceMissing" : null, snapshot.GetProperty("lockReason").GetString());
-            Assert.Equal(locked ? lost : null, library);
-            if (!locked) Assert.Equal(mods, found.GetProperty("mods").EnumerateArray().Select(m => m.GetProperty("name").GetString()));
-            await StopIpc(ipc);
+            await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 8, method, @params = args }));
+            return (await ipc.ReceiveAsync()).GetProperty("result");
         }
-
-        Libraries((lost, true), (other, false));
-        var json = type != "Stellaris";
-        await Check(json);
-        if (!json) return;
-        await Check(true);
-
-        // Steam moved the game, but the old entry is still there. A listing without the game proves nothing.
-        Libraries((lost, true), (other, true));
-        File.WriteAllText(manifest, "");
-        await Check(false);
-        File.Delete(manifest);
-        await Check(true);
-
-        // The disk is gone but its empty mount point is not.
-        Directory.CreateDirectory(lost);
-        await Check(true);
-
-        // Reconnected disk.
-        var metadata = Directory.CreateDirectory(Path.Combine(workshop, "123", ".metadata")).FullName;
-        File.WriteAllText(Path.Combine(metadata, "metadata.json"), """{"name":"Alpha","id":"","version":"1"}""");
-        await Check(false, "Alpha");
-        Directory.Delete(Path.Combine(root, "disk"), true);
-        await Check(true);
-
-        // Library removed in Steam.
-        Libraries((other, false));
-        await Check(false);
+        var game = (await Call("game.context", new { })).GetProperty("context").GetProperty("activeGameId").GetString();
+        var snapshot = await Call("workspace.inspect", new { gameId = game, refresh = true });
+        Assert.True(snapshot.GetProperty("discovery").GetProperty("authoritative").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, snapshot.GetProperty("lockReason").ValueKind);
+        await StopIpc(ipc);
     }
 
     [Fact]

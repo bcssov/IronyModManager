@@ -170,10 +170,7 @@ namespace IronyModManager.Services.Registrations
             game.Name = Shared.Constants.GamesTypes.EuropaUniversalis5.Id;
             game.Abrv = Shared.Constants.GamesTypes.EuropaUniversalis5.Abrv;
             game.UserDirectory = Path.Combine(baseUserDir, Shared.Constants.GamesTypes.EuropaUniversalis5.DocsPath).StandardizeDirectorySeparator();
-            // These games keep no descriptors that would name a lost library.
-            game.WorkshopDirectory = [.. SteamDirectory.GetWorkshopDirectory(Shared.Constants.GamesTypes.EuropaUniversalis5.SteamAppId)
-                .Concat(SteamDirectory.GetListedWorkshopDirectory(SteamDirectory.GetSteamRootPath(), Shared.Constants.GamesTypes.EuropaUniversalis5.SteamAppId))
-                .Select(p => p.StandardizeDirectorySeparator()).Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)];
+            game.WorkshopDirectory = [.. SteamDirectory.GetWorkshopDirectory(Shared.Constants.GamesTypes.EuropaUniversalis5.SteamAppId).Select(p => p.StandardizeDirectorySeparator())];
             game.LauncherSettingsFileName = Shared.Constants.GamesTypes.EuropaUniversalis5.LauncherSettingsFileName;
             game.LauncherSettingsPrefix = Shared.Constants.GamesTypes.EuropaUniversalis5.LauncherSettingsPrefix;
             game.RemoteSteamUserDirectory = [.. SteamDirectory.GetUserDataFolders(game.SteamAppId).Select(p => p.StandardizeDirectorySeparator())];
@@ -435,10 +432,7 @@ namespace IronyModManager.Services.Registrations
             game.Name = Shared.Constants.GamesTypes.Victoria3.Id;
             game.Abrv = Shared.Constants.GamesTypes.Victoria3.Abrv;
             game.UserDirectory = Path.Combine(baseUserDir, Shared.Constants.GamesTypes.Victoria3.DocsPath).StandardizeDirectorySeparator();
-            // These games keep no descriptors that would name a lost library.
-            game.WorkshopDirectory = [.. SteamDirectory.GetWorkshopDirectory(Shared.Constants.GamesTypes.Victoria3.SteamAppId)
-                .Concat(SteamDirectory.GetListedWorkshopDirectory(SteamDirectory.GetSteamRootPath(), Shared.Constants.GamesTypes.Victoria3.SteamAppId))
-                .Select(p => p.StandardizeDirectorySeparator()).Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)];
+            game.WorkshopDirectory = [.. SteamDirectory.GetWorkshopDirectory(Shared.Constants.GamesTypes.Victoria3.SteamAppId).Select(p => p.StandardizeDirectorySeparator())];
             game.LauncherSettingsFileName = Shared.Constants.GamesTypes.Victoria3.LauncherSettingsFileName;
             game.LauncherSettingsPrefix = Shared.Constants.GamesTypes.Victoria3.LauncherSettingsPrefix;
             game.RemoteSteamUserDirectory = [.. SteamDirectory.GetUserDataFolders(game.SteamAppId).Select(p => p.StandardizeDirectorySeparator())];

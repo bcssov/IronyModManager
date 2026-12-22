@@ -865,12 +865,7 @@ namespace IronyModManager.Services
             };
             var descriptor = data is "invalid" or "unset" ? data :
                 game.HasDescriptorFiles ? Inspect(DiscoveryDirectories(game)[0]) : Local();
-            return new DiscoverySources(data, descriptor, steam, custom, game.HasDescriptorFiles ? null : LostLibrary());
-
-            // A Workshop root is <library>/steamapps/workshop/content/<app>. Only an unreachable library is named.
-            string LostLibrary() => (game.WorkshopDirectory ?? []).Where(p => !string.IsNullOrWhiteSpace(p))
-                .Select(p => p.StandardizeDirectorySeparator().Split(Path.Combine($"{Path.DirectorySeparatorChar}steamapps", "workshop", "content") + Path.DirectorySeparatorChar))
-                .Where(p => p.Length == 2 && !SteamDirectory.IsLibraryReachable(p[0] + Path.DirectorySeparatorChar)).Select(p => p[0]).FirstOrDefault();
+            return new DiscoverySources(data, descriptor, steam, custom);
         }
 
         public virtual async Task PrepareStandardDirectoryAsync(IGame game, string profile, GameStateLockInfo configurationLock, Action authorize)

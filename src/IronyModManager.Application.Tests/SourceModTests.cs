@@ -45,6 +45,8 @@ public sealed partial class GameWorkspaceProfileTests
         public string Local { get; }
         public string Workshop { get; }
         public string Custom { get; }
+        // Steam registration lists only Workshop folders that exist at start.
+        public bool SteamStart { get; set; }
         public GameWorkspace Workspace { get; set; }
         public IStorageProvider Storage { get; private set; }
         public IGame Game => container.GetInstance<IGameService>().GetSelected();
@@ -60,7 +62,7 @@ public sealed partial class GameWorkspaceProfileTests
             game.Name = "Fixture";
             game.Abrv = "test";
             game.UserDirectory = Data;
-            game.WorkshopDirectory = [Workshop];
+            game.WorkshopDirectory = !SteamStart || Directory.Exists(Workshop) ? [Workshop] : [];
             game.ModDescriptorType = type;
             game.SupportedMergeTypes = SupportedMergeTypes.Basic;
             game.GameFolders = ["common"];

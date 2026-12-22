@@ -1035,7 +1035,6 @@
     "Data": "Benutzerdaten",
     "Descriptors": "Mod-Deskriptoren",
     "LocalMods": "Lokaler Mod-Ordner",
-    "LostLibrary": "Die Steam-Bibliothek {Path} ist nicht erreichbar. Schließe das Laufwerk wieder an oder entferne die Bibliothek in Steam und starte Irony anschließend neu.",
     "Workshop": "Steam Workshop",
     "Custom": "Eigener Mod-Ordner",
     "Loading": "Spieldaten werden gelesen…",
