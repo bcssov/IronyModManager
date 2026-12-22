@@ -1034,6 +1034,8 @@
     "Arguments": "Argumentos de inicio definidos",
     "Data": "Datos de usuario",
     "Descriptors": "Descriptores de mods",
+    "LocalMods": "Carpeta local de mods",
+    "LostLibrary": "No se puede acceder a la biblioteca de Steam {Path}. Vuelve a conectar el disco o elimina la biblioteca en Steam y luego reinicia Irony.",
     "Workshop": "Steam Workshop",
     "Custom": "Carpeta de mods personalizada",
     "Loading": "Leyendo datos del juego…",

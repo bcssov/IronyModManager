@@ -49,7 +49,7 @@ The engine process starts in a waiting state. Call `session.initialize` before e
 
 Version components and `maximumPayloadBytes` are integers. `authoritative` and `locked` are Booleans. Engine information, game and descriptor identifiers, display names and capability names are strings. The engine can return empty arrays.
 
-`mods.discover` uses the same game and mod services and safety state as the CLI. `authoritative: false` is a valid result. It can contain the last known cached mods when discovery fails or the safety lock is active. Restoring a missing input does not implicitly release a game safety lock. For games that use generated descriptors, a missing descriptor directory produces a non-authoritative result and a safety lock. The mod service leaves the directory absent.
+`mods.discover` uses the same game and mod services and safety state as the CLI. `authoritative: false` is a valid result. It can contain the last known cached mods when discovery fails or the safety lock is active. Restoring a missing input does not implicitly release a game safety lock. For games with descriptor files, a missing `<data>/mod` produces a non-authoritative result and a safety lock. The mod service leaves the directory absent. Games without descriptor files have no required descriptor directory. A missing `<data>/mod` or `irony-mod` is neither an error nor a lock for them.
 
 ### Connection qualification
 
@@ -334,7 +334,7 @@ Negotiate mods.reload.review.v1, mods.reload.plan.v1, mods.reload.v1 and mods.re
 
 ### Games without descriptor files (#120)
 
-Victoria 3 and Europa Universalis V keep `.metadata/metadata.json` inside each mod folder. Negotiate `workspace.descriptorFiles.v1` on description and initialization. It adds the boolean `descriptorFiles` to the workspace configuration. False means there are no descriptors to install, lock or delete. Attribute and reload reviews then carry no offer. `mods.reload.plan.v1` and `mods.reload.v1` answer `unsupported`. `game.configure` refuses `refreshDescriptors: true`. An imported value stays stored, reads as false and has no effect on Apply.
+Victoria 3 and Europa Universalis V keep `.metadata/metadata.json` inside each mod folder. Negotiate `workspace.descriptorFiles.v1` on description and initialization. It adds the boolean `descriptorFiles` to the workspace configuration. False means there are no descriptors to install, lock or delete. Attribute and reload reviews then carry no offer. `mods.reload.plan.v1` and `mods.reload.v1` answer `unsupported`. `game.configure` refuses `refreshDescriptors: true`. An imported value stays stored, reads as false and has no effect on Apply. For these games `sources.descriptors` reports the optional local mod folder `<data>/mod`, and `missing` is a normal state. `sources.library` names the root of an unreachable Steam library that lists the game while no reachable library holds it. Otherwise it is null. The workspace is then locked with `ExpectedSourceMissing`.
 
 Negotiate `mods.refresh.v1` and `mods.refresh.result.v1` together. For these games `mods.reload.review.v1` adds a `refresh` offer with ticket, single and bulk flags. The field is absent when there is no offer, including every game with descriptor files and every locked or stale workspace.
 

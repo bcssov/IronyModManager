@@ -52,7 +52,7 @@ internal sealed class SourceCensus : ISourceCensus
     private volatile bool prioritizeCoverage;
     public void PrioritizeCoverage() => prioritizeCoverage = true;
 
-    private SourceCensus(SourceCensus original, string[] folders, AchievementCompatibilitySchema schema)
+    private SourceCensus(SourceCensus original, string[] folders, AchievementCompatibilitySchema schema, string[] observed = null)
     {
         bindings = original.bindings;
         data = original.data;
@@ -64,7 +64,7 @@ internal sealed class SourceCensus : ISourceCensus
         profile = original.profile;
         scope = original.scope;
         roots = original.roots;
-        identities = original.identities;
+        identities = observed ?? original.identities;
         verified = original.verified;
         prefixes = folders;
         rules = schema;
@@ -76,6 +76,18 @@ internal sealed class SourceCensus : ISourceCensus
         var folders = game.ChecksumFolders?.ToArray();
         var schema = new AchievementRules().Describe(folders, game.AchievementSchema?.RulesVersion ?? 1);
         return schema == rules ? this : new SourceCensus(this, folders, schema);
+    }
+
+    public ISourceCensus WithLocalRoot(IGame game)
+    {
+        var path = Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory);
+        var keys = new ModKeys();
+        var index = Array.FindIndex(roots, root => keys.SameFolder(root, path));
+        if (game.HasDescriptorFiles || index < 0 || identities[index] != ModSources.Missing ||
+            reader.ProbeSource(path) is not { Kind: SourceKind.Directory } created) return this;
+        var next = identities.ToArray();
+        next[index] = created.Identity;
+        return new SourceCensus(this, prefixes, rules, next);
     }
 
     private string Key(params object[] values) =>

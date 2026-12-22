@@ -1296,6 +1296,8 @@ namespace IronyModManager.Shared
             public const string Arguments = Prefix + "Arguments";
             public const string Data = Prefix + "Data";
             public const string Descriptors = Prefix + "Descriptors";
+            public const string LocalMods = Prefix + "LocalMods";
+            public const string LostLibrary = Prefix + "LostLibrary";
             public const string Workshop = Prefix + "Workshop";
             public const string Custom = Prefix + "Custom";
             public const string Loading = Prefix + "Loading";

@@ -26,16 +26,18 @@ public sealed partial class GameWorkspaceProfileTests
         private readonly ModDescriptorType type;
         private Container container;
 
-        public SourceGame(GameWorkspaceProfileTests owner, ModDescriptorType type = ModDescriptorType.JsonMetadata)
+        // The registry is what v1 or an earlier v2 left behind. Nothing here needs it.
+        public SourceGame(GameWorkspaceProfileTests owner, ModDescriptorType type = ModDescriptorType.JsonMetadata,
+            bool registry = false, bool local = true, bool custom = true)
         {
             this.owner = owner;
             this.type = type;
             Data = Directory.CreateDirectory(Path.Combine(owner.profile.FullName, "data")).FullName;
-            Local = Directory.CreateDirectory(Path.Combine(Data, "mod")).FullName;
+            Local = Path.Combine(Data, "mod");
+            if (local) Directory.CreateDirectory(Local);
             Workshop = Directory.CreateDirectory(Path.Combine(owner.profile.FullName, "workshop")).FullName;
-            Custom = Directory.CreateDirectory(Path.Combine(owner.profile.FullName, "custom")).FullName;
-            // The missing-folder lock is removed in a later slice.
-            Directory.CreateDirectory(Path.Combine(Data, "irony-mod"));
+            Custom = custom ? Directory.CreateDirectory(Path.Combine(owner.profile.FullName, "custom")).FullName : "";
+            if (registry) Directory.CreateDirectory(Path.Combine(Data, "irony-mod"));
             Start();
         }
 
@@ -68,7 +70,7 @@ public sealed partial class GameWorkspaceProfileTests
             prefs.Game = "Fixture";
             Storage.SetPreferences(prefs);
             var selected = Game;
-            if (selected.CustomModDirectory != Custom)
+            if ((selected.CustomModDirectory ?? "") != Custom)
             {
                 selected.CustomModDirectory = Custom;
                 Assert.True(Get<IGameService>().Save(selected));
@@ -120,6 +122,13 @@ public sealed partial class GameWorkspaceProfileTests
             Scan = Workspace.Inventory.Scan;
         }
 
+        // The engine replaced the scan itself and announces it.
+        public void Adopt()
+        {
+            Assert.True(System.Threading.SpinWait.SpinUntil(() => Workspace.Inventory is { Refresh: true, Progress.Finished: true }, 10000));
+            Scan = Workspace.Inventory.Scan;
+        }
+
         public InstalledRow[] Installed() => Workspace.BrowseInstalled(new(Context.WorkspaceId, Scan, "test", "", "name", false, 0, 80), default).Rows;
         // Two copies can share a name, so listed mods are identified by folder.
         public Dictionary<string, string> Keys() => Get<IModService>().InspectCatalogAsync(Game, Root, false, default).GetAwaiter().GetResult()
@@ -157,7 +166,7 @@ public sealed partial class GameWorkspaceProfileTests
             Workspace.RefreshSourcesAsync(new(Guid.NewGuid(), offer.Ticket, action), null, default);
 
         // Every file and folder the game or v1 can see.
-        public string[] Tree() => new[] { Data, Workshop, Custom }.SelectMany(root =>
+        public string[] Tree() => new[] { Data, Workshop, Custom }.Where(root => root != "").SelectMany(root =>
             Directory.EnumerateFileSystemEntries(root, "*", SearchOption.AllDirectories)).Order(StringComparer.Ordinal)
             .Select(p => $"{p}|{File.GetAttributes(p)}|{File.GetLastWriteTimeUtc(p).Ticks}|{(File.Exists(p) ? Convert.ToHexString(File.ReadAllBytes(p)) : "")}").ToArray();
     }
@@ -176,6 +185,7 @@ public sealed partial class GameWorkspaceProfileTests
         game.Add(game.Local, "IronyModManager_Order", "IronyModManager_Order");
         Directory.CreateDirectory(Path.Combine(game.Local, "empty"));
         // Stale registrations belong to v1 and must be neither read nor repaired.
+        Directory.CreateDirectory(Path.Combine(game.Data, "irony-mod"));
         File.WriteAllText(Path.Combine(game.Data, "irony-mod", "ghost.json"), "{ not json");
         var before = game.Tree();
         try
@@ -932,7 +942,7 @@ public sealed partial class GameWorkspaceProfileTests
         var saved = System.Text.Json.JsonDocument.Parse(text).RootElement;
         var list = type == ModDescriptorType.JsonMetadata ? saved.GetProperty("enabledMods") : saved.GetProperty("playsets")[0].GetProperty("orderedListMods");
         Assert.Equal(order, list.EnumerateArray().Select(m => m.GetProperty("path").GetString().TrimEnd('/')));
-        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(game.Data, "irony-mod")));
+        Assert.False(Directory.Exists(Path.Combine(game.Data, "irony-mod")));
     }
 
     [Fact]
@@ -1134,7 +1144,7 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.Equal(($"irony-mod/{leaf}.json", merged), (member.Descriptor, member.Path));
         await game.Healthy();
         Assert.Equal(["Merged Order:available"], game.Members());
-        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(game.Data, "irony-mod")));
+        Assert.False(Directory.Exists(Path.Combine(game.Data, "irony-mod")));
     }
 
     [Fact]
@@ -1149,6 +1159,7 @@ public sealed partial class GameWorkspaceProfileTests
             File.WriteAllText(Path.Combine(folder, "common", Path.GetFileName(Path.GetDirectoryName(folder)) + ".txt"), "a = 1");
         }
         // A misleading registration must not reach the merge.
+        Directory.CreateDirectory(Path.Combine(game.Data, "irony-mod"));
         File.WriteAllText(Path.Combine(game.Data, "irony-mod", "same.json"), """{"name":"Stale registration","path":"nowhere"}""");
         game.Collection(("irony-mod/same.json", local), ("irony-mod/same.json", custom));
         await game.Healthy();

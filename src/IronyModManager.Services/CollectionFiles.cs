@@ -233,7 +233,7 @@ public partial class ModCollectionService : ICollectionFileService
     }
 
     public CollectionEditOutcome Import(IGame game, FileProposal offer, IModCollection[] expected, string profile,
-        Func<bool> current, Action beginCommit, CancellationToken token)
+        Func<bool> current, Action beginCommit, CancellationToken token, Action provided = null)
     {
         var proof = (Proposal)offer.Authority;
         var row = proof.Draft;
@@ -250,7 +250,10 @@ public partial class ModCollectionService : ICollectionFileService
                 (old.OwnershipId != row.OwnershipId || old.PatchDirectoryName != row.PatchDirectoryName || old.OwnershipRoot != row.OwnershipRoot))
                 return new("stale");
             var job = proof.Physical;
+            using var output = work.ProvideOutput(game, job, () => current() && !gameStateSafetyService.IsLocked(game), provided, out var ready);
+            if (!ready) return new("stale");
             using var lease = job == null ? null : work.Lock(game);
+            job = work.BindOutput(job);
             bool committed = false;
             try
             {

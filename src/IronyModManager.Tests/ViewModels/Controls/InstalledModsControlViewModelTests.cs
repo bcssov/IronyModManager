@@ -370,22 +370,17 @@ namespace IronyModManager.Tests.ViewModels.Controls
                     UserDir = mod.UserDir ?? []
                 });
                 var diskWriter = new ModWriter(logger, mapper.Object, new IronyModManager.IO.DriveInfoProvider(logger), Mock.Of<IMessageBus>());
-                var blockJsonBootstrap = true;
                 var gameLockDirectory = Path.Combine(data, PatchCompatibility.GameDirectory);
-                if (!json)
-                {
-                    // DescriptorMod bootstrap uses the physical guard rather than the JSON writer.
-                    File.WriteAllText(gameLockDirectory, "occupied guard path");
-                }
+                // JSON games need no bootstrap (#120), so an unreadable local mod folder stands in for the first failure.
+                var obstacle = json ? Path.Combine(data, Shared.Constants.ModDirectory) : gameLockDirectory;
+                File.WriteAllText(obstacle, "occupied path");
                 var writer = new Mock<IModWriter>();
                 writer.Setup(p => p.FormatPrefixModName(It.IsAny<string>(), It.IsAny<string>()))
                     .Returns((string prefix, string name) => diskWriter.FormatPrefixModName(prefix, name));
                 writer.Setup(p => p.CanWriteToModDirectoryAsync(It.IsAny<ModWriterParameters>()))
                     .Returns((ModWriterParameters p) => diskWriter.CanWriteToModDirectoryAsync(p));
                 writer.Setup(p => p.CreateModDirectoryAsync(It.IsAny<ModWriterParameters>()))
-                    .Returns((ModWriterParameters p) => blockJsonBootstrap && p.Path == descriptorDirectory
-                        ? Task.FromResult(false)
-                        : diskWriter.CreateModDirectoryAsync(p));
+                    .Returns((ModWriterParameters p) => diskWriter.CreateModDirectoryAsync(p));
                 writer.Setup(p => p.WriteDescriptorAsync(It.IsAny<ModWriterParameters>(), It.IsAny<bool>()))
                     .Returns((ModWriterParameters p, bool writeInMod) => failWrite && p.Mod.RemoteId == 654321
                         ? Task.FromResult(false)
@@ -408,13 +403,9 @@ namespace IronyModManager.Tests.ViewModels.Controls
                 view.LastRefreshAuthoritative.Should().BeFalse();
                 view.Mods.Should().BeEmpty();
 
-                safety.GetLock(game).Reason.Should().Be(GameStateLockReason.WriteAccessFailure);
-                blockJsonBootstrap = false;
-                if (!json)
-                {
-                    File.ReadAllText(gameLockDirectory).Should().Be("occupied guard path");
-                    File.Delete(gameLockDirectory);
-                }
+                safety.GetLock(game).Reason.Should().Be(json ? GameStateLockReason.DiscoveryUnavailable : GameStateLockReason.WriteAccessFailure);
+                File.ReadAllText(obstacle).Should().Be("occupied path");
+                File.Delete(obstacle);
                 if (!json || recovery != DirectoryRecoveryCase.NewDescriptor)
                 {
                     Directory.CreateDirectory(output);
@@ -444,7 +435,8 @@ namespace IronyModManager.Tests.ViewModels.Controls
                         view.LastRefreshAuthoritative.Should().BeFalse();
                         readRegularCache().Should().BeNull();
                         // JSON games read their mods from the source folders and install no descriptors.
-                        Directory.EnumerateFiles(output, "*" + extension).Should().HaveCount(json ? 0 : expectedMods);
+                        if (json) Directory.Exists(output).Should().Be(recovery != DirectoryRecoveryCase.NewDescriptor);
+                        else Directory.EnumerateFiles(output, "*" + extension).Should().HaveCount(expectedMods);
                         return view.RevalidateModsAsync(game, revalidationLock, isCurrent, skipOverlay: true);
                     },
                     reset: null,

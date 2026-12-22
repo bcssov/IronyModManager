@@ -16,10 +16,10 @@ public interface ICollectionFileService
     FileProposal ReviewMerge(IGame game, string mode, string prefix, string modPrefix, IModCollection source,
         IMod[] members, IModCollection[] rows, IMod[] installed, string profile, Action<string> phase, CancellationToken token);
     CollectionEditOutcome Merge(IGame game, FileProposal offer, IModCollection[] expected, string profile,
-        Func<bool> current, Action beginCommit, Action<string> phase, CancellationToken token);
+        Func<bool> current, Action beginCommit, Action<string> phase, CancellationToken token, Action provided = null);
     FileProposal Preview(IGame game, string path, string format, string name, IModCollection[] rows,
         IMod[] installed, string profile, CancellationToken token);
     FileReview Export(IGame game, IModCollection model, IMod[] members, string format, Stream target, CancellationToken token);
     CollectionEditOutcome Import(IGame game, FileProposal offer, IModCollection[] expected, string profile,
-        Func<bool> current, Action beginCommit, CancellationToken token);
+        Func<bool> current, Action beginCommit, CancellationToken token, Action provided = null);
 }

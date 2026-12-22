@@ -63,6 +63,25 @@ public sealed partial class GameWorkspace
     public async Task<FileOperation> ApplyFile(ReportScope scope, DiscoveryRoot root, string profile,
         Action beginCommit, Action<string> phase, CancellationToken token)
     {
+        // A created mod folder outlives an operation that stops before its commit. The scan still says it is absent.
+        var created = false;
+        try
+        {
+            return await ApplyReviewedFile(scope,root,profile,() => { beginCommit(); created = false; },phase,() => created = true,token);
+        }
+        finally
+        {
+            if (created)
+            {
+                try { await InspectAsync(scope.GameId,true,root,CancellationToken.None,replacing:scope.Scan); }
+                catch (Exception ex) when (ex is not OutOfMemoryException) { }
+            }
+        }
+    }
+
+    private async Task<FileOperation> ApplyReviewedFile(ReportScope scope, DiscoveryRoot root, string profile,
+        Action beginCommit, Action<string> phase, Action created, CancellationToken token)
+    {
         var proposal = reviewedFile;
         reviewedFile = null;
         var merging = proposal?.Review.Format is "merge" or "compress" or "purgeMerge";
@@ -74,7 +93,13 @@ public sealed partial class GameWorkspace
         lock (selectionLock)
         {
             if (proposal == null || !ReportCurrent(scope,root,out var game) || !Drain()) return new("stale");
-            bool Current() => ReportCurrent(scope,root,out _) && installed.Plan?.MatchesCatalog(game,installed.Mods,token) == true;
+            var census = installed.Plan;
+            bool Current() => ReportCurrent(scope,root,out _) && census?.MatchesCatalog(game,installed.Mods,token) == true;
+            void Provided()
+            {
+                census = census.WithLocalRoot(game);
+                created();
+            }
             if (!Current()) return new("stale");
             descriptorFiles = game.HasDescriptorFiles;
             var committed = false;
@@ -82,8 +107,8 @@ public sealed partial class GameWorkspace
             try
             {
                 result = merging ? ((ICollectionFileService)collections).Merge(game,proposal,library.Entries.Select(e=>e.Model).ToArray(),
-                    profile,Current,()=>{ beginCommit(); committed=true; },phase,token) : ((ICollectionFileService)collections).Import(game, proposal,library.Entries.Select(e => e.Model).ToArray(),
-                    profile,Current,() => { beginCommit(); committed = true; phase("commit"); },token);
+                    profile,Current,()=>{ beginCommit(); committed=true; },phase,token,Provided) : ((ICollectionFileService)collections).Import(game, proposal,library.Entries.Select(e => e.Model).ToArray(),
+                    profile,Current,() => { beginCommit(); committed = true; phase("commit"); },token,Provided);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {

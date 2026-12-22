@@ -64,7 +64,7 @@ An explicit achievement query on either panel requests publication as soon as th
 
 ## Direct discovery without descriptor files (#120)
 
-Games whose metadata lives in the mod folder are listed from Workshop, `<data>/mod` and the custom folder. `irony-mod` is not read for the installed list. A mod is a folder holding `.metadata/metadata.json` at the first or second level below a source root. ZIP and BIN archives are never mods for these games. Patch folders are excluded.
+Games whose metadata lives in the mod folder are listed from Workshop, `<data>/mod` and the custom folder. `irony-mod` is not a source. It is never read for the installed list, created or required. A mod is a folder holding `.metadata/metadata.json` at the first or second level below a source root. ZIP and BIN archives are never mods for these games. Patch folders are excluded.
 
 A missing `<data>/mod` leaves virtual collection members and no lock. A source, mod folder or metadata file that exists but cannot be read makes the scan non-authoritative and locks the workspace. Missing data, Workshop and custom roots keep their existing lock.
 

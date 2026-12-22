@@ -27,6 +27,7 @@ using IronyModManager.Models.Common;
 using IronyModManager.Parser.Common.Mod;
 using IronyModManager.Parser.Common.Mod.Search;
 using IronyModManager.Services.Common;
+using IronyModManager.Services.Registrations;
 using IronyModManager.Shared;
 using IronyModManager.Shared.Cache;
 using IronyModManager.Storage.Common;
@@ -642,7 +643,7 @@ namespace IronyModManager.Services
                 return new InstalledModsResult { IsAuthoritative = false, FromCache = previousRegularMods != null, Mods = previousRegularMods ?? [] };
             }
 
-            if (!await ValidateDiscoverySourcesAsync(game, revalidationLock, allowDescriptorInitialization))
+            if (!ValidateDiscoverySources(game, revalidationLock, allowDescriptorInitialization))
             {
                 return new InstalledModsResult { IsAuthoritative = false, FromCache = previousRegularMods != null, Mods = previousRegularMods ?? [] };
             }
@@ -670,7 +671,7 @@ namespace IronyModManager.Services
                         catalog.Restart();
                     }
                 }
-                if (catalog != null && !await ValidateDiscoverySourcesAsync(game, null, false))
+                if (catalog != null && !ValidateDiscoverySources(game, null, false))
                     return new InstalledModsResult { IsAuthoritative = false, Mods = [] };
                 var stillAuthoritative = isRevalidation
                     ? gameStateSafetyService.IsCurrentRevalidation(game, revalidationLock)
@@ -822,9 +823,8 @@ namespace IronyModManager.Services
 
         private List<string> DiscoveryDirectories(IGame game)
         {
-            var descriptorDirectory = Path.Combine(game.UserDirectory,
-                game.ModDescriptorType == ModDescriptorType.DescriptorMod ? Shared.Constants.ModDirectory : Shared.Constants.JsonModDirectory);
-            var sources = new List<string> { descriptorDirectory };
+            // Without descriptor files only the data folder itself is required. ModSources observes <data>/mod, which may be absent.
+            var sources = new List<string> { game.HasDescriptorFiles ? Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory) : game.UserDirectory };
             sources.AddRange(game.WorkshopDirectory?.Where(p => !string.IsNullOrWhiteSpace(p)) ?? []);
             if (!string.IsNullOrWhiteSpace(game.CustomModDirectory))
             {
@@ -865,7 +865,12 @@ namespace IronyModManager.Services
             };
             var descriptor = data is "invalid" or "unset" ? data :
                 game.HasDescriptorFiles ? Inspect(DiscoveryDirectories(game)[0]) : Local();
-            return new DiscoverySources(data, descriptor, steam, custom);
+            return new DiscoverySources(data, descriptor, steam, custom, game.HasDescriptorFiles ? null : LostLibrary());
+
+            // A Workshop root is <library>/steamapps/workshop/content/<app>. Only an unreachable library is named.
+            string LostLibrary() => (game.WorkshopDirectory ?? []).Where(p => !string.IsNullOrWhiteSpace(p))
+                .Select(p => p.StandardizeDirectorySeparator().Split(Path.Combine($"{Path.DirectorySeparatorChar}steamapps", "workshop", "content") + Path.DirectorySeparatorChar))
+                .Where(p => p.Length == 2 && !SteamDirectory.IsLibraryReachable(p[0] + Path.DirectorySeparatorChar)).Select(p => p[0]).FirstOrDefault();
         }
 
         public virtual async Task PrepareStandardDirectoryAsync(IGame game, string profile, GameStateLockInfo configurationLock, Action authorize)
@@ -880,17 +885,15 @@ namespace IronyModManager.Services
             // was already observed. Never replace a lost source on restart.
             if (new DescriptorCatalog(StorageProvider, game, profile, modFactory, default).Load()) return;
             authorize();
-            await ValidateDiscoverySourcesAsync(game, configurationLock, authorize: authorize);
+            ValidateDiscoverySources(game, configurationLock, authorize: authorize);
         }
 
-        private async Task<bool> ValidateDiscoverySourcesAsync(IGame game, GameStateLockInfo revalidationLock,
+        private bool ValidateDiscoverySources(IGame game, GameStateLockInfo revalidationLock,
             bool allowDescriptorInitialization = true, Action authorize = null)
         {
             var dataDirectory = game.UserDirectory;
             var sources = DiscoveryDirectories(game);
             var descriptorDirectory = sources[0];
-            var hasGeneratedDescriptorDirectory = game.ModDescriptorType is ModDescriptorType.DescriptorMod or
-                ModDescriptorType.JsonMetadata or ModDescriptorType.JsonMetadataV2;
 
             var initializeDescriptorDirectory = false;
             foreach (var source in sources.Distinct(StringComparer.Ordinal))
@@ -901,7 +904,7 @@ namespace IronyModManager.Services
                     continue;
                 }
 
-                if (allowDescriptorInitialization && hasGeneratedDescriptorDirectory && source == descriptorDirectory &&
+                if (allowDescriptorInitialization && game.HasDescriptorFiles && source == descriptorDirectory &&
                     result.State == FileSystemPathState.Missing &&
                     !sources.Skip(1).Contains(descriptorDirectory, StringComparer.OrdinalIgnoreCase))
                 {
@@ -917,10 +920,10 @@ namespace IronyModManager.Services
 
             // Only write after the other authoritative sources have passed discovery.
             return !initializeDescriptorDirectory ||
-                   await InitializeDescriptorDirectoryAsync(game, revalidationLock, dataDirectory, descriptorDirectory, authorize);
+                   InitializeDescriptorDirectory(game, revalidationLock, dataDirectory, descriptorDirectory, authorize);
         }
 
-        private async Task<bool> InitializeDescriptorDirectoryAsync(IGame game, GameStateLockInfo revalidationLock,
+        private bool InitializeDescriptorDirectory(IGame game, GameStateLockInfo revalidationLock,
             string dataDirectory, string descriptorDirectory, Action authorize)
         {
             bool ownsBootstrap()
@@ -969,27 +972,17 @@ namespace IronyModManager.Services
 
             try
             {
-                if (game.ModDescriptorType == ModDescriptorType.DescriptorMod)
+                var targets = new List<PatchTarget> { new(descriptorDirectory, null, GameData: dataDirectory, ProvisionStandard: true) };
+                if (!string.IsNullOrWhiteSpace(game.CustomModDirectory))
                 {
-                    var targets = new List<PatchTarget> { new(descriptorDirectory, null, GameData: dataDirectory, ProvisionStandard: true) };
-                    if (!string.IsNullOrWhiteSpace(game.CustomModDirectory))
-                    {
-                        // A pending reservation at the effective mod root must also block bootstrap.
-                        targets.Add(new PatchTarget(game.CustomModDirectory, null, GameData: dataDirectory));
-                    }
-
-                    using var provisioning = new PatchCompatibility().TryAcquireForStandardProvisioning(ownsBootstrap, [.. targets]);
-                    if (provisioning == null || !ownsBootstrap()) return false;
-                    if (fileSystemStateProbe.CheckDirectory(descriptorDirectory).State == FileSystemPathState.Available) return true;
-                    throw new PatchCompatibilityException();
+                    // A pending reservation at the effective mod root must also block bootstrap.
+                    targets.Add(new PatchTarget(game.CustomModDirectory, null, GameData: dataDirectory));
                 }
 
-                // Creation can also return false if the directory appeared since the earlier probe.
-                await ModWriter.CreateModDirectoryAsync(new ModWriterParameters
-                {
-                    RootDirectory = dataDirectory,
-                    Path = Shared.Constants.JsonModDirectory
-                });
+                using var provisioning = new PatchCompatibility().TryAcquireForStandardProvisioning(ownsBootstrap, [.. targets]);
+                if (provisioning == null || !ownsBootstrap()) return false;
+                if (fileSystemStateProbe.CheckDirectory(descriptorDirectory).State == FileSystemPathState.Available) return true;
+                throw new PatchCompatibilityException();
             }
             catch (Exception exception) when (exception is PatchCompatibilityException ||
                                               fileSystemStateProbe.IsFileSystemAccessFailure(exception))
@@ -997,22 +990,6 @@ namespace IronyModManager.Services
                 LockFileSystemFailure(game, revalidationLock, GameStateLockReason.WriteAccessFailure, descriptorDirectory, exception);
                 return false;
             }
-
-            if (!ownsBootstrap())
-            {
-                return false;
-            }
-
-            var result = fileSystemStateProbe.CheckDirectory(descriptorDirectory);
-            if (result.State == FileSystemPathState.Available)
-            {
-                return true;
-            }
-
-            LockFileSystemFailure(game, revalidationLock,
-                result.State == FileSystemPathState.Missing ? GameStateLockReason.WriteAccessFailure : GameStateLockReason.DiscoveryUnavailable,
-                descriptorDirectory);
-            return false;
         }
 
         /// <summary>
@@ -1156,7 +1133,7 @@ namespace IronyModManager.Services
                 return null;
             }
 
-            if (revalidationLock != null && !await ValidateDiscoverySourcesAsync(game, revalidationLock))
+            if (revalidationLock != null && !ValidateDiscoverySources(game, revalidationLock))
             {
                 return null;
             }

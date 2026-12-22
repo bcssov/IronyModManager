@@ -1626,18 +1626,183 @@ public sealed partial class EngineProcessTests
         await StopIpc(reopened);
     }
 
-    [Fact]
-    public async Task Ipc_missing_generated_descriptor_directory_is_non_authoritative_without_creating_it()
+    // The generated irony-mod is no longer a source (#120), so a first use without it is a normal empty list.
+    [Theory]
+    [InlineData("vic3")]
+    [InlineData("eu5")]
+    public async Task Ipc_game_without_descriptor_files_needs_no_generated_directory(string game)
     {
-        var data = Directory.CreateDirectory(Path.Combine(root, "victoria-data")).FullName;
-        await using var ipc = StartIpc(data, "vic3");
+        var data = Directory.CreateDirectory(Path.Combine(root, "json-data")).FullName;
+        await using var ipc = StartIpc(data, game);
         await InitializeIpc(ipc);
-        await ipc.SendAsync("""{"jsonrpc":"2.0","id":8,"method":"workspace.inspect","params":{"gameId":"vic3","refresh":true}}""");
-        var snapshot = (await ipc.ReceiveAsync()).GetProperty("result");
-        Assert.False(snapshot.GetProperty("discovery").GetProperty("authoritative").GetBoolean());
+        async Task<JsonElement> Call(string method, object args)
+        {
+            await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 8, method, @params = args }));
+            return (await ipc.ReceiveAsync()).GetProperty("result");
+        }
+        var snapshot = await Call("workspace.inspect", new { gameId = game, refresh = true });
+        Assert.True(snapshot.GetProperty("discovery").GetProperty("authoritative").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, snapshot.GetProperty("lockReason").ValueKind);
         Assert.Equal("missing", snapshot.GetProperty("configuration").GetProperty("sources").GetProperty("descriptors").GetString());
         Assert.Empty(Directory.GetFileSystemEntries(data));
-        await ipc.SendAsync("""{"jsonrpc":"2.0","id":9,"method":"mods.discover","params":{"gameId":"vic3"}}""");
+
+        var metadata = Directory.CreateDirectory(Path.Combine(data, "mod", "first", ".metadata")).FullName;
+        File.WriteAllText(Path.Combine(metadata, "metadata.json"), """{"name":"First","id":"","version":"1"}""");
+        var result = await Call("mods.discover", new { gameId = game });
+        Assert.True(result.GetProperty("authoritative").GetBoolean());
+        Assert.False(result.GetProperty("locked").GetBoolean());
+        Assert.Equal("First", Assert.Single(result.GetProperty("mods").EnumerateArray()).GetProperty("name").GetString());
+        Assert.Equal(["mod"], Directory.GetFileSystemEntries(data).Select(Path.GetFileName));
+        await StopIpc(ipc);
+    }
+
+    // The profile is as an earlier build left it: irony-mod keys, order and an alias. Steam registers
+    // only Workshop folders that exist at start, so a lost one shows as missing members and not as a lock.
+    [Fact]
+    public async Task Ipc_earlier_profile_resolves_without_generated_descriptors_and_keeps_lost_workshop_members()
+    {
+        var data = Directory.CreateDirectory(Path.Combine(root, "upgrade-data")).FullName;
+        var legacy = Directory.CreateDirectory(Path.Combine(root, "upgrade-legacy")).FullName;
+        var workshop = Path.Combine(root, "ipc-steam", "steamapps", "workshop", "content", "529340");
+        foreach (var (folder, name) in new[] { (Path.Combine(workshop, "123"), "Alpha"), (Path.Combine(data, "mod", "beta"), "Beta") })
+        {
+            Directory.CreateDirectory(Path.Combine(folder, ".metadata"));
+            File.WriteAllText(Path.Combine(folder, ".metadata", "metadata.json"), JsonSerializer.Serialize(new { name, id = "", version = "1" }));
+        }
+        File.WriteAllText(Path.Combine(legacy, "Database_1.28.json"), JsonSerializer.Serialize(new object[]
+        {
+            new { Type = "IronyModManager.Models.Preferences", Name = "Preferences", Value = new { Game = "Victoria3", Locale = "en" } },
+            new { Type = "IEnumerable<IronyModManager.Models.GameSettings>", Name = "GameSettings", Value = new[] { new { Type = "Victoria3", UserDirectory = data } } },
+            new { Type = "IEnumerable<IronyModManager.Storage.ModAlias>", Name = "ModAliases",
+                Value = new[] { new { Game = "Victoria3", DescriptorFile = "irony-mod/ugc_123.json", NameOverride = "My alias" } } },
+            new { Type = "IEnumerable<IronyModManager.Models.ModCollection>", Name = "ModCollection", Value = new[] { new { Name = "Order", Game = "Victoria3",
+                IsSelected = true, PatchModEnabled = false, Mods = new[] { "irony-mod/beta.json", "irony-mod/ugc_123.json" }, ModNames = new[] { "Beta", "Alpha" },
+                ModPaths = new[] { Path.Combine(data, "mod", "beta"), Path.Combine(workshop, "123") } } } }
+        }));
+        async Task<string[]> Members(bool migrate = false)
+        {
+            await using var ipc = StartIpc(legacyRoot: legacy);
+            if (migrate)
+            {
+                var plan = await InspectOnboarding(ipc);
+                await CompleteOnboarding(ipc, plan, "migrate", plan.GetProperty("token").GetString(), "en", "light");
+            }
+            await InitializeIpc(ipc);
+            async Task<JsonElement> Call(string method, object args)
+            {
+                await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 8, method, @params = args }));
+                return (await ipc.ReceiveAsync()).GetProperty("result");
+            }
+            var context = (await Call("game.context", new { })).GetProperty("context");
+            var gameId = context.GetProperty("activeGameId").GetString();
+            var scan = await Call("workspace.inspect", new { gameId, refresh = true });
+            Assert.True(scan.GetProperty("discovery").GetProperty("authoritative").GetBoolean());
+            Assert.Equal(JsonValueKind.Null, scan.GetProperty("lockReason").ValueKind);
+            var page = await Call("collections.page", new { workspaceId = scan.GetProperty("workspaceId"), gameId, stamp = context.GetProperty("stamp"),
+                scan = scan.GetProperty("revision"), revision = (string)null, collectionId = (string)null, catalogOffset = 0, search = "", sort = "order",
+                descending = false, offset = 0, limit = 80, installedIds = Array.Empty<string>() });
+            await StopIpc(ipc);
+            return [.. page.GetProperty("rows").EnumerateArray().Select(r => $"{r.GetProperty("name")}/{r.GetProperty("alias")}/{r.GetProperty("availability")}")];
+        }
+        Assert.Equal(["Beta//available", "Alpha/My alias/available"], await Members(true));
+        Directory.Move(workshop, workshop + "-offline");
+        Assert.Equal(["Beta//available", "Alpha/My alias/missing"], await Members());
+        Directory.Move(workshop + "-offline", workshop);
+        Assert.Equal(["Beta//available", "Alpha/My alias/available"], await Members());
+        Assert.False(Directory.Exists(Path.Combine(data, "irony-mod")));
+    }
+
+    // Steam still lists the library of a disconnected disk. Only a game without descriptor files needs this:
+    // nothing else would say that its Workshop mods are gone.
+    [Theory]
+    [InlineData("Victoria3", 529340)]
+    [InlineData("EuropaUniversalisV", 3450310)]
+    [InlineData("Stellaris", 281990)]
+    public async Task Ipc_unreachable_steam_library_locks_only_a_game_it_holds(string type, int app)
+    {
+        var data = Directory.CreateDirectory(Path.Combine(root, "library-data")).FullName;
+        Directory.CreateDirectory(Path.Combine(data, "mod"));
+        // --game-data removes the Workshop sources, so the folder comes from the profile.
+        var legacy = Directory.CreateDirectory(Path.Combine(root, "library-legacy")).FullName;
+        File.WriteAllText(Path.Combine(legacy, "Database_1.28.json"), JsonSerializer.Serialize(new object[]
+        {
+            new { Type = "IronyModManager.Models.Preferences", Name = "Preferences", Value = new { Game = type, Locale = "en" } },
+            new { Type = "IEnumerable<IronyModManager.Models.GameSettings>", Name = "GameSettings", Value = new[] { new { Type = type, UserDirectory = data } } },
+            new { Type = "IEnumerable<IronyModManager.Models.ModCollection>", Name = "ModCollection", Value = Array.Empty<object>() }
+        }));
+        var migrate = true;
+        var lost = Path.Combine(root, "disk", "library");
+        var other = Path.Combine(root, "other-library");
+        var manifest = Path.Combine(Directory.CreateDirectory(Path.Combine(other, "steamapps")).FullName, $"appmanifest_{app}.acf");
+        var workshop = Path.Combine(lost, "steamapps", "workshop", "content", app.ToString());
+        var list = Path.Combine(Directory.CreateDirectory(Path.Combine(root, "ipc-steam", "config")).FullName, "libraryfolders.vdf");
+        void Libraries(params (string Path, bool Listed)[] entries) => File.WriteAllText(list, "\"libraryfolders\" { " + string.Join(" ", entries.Select((e, i) =>
+            $"\"{i}\" {{ \"path\" {JsonSerializer.Serialize(e.Path)} \"apps\" {{ \"10\" \"1\" {(e.Listed ? $"\"{app}\" \"1\"" : "")} }} }}")) + " }");
+        async Task Check(bool locked, params string[] mods)
+        {
+            await using var ipc = StartIpc(legacyRoot: legacy);
+            if (migrate)
+            {
+                var plan = await InspectOnboarding(ipc);
+                await CompleteOnboarding(ipc, plan, "migrate", plan.GetProperty("token").GetString(), "en", "light");
+                migrate = false;
+            }
+            await InitializeIpc(ipc);
+            async Task<JsonElement> Call(string method, object args)
+            {
+                await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 8, method, @params = args }));
+                var reply = await ipc.ReceiveAsync();
+                Assert.True(reply.TryGetProperty("result", out var result), method + ": " + reply);
+                return result;
+            }
+            var game = (await Call("game.context", new { })).GetProperty("context").GetProperty("activeGameId").GetString();
+            var snapshot = await Call("workspace.inspect", new { gameId = game, refresh = true });
+            var library = snapshot.GetProperty("configuration").GetProperty("sources").GetProperty("library").GetString();
+            var found = await Call("mods.discover", new { gameId = game });
+            Assert.Equal(locked, found.GetProperty("locked").GetBoolean());
+            Assert.Equal(!locked, snapshot.GetProperty("discovery").GetProperty("authoritative").GetBoolean());
+            Assert.Equal(locked ? "ExpectedSourceMissing" : null, snapshot.GetProperty("lockReason").GetString());
+            Assert.Equal(locked ? lost : null, library);
+            if (!locked) Assert.Equal(mods, found.GetProperty("mods").EnumerateArray().Select(m => m.GetProperty("name").GetString()));
+            await StopIpc(ipc);
+        }
+
+        Libraries((lost, true), (other, false));
+        var json = type != "Stellaris";
+        await Check(json);
+        if (!json) return;
+        await Check(true);
+
+        // Steam moved the game, but the old entry is still there. A listing without the game proves nothing.
+        Libraries((lost, true), (other, true));
+        File.WriteAllText(manifest, "");
+        await Check(false);
+        File.Delete(manifest);
+        await Check(true);
+
+        // The disk is gone but its empty mount point is not.
+        Directory.CreateDirectory(lost);
+        await Check(true);
+
+        // Reconnected disk.
+        var metadata = Directory.CreateDirectory(Path.Combine(workshop, "123", ".metadata")).FullName;
+        File.WriteAllText(Path.Combine(metadata, "metadata.json"), """{"name":"Alpha","id":"","version":"1"}""");
+        await Check(false, "Alpha");
+        Directory.Delete(Path.Combine(root, "disk"), true);
+        await Check(true);
+
+        // Library removed in Steam.
+        Libraries((other, false));
+        await Check(false);
+    }
+
+    [Fact]
+    public async Task Ipc_missing_descriptor_directory_still_locks_a_descriptor_game()
+    {
+        var data = Directory.CreateDirectory(Path.Combine(root, "stellaris-data")).FullName;
+        await using var ipc = StartIpc(data);
+        await InitializeIpc(ipc);
+        await ipc.SendAsync("""{"jsonrpc":"2.0","id":8,"method":"mods.discover","params":{"gameId":"stellaris"}}""");
         var result = (await ipc.ReceiveAsync()).GetProperty("result");
         Assert.False(result.GetProperty("authoritative").GetBoolean());
         Assert.True(result.GetProperty("locked").GetBoolean());
@@ -1649,7 +1814,6 @@ public sealed partial class EngineProcessTests
     public async Task Ipc_refreshes_mod_folders_of_a_game_without_descriptor_files()
     {
         var data = Directory.CreateDirectory(Path.Combine(root, "victoria-data")).FullName;
-        Directory.CreateDirectory(Path.Combine(data, "irony-mod"));
         void Mod(string leaf)
         {
             var folder = Directory.CreateDirectory(Path.Combine(data, "mod", leaf, ".metadata")).FullName;
@@ -1703,7 +1867,7 @@ public sealed partial class EngineProcessTests
         Assert.Equal("stale", (await Call("mods.refresh.v1", new { ticket, attempt = Guid.NewGuid(), action = "refreshAll" })).GetProperty("status").GetString());
         scan = await Call("workspace.inspect", new { gameId = "Vic3", refresh = true });
         Assert.Equal(2, scan.GetProperty("discovery").GetProperty("total").GetInt32());
-        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(data, "irony-mod")));
+        Assert.False(Directory.Exists(Path.Combine(data, "irony-mod")));
         await StopIpc(ipc);
     }
 

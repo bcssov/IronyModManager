@@ -22,9 +22,11 @@ internal sealed partial class CollectionPatchWork
     public ImportPlan InspectImport(IGame game, IModCollection model, bool patch, bool mods, Guid transaction, CancellationToken token)
     {
         var existing = patch ? Find(game, model.PatchDirectoryName) : null;
-        var path = existing == null ? Roots(game).Last() : Path.GetDirectoryName(existing);
+        // Without descriptor files <data>/mod may be absent. The review then names it without an identity
+        // and only a confirmed operation creates it. An unreadable folder fails in Roots.
+        var path = existing != null ? Path.GetDirectoryName(existing) : game.HasDescriptorFiles ? Roots(game).Last() : Roots(game).LastOrDefault();
         var root = new PhysicalRoot(game.UserDirectory, PatchCompatibility.DirectoryId(game.UserDirectory),
-            path, PatchCompatibility.DirectoryId(path));
+            path ?? Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory), path == null ? null : PatchCompatibility.DirectoryId(path));
         var key = patch ? model.PatchDirectoryName : null;
         var bundle = mods ? "imm_" + transaction.ToString("N") : null;
         var record = Guid.Empty;
@@ -37,13 +39,13 @@ internal sealed partial class CollectionPatchWork
                 record = ownership.VerifyCommitted(target);
                 if (existing != null) CheckTree(existing, token);
             }
-            else ownership.CheckSlot(target, true);
+            else if (root.Id != null) ownership.CheckSlot(target, true);
             var normalized = Path.GetFullPath(profile);
             if (normalized.Equals(target.Patch, StringComparison.OrdinalIgnoreCase) ||
                 normalized.StartsWith(target.Patch + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 throw new IOException();
         }
-        if (mods)
+        if (mods && root.Id != null)
         {
             PatchOwnership.CheckName(path, bundle, true);
             PatchOwnership.CheckName(Path.Combine(path, PatchCompatibility.OwnershipDirectory), bundle, true);
@@ -52,6 +54,24 @@ internal sealed partial class CollectionPatchWork
             existing == null ? null : PatchCompatibility.DirectoryId(existing), record, bundle,
             existing == null ? null : Fingerprint(existing,token));
     }
+
+    // Creates the destination a review found absent, through the same guarded provisioning as the standard
+    // descriptor folder. The returned lease stays held for the whole operation.
+    public IDisposable ProvideOutput(IGame game, ImportPlan job, Func<bool> current, Action provided, out bool ready)
+    {
+        ready = true;
+        if (job == null || job.Root.Id != null) return null;
+        ready = false;
+        if (Pending || Roots(game).Any()) return null;
+        var lease = new PatchCompatibility().TryAcquireForStandardProvisioning(current,
+            new PatchTarget(job.Root.Path, null, GameData: job.Root.Data, ProvisionStandard: true));
+        if (lease == null) return null;
+        provided?.Invoke();
+        ready = true;
+        return lease;
+    }
+
+    public ImportPlan BindOutput(ImportPlan job) => job == null || job.Root.Id != null ? job : job with { Root = locked.Single() };
 
     private string Fingerprint(string root, CancellationToken token)
     {

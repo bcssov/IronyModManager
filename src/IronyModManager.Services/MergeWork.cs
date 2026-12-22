@@ -69,7 +69,7 @@ internal sealed partial class CollectionPatchWork
     {
         CheckLeaf(leaf);
         var registry = game.HasDescriptorFiles ? "mod" : null;
-        if ((registry == null) != (descriptors.Length == 0) && !delete || !locked.Contains(job.Root)) throw new IOException();
+        if ((registry == null) != (descriptors.Length == 0) && !delete || job.Root.Id != null && !locked.Contains(job.Root)) throw new IOException();
         var directory = registry == null ? null : Path.Combine(job.Root.Data,registry);
         var guard = new PatchCompatibility();
         if (directory != null) guard.VerifyDescriptorSource(directory);
@@ -107,7 +107,7 @@ internal sealed partial class CollectionPatchWork
             }
             plan = plan with { Old = old };
         }
-        else if (delete || Exists(location,true) || model.MergedFolderName != null && model.MergedFolderName != leaf) throw new IOException();
+        else if (delete || job.Root.Id != null && Exists(location,true) || model.MergedFolderName != null && model.MergedFolderName != leaf) throw new IOException();
         if (registry == null) return job with { Merge = plan };
         foreach (var file in descriptors.Concat(previous).Distinct(StringComparer.OrdinalIgnoreCase))
         {

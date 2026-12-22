@@ -124,7 +124,8 @@ public partial class ModCollectionService
         var sources = delete ? new List<IMod>() : members.Where(mod=> !mod.IsVirtual).ToList();
         if (!delete && (sources.Count == 0 || sources.Any(mod=> !mod.IsValid || string.IsNullOrEmpty(mod.FullPath))))
             throw new InvalidOperationException("sources");
-        var targets = GetDescriptorPatchTargets(game,sources).Concat(GetPatchTargets(game,false,false,folder)).ToArray();
+        var targets = GetDescriptorPatchTargets(game,sources).Concat(GetPatchTargets(game,false,false,folder))
+            .Select(t => physical.Root.Id == null ? t with { OptionalRoot = true } : t).ToArray();
         if (targets.Any(t=>t.RequireAbsent)) throw new IOException();
         using var guards = new PatchCompatibility().Acquire(targets);
         // Cached browse records deliberately omit dependency, replace_path and metadata fields.
@@ -263,7 +264,7 @@ public partial class ModCollectionService
     }
 
     public CollectionEditOutcome Merge(IGame game,FileProposal offer,IModCollection[] expected,string profile,
-        Func<bool> current,Action beginCommit,Action<string> phase,CancellationToken token)
+        Func<bool> current,Action beginCommit,Action<string> phase,CancellationToken token,Action provided = null)
     {
         var proof = (MergeOffer)offer.Authority;
         var job = proof.Job;
@@ -279,7 +280,10 @@ public partial class ModCollectionService
             if (work.Pending || !Valid() || (old!=null)!=offer.Review.Replace ||
                 !catalog.Select(c=>(c.CollectionId,c.Name,c.IsSelected)).ToHashSet().SetEquals(expected.Select(c=>(c.CollectionId,c.Name,c.IsSelected))) ||
                 catalog.SingleOrDefault(c=>c.IsSelected)?.CollectionId != proof.Source.CollectionId) return new("stale");
+            using var output = work.ProvideOutput(game,job,Valid,provided,out var ready);
+            if (!ready) return new("stale");
             using var lease = work.Lock(game);
+            job = work.BindOutput(job);
             var files = game.HasDescriptorFiles ? proof.Products.Select(p=>p.File).ToArray() : [];
             bool Reviewed()
             {

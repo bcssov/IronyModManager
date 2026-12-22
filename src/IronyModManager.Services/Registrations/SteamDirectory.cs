@@ -335,6 +335,55 @@ namespace IronyModManager.Services.Registrations
         }
 
         /// <summary>
+        /// Determines whether a library can be reached. An unmounted disk can leave an empty mount point, so the library folder alone proves nothing.
+        /// </summary>
+        /// <param name="library">The library.</param>
+        /// <returns><c>true</c> if the library can be reached; otherwise, <c>false</c>.</returns>
+        public static bool IsLibraryReachable(string library) => Directory.Exists(Path.Combine(library, SteamAppsDirectory));
+
+        /// <summary>
+        /// Gets the workshop directories of the libraries that Steam lists for an app, including a library that cannot be reached.
+        /// An unreachable one counts only while no reachable library holds the app, so a stale entry never outlives a moved game.
+        /// </summary>
+        /// <param name="steamRoot">The steam root.</param>
+        /// <param name="appId">The application identifier.</param>
+        /// <returns>System.Collections.Generic.IReadOnlyCollection&lt;string&gt;.</returns>
+        public static IReadOnlyCollection<string> GetListedWorkshopDirectory(string steamRoot, int appId)
+        {
+            if (string.IsNullOrWhiteSpace(steamRoot) || !Directory.Exists(steamRoot))
+            {
+                return [];
+            }
+
+            var id = appId.ToString();
+            var libraries = new List<(string Path, bool Listed)> { (steamRoot.StandardizeDirectorySeparator(), false) };
+            try
+            {
+                var file = new[] { libraryFolderVDF, steamAppsLibraryFolderVDF }.Select(p => Path.Combine(steamRoot, p)).FirstOrDefault(File.Exists);
+                // Read before any filter. The usual list leaves out missing and unmounted libraries.
+                foreach (var entry in (file == null ? null : LoadVDF(file))?.Value?.Children().OfType<VProperty>() ?? [])
+                {
+                    if (entry.Value is VObject library && library["path"] is VValue path && Path.IsPathFullyQualified(path.Value<string>() ?? string.Empty))
+                    {
+                        libraries.Add((path.Value<string>().StandardizeDirectorySeparator(), library["apps"] is VObject apps && apps.ContainsKey(id)));
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                DIResolver.Get<ILogger>().Error(ex);
+                return [];
+            }
+
+            // A listing can outlive the game. Only the app manifest proves that a library holds it.
+            var held = libraries.Any(p => IsLibraryReachable(p.Path) && File.Exists(Path.Combine(p.Path, SteamAppsDirectory, $"appmanifest_{id}.acf")));
+            return libraries.Where(p => p.Listed).Where(p => IsLibraryReachable(p.Path)
+                    ? Directory.Exists(Path.Combine(p.Path, steamWorkshopDirectory, id))
+                    : !held)
+                .Select(p => Path.Combine(p.Path, steamWorkshopDirectory, id)).Distinct().ToList();
+        }
+
+        /// <summary>
         /// Gets the steam linux root path.
         /// </summary>
         /// <returns>System.String.</returns>

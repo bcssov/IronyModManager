@@ -85,8 +85,7 @@ public sealed partial class GameWorkspace(IGameService games, IModService mods, 
         }
     }
 
-    public async Task<ModDiscovery> DiscoverModsAsync(string gameId, DiscoveryRoot root, CancellationToken cancellationToken,
-        bool requireExistingGeneratedDirectory = false)
+    public async Task<ModDiscovery> DiscoverModsAsync(string gameId, DiscoveryRoot root, CancellationToken cancellationToken)
     {
         var selected = FindGame(GetGames(), gameId)
             ?? throw new DiscoveryException("unknownGame", $"Unsupported game '{gameId}'. Run 'games' for registered IDs.");
@@ -95,12 +94,6 @@ public sealed partial class GameWorkspace(IGameService games, IModService mods, 
         {
             throw new DiscoveryException("gameDirectoryUnavailable", "The game does not have an absolute data directory.");
         }
-        if (requireExistingGeneratedDirectory && selected.ModDescriptorType != ModDescriptorType.DescriptorMod &&
-            !Directory.Exists(Path.Combine(selected.UserDirectory, Shared.Constants.JsonModDirectory)))
-        {
-            throw new DiscoveryException("gameDirectoryUnavailable", "Read-only discovery requires an existing generated descriptor directory.");
-        }
-
         cancellationToken.ThrowIfCancellationRequested();
         if (requireAdmission)
         {

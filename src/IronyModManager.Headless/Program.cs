@@ -73,8 +73,7 @@ internal sealed class Program
                 return 0;
             }
 
-            var result = await operations.Workspace.DiscoverModsAsync(command.Game, command.DiscoveryRoot, CancellationToken.None,
-                requireExistingGeneratedDirectory: true);
+            var result = await operations.Workspace.DiscoverModsAsync(command.Game, command.DiscoveryRoot, CancellationToken.None);
             Console.WriteLine(JsonSerializer.Serialize(new
             {
                 profilePath,

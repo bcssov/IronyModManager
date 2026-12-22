@@ -70,3 +70,9 @@ The active workspace holds two in-memory stacks. Each delta stores a start and b
 ## Task 35 workspace contract
 
 Schema 4 gains an optional collectionEpoch. Retain the epoch on unrelated profile writes. Treat working-collection.bin as recovery evidence and installed-cache as disposable. Never remove the former as cache cleanup. The earlier immediate-save descriptions apply to unnegotiated clients and physical operations. See [workspace snapshots](workspace-snapshots.md) for the current contract and qualification limits.
+
+## Games without descriptor files (#120)
+
+Collections and aliases keep their stored `irony-mod/<leaf>.json` keys. The keys are opaque identities, so there is no schema change or migration, and no such file has to exist. The installed catalog is a rebuildable cache with a new format for these games. A catalog written by an earlier build is ignored and the next scan writes a new one. Until then nothing cached is shown. Order and aliases come from the profile. A stored member whose folder is not found stays in place as missing.
+
+Steam Workshop folders are registered at engine start only when they exist. A folder lost while the engine runs locks the game. After a restart it is no longer a registered source, so the game does not lock and its members read as missing. Games without descriptor files have one addition: while a Steam library that lists the game cannot be reached (its `steamapps` folder is missing), and no reachable library has the app manifest of the game, its Workshop folder stays an expected source and the game locks. Reconnecting the disk or removing the library in Steam, then restarting the engine, clears it. A reachable library counts even when Steam marks it unmounted. If Steam itself is on the lost disk, its library list cannot be read and the game does not lock. Paths stored in collections never take part.

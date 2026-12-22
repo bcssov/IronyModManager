@@ -112,7 +112,7 @@ public sealed partial class GameWorkspaceProfileTests
     [InlineData(ModDescriptorType.JsonMetadataV2)]
     public async Task Json_writes_leave_an_existing_irony_mod_untouched(ModDescriptorType type)
     {
-        using var game = new SourceGame(this, type);
+        using var game = new SourceGame(this, type, registry: true);
         Mods(game);
         var row = game.Storage.GetModCollections().Single();
         var patch = PatchOf(game, row);
@@ -166,52 +166,217 @@ public sealed partial class GameWorkspaceProfileTests
         File.SetAttributes(Path.Combine(Registry(game), "zulu.json"), FileAttributes.Normal);
     }
 
-    // Discovery still locks a game without the folder until the last slice, so this drives the services below it.
-    [Theory]
-    [InlineData(ModDescriptorType.JsonMetadata, "content_load.json")]
-    [InlineData(ModDescriptorType.JsonMetadataV2, "playsets.json")]
-    public async Task Json_writes_need_no_irony_mod(ModDescriptorType type, string file)
+    private async Task ApplyOrder(SourceGame game)
     {
-        using var game = new SourceGame(this, type);
-        var (first, second) = Mods(game);
-        var row = game.Storage.GetModCollections().Single();
-        var patch = PatchOf(game, row);
-        row.PatchModEnabled = true;
-        Assert.True(game.Storage.SetModCollections([row]));
+        await game.Healthy();
+        var page = game.Page();
+        Assert.Equal("applied", (await game.Workspace.RunAsync(new(page.WorkspaceId, "test", page.Revision, game.Scan, page.Inspection), null,
+            profile.FullName, "apply", null, () => { }, _ => { }, default)).Status);
+    }
+
+    private static string[] Exported(SourceGame game, ModDescriptorType type, params string[] folders)
+    {
+        var text = File.ReadAllText(Path.Combine(game.Data, type == ModDescriptorType.JsonMetadata ? "content_load.json" : "playsets.json"))
+            .Replace("\\\\", "/");
+        return [.. folders.Where(f => text.Contains("\"" + f.Replace('\\', '/'), StringComparison.Ordinal)).OrderBy(f => text.IndexOf("\"" + f.Replace('\\', '/'), StringComparison.Ordinal))];
+    }
+
+    // The whole path a new user takes, without irony-mod with or without <data>/mod and a custom folder.
+    [Theory]
+    [InlineData(ModDescriptorType.JsonMetadata, true, true)]
+    [InlineData(ModDescriptorType.JsonMetadata, false, true)]
+    [InlineData(ModDescriptorType.JsonMetadata, false, false)]
+    [InlineData(ModDescriptorType.JsonMetadataV2, true, true)]
+    [InlineData(ModDescriptorType.JsonMetadataV2, false, true)]
+    [InlineData(ModDescriptorType.JsonMetadataV2, false, false)]
+    public async Task Json_first_use_needs_no_generated_folder(ModDescriptorType type, bool local, bool custom)
+    {
+        using var game = new SourceGame(this, type, local: local, custom: custom);
+        var folders = new List<string>();
+        void Add(string root, string leaf, string name)
+        {
+            var folder = game.Add(root, leaf, name);
+            Directory.CreateDirectory(Path.Combine(folder, "common"));
+            File.WriteAllText(Path.Combine(folder, "common", leaf + ".txt"), leaf);
+            folders.Add(folder);
+        }
+        Add(game.Workshop, "111", "Alpha");
+        if (local) Add(game.Local, "beta", "Beta");
+        if (custom) Add(game.Custom, "gamma", "Gamma");
         AddDlc(game);
         MapLauncher(game);
+        game.Collection();
+        void Untouched(bool created = false)
+        {
+            Assert.False(Directory.Exists(Registry(game)));
+            Assert.Equal(local || created && !custom, Directory.Exists(game.Local));
+        }
+
         await game.Healthy();
+        Assert.Equal(folders.Count, game.Installed().Length);
+        Untouched();
+        var page = game.Page();
+        var list = game.Workspace.BrowseInstalled(new(page.WorkspaceId, game.Scan, "test", "", "name", false, 0, 80, "browse", page.Revision), default);
+        Assert.Equal("changed", game.Workspace.EditCollection(new(Guid.NewGuid(), page.WorkspaceId, game.Context.Stamp, "test", page.Revision, page.Active.Id,
+            page.Active.Id, "toggleAll", null, FilterId: list.FilterId), null, profile.FullName, () => { }, default).Status);
+        Assert.Equal(folders.Count, game.Members().Length);
+
+        await ApplyOrder(game);
+        Assert.Equal(folders, Exported(game, type, [.. folders]));
+        if (type == ModDescriptorType.JsonMetadata) Assert.Equal(folders.Select(f => f.Replace('\\', '/')), LauncherPaths(game));
+        Untouched();
+
+        DlcResult Dlc(Guid? ticket = null, bool[] enabled = null) => game.Workspace.Dlc(
+            new(game.Context.WorkspaceId, "test", game.Scan, ticket, enabled), null, profile.FullName, () => { }, default);
+        Assert.Equal("saved", Dlc(Dlc().Ticket, [false]).Status);
+        Untouched();
+
+        await game.Healthy();
+        Assert.Equal("preview", ReviewMerge(game).Status);
+        Untouched();
+        Assert.Equal("changed", (await ApplyReviewed(game)).Status);
+        var merged = Path.Combine(custom ? game.Custom : game.Local, game.Storage.GetModCollections().Single(c => c.IsSelected).MergedFolderName);
+        Assert.Equal(folders.Count, Directory.GetFiles(Path.Combine(merged, "common")).Length);
+        Untouched(true);
+        await ApplyOrder(game);
+        Assert.Equal([merged], Exported(game, type, [.. folders, merged]));
+
         var package = Path.Combine(profile.FullName, "package.zip");
         using (var output = File.Create(package))
             Assert.Equal("ready", game.Workspace.ReviewFile(Scope(game), null, profile.FullName, "whole", null, null, output, default).Status);
-        var mods = game.Get<IModService>();
-        var collections = (ICollectionFileService)game.Get<IModCollectionService>();
-        var selected = game.Game;
-        async Task<IMod[]> Installed() => [.. (await mods.InspectCatalogAsync(selected, profile.FullName, false, default)).Mods];
-        IMod[] Members(IMod[] installed) => [.. mods.InspectMembers(installed, Active(), default).Select(m => m.Mod)];
-        IModCollection Active() => game.Storage.GetModCollections().Single(c => c.IsSelected);
-        IModCollection[] Rows() => [.. game.Storage.GetModCollections()];
-        var catalog = await Installed();
-        Directory.Delete(Registry(game));
+        Assert.Equal("preview", game.Workspace.ReviewFile(Scope(game), null, profile.FullName, null, package, "Imported", null, default).Status);
+        Assert.Equal(("changed", 1), await Installed(ApplyReviewed(game)));
+        await ApplyOrder(game);
+        var bundle = Path.Combine(custom ? game.Custom : game.Local, game.Storage.GetModCollections().Single(c => c.IsSelected).MergedFolderName);
+        Assert.Equal([bundle], Exported(game, type, merged, bundle));
+        Untouched(true);
 
-        var run = ((IGameApply)mods).ApplyOrder(selected, Active(), Members(catalog), catalog, profile.FullName, () => true, () => { }, _ => { }, default);
-        Assert.Equal("applied", run.Status);
-        Assert.Contains(patch.Replace('\\', '/'), File.ReadAllText(Path.Combine(game.Data, file)).Replace("\\\\", "/"));
+        game.Restart();
+        await game.Healthy();
+        Assert.Equal(folders.Count + 2, game.Installed().Length);
+        Assert.EndsWith(":available", Assert.Single(game.Members()));
+        Untouched(true);
+    }
 
-        var dlc = ((IGameDlc)mods).ReviewDlc(selected, profile.FullName, null, null, () => true, () => { }, default);
-        Assert.Equal("ready", dlc.Status);
-        Assert.Equal("saved", ((IGameDlc)mods).ReviewDlc(selected, profile.FullName, dlc.Evidence, [false], () => true, () => { }, default).Status);
+    private static async Task<(string, int)> Installed(Task<FileOperation> work)
+    {
+        var result = await work;
+        return (result.Status, result.Installed);
+    }
 
-        var merge = collections.ReviewMerge(selected, "merge", "Merged", "M", Active(), Members(catalog), Rows(), catalog, profile.FullName, _ => { }, default);
-        Assert.Equal("changed", collections.Merge(selected, merge, Rows(), profile.FullName, () => true, () => { }, _ => { }, default).Status);
-        Assert.True(File.Exists(Path.Combine(game.Custom, Active().MergedFolderName, "common", "zulu.txt")));
+    private async Task<string> WholePackage(SourceGame game)
+    {
+        await game.Healthy();
+        var package = Path.Combine(profile.FullName, "package.zip");
+        using var output = File.Create(package);
+        Assert.Equal("ready", game.Workspace.ReviewFile(Scope(game), null, profile.FullName, "whole", null, null, output, default).Status);
+        return package;
+    }
 
-        var import = collections.Preview(selected, package, null, "Imported", Rows(), catalog, profile.FullName, default);
-        Assert.Equal("changed", collections.Import(selected, import, Rows(), profile.FullName, () => true, () => { }, default).Status);
-        Assert.Equal(2, Directory.GetDirectories(Path.Combine(game.Custom, import.Bundle)).Length);
+    // <data>/mod is the only possible destination. Only the confirmed operation creates it.
+    [Theory]
+    [InlineData("merge", false)]
+    [InlineData("import", false)]
+    [InlineData("merge", true)]
+    [InlineData("import", true)]
+    public async Task Json_output_folder_is_created_on_confirmation_only(string operation, bool stopped)
+    {
+        using var game = new SourceGame(this, custom: false);
+        var mod = game.Add(game.Workshop, "111", "Alpha");
+        Directory.CreateDirectory(Path.Combine(mod, "common"));
+        File.WriteAllText(Path.Combine(mod, "common", "a.txt"), "a");
+        game.Collection(("irony-mod/ugc_111.json", mod));
+        MapLauncher(game);
+        var package = await WholePackage(game);
+        Directory.Delete(game.Local, true);
+        void Preview() => Assert.Equal("preview", operation == "merge" ? ReviewMerge(game).Status :
+            game.Workspace.ReviewFile(Scope(game), null, profile.FullName, null, package, "Imported", null, default).Status);
+        async Task Review()
+        {
+            await game.Healthy();
+            Preview();
+            Assert.False(Directory.Exists(game.Local));
+        }
 
+        await Review();
+        game.Workspace.ForgetFile();
+        Assert.Equal("stale", (await ApplyReviewed(game)).Status);
+        Assert.False(Directory.Exists(game.Local));
+
+        // A path that is occupied is not absent, so nothing is created or replaced.
+        await Review();
+        File.WriteAllText(game.Local, "occupied");
+        Assert.NotEqual("changed", (await ApplyReviewed(game)).Status);
+        Assert.Equal("occupied", File.ReadAllText(game.Local));
+        File.Delete(game.Local);
+
+        // A folder that appeared after the review was not reviewed.
+        await Review();
+        Directory.CreateDirectory(game.Local);
+        Assert.Equal("stale", (await ApplyReviewed(game)).Status);
+        Assert.Empty(Directory.GetFileSystemEntries(game.Local));
+        Directory.Delete(game.Local);
+
+        await Review();
+        if (stopped)
+        {
+            // Stopped after the folder was created and before the commit. The workspace stays usable without a manual refresh.
+            await Assert.ThrowsAsync<OperationCanceledException>(() => game.Workspace.ApplyFile(Scope(game), null, profile.FullName,
+                () => throw new OperationCanceledException(), _ => { }, default));
+            Assert.True(Directory.Exists(game.Local));
+            Assert.Empty(Directory.GetDirectories(game.Local).Where(d => !Path.GetFileName(d).StartsWith('.')));
+            game.Adopt();
+            Preview();
+        }
+        Assert.Equal("changed", (await ApplyReviewed(game)).Status);
+        Assert.Single(Directory.GetDirectories(game.Local).Where(d => !Path.GetFileName(d).StartsWith('.')));
         Assert.False(Directory.Exists(Registry(game)));
-        Assert.True(Directory.Exists(first) && Directory.Exists(second));
+        Assert.Single(game.Storage.GetModCollections().Single(c => c.IsSelected).Members);
+    }
+
+    // Stored paths are history. Only configured sources can lock.
+    [Fact]
+    public async Task Json_stored_path_on_a_lost_disk_never_locks()
+    {
+        using var game = new SourceGame(this);
+        game.Collection(("irony-mod/ugc_111.json", @"Q:\gone\steamapps\workshop\content\1\111"));
+        await game.Healthy();
+        Assert.Equal("missing", Assert.Single(game.Page().Rows).Availability);
+    }
+
+    [Fact]
+    public async Task Json_discovery_ignores_a_file_named_irony_mod()
+    {
+        using var game = new SourceGame(this);
+        game.Add(game.Local, "one", "One");
+        File.WriteAllText(Registry(game), "not a folder");
+        await game.Healthy();
+        Assert.Single(game.Installed());
+        Assert.Equal("not a folder", File.ReadAllText(Registry(game)));
+    }
+
+    [Theory]
+    [InlineData("workshop")]
+    [InlineData("custom")]
+    [InlineData("data")]
+    public async Task Json_lost_source_locks_across_restart(string source)
+    {
+        using var game = new SourceGame(this);
+        var mod = game.Add(source == "custom" ? game.Custom : game.Workshop, "111", "Alpha");
+        game.Collection(("irony-mod/111.json", mod));
+        await game.Healthy();
+        var path = source switch { "workshop" => game.Workshop, "custom" => game.Custom, _ => game.Data };
+        Directory.Move(path, path + "-offline");
+        foreach (var restart in new[] { false, true })
+        {
+            if (restart) game.Restart();
+            var snapshot = await game.Read();
+            Assert.False(snapshot.Discovery.Authoritative);
+            Assert.Equal(nameof(GameStateLockReason.ExpectedSourceMissing), snapshot.LockReason);
+            Assert.False(Directory.Exists(path));
+        }
+        Assert.Equal(["irony-mod/111.json"], game.Storage.GetModCollections().Single().Mods);
+        Directory.Move(path + "-offline", path);
     }
 
     // With Workshop mods alone there is no mod root to lease, but the game data still has one.
@@ -268,7 +433,7 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.Equal("applied", (await game.Workspace.RunAsync(new(page.WorkspaceId, "test", page.Revision, game.Scan, page.Inspection), null,
             profile.FullName, "apply", null, () => { }, _ => { }, default)).Status);
         Assert.False(Directory.Exists(game.Local));
-        Assert.Empty(Directory.GetFileSystemEntries(Registry(game)));
+        Assert.False(Directory.Exists(Registry(game)));
     }
 
     private string Journal => Path.Combine(profile.FullName, "collection-work.json");
@@ -355,7 +520,7 @@ public sealed partial class GameWorkspaceProfileTests
     [InlineData(ModDescriptorType.JsonMetadataV2, "purgeMerge", false)]
     public async Task Json_merge_manifests_replace_and_purge_only_the_folder(ModDescriptorType type, string mode, bool old)
     {
-        using var game = new SourceGame(this, type);
+        using var game = new SourceGame(this, type, registry: true);
         var leaf = await Merged(game);
         if (old) AgeManifest(game, leaf);
         var before = Entries(game);
@@ -379,7 +544,7 @@ public sealed partial class GameWorkspaceProfileTests
     [Fact]
     public async Task Json_old_merge_manifest_still_proves_the_folder()
     {
-        using var game = new SourceGame(this);
+        using var game = new SourceGame(this, registry: true);
         var leaf = await Merged(game);
         // The registration may be gone, but a changed folder is never removed.
         File.Delete(AgeManifest(game, leaf));
@@ -400,7 +565,7 @@ public sealed partial class GameWorkspaceProfileTests
     [InlineData(true, true)]
     public async Task Json_interrupted_merge_recovers_without_irony_mod(bool replace, bool committed)
     {
-        using var game = new SourceGame(this, ModDescriptorType.JsonMetadataV2);
+        using var game = new SourceGame(this, ModDescriptorType.JsonMetadataV2, registry: true);
         string leaf = null;
         if (replace)
         {
@@ -441,7 +606,7 @@ public sealed partial class GameWorkspaceProfileTests
     [InlineData(true, true, true)]
     public async Task Json_interrupted_merge_in_the_old_format_recovers(bool replace, bool committed, bool removed)
     {
-        using var game = new SourceGame(this);
+        using var game = new SourceGame(this, registry: true);
         if (replace)
         {
             await Merged(game);
@@ -511,7 +676,7 @@ public sealed partial class GameWorkspaceProfileTests
     [InlineData(true)]
     public async Task Json_interrupted_import_recovers_without_irony_mod(bool committed)
     {
-        using var game = new SourceGame(this);
+        using var game = new SourceGame(this, registry: true);
         Mods(game);
         await game.Healthy();
         var package = Path.Combine(profile.FullName, "package.zip");

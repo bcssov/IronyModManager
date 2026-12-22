@@ -1034,6 +1034,8 @@
     "Arguments": "Postavljeni argumenti pokretanja",
     "Data": "Korisnički podaci",
     "Descriptors": "Deskriptori modova",
+    "LocalMods": "Lokalna mapa modova",
+    "LostLibrary": "Steam biblioteka {Path} nije dostupna. Ponovno spojite disk ili uklonite biblioteku u Steamu, a zatim ponovno pokrenite Irony.",
     "Workshop": "Steam radionica",
     "Custom": "Prilagođena mapa modova",
     "Loading": "Čitanje podataka o igri…",

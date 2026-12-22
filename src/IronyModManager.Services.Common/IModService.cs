@@ -25,7 +25,7 @@ namespace IronyModManager.Services.Common
 
     public sealed record CollectionMember(IMod Mod, bool Ambiguous);
 
-    public sealed record DiscoverySources(string Data, string Descriptors, string Workshop, string Custom);
+    public sealed record DiscoverySources(string Data, string Descriptors, string Workshop, string Custom, string Library = null);
 
     /// <summary>
     /// Interface IModService

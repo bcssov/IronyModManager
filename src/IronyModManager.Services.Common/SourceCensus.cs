@@ -17,6 +17,8 @@ public interface ISourceCensus
 {
     AchievementCompatibilitySchema Rules { get; }
     ISourceCensus WithRules(IGame game);
+    // The local mod folder was absent and this workspace has just created it.
+    ISourceCensus WithLocalRoot(IGame game);
     bool MatchesCatalog(IGame game, IEnumerable<IMod> mods, CancellationToken token);
     bool IsCurrent(IMod mod);
     void PrioritizeCoverage();
