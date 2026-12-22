@@ -2891,6 +2891,7 @@ namespace IronyModManager.Services.Tests
                 var reader = new Mock<IReader>();
                 var diskReader = new Reader([], logger);
                 reader.Setup(p => p.ProbeSource(It.IsAny<string>())).Returns((string path) => diskReader.ProbeSource(path));
+                reader.Setup(p => p.ProbeModSource(It.IsAny<string>())).Returns((string path) => diskReader.ProbeModSource(path));
                 reader.Setup(p => p.MetadataInventory(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<System.Threading.CancellationToken>()))
                     .Returns((string root, string file, System.Threading.CancellationToken token) => diskReader.MetadataInventory(root, file, token));
 

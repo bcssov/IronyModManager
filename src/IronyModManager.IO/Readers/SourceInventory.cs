@@ -50,6 +50,20 @@ public partial class Reader
         catch (ArgumentException) { return new(SourceKind.Unsafe); }
     }
 
+    public PhysicalSource ProbeModSource(string path)
+    {
+        var observed = ProbeSource(path);
+        if (observed.Kind != SourceKind.Unsafe) return observed;
+        try
+        {
+            FileSystemInfo entry = (File.GetAttributes(path) & FileAttributes.Directory) != 0 ? new DirectoryInfo(path) : new System.IO.FileInfo(path);
+            if (entry.ResolveLinkTarget(true) is not { } target) return observed;
+            var followed = ProbeSource(target.FullName);
+            return followed.Kind == SourceKind.Absent ? observed : followed;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return observed; }
+    }
+
     public IReadOnlyList<IFileInfo> DescriptorInventory(string path)
     {
         var reader = readers.OfType<BaseSpecializedDiskReader>().FirstOrDefault(r =>
@@ -101,7 +115,7 @@ public partial class Reader
         // A plain file in place of the metadata folder is not a mod and not an access failure.
         if (Path.GetDirectoryName(path) is { } container && container != folder &&
             ProbeSource(container).Kind is SourceKind.Absent or SourceKind.Unsupported or SourceKind.Archive) return null;
-        var kind = ProbeSource(path).Kind;
+        var kind = ProbeModSource(path).Kind;
         // A directory carrying the file's name is not metadata.
         if (kind is SourceKind.Absent or SourceKind.Directory) return null;
         if (kind is not (SourceKind.Unsupported or SourceKind.Archive))

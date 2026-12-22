@@ -54,7 +54,7 @@ public sealed partial class GameWorkspace
             paths = roots.Concat(installed.Mods.Select(m => m.FullPath).Where(p =>
                 !string.IsNullOrWhiteSpace(p) && !roots.Any(r => p.StartsWith(Path.TrimEndingDirectorySeparator(r) +
                     Path.DirectorySeparatorChar,OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal))))
-                .Where(p => !string.IsNullOrWhiteSpace(p)).Distinct().ToArray();
+                .Concat(installed.Plan.LinkedMods()).Where(p => !string.IsNullOrWhiteSpace(p)).Distinct().ToArray();
             if (paths.Sum(p => (long)p.Length) > 120000) return new("failed");
             return new("ready",review,output.Length,paths);
         }

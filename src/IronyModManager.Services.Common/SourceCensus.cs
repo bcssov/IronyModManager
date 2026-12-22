@@ -21,6 +21,8 @@ public interface ISourceCensus
     ISourceCensus WithLocalRoot(IGame game);
     bool MatchesCatalog(IGame game, IEnumerable<IMod> mods, CancellationToken token);
     bool IsCurrent(IMod mod);
+    // A linked mod lives outside the source roots, so protecting those roots does not protect its folder.
+    IReadOnlyList<string> LinkedMods();
     void PrioritizeCoverage();
     Task RunAsync(System.Action<SourceObservation> observe, System.Action<CensusProgress> publish, CancellationToken token);
 }

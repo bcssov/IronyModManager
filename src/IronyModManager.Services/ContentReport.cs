@@ -43,6 +43,7 @@ public partial class ModService
         if (prefixes.Length == 0) return new("failed", [], null, []);
         var roots = new HashSet<string> { game.UserDirectory, game.CustomModDirectory, Path.GetDirectoryName(game.ExecutableLocation) };
         roots.UnionWith(game.WorkshopDirectory ?? []);
+        roots.UnionWith(census?.LinkedMods() ?? []);
         var shared = new Dictionary<(string, SourceKind), ReportFile[]>();
         ReportFile[] Read(string path, bool patch = false)
         {

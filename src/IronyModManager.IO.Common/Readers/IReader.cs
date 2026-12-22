@@ -29,6 +29,12 @@ namespace IronyModManager.IO.Common.Readers
 
         PhysicalSource ProbeSource(string path);
 
+        /// <summary>
+        /// Observes a mod that is only read. A working link is reported as its target; a broken one stays unsafe.
+        /// Paths that are written use <see cref="ProbeSource" />, which refuses every link.
+        /// </summary>
+        PhysicalSource ProbeModSource(string path);
+
         IReadOnlyList<IFileInfo> DescriptorInventory(string path);
 
         /// <summary>

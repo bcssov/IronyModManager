@@ -18,6 +18,8 @@ internal sealed class SourceCensus : ISourceCensus
     private sealed record Source(string Id, string Binding, string Path, PhysicalSource Probe, IMod[] References);
     private readonly Dictionary<IMod, PhysicalSource> bindings;
     private readonly IReader reader;
+    // Observes a bound mod the same way the catalog bound it.
+    private readonly Func<string, PhysicalSource> observeMod;
     private readonly Dictionary<string, DescriptorProof> registrations;
     internal string[] RegisteredNames { get; }
     internal IReadOnlyDictionary<IMod, DescriptorProof> Proofs { get; }
@@ -32,6 +34,7 @@ internal sealed class SourceCensus : ISourceCensus
         string[] identities, string[] roots)
     {
         this.reader = reader;
+        observeMod = path => new DescriptorBinding().Observe(reader, game, path);
         registrations = catalog.RegisteredProofs;
         RegisteredNames = catalog.RegisteredNames;
         Proofs = catalog.Proofs;
@@ -60,6 +63,7 @@ internal sealed class SourceCensus : ISourceCensus
         RegisteredNames = original.RegisteredNames;
         Proofs = original.Proofs;
         reader = original.reader;
+        observeMod = original.observeMod;
         storage = original.storage;
         profile = original.profile;
         scope = original.scope;
@@ -133,7 +137,10 @@ internal sealed class SourceCensus : ISourceCensus
     }
 
     public bool IsCurrent(IMod mod) => bindings.TryGetValue(mod, out var expected) &&
-        reader.ProbeSource(mod.FullPath) == expected && Healthy();
+        observeMod(mod.FullPath) == expected && Healthy();
+
+    public IReadOnlyList<string> LinkedMods() => bindings.Keys.Select(mod => mod.FullPath)
+        .Where(path => reader.ProbeSource(path).Kind == SourceKind.Unsafe).ToArray();
 
     private IEnumerable<Source> Sources()
     {
@@ -192,7 +199,7 @@ internal sealed class SourceCensus : ISourceCensus
                             }
                         }
                     }
-                    else if (reader.ProbeSource(source.Path) == source.Probe)
+                    else if (observeMod(source.Path) == source.Probe)
                     {
                         Interlocked.Increment(ref listings);
                         if (source.Probe.Kind == SourceKind.Archive) Interlocked.Increment(ref archives);
@@ -206,9 +213,9 @@ internal sealed class SourceCensus : ISourceCensus
                 {
                     files = null;
                 }
-                var after = reader.ProbeSource(source.Path);
+                var after = observeMod(source.Path);
                 if (after != source.Probe || source.References.Any(m => m.FullPath != source.Path &&
-                    reader.ProbeSource(m.FullPath) != bindings[m]))
+                    observeMod(m.FullPath) != bindings[m]))
                 {
                     files = null;
                     status = AchievementStatus.NotEvaluated;

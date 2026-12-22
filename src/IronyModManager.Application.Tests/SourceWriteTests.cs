@@ -418,6 +418,69 @@ public sealed partial class GameWorkspaceProfileTests
         await Check(0, ["available", "available", "available", "available"], mods);
     }
 
+    // V1 reads a mod through a link and writes the linked path to the launcher. The link's target is never written.
+    [Theory]
+    [InlineData(ModDescriptorType.JsonMetadata, "data/mod", false)]
+    [InlineData(ModDescriptorType.JsonMetadata, "workshop", false)]
+    [InlineData(ModDescriptorType.JsonMetadata, "custom", false)]
+    [InlineData(ModDescriptorType.JsonMetadata, "custom", true)]
+    [InlineData(ModDescriptorType.JsonMetadataV2, "data/mod", false)]
+    [InlineData(ModDescriptorType.JsonMetadataV2, "data/mod", true)]
+    public async Task Json_linked_mods_are_read_and_applied(ModDescriptorType type, string root, bool metadataOnly)
+    {
+        using var game = new SourceGame(this, type);
+        var own = game.Add(game.Local, "own", "Own");
+        var outside = game.Add(Path.Combine(profile.FullName, "outside"), "first", "First");
+        var second = game.Add(Path.Combine(profile.FullName, "outside"), "second", "Second");
+        var mod = Path.Combine(profile.FullName, root.Replace('/', Path.DirectorySeparatorChar), "777");
+        var link = metadataOnly ? Path.Combine(mod, ".metadata") : mod;
+        string Source(string folder) => metadataOnly ? Path.Combine(folder, ".metadata") : folder;
+        if (metadataOnly) Directory.CreateDirectory(mod);
+        Link(link, Source(outside));
+        string[] Outside() => [.. Directory.EnumerateFiles(Path.Combine(profile.FullName, "outside"), "*", SearchOption.AllDirectories)
+            .Order(StringComparer.Ordinal).Select(f => f + File.ReadAllText(f))];
+        var before = Outside();
+        try
+        {
+            await game.Healthy();
+            Assert.Equal(["First", "Own"], game.Installed().Select(r => r.Name).Order());
+            // Write checks keep refusing links.
+            Assert.Equal(SourceKind.Unsafe, game.Get<IReader>().ProbeSource(link).Kind);
+            game.Collection((game.Keys()[root + "/777"], mod), ("irony-mod/own.json", own));
+            MapLauncher(game);
+            game.Restart();
+            await ApplyOrder(game);
+            Assert.Equal(["First:available", "Own:available"], game.Members());
+            Assert.Equal([mod, own], Exported(game, type, mod, own));
+
+            // The user must not save a file into the link's target either. The desktop resolves these paths.
+            using (var output = new MemoryStream())
+            {
+                var export = game.Workspace.ReviewFile(Scope(game), null, profile.FullName, "order", null, null, output, default);
+                Assert.Equal("ready", export.Status);
+                Assert.Equal(!metadataOnly, export.ProtectedRoots.Contains(mod));
+                Assert.DoesNotContain(own, export.ProtectedRoots);
+                // A game report reads no member, so only the linked list can name this one.
+                var report = game.Workspace.MakeReport(Scope(game), null, "game", null, _ => { }, default);
+                Assert.Equal(!metadataOnly, report.ProtectedRoots.Contains(mod));
+            }
+
+            // Another target is another mod. The earlier observation must not stand for it.
+            var launcher = Path.Combine(game.Data, type == ModDescriptorType.JsonMetadata ? "content_load.json" : "playsets.json");
+            var applied = File.ReadAllText(launcher);
+            var page = game.Page();
+            Unlink(link);
+            Link(link, Source(second));
+            Assert.Equal("stale", (await game.Workspace.RunAsync(new(page.WorkspaceId, "test", page.Revision, game.Scan, page.Inspection), null,
+                profile.FullName, "apply", null, () => { }, _ => { }, default)).Status);
+            Assert.Equal(applied, File.ReadAllText(launcher));
+            await game.Healthy();
+            Assert.Equal(["Own", "Second"], game.Installed().Select(r => r.Name).Order());
+            Assert.Equal(before, Outside());
+        }
+        finally { Unlink(link); }
+    }
+
     // With Workshop mods alone there is no mod root to lease, but the game data still has one.
     [Theory]
     [InlineData(ModDescriptorType.JsonMetadata)]

@@ -298,6 +298,8 @@ public sealed partial class GameWorkspaceProfileTests
     [InlineData("data/mod", "denied")]
     [InlineData("data/mod", "broken-link")]
     [InlineData("data/mod", "file")]
+    [InlineData("data/mod/target", "broken-link")]
+    [InlineData("custom/target/.metadata", "broken-link")]
     [InlineData("workshop", "denied")]
     [InlineData("custom", "denied")]
     [InlineData("data/mod/target", "denied")]
@@ -340,6 +342,23 @@ public sealed partial class GameWorkspaceProfileTests
         public void Dispose() => action();
     }
 
+    private static void Link(string path, string target)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            // A junction needs no privilege, unlike a symbolic link.
+            using var link = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{path}\" \"{target}\"") { CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true });
+            link.WaitForExit();
+            Assert.Equal(0, link.ExitCode);
+        }
+        else Directory.CreateSymbolicLink(path, target);
+    }
+
+    private static void Unlink(string path)
+    {
+        if (OperatingSystem.IsWindows()) Directory.Delete(path); else File.Delete(path);
+    }
+
     private static IDisposable Break(string path, string failure)
     {
         var aside = path + "-aside";
@@ -354,18 +373,11 @@ public sealed partial class GameWorkspaceProfileTests
             case "broken-link":
                 Directory.Move(path, aside);
                 var target = Directory.CreateDirectory(path + "-target").FullName;
-                if (OperatingSystem.IsWindows())
-                {
-                    // A junction needs no privilege, unlike a symbolic link.
-                    using var link = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{path}\" \"{target}\"") { CreateNoWindow = true, RedirectStandardOutput = true });
-                    link.WaitForExit();
-                    Assert.Equal(0, link.ExitCode);
-                }
-                else Directory.CreateSymbolicLink(path, target);
+                Link(path, target);
                 Directory.Delete(target);
                 return new Undo(() =>
                 {
-                    if (OperatingSystem.IsWindows()) Directory.Delete(path); else File.Delete(path);
+                    Unlink(path);
                     Directory.Move(aside, path);
                 });
         }
