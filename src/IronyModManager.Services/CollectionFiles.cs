@@ -52,7 +52,7 @@ public partial class ModCollectionService : ICollectionFileService
                 }
                 bundle = item.Key;
             }
-            output.Add(new(slot.Descriptor, slot.Name, whole ? null : slot.Path, slot.Source?.SteamId,
+            output.Add(new(slot.Descriptor, slot.Name, null, slot.Source?.SteamId,
                 slot.Source?.ParadoxId, (int)slot.Fields, slot.Source != null, bundle));
         }
         if (whole && sources.Count == 0) throw new InvalidDataException();

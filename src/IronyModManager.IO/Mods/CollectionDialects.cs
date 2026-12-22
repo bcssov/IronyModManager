@@ -74,7 +74,7 @@ internal sealed class CollectionDialects
             order.Game, order.Name, PatchModEnabled = order.Enabled, IsSelected = false,
             Mods = rows.Select(m => m.Descriptor),
             ModNames = rows.TakeWhile(m => (m.Fields & 2) != 0).Select(m => m.Name),
-            ModPaths = rows.TakeWhile(m => (m.Fields & 4) != 0).Select(m => m.Path),
+            // Local folders are private and mean nothing on another machine. V1 never exported them either.
             ModIds = rows.TakeWhile(m => (m.Fields & 8) != 0).Select(m => m.HasSource ? new { m.SteamId, m.ParadoxId } : null),
             BundleKeys = rows.Select(m => m.Bundle)
         });

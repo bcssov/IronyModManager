@@ -194,7 +194,7 @@ namespace IronyModManager.IO.Mods
             var content = Newtonsoft.Json.JsonConvert.SerializeObject(new
             {
                 ironyFormat = NativeFormat.Collection, ironyFormatVersion = NativeFormat.Version,
-                row.Game, row.IsSelected, row.MergedFolderName, row.ModIds, row.ModNames, row.ModPaths,
+                row.Game, row.IsSelected, row.MergedFolderName, row.ModIds, row.ModNames,
                 Mods = row.Mods, row.Name, row.PatchModEnabled
             });
             using var dataStream = new MemoryStream(Encoding.UTF8.GetBytes(content));
