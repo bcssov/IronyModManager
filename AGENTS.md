@@ -10,6 +10,8 @@ This file is the canonical repository guidance for coding agents and is also use
 
 Current code and tests establish implemented behavior. Owner decisions define intended v2 behavior. Historical repositories, architectural lineage, external forks, old wiki material, upstream/donor framework source, and comments that contradict current tested behavior are context only. They may explain intent, but they do not define current behavior.
 
+In this file, "owner" and "maintainer" mean the repository maintainer (GitHub: `bcssov`), not the person running the agent. Contributors direct their own work and commits in their fork, but product, behavior, release and trust decisions belong to the maintainer and are settled in issues or pull request review.
+
 ## V2 implementation freedom and review
 
 Reconcile installed descriptors and live bindings in C# before workspace admission. Preserve safety locks and collection history across derived updates. Complete each physical file inventory in the background once per verified source and generation. Share it with achievement evaluation. Keep sorted names in the separate rebuildable segment store. Never infer freshness from timestamps or expose inventories to the renderer. Ordinary scrolling remains local.
