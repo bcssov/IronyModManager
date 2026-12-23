@@ -584,6 +584,48 @@ namespace IronyModManager.IO.Tests
                     File.ReadAllBytes(Path.Combine(target, asset.Key, "descriptor.mod")));
         }
 
+        // Workshop archives often store descriptor.mod with BZip2.
+        [Theory]
+        [InlineData(CompressionMethod.Deflate)]
+        [InlineData(CompressionMethod.BZip2)]
+        public void Whole_collection_keeps_archived_mods_with_any_descriptor_compression(CompressionMethod method)
+        {
+            // Long enough that the writer keeps the requested method.
+            var tags = Enumerable.Repeat("\"Graphics\"", 200).ToArray();
+            var text = "name=\"Galaxy é\"\n" + string.Join('\n', tags);
+            var mod = CreateArchive("packed.zip", zip =>
+            {
+                zip.AddEntry("events/a.txt", "event"u8.ToArray());
+                zip.AddEntry("other.mod", "name=\"Other\""u8.ToArray());
+                zip.AddEntry("descriptor.mod", Encoding.UTF8.GetBytes(text)).CompressionMethod = method;
+            });
+            using (var zip = ZipFile.Read(mod)) Assert.Equal(method, zip["descriptor.mod"].CompressionMethod);
+            var codec = CreateCollectionExporter();
+            var asset = new PortableAsset("mod_000000.zip", mod);
+            PortableMember member = new("mod/ugc_12.mod", "Galaxy é", null, 12, null, Bundle: asset.Key);
+            var file = Path.Combine(testDirectory, "whole.zip");
+            using (var stream = File.Create(file))
+                codec.Write(stream, new("whole", "Mods", "Stellaris", [member]), null, [asset], default);
+            var review = codec.Inspect(file, null, default);
+            Assert.Equal(["name=\"Galaxy é\"", .. tags], review.ArchiveDescriptors[asset.Key]);
+            var target = Directory.CreateDirectory(Path.Combine(testDirectory, "unpack")).FullName;
+            codec.Unpack(file, review, null, target, default);
+            Assert.Equal(File.ReadAllBytes(mod), File.ReadAllBytes(Path.Combine(target, asset.Key)));
+        }
+
+        [Fact]
+        public void Legacy_whole_collection_with_a_BZip2_descriptor_is_readable()
+        {
+            var mod = CreateArchive("packed.zip", zip =>
+                zip.AddEntry("descriptor.mod", "name=\"Galaxy\""u8.ToArray()).CompressionMethod = CompressionMethod.BZip2);
+            var file = CreateArchive("legacy.zip", zip =>
+            {
+                zip.AddEntry("exported.json", """{"Name":"Mods","Game":"Stellaris","Mods":["mod/ugc_12.mod"],"ModNames":["Galaxy"]}""");
+                zip.AddEntry("irony_exported_mods/abc.zip", File.ReadAllBytes(mod));
+            });
+            Assert.Equal(["name=\"Galaxy\""], CreateCollectionExporter().Inspect(file, null, default).ArchiveDescriptors["abc.zip"]);
+        }
+
         [Fact]
         public void Incoming_case_collisions_are_rejected_without_renaming()
         {

@@ -200,18 +200,22 @@ public partial class ModCollectionExporter
                 archive.Position = 0;
                 InspectDetachedPatchArchive(archive);
                 archive.Position = 0;
-                using var inner = new ZipArchive(archive, ZipArchiveMode.Read, true);
-                if (inner.Entries.Count > 150000) throw new InvalidDataException();
-                var descriptor = inner.Entries.FirstOrDefault(e => e.FullName.Equals("descriptor.mod",StringComparison.OrdinalIgnoreCase))
-                    ?? inner.Entries.FirstOrDefault(e => e.FullName.EndsWith(".mod",StringComparison.OrdinalIgnoreCase));
+                using (var inner = new ZipArchive(archive, ZipArchiveMode.Read, true))
+                    if (inner.Entries.Count > 150000) throw new InvalidDataException();
+                archive.Position = 0;
+                // Workshop archives often store descriptor.mod with BZip2, which ZipArchive cannot read.
+                using var packed = Ionic.Zip.ZipFile.Read(archive);
+                var descriptor = packed.FirstOrDefault(e => e.FileName.Equals("descriptor.mod",StringComparison.OrdinalIgnoreCase))
+                    ?? packed.FirstOrDefault(e => e.FileName.EndsWith(".mod",StringComparison.OrdinalIgnoreCase));
                 if (descriptor == null) continue;
-                if (descriptor.Length > 1048576 || (metadata += descriptor.Length) > ManifestLimit) throw new InvalidDataException();
-                using var descriptorStream = descriptor.Open();
+                var size = descriptor.UncompressedSize;
+                if (size > 1048576 || (metadata += size) > ManifestLimit) throw new InvalidDataException();
+                using var descriptorStream = descriptor.OpenReader();
                 using var bounded = new MemoryStream();
                 int read;
                 while ((read = descriptorStream.Read(buffer)) != 0)
                 {
-                    if (bounded.Length + read > descriptor.Length) throw new InvalidDataException();
+                    if (bounded.Length + read > size) throw new InvalidDataException();
                     bounded.Write(buffer,0,read);
                 }
                 bounded.Position = 0;
