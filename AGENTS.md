@@ -94,6 +94,8 @@ A normal full solution Build populates the independently built outputs and then 
 
 Agent-run .NET builds and tests must not leave persistent build, compiler, runner, or test-host processes behind. Prefer non-reused workers where the selected, verified runner supports them; after validation, gracefully clean up resources created by the current run and terminate only confirmed leftovers from that run. Retained workers or severe memory growth make validation failed even when the tests pass. Never blanket-kill `dotnet`, `MSBuild`, `testhost`, `vstest`, or compiler processes by image name: they may belong to the owner, Visual Studio, another terminal, or another agent. Treat cleanup as a `finally` operation for successful, failed, cancelled, interrupted, and retried validation. The runner-specific procedure is in [`docs/TESTING.md`](docs/TESTING.md).
 
+Every agent-run build or test has a time limit and visible progress. Use the runner's hang detection where it exists. If a run makes no progress for a few minutes, check CPU use and the current test before waiting longer. Treat an idle test process as a hang: record the test and a dump, stop only your own process, and report it. Never explain a run as slow without a measurement.
+
 ### Working tree safety
 
 Never run `git clean`, `git reset --hard`, `git checkout -- .`, `git restore` over untracked work or `git stash` in a checkout you did not create, and never delete untracked or ignored files there. Owner checkouts can hold uncommitted tools and data that Git cannot restore. Do your own work in an isolated worktree, and clean up only what you created.
