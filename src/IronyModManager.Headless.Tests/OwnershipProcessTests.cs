@@ -8,7 +8,7 @@ using Xunit;
 
 namespace IronyModManager.Headless.Tests;
 
-public sealed partial class EngineProcessTests
+public sealed class OwnershipProcessTests : EngineProcess
 {
     [Fact]
     public async Task Offline_review_expires_when_losing_candidate_changes_and_refuses_v2_before_arbitration()

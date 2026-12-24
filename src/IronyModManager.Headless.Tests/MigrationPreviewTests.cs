@@ -9,7 +9,7 @@ using Xunit;
 
 namespace IronyModManager.Headless.Tests;
 
-public sealed partial class EngineProcessTests
+public sealed class MigrationPreviewTests : EngineProcess
 {
     [Theory]
     [InlineData(false)]
@@ -271,9 +271,4 @@ public sealed partial class EngineProcessTests
         using var text = new StreamWriter(stream);
         text.Write(contents);
     }
-
-    private string[] SnapshotTree() =>
-        Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-            .Select(file => Path.GetRelativePath(root, file) + ":" + Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file))))
-            .Order(StringComparer.Ordinal).ToArray();
 }

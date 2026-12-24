@@ -7,7 +7,7 @@ using Xunit;
 
 namespace IronyModManager.Headless.Tests;
 
-public sealed partial class EngineProcessTests
+public sealed class DestinationProcessTests : EngineProcess
 {
     [Theory]
     [InlineData("empty", "occupied")]
