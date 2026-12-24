@@ -14,7 +14,7 @@ using Xunit;
 
 namespace IronyModManager.Headless.Tests;
 
-public sealed partial class EngineProcessTests
+public sealed class IpcProcessTests : EngineProcess
 {
     [Fact]
     public async Task Ipc_description_is_profile_independent_and_matches_initialization()
@@ -169,7 +169,10 @@ public sealed partial class EngineProcessTests
         Assert.Equal(saved, File.ReadAllBytes(StoreFile));
         await StopIpc(ipc);
     }
+}
 
+public sealed class IpcCollectionTests : EngineProcess
+{
     [Fact]
     public async Task Registered_names_are_exact_scan_scoped_and_independent_of_filter_and_membership()
     {
@@ -1245,7 +1248,10 @@ public sealed partial class EngineProcessTests
         Assert.Equal("unchanged", (await Call("collections.edit", noop)).GetProperty("result").GetProperty("status").GetString());
         await StopIpc(ipc);
     }
+}
 
+public sealed class IpcSessionTests : EngineProcess
+{
     [Fact]
     public async Task Publication_requires_current_credit_across_inspection_ABA()
     {
@@ -1393,14 +1399,6 @@ public sealed partial class EngineProcessTests
         AssertError(await damaged.ReceiveAsync(), -32017, 9);
         Assert.Equal(journal, File.ReadAllBytes(path));
         Assert.Equal(durable, File.ReadAllBytes(StoreFile));
-    }
-
-    private async Task<JsonElement> DescribeSession(IpcChild ipc)
-    {
-        await ipc.SendAsync("""{"jsonrpc":"2.0","id":8,"method":"session.describe"}""");
-        var response = await ipc.ReceiveAsync();
-        Assert.Equal(8, response.GetProperty("id").GetInt32());
-        return response.GetProperty("result");
     }
 
     [Fact]
@@ -1762,7 +1760,10 @@ public sealed partial class EngineProcessTests
         Assert.Empty(Directory.GetFileSystemEntries(data));
         await StopIpc(ipc);
     }
+}
 
+public sealed class IpcProtocolTests : EngineProcess
+{
     [Fact]
     public async Task Ipc_refreshes_mod_folders_of_a_game_without_descriptor_files()
     {
@@ -2047,15 +2048,6 @@ public sealed partial class EngineProcessTests
         await StopIpc(reopened);
     }
 
-    private async Task<JsonElement> ReadIpcLocale(IpcChild ipc)
-    {
-        await ipc.SendAsync("""{"jsonrpc":"2.0","id":30,"method":"preferences.locale.get"}""");
-        return (await ipc.ReceiveAsync()).GetProperty("result");
-    }
-
-    private string CreateLocaleRequest(int id, string locale, string catalogRevision) =>
-        JsonSerializer.Serialize(new { jsonrpc = "2.0", id, method = "preferences.locale.set", @params = new { locale, catalogRevision } });
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -2163,152 +2155,5 @@ public sealed partial class EngineProcessTests
         await InitializeIpc(reopened);
         await StopIpc(reopened);
         Assert.Equal(bytes, File.ReadAllBytes(StoreFile));
-    }
-
-    private async Task<JsonElement> InitializeIpc(IpcChild ipc)
-    {
-        await ipc.SendAsync("""{"jsonrpc":"2.0","id":"init","method":"session.initialize","params":{"protocolVersion":{"major":1,"minor":0}}}""");
-        var response = await ipc.ReceiveAsync();
-        Assert.Equal("init", response.GetProperty("id").GetString());
-        return response.GetProperty("result");
-    }
-
-    private async Task StopIpc(IpcChild ipc)
-    {
-        await ipc.SendAsync("""{"jsonrpc":"2.0","id":"bye","method":"session.shutdown"}""");
-        var response = await ipc.ReceiveAsync();
-        Assert.Equal("bye", response.GetProperty("id").GetString());
-        Assert.Equal(JsonValueKind.Null, response.GetProperty("result").ValueKind);
-        // Keep stdin open until the process exits, so EOF cannot be the cause.
-        Assert.Equal(0, await ipc.WaitForExitAsync());
-        await ipc.AssertOutputClosedAsync();
-    }
-
-    private void AssertError(JsonElement response, int code, int? id)
-    {
-        Assert.Equal("2.0", response.GetProperty("jsonrpc").GetString());
-        if (id.HasValue)
-            Assert.Equal(id.Value, response.GetProperty("id").GetInt32());
-        else
-            Assert.Equal(JsonValueKind.Null, response.GetProperty("id").ValueKind);
-        Assert.Equal(code, response.GetProperty("error").GetProperty("code").GetInt32());
-        Assert.False(response.TryGetProperty("result", out _));
-    }
-
-    private IpcChild StartIpc(string data = null, string game = "stellaris", string profileParent = null, string legacyRoot = null)
-    {
-        var steam = Directory.CreateDirectory(Path.Combine(root, "ipc-steam")).FullName;
-        var startInfo = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
-        {
-            WorkingDirectory = root,
-            UseShellExecute = false,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true
-        };
-        string[] args = [Path.Combine(HostDirectory, "IronyModManager.Headless.dll"), "ipc",
-            "--profile-root", profileParent ?? root, "--steam-root", steam];
-        foreach (var argument in data == null ? args : [.. args, "--game-data", game, data])
-            startInfo.ArgumentList.Add(argument);
-        startInfo.Environment["IRONY_GAME_DATA_PARENT"] = Path.Combine(root, "fixture-games");
-        startInfo.Environment["IRONY_ENGINE_DIAGNOSTICS_ROOT"] = DiagnosticsRoot;
-        startInfo.Environment["IRONY_LEGACY_PROFILE_ROOT"] = legacyRoot ?? Path.Combine(root, "no-legacy-profile");
-        return new IpcChild(Process.Start(startInfo)!);
-    }
-
-    private sealed class IpcChild : IAsyncDisposable
-    {
-        private readonly Process process;
-        private readonly Stream input;
-        private readonly Stream output;
-        private readonly CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
-
-        public IpcChild(Process process)
-        {
-            this.process = process;
-            input = process.StandardInput.BaseStream;
-            output = process.StandardOutput.BaseStream;
-            Diagnostics = process.StandardError.ReadToEndAsync();
-        }
-
-        public Task<string> Diagnostics { get; }
-
-        public Task SendAsync(params string[] json) => SendBytesAsync(json.SelectMany(Frame).ToArray());
-
-        public async Task SendFragmentedAsync(string json)
-        {
-            var frame = Frame(json);
-            // Split the CR/LF delimiter and one multibyte character.
-            var delimiter = Array.IndexOf(frame, (byte)'\r');
-            var unicode = Array.FindIndex(frame, value => value >= 0x80);
-            var positions = new[] { 1, delimiter + 1, delimiter + 3, unicode + 1, frame.Length };
-            var start = 0;
-            foreach (var end in positions)
-            {
-                await input.WriteAsync(frame.AsMemory(start, end - start), timeout.Token);
-                await input.FlushAsync(timeout.Token);
-                await Task.Delay(8, timeout.Token);
-                start = end;
-            }
-        }
-
-        public async Task SendBytesAsync(byte[] frame)
-        {
-            await input.WriteAsync(frame, timeout.Token);
-            await input.FlushAsync(timeout.Token);
-        }
-
-        public async Task<JsonElement> ReceiveAsync()
-        {
-            var header = new byte[1024];
-            for (var index = 0; index < header.Length; index++)
-            {
-                await output.ReadExactlyAsync(header.AsMemory(index, 1), timeout.Token);
-                if (index >= 3 && header.AsSpan(index - 3, 4).SequenceEqual("\r\n\r\n"u8))
-                {
-                    var line = Encoding.ASCII.GetString(header, 0, index - 3);
-                    Assert.StartsWith("Content-Length: ", line);
-                    var length = int.Parse(line.AsSpan("Content-Length: ".Length), CultureInfo.InvariantCulture);
-                    Assert.InRange(length, 1, 1024 * 1024);
-                    var bytes = new byte[length];
-                    await output.ReadExactlyAsync(bytes, timeout.Token);
-                    using var document = JsonDocument.Parse(bytes);
-                    return document.RootElement.Clone();
-                }
-            }
-
-            throw new InvalidDataException("IPC stdout contained bytes outside a frame.");
-        }
-
-        public void CloseInput() => process.StandardInput.Close();
-
-        public async Task<int> WaitForExitAsync()
-        {
-            await process.WaitForExitAsync(timeout.Token);
-            return process.ExitCode;
-        }
-
-        public async Task AssertOutputClosedAsync()
-        {
-            Assert.Equal(0, await output.ReadAsync(new byte[1], timeout.Token));
-        }
-
-        private byte[] Frame(string json)
-        {
-            var bytes = Encoding.UTF8.GetBytes(json);
-            return [.. Encoding.ASCII.GetBytes($"Content-Length: {bytes.Length}\r\n\r\n"), .. bytes];
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-                await process.WaitForExitAsync();
-            }
-            timeout.Dispose();
-            process.Dispose();
-        }
     }
 }

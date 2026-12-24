@@ -8,7 +8,7 @@ using Xunit;
 
 namespace IronyModManager.Headless.Tests;
 
-public sealed partial class EngineProcessTests
+public sealed class ProfileIdentityTests : EngineProcess
 {
     [Theory]
     [InlineData("GameSettings", "Type", "missing")]
@@ -147,22 +147,9 @@ public sealed partial class EngineProcessTests
         Assert.Equal(original, Directory.GetFiles(Profile).ToDictionary(path => path, HashFile));
     }
 
-    private JsonArray IdentityRows(JsonNode items, string entry) =>
-        items.AsArray().Single(item => (string)item["Name"] == entry)["Value"].AsArray();
-
     private void AssertProblem(JsonElement problem, string field, int row)
     {
         Assert.Equal(field, problem.GetProperty("field").GetString());
         Assert.Equal(row, problem.GetProperty("row").GetInt32());
-    }
-
-    private async Task AssertIdentitySession(IpcChild ipc)
-    {
-        await InitializeIpc(ipc);
-        Assert.Equal("hr", (await ReadIpcLocale(ipc)).GetProperty("locale").GetString());
-        await ipc.SendAsync("""{"jsonrpc":"2.0","id":53,"method":"games.list"}""");
-        var games = (await ipc.ReceiveAsync()).GetProperty("result");
-        Assert.Contains(games.EnumerateArray(), game => string.Equals(game.GetProperty("id").GetString(), "stellaris", StringComparison.OrdinalIgnoreCase));
-        await StopIpc(ipc);
     }
 }

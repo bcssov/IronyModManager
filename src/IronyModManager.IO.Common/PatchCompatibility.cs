@@ -555,6 +555,14 @@ public sealed class PatchCompatibility
         foreach (var name in Names(path)) VerifySourceName(name);
     }
 
+    // Checks this folder only. The caller goes through all parents, so walking the whole path each time would repeat the work.
+    private static bool CheckFolder(string path)
+    {
+        if (Probe(path) is not { } attributes) return false;
+        if (IsLink(path, attributes) || !attributes.HasFlag(FileAttributes.Directory)) throw new PatchCompatibilityException();
+        return true;
+    }
+
     private static void VerifySourceName(string path)
     {
         if (path.Split(Path.DirectorySeparatorChar).Any(IsReserved))
@@ -566,7 +574,7 @@ public sealed class PatchCompatibility
         var directory = attributes?.HasFlag(FileAttributes.Directory) == true && !linked ? path : Path.GetDirectoryName(path);
         for (; directory != null; directory = Path.GetDirectoryName(directory))
         {
-            if (!CheckPath(directory, true))
+            if (!CheckFolder(directory))
             {
                 continue;
             }
@@ -576,7 +584,7 @@ public sealed class PatchCompatibility
                 throw new PatchCompatibilityException();
             }
             var control = Path.Combine(directory, OwnershipDirectory);
-            if (CheckPath(control, true))
+            if (CheckFolder(control))
             {
                 var leaf = Path.GetRelativePath(directory, path).Split(Path.DirectorySeparatorChar)[0];
                 if (active.Value?.Roots?.ContainsValue(PatchRootLock.IdentifyDirectory(directory)) != true ||

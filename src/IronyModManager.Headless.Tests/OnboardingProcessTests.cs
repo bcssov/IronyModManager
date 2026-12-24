@@ -6,7 +6,7 @@ using Xunit;
 
 namespace IronyModManager.Headless.Tests;
 
-public sealed partial class EngineProcessTests
+public sealed class OnboardingProcessTests : EngineProcess
 {
     [Theory]
     [InlineData("light")]
@@ -117,27 +117,4 @@ public sealed partial class EngineProcessTests
         Assert.False(Directory.Exists(Profile));
         Assert.Empty(Directory.GetFileSystemEntries(gameData));
     }
-
-    private async Task<JsonElement> InspectOnboarding(IpcChild ipc)
-    {
-        await ipc.SendAsync("""{"jsonrpc":"2.0","id":44,"method":"onboarding.inspect"}""");
-        return (await ipc.ReceiveAsync()).GetProperty("result");
-    }
-
-    private async Task<string> CompleteOnboarding(IpcChild ipc, JsonElement plan, string mode, string token,
-        string locale, string appearance, string revision = null)
-    {
-        await ipc.SendAsync(OnboardingRequest(plan, mode, token, locale, appearance, revision));
-        var response = await ipc.ReceiveAsync();
-        Assert.True(response.TryGetProperty("result", out var result), response.GetRawText());
-        return result.GetProperty("code").GetString();
-    }
-
-    private string OnboardingRequest(JsonElement plan, string mode, string token, string locale, string appearance,
-        string revision = null, int id = 45) =>
-        JsonSerializer.Serialize(new
-        {
-            jsonrpc = "2.0", id, method = "onboarding.complete",
-            @params = new { mode, token, catalogRevision = revision ?? plan.GetProperty("catalogRevision").GetString(), locale, appearance }
-        });
 }

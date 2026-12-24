@@ -18,6 +18,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.Loader;
+using System.Threading;
 
 namespace IronyModManager.DI.Assemblies
 {
@@ -37,6 +38,11 @@ namespace IronyModManager.DI.Assemblies
         /// The type cache
         /// </summary>
         private static readonly ConcurrentDictionary<string, Type> typeCache = new ConcurrentDictionary<string, Type>();
+
+        /// <summary>
+        /// Not zero once the handlers are registered.
+        /// </summary>
+        private static int handlersRegistered;
 
         #endregion Fields
 
@@ -146,39 +152,51 @@ namespace IronyModManager.DI.Assemblies
         /// </summary>
         internal static void RegisterHandlers()
         {
-            AppDomain.CurrentDomain.AssemblyResolve += (sender, args) =>
+            // The event belongs to the process. Each new container must not add another handler.
+            if (Interlocked.Exchange(ref handlersRegistered, 1) == 0)
             {
-                if (args == null)
+                AppDomain.CurrentDomain.AssemblyResolve += ResolveAssembly;
+            }
+        }
+
+        /// <summary>
+        /// Resolves an assembly that the runtime did not find.
+        /// </summary>
+        /// <param name="sender">The sender.</param>
+        /// <param name="args">The <see cref="ResolveEventArgs" /> instance containing the event data.</param>
+        /// <returns>Assembly.</returns>
+        private static Assembly ResolveAssembly(object sender, ResolveEventArgs args)
+        {
+            if (args == null)
+            {
+                return null;
+            }
+            var assemblyName = new AssemblyName(args.Name);
+            var assembly = GetAssembly(assemblyName);
+            if (args.RequestingAssembly != null)
+            {
+                var ctx = AssemblyLoadContext.GetLoadContext(args.RequestingAssembly);
+                if (ctx != null)
                 {
-                    return null;
-                }
-                var assemblyName = new AssemblyName(args.Name);
-                var assembly = GetAssembly(assemblyName);
-                if (args.RequestingAssembly != null)
-                {
-                    var ctx = AssemblyLoadContext.GetLoadContext(args.RequestingAssembly);
-                    if (ctx != null)
+                    var assemblyPath = Path.Combine(Path.GetDirectoryName(args.RequestingAssembly.Location), $"{assemblyName.Name}{Constants.DllExtension}");
+                    if (File.Exists(assemblyPath))
                     {
-                        var assemblyPath = Path.Combine(Path.GetDirectoryName(args.RequestingAssembly.Location), $"{assemblyName.Name}{Constants.DllExtension}");
-                        if (File.Exists(assemblyPath))
+                        if (assembly == null)
                         {
-                            if (assembly == null)
+                            assembly = LoadAssembly(ctx, assemblyPath);
+                        }
+                        else if (!Path.GetDirectoryName(args.RequestingAssembly.Location).Equals(Path.GetDirectoryName(assembly.Location), StringComparison.OrdinalIgnoreCase))
+                        {
+                            var loadedAssembly = LoadAssembly(ctx, assemblyPath);
+                            if (loadedAssembly != null)
                             {
-                                assembly = LoadAssembly(ctx, assemblyPath);
-                            }
-                            else if (!Path.GetDirectoryName(args.RequestingAssembly.Location).Equals(Path.GetDirectoryName(assembly.Location), StringComparison.OrdinalIgnoreCase))
-                            {
-                                var loadedAssembly = LoadAssembly(ctx, assemblyPath);
-                                if (loadedAssembly != null)
-                                {
-                                    assembly = loadedAssembly;
-                                }
+                                assembly = loadedAssembly;
                             }
                         }
                     }
                 }
-                return assembly;
-            };
+            }
+            return assembly;
         }
 
         /// <summary>

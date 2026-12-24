@@ -137,6 +137,119 @@ public sealed class LinkedFolderTests : IDisposable
         finally { Unlink(At("link")); }
     }
 
+    [Theory]
+    [InlineData("mods/a/b/c/mod", false)]
+    [InlineData("mods/a/b/c/mod/missing", false)]
+    [InlineData("mods/a/b/c/mod/file.txt", false)]
+    [InlineData("mods/a/b/c/mod/file.txt/child", true)]
+    [InlineData("mods/file.txt/a/b", true)]
+    public void A_source_needs_real_folders_above_it(string path, bool refused)
+    {
+        Directory.CreateDirectory(At("mods", "a", "b", "c", "mod"));
+        File.WriteAllText(At("mods", "a", "b", "c", "mod", "file.txt"), "file");
+        File.WriteAllText(At("mods", "file.txt"), "file");
+        VerifySource(At(path.Split('/')), refused);
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("a", true)]
+    [InlineData("a/b/mod", true)]
+    [InlineData("a/other", false)]
+    public void A_marker_at_any_level_protects_everything_below_it(string marked, bool refused)
+    {
+        var mod = Directory.CreateDirectory(At("mods", "a", "b", "mod")).FullName;
+        Directory.CreateDirectory(At("mods", "a", "other"));
+        Link(At("link"), At("mods"));
+        Link(At("direct"), mod);
+        try
+        {
+            string[] names = [mod, At("mods", "a", "b", "mod", "missing"), At("link", "a", "b", "mod"), At("direct")];
+            foreach (var name in names) VerifySource(name, false);
+            File.WriteAllText(Path.Combine([root.FullName, "mods", .. marked.Split('/'), PatchCompatibility.EmbeddedFile]), "{}");
+            foreach (var name in names) VerifySource(name, refused);
+        }
+        finally
+        {
+            Unlink(At("link"));
+            Unlink(At("direct"));
+        }
+    }
+
+    // The folder that holds the link is protected, the target is not.
+    [Fact]
+    public void A_link_inside_a_protected_folder_is_refused()
+    {
+        Directory.CreateDirectory(At("free", "mod"));
+        Directory.CreateDirectory(At("patch", "a"));
+        Link(At("patch", "a", "link"), At("free"));
+        try
+        {
+            VerifySource(At("patch", "a", "link"), false);
+            File.WriteAllText(At("patch", PatchCompatibility.EmbeddedFile), "{}");
+            VerifySource(At("patch", "a", "link"), true);
+            VerifySource(At("free", "mod"), false);
+        }
+        finally { Unlink(At("patch", "a", "link")); }
+    }
+
+    [Theory]
+    [InlineData("folder")]
+    [InlineData("file")]
+    [InlineData("link")]
+    public void Ownership_at_any_level_is_refused_without_its_lock(string kind)
+    {
+        var mod = Directory.CreateDirectory(At("data", "mod", "a", "b")).FullName;
+        var control = At("data", "mod", PatchCompatibility.OwnershipDirectory);
+        if (kind == "folder") Directory.CreateDirectory(control);
+        else if (kind == "file") File.WriteAllText(control, "file");
+        else Link(control, Directory.CreateDirectory(At("other")).FullName);
+        try
+        {
+            VerifySource(mod, true);
+            VerifySource(At("data", "mod"), true);
+            VerifySource(At("data"), false);
+        }
+        finally
+        {
+            if (kind == "link") Unlink(control);
+        }
+    }
+
+    [Fact]
+    public void A_held_lock_allows_other_mods_and_still_protects_a_patch_and_a_migration()
+    {
+        Directory.CreateDirectory(At("real", "data", "mod", "a", "b"));
+        Link(At("link"), At("real"));
+        try
+        {
+            var guard = new PatchCompatibility();
+            using (guard.Acquire(new PatchTarget(At("link", "data", "mod"), null, GameData: At("link", "data"))))
+            {
+                var control = At("real", "data", "mod", PatchCompatibility.OwnershipDirectory);
+                foreach (var name in new[] { "real", "link" })
+                {
+                    guard.VerifyDescriptorSource(At(name, "data", "mod", "a", "b"));
+                    var slot = Directory.CreateDirectory(Path.Combine(control, "a")).FullName;
+                    Assert.Throws<PatchCompatibilityException>(() => guard.VerifyDescriptorSource(At(name, "data", "mod", "a", "b")));
+                    guard.VerifyDescriptorSource(At(name, "data", "mod", "c"));
+                    Directory.Delete(slot);
+                    var pending = Path.Combine(control, PatchCompatibility.PendingFile);
+                    File.WriteAllText(pending, "{}");
+                    Assert.Throws<PatchCompatibilityException>(() => guard.VerifyDescriptorSource(At(name, "data", "mod", "c")));
+                    File.Delete(pending);
+                }
+            }
+        }
+        finally { Unlink(At("link")); }
+    }
+
+    private static void VerifySource(string path, bool refused)
+    {
+        var error = Record.Exception(() => new PatchCompatibility().VerifyDescriptorSource(path));
+        if (refused) Assert.IsType<PatchCompatibilityException>(error); else Assert.Null(error);
+    }
+
     // A disk mounted into a folder is a junction to the name of its volume.
     [Fact]
     public void A_mounted_volume_is_read()
@@ -153,6 +266,27 @@ public sealed class LinkedFolderTests : IDisposable
         }
         finally { Unlink(At("disk")); }
     }
+
+    // Windows follows this link, but .NET reports a wrong target. The folder behind it cannot be checked for markers.
+    [Fact]
+    public void A_source_below_a_link_that_cannot_be_resolved_is_refused()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        Directory.CreateDirectory(At("real", "mod"));
+        var drive = Path.GetPathRoot(root.FullName);
+        var device = new StringBuilder(1024);
+        Assert.NotEqual(0u, QueryDosDevice(drive.TrimEnd('\\'), device, 1024));
+        Link(At("link"), $@"\\?\GLOBALROOT{device}\{Path.GetRelativePath(drive, At("real"))}");
+        try
+        {
+            Assert.True(Directory.Exists(At("link", "mod")));
+            VerifySource(At("link", "mod"), true);
+        }
+        finally { Unlink(At("link")); }
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "QueryDosDeviceW")]
+    private static extern uint QueryDosDevice(string name, StringBuilder target, uint length);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetVolumeNameForVolumeMountPointW")]
     [return: MarshalAs(UnmanagedType.Bool)]

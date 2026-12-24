@@ -11,7 +11,7 @@ using Xunit;
 
 namespace IronyModManager.Headless.Tests;
 
-public sealed partial class EngineProcessTests
+public sealed class ProfileMigrationTests : EngineProcess
 {
     [Fact]
     public async Task Executes_and_reopens_each_profile_in_the_anonymized_v1_corpus()
@@ -20,13 +20,15 @@ public sealed partial class EngineProcessTests
         var paths = Directory.GetFiles(corpus, "Database*.json");
         Assert.Equal(29, paths.Length);
         var sourceHashes = paths.Select(HashFile).ToArray();
-        foreach (var path in paths)
+        // Each profile migrates in its own user account, so they do not wait for each other.
+        var parallel = new ParallelOptions { MaxDegreeOfParallelism = OperatingSystem.IsWindows() ? 8 : 1 };
+        await Parallel.ForEachAsync(paths, parallel, async (path, _) =>
         {
             var name = Path.GetFileNameWithoutExtension(path);
             var schema = name == "Database" ? "unversioned" : name["Database_".Length..];
             var parent = Directory.CreateDirectory(Path.Combine(root, schema)).FullName;
             var token = await MigrationToken(corpus, schema);
-            var run = await Migrate(corpus, parent, schema, token);
+            var run = await Migrate(corpus, parent, schema, token, home: NewHome());
             using var result = ReadSuccessfulResult(run);
             Assert.Equal("completed", result.RootElement.GetProperty("status").GetString());
 
@@ -44,7 +46,7 @@ public sealed partial class EngineProcessTests
             Assert.Equal(token, marker.RootElement.GetProperty("snapshotToken").GetString());
             Assert.Equal("application-store", marker.RootElement.GetProperty("scope").GetString());
             Assert.Equal(final, Assert.Single(Directory.GetDirectories(parent)));
-        }
+        });
         Assert.Equal(sourceHashes, paths.Select(HashFile));
     }
 
@@ -242,58 +244,8 @@ public sealed partial class EngineProcessTests
         }
     }
 
-    private string NewDirectory(string relative) => Directory.CreateDirectory(Path.Combine(root, relative)).FullName;
-
-    private string HashFile(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
-
-    private async Task<string> MigrationToken(string source, string schema)
-    {
-        using var result = ReadSuccessfulResult(await RunCommand(HostDirectory, ["migration-preview", source, "--schema", schema]));
-        return result.RootElement.GetProperty("snapshotToken").GetString()!;
-    }
-
-    private Task<ProcessResult> Migrate(string source, string parent, string schema, string token, bool confirmed = true,
-        Func<Process, CancellationToken, Task> whileRunning = null)
-    {
-        string[] arguments = ["migrate-profile", source, "--schema", schema, "--profile-root", parent, "--expect", token];
-        return RunCommand(HostDirectory, confirmed ? [.. arguments, "--confirm"] : arguments, whileRunning);
-    }
-
-    private async Task OpenPublishedProfile(string parent)
-    {
-        var steam = NewDirectory("disposable-steam");
-        using var gameList = ReadSuccessfulResult(await RunCommand(HostDirectory, ["games", "--profile-root", parent, "--steam-root", steam]));
-        Assert.True(gameList.RootElement.GetProperty("safetyInterceptor").GetBoolean());
-    }
-
-    private JsonDocument ReadPublishedStore(string final) =>
-        JsonDocument.Parse(File.ReadAllText(Assert.Single(Directory.GetFiles(final, "irony-v2-*.json"))));
-
-    private JsonDocument ReadMigrationResult(ProcessResult run, string code)
-    {
-        Assert.Equal(1, run.ExitCode);
-        var result = JsonDocument.Parse(run.Output);
-        Assert.True(code.Equals(result.RootElement.GetProperty("code").GetString(), StringComparison.OrdinalIgnoreCase),
-            result.RootElement.ToString());
-        return result;
-    }
-
-    private Dictionary<string, JsonElement> ItemsByName(JsonElement items) => items.EnumerateArray()
-        .ToDictionary(item => item.GetProperty("Name").GetString()!, item => item.GetProperty("Value"));
-
-    private string OptionalString(JsonElement item, string key) =>
-        item.ValueKind == JsonValueKind.Object && item.TryGetProperty(key, out var value) ? value.GetString() : null;
-
-    private string[] Strings(JsonElement item, string key) =>
-        item.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.Array
-            ? value.EnumerateArray().Select(entry => entry.GetString()).ToArray() : [];
-
     private JsonElement[] ArrayItems(JsonElement value) =>
         value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().ToArray() : [];
-
-    private IEnumerable<JsonElement> Column(JsonElement collection, int bit, string key) =>
-        collection.GetProperty("Members").EnumerateArray().Where(slot => (slot.GetProperty("Fields").GetInt32() & bit) != 0)
-            .Select(slot => slot.GetProperty(key));
 
     private void CompareAppliedCollections(JsonElement source, JsonElement actual)
     {
@@ -360,7 +312,10 @@ public sealed partial class EngineProcessTests
                 OptionalBoolean(actual, "ConflictSolverLanguagesSet") ?? false);
         }
     }
+}
 
+public sealed class ProfileAppearanceMigrationTests : EngineProcess
+{
     [Theory]
     [InlineData("Light", "de-DE", "light", "de", "mapped", "mapped")]
     [InlineData("FluentLight", "en", "light", "en", "mapped", "mapped")]
@@ -400,27 +355,5 @@ public sealed partial class EngineProcessTests
         await InitializeIpc(ipc);
         Assert.Equal(mappedLocale ?? "en", (await ReadIpcLocale(ipc)).GetProperty("locale").GetString());
         await StopIpc(ipc);
-    }
-
-    private bool? OptionalBoolean(JsonElement item, string key) =>
-        item.ValueKind == JsonValueKind.Object && item.TryGetProperty(key, out var value) &&
-        value.ValueKind != JsonValueKind.Null ? value.GetBoolean() : null;
-
-    private void WriteExecutionFixture(string path, string name, string date, string gameProfile = null, string theme = "Retired Theme", string locale = "en")
-    {
-        var items = new[]
-        {
-            new { Type = "IEnumerable<IronyModManager.Models.ModCollection>", Name = "ModCollection",
-                Value = (object)new[] { new { Name = name, Game = "Stellaris", IsSelected = true, PatchModEnabled = false,
-                    Mods = new[] { "mod/unavailable.mod", "mod/second.mod" }, MergedFolderName = "preserved-merge" } } },
-            new { Type = "IEnumerable<IronyModManager.Storage.ModAlias>", Name = "ModAliases",
-                Value = (object)new[] { new { Game = "Stellaris", DescriptorFile = "mod/unavailable.mod", NameOverride = "Example alias" } } },
-            new { Type = "IEnumerable<IronyModManager.Models.GameSettings>", Name = "GameSettings",
-                Value = (object)new[] { new { Type = "Stellaris", UserDirectory = gameProfile, LaunchArguments = "-example" } } },
-            new { Type = "IronyModManager.Models.Preferences", Name = "Preferences",
-                Value = (object)new { Locale = locale, Theme = theme, ConflictSolverLanguages = new[] { "l_french" }, ConflictSolverLanguagesSet = true, ExternalEditorParameters = "deferred" } },
-            new { Type = "InternalStorageDateId", Name = "InternalStorageDateId", Value = (object)date }
-        };
-        File.WriteAllText(path, JsonSerializer.Serialize(items));
     }
 }

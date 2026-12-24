@@ -11,20 +11,8 @@ using Xunit;
 
 namespace IronyModManager.Headless.Tests;
 
-public sealed partial class EngineProcessTests : IDisposable
+public sealed class EngineProcessTests : EngineProcess
 {
-    private readonly string root = Directory.CreateTempSubdirectory("irony-v2-test-").FullName;
-
-    private string DiagnosticsRoot => Path.Combine(root, "diagnostics");
-
-    private string Logs => Path.Combine(DiagnosticsRoot, "IronyModManager-v2-Logs");
-
-    private string Profile => Path.Combine(root, "IronyModManager-v2");
-
-    private string HostDirectory => Path.Combine(AppContext.BaseDirectory, "headless");
-
-    private string StoreFile => Assert.Single(Directory.GetFiles(Profile, "irony-v2-*.json"));
-
     [Fact]
     public async Task Discovers_local_mod_with_real_services_and_only_opens_v2_storage()
     {
@@ -141,7 +129,6 @@ public sealed partial class EngineProcessTests : IDisposable
             game => string.Equals(game.GetProperty("Abrv").GetString(), "stellaris", StringComparison.OrdinalIgnoreCase));
     }
 
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -231,13 +218,6 @@ public sealed partial class EngineProcessTests : IDisposable
         Assert.False(Directory.Exists(Profile));
     }
 
-    private string ReadLog(string level)
-    {
-        var files = Directory.GetFiles(Logs, $"????-??-??_{level}.log");
-        Assert.NotEmpty(files);
-        return string.Join(Environment.NewLine, files.Select(File.ReadAllText));
-    }
-
     private string CopyHost()
     {
         var copy = Directory.CreateDirectory(Path.Combine(root, "host-copy")).FullName;
@@ -254,84 +234,4 @@ public sealed partial class EngineProcessTests : IDisposable
         name.Contains("Avalonia", StringComparison.OrdinalIgnoreCase) ||
         name.Contains("ReactiveUI", StringComparison.OrdinalIgnoreCase) ||
         name is "IronyModManager" or "IronyModManager.Platform" or "IronyModManager.Common" or "Splat" or "Splat.Core";
-
-    private JsonDocument ReadSuccessfulResult(ProcessResult run)
-    {
-        Assert.True(run.ExitCode == 0, $"Engine exit {run.ExitCode}: {run.Error}");
-        return JsonDocument.Parse(run.Output);
-    }
-
-    private Task<ProcessResult> Run(params string[] args) => RunFrom(HostDirectory, args);
-
-    private async Task<ProcessResult> RunFrom(string hostDirectory, IReadOnlyList<string> args)
-    {
-        var steam = Directory.CreateDirectory(Path.Combine(root, "steam")).FullName;
-        return await RunCommand(hostDirectory, [.. args, "--profile-root", root, "--steam-root", steam]);
-    }
-
-    private async Task<ProcessResult> RunCommand(string hostDirectory, IReadOnlyList<string> args,
-        Func<Process, CancellationToken, Task> whileRunning = null)
-    {
-        var startInfo = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
-        {
-            WorkingDirectory = root,
-            UseShellExecute = false,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true
-        };
-        startInfo.ArgumentList.Add(Path.Combine(hostDirectory, "IronyModManager.Headless.dll"));
-        foreach (var arg in args)
-        {
-            startInfo.ArgumentList.Add(arg);
-        }
-
-        if (args.FirstOrDefault() == "migrate-profile" && !args.Contains("--steam-root"))
-        {
-            startInfo.ArgumentList.Add("--steam-root");
-            startInfo.ArgumentList.Add(Directory.CreateDirectory(Path.Combine(root, "fixture-steam")).FullName);
-        }
-        startInfo.Environment["IRONY_GAME_DATA_PARENT"] = Path.Combine(root, "fixture-games");
-        startInfo.Environment["IRONY_ENGINE_DIAGNOSTICS_ROOT"] = DiagnosticsRoot;
-        using var process = Process.Start(startInfo)!;
-        var output = process.StandardOutput.ReadToEndAsync();
-        async Task<string> ReadDiagnostics()
-        {
-            var lines = new System.Text.StringBuilder();
-            while (await process.StandardError.ReadLineAsync() is { } line)
-            {
-                lines.AppendLine(line);
-                if (line.StartsWith("{\"review\":", StringComparison.Ordinal))
-                {
-                    using var review = JsonDocument.Parse(line);
-                    await process.StandardInput.WriteLineAsync(review.RootElement.GetProperty("review").GetString());
-                }
-            }
-            return lines.ToString();
-        }
-        var error = ReadDiagnostics();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        try
-        {
-            if (whileRunning != null)
-            {
-                await whileRunning(process, timeout.Token);
-            }
-            await process.WaitForExitAsync(timeout.Token);
-            return new ProcessResult(process.ExitCode, await output, await error);
-        }
-        finally
-        {
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-                await process.WaitForExitAsync();
-            }
-        }
-    }
-
-    public void Dispose() => Directory.Delete(root, recursive: true);
-
-    private sealed record ProcessResult(int ExitCode, string Output, string Error);
 }
