@@ -17,6 +17,8 @@ using System.Collections.Generic;
 using System.IO;
 using FileInfo = IronyModManager.IO.FileInfo;
 using System.Linq;
+using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using AutoMapper;
 using AwesomeAssertions;
@@ -1468,6 +1470,47 @@ namespace IronyModManager.Services.Tests
             result.Should().NotBeNull();
             result.Count().Should().Be(1);
             result.FirstOrDefault().Reports.Count.Should().Be(1);
+        }
+
+        // Release builds once reused the lock's own flag inside the exception filter and left the lock held.
+        [Theory]
+        [InlineData(typeof(OperationCanceledException))]
+        [InlineData(typeof(InvalidOperationException))]
+        [InlineData(typeof(IOException))]
+        public void EditStoredCollections_should_release_the_lock_after_an_exception(Type type)
+        {
+            var temp = Directory.CreateTempSubdirectory("irony-edit-lock-");
+            var held = typeof(ModCollectionService).GetField("serviceLock", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+            try
+            {
+                var game = new Game { Type = "fake" };
+                var games = new Mock<IGameService>();
+                games.Setup(p => p.GetSelected()).Returns(game);
+                var storage = new Mock<IStorageProvider>();
+                storage.Setup(p => p.GetModCollections()).Returns(() => [new ModCollection { Name = "first", Game = "fake", CollectionId = "id", IsSelected = true }]);
+                var service = new ModCollectionService(null, null, new Cache(), null, null, null, null, games.Object, null, storage.Object, null);
+                var reached = false;
+
+                var thrown = Record.Exception(() => service.EditStoredCollections(game, [("id", "first", true)], 0, "rename", "second", temp.FullName, false,
+                    () => true, () => { reached = true; throw (Exception)Activator.CreateInstance(type); }, default));
+
+                reached.Should().BeTrue();
+                if (type == typeof(IOException)) thrown.Should().BeNull(); else thrown.Should().BeOfType(type);
+                var free = false;
+                var other = new Thread(() =>
+                {
+                    free = Monitor.TryEnter(held, 0);
+                    if (free) Monitor.Exit(held);
+                });
+                other.Start();
+                other.Join();
+                free.Should().BeTrue();
+            }
+            finally
+            {
+                while (Monitor.IsEntered(held)) Monitor.Exit(held);
+                temp.Delete(true);
+            }
         }
     }
 }

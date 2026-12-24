@@ -748,7 +748,7 @@ namespace IronyModManager.Services
             CollectionEditOutcome result;
             try
             {
-                lock (serviceLock) result = Execute();
+                result = Locked();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
             {
@@ -771,6 +771,14 @@ namespace IronyModManager.Services
                 throw new OperationCanceledException(token);
             }
             return recovery ? result with { RecoveryRequired = true } : result;
+
+            // Keep the lock in its own method, do not inline it above. Compiler bug dotnet/roslyn#86658: in Release
+            // builds the lock's "taken" flag and the exception filter can share one local slot. The filter runs before
+            // the lock is released, so any exception it does not match clears the flag and the lock stays held.
+            CollectionEditOutcome Locked()
+            {
+                lock (serviceLock) return Execute();
+            }
 
             CollectionEditOutcome Execute()
             {
