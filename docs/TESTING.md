@@ -96,9 +96,23 @@ When a full canonical pass is justified, run the seven maintained test projects 
 
 Use Release, one MSBuild worker, and the repository's `net10.0` test target for the .NET 10-based 1.28 release. `FUNCTIONAL_TEST` cases are maintainer investigation probes that may access installed games and machine-specific paths; their normal skipped state is intentional.
 
+### Running suites at the same time
+
+After the test projects are built one by one, their suites can run at the same time with `--no-build`, also in two working trees. Each process has its own folders. For timing measurements, compare only runs with the same load.
+
+The Headless tests run in parallel by themselves. Put new tests into the class of their area, and start a new class when one takes much longer than the others.
+
+The Application and UI tests share one static container and must run one after another within a process. The Application suite can run as three processes. Together these filters select every test once:
+
+```powershell
+dotnet test src/IronyModManager.Application.Tests -c Release --no-build --filter "FullyQualifiedName~Linked"
+dotnet test src/IronyModManager.Application.Tests -c Release --no-build --filter "FullyQualifiedName~Json&FullyQualifiedName!~Linked"
+dotnet test src/IronyModManager.Application.Tests -c Release --no-build --filter "FullyQualifiedName!~Json&FullyQualifiedName!~Linked"
+```
+
 ### Build efficiency
 
-Run heavy build, test, coverage, and publish operations sequentially. Avoid rebuilding the same graph unnecessarily. When a required build has already produced usable test assemblies, subsequent runs may reuse those outputs where the tooling supports it. Do not repeatedly attempt `--no-build` runs for assemblies that have not been produced. Preserve validation confidence while avoiding pointless resource consumption.
+Run heavy build, coverage, and publish operations sequentially. Avoid rebuilding the same graph unnecessarily. When a required build has already produced usable test assemblies, subsequent runs may reuse those outputs where the tooling supports it. Do not repeatedly attempt `--no-build` runs for assemblies that have not been produced. Preserve validation confidence while avoiding pointless resource consumption.
 
 ### Agent .NET process hygiene
 
