@@ -309,9 +309,9 @@ public partial class ModCollectionExporter
                 foreach (var asset in assets)
                 {
                     guard.CheckReportRoot(asset.Path, false);
-                    if (File.Exists(asset.Path)) Add(asset.Path, Assets + "/" + asset.Key);
-                    else foreach (var file in NativeFormat.PatchFiles(asset.Path))
-                        Add(file, Assets + "/" + asset.Key + "/" + Path.GetRelativePath(asset.Path, file));
+                    if (File.Exists(asset.Path)) Add(PatchCompatibility.Physical(asset.Path), Assets + "/" + asset.Key);
+                    else foreach (var file in NativeFormat.ModFiles(asset.Path))
+                        Add(PatchCompatibility.Physical(file), Assets + "/" + asset.Key + "/" + Path.GetRelativePath(asset.Path, file));
                 }
             }
         }

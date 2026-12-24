@@ -19,7 +19,7 @@ public partial class Reader
         {
             path = Path.GetFullPath(path);
             var attributes = File.GetAttributes(path);
-            if ((attributes & FileAttributes.ReparsePoint) != 0) return new(SourceKind.Unsafe);
+            if (attributes.HasFlag(FileAttributes.ReparsePoint) && PatchCompatibility.IsLink(Entry(path, attributes))) return new(SourceKind.Unsafe);
             var directory = (attributes & FileAttributes.Directory) != 0;
             var identity = new SourceIdentity().Observe(path, directory);
             if (directory) return new(SourceKind.Directory, identity, 0, Directory.GetLastWriteTimeUtc(path).Ticks);
@@ -56,13 +56,14 @@ public partial class Reader
         if (observed.Kind != SourceKind.Unsafe) return observed;
         try
         {
-            FileSystemInfo entry = (File.GetAttributes(path) & FileAttributes.Directory) != 0 ? new DirectoryInfo(path) : new System.IO.FileInfo(path);
-            if (entry.ResolveLinkTarget(true) is not { } target) return observed;
-            var followed = ProbeSource(target.FullName);
-            return followed.Kind == SourceKind.Absent ? observed : followed;
+            var followed = ProbeSource(PatchCompatibility.Physical(path));
+            return followed.Kind is SourceKind.Absent or SourceKind.Unavailable or SourceKind.Denied ? observed : followed;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return observed; }
     }
+
+    private static FileSystemInfo Entry(string path, FileAttributes attributes) =>
+        attributes.HasFlag(FileAttributes.Directory) ? new DirectoryInfo(path) : new System.IO.FileInfo(path);
 
     public IReadOnlyList<IFileInfo> DescriptorInventory(string path)
     {
@@ -114,7 +115,7 @@ public partial class Reader
         var path = Path.Combine(folder, metadata.StandardizeDirectorySeparator());
         // A plain file in place of the metadata folder is not a mod and not an access failure.
         if (Path.GetDirectoryName(path) is { } container && container != folder &&
-            ProbeSource(container).Kind is SourceKind.Absent or SourceKind.Unsupported or SourceKind.Archive) return null;
+            ProbeModSource(container).Kind is SourceKind.Absent or SourceKind.Unsupported or SourceKind.Archive) return null;
         var kind = ProbeModSource(path).Kind;
         // A directory carrying the file's name is not metadata.
         if (kind is SourceKind.Absent or SourceKind.Directory) return null;

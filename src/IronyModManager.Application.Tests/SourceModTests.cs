@@ -28,11 +28,11 @@ public sealed partial class GameWorkspaceProfileTests
 
         // The registry is what v1 or an earlier v2 left behind. Nothing here needs it.
         public SourceGame(GameWorkspaceProfileTests owner, ModDescriptorType type = ModDescriptorType.JsonMetadata,
-            bool registry = false, bool local = true, bool custom = true)
+            bool registry = false, bool local = true, bool custom = true, string box = "")
         {
             this.owner = owner;
             this.type = type;
-            Data = Directory.CreateDirectory(Path.Combine(owner.profile.FullName, "data")).FullName;
+            Data = Directory.CreateDirectory(Path.Combine(owner.profile.FullName, box, "data")).FullName;
             Local = Path.Combine(Data, "mod");
             if (local) Directory.CreateDirectory(Local);
             Workshop = Directory.CreateDirectory(Path.Combine(owner.profile.FullName, "workshop")).FullName;

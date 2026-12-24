@@ -128,8 +128,9 @@ internal sealed class PatchRootLock : IDisposable
             throw NativeFailure();
         }
         var attributes = (FileAttributes)info.Attributes;
-        if (attributes.HasFlag(FileAttributes.ReparsePoint) || attributes.HasFlag(FileAttributes.Directory) != directory ||
-            !directory && info.Links != 1)
+        if (attributes.HasFlag(FileAttributes.ReparsePoint) &&
+            (!GetFileInformationByHandleEx(file, 9, out var tag, 8) || PatchCompatibility.IsLinkTag(tag.Tag)) ||
+            attributes.HasFlag(FileAttributes.Directory) != directory || !directory && info.Links != 1)
         {
             throw new IOException("Unexpected ownership lock object.");
         }
@@ -219,6 +220,12 @@ internal sealed class PatchRootLock : IDisposable
         public uint Volume, SizeHigh, SizeLow, Links, IndexHigh, IndexLow;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowsTagInfo
+    {
+        public uint Attributes, Tag;
+    }
+
     // Prefix fields of Linux struct statx and Darwin's 64-bit struct stat.
     [StructLayout(LayoutKind.Explicit, Size = 256)]
     private struct LinuxStat
@@ -249,6 +256,10 @@ internal sealed class PatchRootLock : IDisposable
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetFileInformationByHandle(SafeFileHandle file, out WindowsFileInfo info);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetFileInformationByHandleEx(SafeFileHandle file, int kind, out WindowsTagInfo info, uint size);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

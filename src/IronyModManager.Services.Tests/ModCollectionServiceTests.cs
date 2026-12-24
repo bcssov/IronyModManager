@@ -1472,6 +1472,31 @@ namespace IronyModManager.Services.Tests
             result.FirstOrDefault().Reports.Count.Should().Be(1);
         }
 
+        [Fact]
+        public void An_offline_folder_of_another_game_should_not_stop_a_patch_check()
+        {
+            var temp = Directory.CreateTempSubdirectory("irony-offline-");
+            try
+            {
+                var game = new Game { Type = "fake" };
+                var other = new Game { Type = "other", UserDirectory = temp.FullName, CustomModDirectory = @"\\127.0.0.1\irony-missing-share\mods" };
+                var games = new Mock<IGameService>();
+                games.Setup(p => p.GetWorkspaceGames()).Returns(new GameCatalog("fake", [new RegisteredGame(other, false, false)]));
+                var storage = new Mock<IStorageProvider>();
+                storage.Setup(p => p.CollectionLinks()).Returns([("other", "first", "id", "patch", null)]);
+                var service = new ModCollectionService(null, null, new Cache(), null, null, null, null, games.Object, null, storage.Object, null);
+                var check = typeof(ModCollectionService).GetMethod("ExclusivePatch", BindingFlags.Instance | BindingFlags.NonPublic);
+
+                bool Exclusive(string folder) => (bool)check.Invoke(service, [game, "id", "patch", Path.Combine(temp.FullName, folder, "patch")]);
+                Exclusive("elsewhere").Should().BeTrue();
+                Exclusive("mod").Should().BeFalse();
+            }
+            finally
+            {
+                temp.Delete(true);
+            }
+        }
+
         // Release builds once reused the lock's own flag inside the exception filter and left the lock held.
         [Theory]
         [InlineData(typeof(OperationCanceledException))]

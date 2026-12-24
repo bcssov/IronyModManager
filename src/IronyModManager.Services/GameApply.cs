@@ -121,7 +121,9 @@ public partial class ModService
                     {
                         var parent = Path.GetDirectoryName(file);
                         var guard = new PatchCompatibility();
-                        if (Directory.Exists(parent)) PatchCompatibility.DirectoryId(parent);
+                        // The patch must be a real folder. The registration folder may be a configured link.
+                        void VerifyParent() => _ = internalFile ? PatchCompatibility.DirectoryId(parent) : PatchCompatibility.RootId(parent);
+                        if (Directory.Exists(parent)) VerifyParent();
                         DescriptorProof prior = null;
                         FileAttributes attributes = 0;
                         if (PatchOwnership.Exists(file, false))
@@ -162,7 +164,7 @@ public partial class ModService
                             }
                             result = result with { PatchChanged = true };
                             if (internalFile) Directory.CreateDirectory(parent);
-                            PatchCompatibility.DirectoryId(parent);
+                            VerifyParent();
                             DescriptorPin.Publish(file, prior, attributes, bytes, locked);
                         };
                     }

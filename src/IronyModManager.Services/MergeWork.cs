@@ -73,7 +73,7 @@ internal sealed partial class CollectionPatchWork
         var directory = registry == null ? null : Path.Combine(job.Root.Data,registry);
         var guard = new PatchCompatibility();
         if (directory != null) guard.VerifyDescriptorSource(directory);
-        var plan = new MergePlan(leaf,registry,directory == null ? null : PatchCompatibility.DirectoryId(directory),null,delete,dropPatch);
+        var plan = new MergePlan(leaf,registry,directory == null ? null : PatchCompatibility.RootId(directory),null,delete,dropPatch);
         job = job with { Merge = plan };
         var location = Output(job);
         var receipt = Manifest(job);
@@ -81,7 +81,7 @@ internal sealed partial class CollectionPatchWork
             || string.Equals(Path.GetFullPath(profile),location,StringComparison.OrdinalIgnoreCase)) throw new IOException();
         foreach (var root in locked.DistinctBy(x=>x.Id))
         {
-            PatchOwnership.CheckName(root.Path,leaf,root.Id != job.Root.Id);
+            PatchOwnership.CheckRootName(root.Path,leaf,root.Id != job.Root.Id);
             PatchOwnership.CheckName(Path.Combine(root.Path,PatchCompatibility.OwnershipDirectory),leaf,true);
         }
         var previous = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -130,7 +130,7 @@ internal sealed partial class CollectionPatchWork
     {
         string Create(string path)
         {
-            PatchOwnership.CheckName(Path.GetDirectoryName(path),Path.GetFileName(path),true);
+            PatchOwnership.CheckRootName(Path.GetDirectoryName(path),Path.GetFileName(path),true);
             Directory.CreateDirectory(path);
             return PatchCompatibility.DirectoryId(path);
         }
@@ -172,7 +172,7 @@ internal sealed partial class CollectionPatchWork
         var registry = Registry(job);
         if (registry != null)
         {
-            VerifyFolder(registry,plan.RegistryId);
+            VerifyRegistry(registry,plan.RegistryId);
             VerifyFolder(Registrations(job,true),plan.SavedFiles);
             VerifyFolder(Registrations(job,false),plan.NewFiles);
         }
@@ -197,7 +197,7 @@ internal sealed partial class CollectionPatchWork
         CheckLeaf(plan.Leaf);
         if (plan.Registry is not (null or "mod" or "irony-mod")) throw new IOException();
         var registry = Registry(job);
-        if (registry != null) VerifyFolder(registry,plan.RegistryId);
+        if (registry != null) VerifyRegistry(registry,plan.RegistryId);
         var saved = Registrations(job,true);
         var created = Registrations(job,false);
         var live = Output(job);

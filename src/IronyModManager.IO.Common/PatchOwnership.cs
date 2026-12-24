@@ -12,7 +12,7 @@ public sealed record PhysicalRoot(string Data, string DataId, string Path, strin
 
     public void Verify()
     {
-        if (PatchCompatibility.DirectoryId(Data) != DataId || PatchCompatibility.DirectoryId(Path) != Id)
+        if (PatchCompatibility.RootId(Data) != DataId || PatchCompatibility.RootId(Path) != Id)
             throw new PatchCompatibilityException();
     }
 }
@@ -56,7 +56,8 @@ public sealed class PatchOwnership
         try
         {
             var attributes = File.GetAttributes(path);
-            if (attributes.HasFlag(FileAttributes.ReparsePoint) || attributes.HasFlag(FileAttributes.Directory) != directory)
+            if (attributes.HasFlag(FileAttributes.ReparsePoint) &&
+                    PatchCompatibility.IsLink(directory ? new DirectoryInfo(path) : new FileInfo(path)) || attributes.HasFlag(FileAttributes.Directory) != directory)
                 throw new PatchCompatibilityException();
             return true;
         }
@@ -75,13 +76,16 @@ public sealed class PatchOwnership
         }
     }
 
+    // The configured folder itself may be a link. Everything below it is still checked strictly.
+    public static void CheckRootName(string root, string name, bool absent) => CheckName(PatchCompatibility.Physical(root), name, absent);
+
     public void CheckSlot(OwnershipSlot slot, bool absent)
     {
         slot.Root.Verify();
         if (slot.Owner == Guid.Empty || slot.Leaf is null or "" or "." or ".." || slot.Leaf.EndsWith('.') ||
             slot.Leaf.EndsWith(' ') || slot.Leaf.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
             slot.Leaf.Contains('\\') || PatchCompatibility.IsReserved(slot.Leaf)) throw new PatchCompatibilityException();
-        CheckName(slot.Root.Path, slot.Leaf, false);
+        CheckRootName(slot.Root.Path, slot.Leaf, false);
         CheckName(slot.Control, slot.Leaf, absent);
         if (Exists(slot.Slot, true) && (absent || Directory.EnumerateFileSystemEntries(slot.Slot).Any(p => p != slot.OwnerPath)))
             throw new PatchCompatibilityException();

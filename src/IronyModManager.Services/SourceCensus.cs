@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using IronyModManager.IO.Common;
 using IronyModManager.IO.Common.Readers;
 using IronyModManager.Models.Common;
 using IronyModManager.Services.Common;
@@ -24,7 +25,7 @@ internal sealed class SourceCensus : ISourceCensus
     internal string[] RegisteredNames { get; }
     internal IReadOnlyDictionary<IMod, DescriptorProof> Proofs { get; }
     private readonly PhysicalSource data;
-    internal bool RootsCurrent(IGame game) => data.Present && reader.ProbeSource(game.UserDirectory).Identity == data.Identity && Healthy();
+    internal bool RootsCurrent(IGame game) => data.Present && reader.ProbeModSource(game.UserDirectory).Identity == data.Identity && Healthy();
     private readonly IStorageProvider storage;
     private readonly string profile, scope;
     private readonly string[] roots, identities, prefixes;
@@ -38,7 +39,7 @@ internal sealed class SourceCensus : ISourceCensus
         registrations = catalog.RegisteredProofs;
         RegisteredNames = catalog.RegisteredNames;
         Proofs = catalog.Proofs;
-        data = reader.ProbeSource(game.UserDirectory);
+        data = reader.ProbeModSource(game.UserDirectory);
         this.storage = storage;
         profile = catalog.Profile;
         scope = catalog.Scope;
@@ -88,7 +89,7 @@ internal sealed class SourceCensus : ISourceCensus
         var keys = new ModKeys();
         var index = Array.FindIndex(roots, root => keys.SameFolder(root, path));
         if (game.HasDescriptorFiles || index < 0 || identities[index] != ModSources.Missing ||
-            reader.ProbeSource(path) is not { Kind: SourceKind.Directory } created) return this;
+            reader.ProbeModSource(path) is not { Kind: SourceKind.Directory } created) return this;
         var next = identities.ToArray();
         next[index] = created.Identity;
         return new SourceCensus(this, prefixes, rules, next);
@@ -99,7 +100,7 @@ internal sealed class SourceCensus : ISourceCensus
 
     private bool Healthy() => roots.Select((root, i) =>
     {
-        var observed = reader.ProbeSource(root);
+        var observed = reader.ProbeModSource(root);
         // Denied and unavailable roots have no identity either. They never match an absent binding.
         return identities[i] != null && (observed.Kind == SourceKind.Absent ? ModSources.Missing : observed.Identity) == identities[i];
     }).All(x => x);
@@ -139,8 +140,20 @@ internal sealed class SourceCensus : ISourceCensus
     public bool IsCurrent(IMod mod) => bindings.TryGetValue(mod, out var expected) &&
         observeMod(mod.FullPath) == expected && Healthy();
 
-    public IReadOnlyList<string> LinkedMods() => bindings.Keys.Select(mod => mod.FullPath)
-        .Where(path => reader.ProbeSource(path).Kind == SourceKind.Unsafe).ToArray();
+    public IReadOnlyList<string> LinkedMods(IEnumerable<string> roots)
+    {
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var real = roots.Where(root => !string.IsNullOrWhiteSpace(root)).Select(Real).ToArray();
+        return bindings.Keys.Select(mod => mod.FullPath).Where(path => Real(path) is var target &&
+            !string.Equals(target, path, comparison) && !real.Any(root => target.StartsWith(
+                Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar, comparison))).ToArray();
+
+        static string Real(string path)
+        {
+            try { return PatchCompatibility.Physical(path); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return path; }
+        }
+    }
 
     private IEnumerable<Source> Sources()
     {

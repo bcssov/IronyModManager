@@ -25,8 +25,8 @@ internal sealed partial class CollectionPatchWork
         // Without descriptor files <data>/mod may be absent. The review then names it without an identity
         // and only a confirmed operation creates it. An unreadable folder fails in Roots.
         var path = existing != null ? Path.GetDirectoryName(existing) : game.HasDescriptorFiles ? Roots(game).Last() : Roots(game).LastOrDefault();
-        var root = new PhysicalRoot(game.UserDirectory, PatchCompatibility.DirectoryId(game.UserDirectory),
-            path ?? Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory), path == null ? null : PatchCompatibility.DirectoryId(path));
+        var root = new PhysicalRoot(game.UserDirectory, PatchCompatibility.RootId(game.UserDirectory),
+            path ?? Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory), path == null ? null : PatchCompatibility.RootId(path));
         var key = patch ? model.PatchDirectoryName : null;
         var bundle = mods ? "imm_" + transaction.ToString("N") : null;
         var record = Guid.Empty;
@@ -47,7 +47,7 @@ internal sealed partial class CollectionPatchWork
         }
         if (mods && root.Id != null)
         {
-            PatchOwnership.CheckName(path, bundle, true);
+            PatchOwnership.CheckRootName(path, bundle, true);
             PatchOwnership.CheckName(Path.Combine(path, PatchCompatibility.OwnershipDirectory), bundle, true);
         }
         return new(transaction, game.Type, root, model.CollectionId, model.OwnershipId, key,
@@ -84,7 +84,7 @@ internal sealed partial class CollectionPatchWork
             foreach (var item in new DirectoryInfo(directory).EnumerateFileSystemInfos().OrderBy(x => x.Name,StringComparer.Ordinal))
             {
                 token.ThrowIfCancellationRequested();
-                if (item.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException();
+                if (PatchCompatibility.IsLink(item)) throw new IOException();
                 result.AppendData(JsonSerializer.SerializeToUtf8Bytes(Path.GetRelativePath(root,item.FullName)));
                 if (item is DirectoryInfo) Visit(item.FullName,depth+1);
                 else
@@ -109,6 +109,11 @@ internal sealed partial class CollectionPatchWork
     private string Temporary(ImportPlan job, string suffix) =>
         Path.Combine(job.Root.Path, ".irony-stage-" + job.ImportToken.ToString("N") + suffix);
 
+    private void VerifyRegistry(string path, string identity)
+    {
+        if (identity == null || PatchCompatibility.RootId(path) != identity) throw new IOException("Registration directory changed.");
+    }
+
     private void VerifyFolder(string path, string identity)
     {
         if (identity == null || !Exists(path, true) || PatchCompatibility.DirectoryId(path) != identity)
@@ -122,7 +127,7 @@ internal sealed partial class CollectionPatchWork
         string CreateStage(string suffix)
         {
             var path = Temporary(job, suffix);
-            PatchOwnership.CheckName(job.Root.Path, Path.GetFileName(path), true);
+            PatchOwnership.CheckRootName(job.Root.Path, Path.GetFileName(path), true);
             Directory.CreateDirectory(path);
             return PatchCompatibility.DirectoryId(path);
         }
@@ -195,7 +200,7 @@ internal sealed partial class CollectionPatchWork
         {
             var path = Path.Combine(job.Root.Path, job.Bundle);
             VerifyFolder(Temporary(job, "-mods"), job.ModsStage);
-            PatchOwnership.CheckName(job.Root.Path, job.Bundle, true);
+            PatchOwnership.CheckRootName(job.Root.Path, job.Bundle, true);
             Directory.Move(Temporary(job, "-mods"), path);
             VerifyFolder(path, job.ModsStage);
         }
@@ -222,7 +227,7 @@ internal sealed partial class CollectionPatchWork
             rows.Any(other=>other.CollectionId!=job.Id && StringComparer.OrdinalIgnoreCase.Equals(other.MergedFolderName,merge.Leaf))))
             throw new IOException("Merged destination ownership changed.");
         // The registrations disappeared with their folder. The merged folders still carry their own proof.
-        if (!game.HasDescriptorFiles && job.Merge?.Registry != null && !Exists(Registry(job),true)) job = WithoutRegistrations(job);
+        if (!game.HasDescriptorFiles && job.Merge?.Registry != null && !Exists(PatchCompatibility.Physical(Registry(job)),true)) job = WithoutRegistrations(job);
         pendingImport = job;
         FinishImport(done);
     }

@@ -1724,7 +1724,7 @@ namespace IronyModManager.Services.Tests
             };
             if (!locks)
             {
-                reader.Setup(p => p.ProbeSource(It.IsAny<string>())).Returns((string path) =>
+                reader.Setup(p => p.ProbeModSource(It.IsAny<string>())).Returns((string path) =>
                     new PhysicalSource(path == "user" ? SourceKind.Directory : SourceKind.Absent, "id"));
             }
             var service = GetService(new Mock<IStorageProvider>(), new Mock<IModParser>(), reader, new Mock<IMapper>(),
@@ -2957,7 +2957,7 @@ namespace IronyModManager.Services.Tests
                     UserDirectory = temp.FullName, CustomModDirectory = string.Empty, WorkshopDirectory = []
                 };
                 var reader = new Mock<IReader>();
-                reader.Setup(p => p.ProbeSource(It.IsAny<string>())).Returns((string path) =>
+                reader.Setup(p => p.ProbeModSource(It.IsAny<string>())).Returns((string path) =>
                     new PhysicalSource(path == local ? kind : SourceKind.Directory, "id"));
                 reader.Setup(p => p.MetadataInventory(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<System.Threading.CancellationToken>()))
                     .Returns(() => readFails ? throw new IOException("Device error.") : []);
@@ -3082,7 +3082,7 @@ namespace IronyModManager.Services.Tests
             {
                 var (service, game, reader, writer, safety, probe) = GetControlledInstallService("superseded-bootstrap");
                 // A JSON game reads its sources, and the superseded result is then discarded.
-                reader.Setup(p => p.ProbeSource(It.IsAny<string>())).Returns((string path) =>
+                reader.Setup(p => p.ProbeModSource(It.IsAny<string>())).Returns((string path) =>
                     new PhysicalSource(path == temp.FullName ? SourceKind.Directory : SourceKind.Absent, "id"));
                 game.UserDirectory = temp.FullName;
                 game.CustomModDirectory = string.Empty;

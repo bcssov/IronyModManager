@@ -642,9 +642,9 @@ namespace IronyModManager.IO.Mods
             {
                 current = Path.Combine(current, segment);
                 var attributes = File.GetAttributes(current);
-                if (attributes.HasFlag(FileAttributes.ReparsePoint))
+                FileSystemInfo info = attributes.HasFlag(FileAttributes.Directory) ? new DirectoryInfo(current) : new System.IO.FileInfo(current);
+                if (PatchCompatibility.IsLink(info))
                 {
-                    FileSystemInfo info = attributes.HasFlag(FileAttributes.Directory) ? new DirectoryInfo(current) : new System.IO.FileInfo(current);
                     current = info.ResolveLinkTarget(true)?.FullName ?? throw new PatchCompatibilityException();
                 }
             }

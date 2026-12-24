@@ -182,6 +182,10 @@ namespace IronyModManager.Services.Common
         [GameStateSafetyExempt("Owns authoritative discovery and known-good cache state.")]
         Task<InstalledModsResult> RefreshInstalledModsAsync(IGame game);
 
+        /// <summary>The real location of a path. Every configured name of one folder resolves to the same value.</summary>
+        [GameStateSafetyExempt("Resolves a path without reading or changing game state.")]
+        string ResolveLocation(string path);
+
         /// <summary>Probe configured source directories without starting a refresh or changing a lock.</summary>
         [GameStateSafetyExempt("Observes source availability even while locked.")]
         DiscoverySources InspectSources(IGame game);

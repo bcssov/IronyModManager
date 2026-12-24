@@ -7,7 +7,7 @@ using IronyModManager.Shared;
 
 namespace IronyModManager.IO.Common;
 
-public readonly record struct PatchTarget(string Root, string Leaf, bool OptionalRoot = false, bool InspectTree = false, string GameData = null, bool ProvisionStandard = false, bool RequireAbsent = false)
+public readonly record struct PatchTarget(string Root, string Leaf, bool OptionalRoot = false, bool InspectTree = false, string GameData = null, bool ProvisionStandard = false, bool RequireAbsent = false, bool Source = false)
 {
     public PatchTarget(string directory) : this(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(directory)),
         Path.GetFileName(Path.TrimEndingDirectorySeparator(directory))) { }
@@ -207,8 +207,16 @@ public sealed class PatchCompatibility
         }
     }
 
-    private static PatchTarget Normalize(PatchTarget target)
+    private static PatchTarget Normalize(PatchTarget target) => Normalize(target, []);
+
+    // Many targets share a root. Each is resolved once for one acquisition, before any lock is taken.
+    private static PatchTarget Normalize(PatchTarget target, Dictionary<string, string> known)
     {
+        string Real(string path)
+        {
+            if (!known.TryGetValue(path, out var real)) known.Add(path, real = Physical(path));
+            return real;
+        }
         if (string.IsNullOrWhiteSpace(target.Root) || !Path.IsPathFullyQualified(target.Root) ||
             target.Leaf == null && target.GameData == null ||
             target.Leaf != null && (string.IsNullOrWhiteSpace(target.Leaf) || target.Leaf is "." or ".." ||
@@ -223,6 +231,8 @@ public sealed class PatchCompatibility
             throw new PatchCompatibilityException();
         }
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(target.Root));
+        var configured = root;
+        root = Real(root);
         if (root.Split(Path.DirectorySeparatorChar).Any(IsReserved))
         {
             throw new PatchCompatibilityException();
@@ -238,11 +248,73 @@ public sealed class PatchCompatibility
             gameData = Path.TrimEndingDirectorySeparator(Path.GetFullPath(gameData));
         }
         if (target.ProvisionStandard && (gameData == null || target.OptionalRoot ||
-            !string.Equals(root, Path.Combine(gameData, Shared.Constants.ModDirectory), PathComparison)))
+            !string.Equals(configured, Path.Combine(gameData, Shared.Constants.ModDirectory), PathComparison)))
         {
             throw new PatchCompatibilityException();
         }
+        if (gameData != null)
+        {
+            gameData = Real(gameData);
+            if (gameData.Split(Path.DirectorySeparatorChar).Any(IsReserved)) throw new PatchCompatibilityException();
+        }
         return target with { Root = root, GameData = gameData };
+    }
+
+    // A link is a symbolic link or a junction. Any other reparse point, such as cloud storage, is an ordinary entry.
+    public static bool IsLink(FileAttributes attributes, string target) =>
+        attributes.HasFlag(FileAttributes.ReparsePoint) && target != null;
+
+    // Reparse tags of the two link types on Windows.
+    public static bool IsLinkTag(uint tag) => tag is 0xA000000C or 0xA0000003;
+
+    public static bool IsLink(FileSystemInfo entry) =>
+        entry.Attributes.HasFlag(FileAttributes.ReparsePoint) && IsLink(entry.Attributes, entry.LinkTarget);
+
+    private static bool IsLink(string path, FileAttributes attributes) =>
+        attributes.HasFlag(FileAttributes.ReparsePoint) && IsLink(attributes, Entry(path, attributes).LinkTarget);
+
+    private static FileSystemInfo Entry(string path, FileAttributes attributes) =>
+        attributes.HasFlag(FileAttributes.Directory) ? new DirectoryInfo(path) : new FileInfo(path);
+
+    // The location every name of one folder or file shares. A link without a target stays in the result,
+    // so the strict checks below still refuse it.
+    public static string Physical(string path)
+    {
+        path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        for (var hops = 0; hops < 40; hops++)
+        {
+            FileSystemInfo link = null;
+            for (var current = path; current != null; current = Path.GetDirectoryName(current))
+            {
+                if (Probe(current) is { } attributes && IsLink(current, attributes)) link = Entry(current, attributes);
+            }
+            if (link == null) return path;
+            // .NET drops the device prefix of a disk that is mounted into a folder.
+            var target = link.LinkTarget.StartsWith("Volume{", StringComparison.Ordinal) && OperatingSystem.IsWindows()
+                ? @"\\?\" + link.LinkTarget : link.ResolveLinkTarget(false)?.FullName;
+            if (target == null || Probe(target) == null) return path;
+            var tail = Path.GetRelativePath(link.FullName, path);
+            path = Path.TrimEndingDirectorySeparator(tail == "." ? target : Path.Combine(target, tail));
+        }
+        return path;
+    }
+
+    // Identity of a configured folder, which may be a link. Folders that Irony creates, replaces or deletes use DirectoryId.
+    public static string RootId(string path) => DirectoryId(Physical(path));
+
+    // Only the last component can still be a link.
+    private static string Locate(string path)
+    {
+        path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        return Path.GetDirectoryName(path) is { } parent ? Path.Combine(Physical(parent), Path.GetFileName(path)) : path;
+    }
+
+    // Both names of a linked source, so that neither can hide a protected folder.
+    private static string[] Names(string path)
+    {
+        path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        var target = Physical(path);
+        return target == path ? [path] : [target, Locate(path)];
     }
 
     public static string DirectoryId(string path)
@@ -264,20 +336,25 @@ public sealed class PatchCompatibility
     private static bool IsBelow(string path, string root) => path.StartsWith(
         Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar, PathComparison) && path.Length > root.Length;
 
-    private static bool CheckPath(string path, bool optional)
+    private static bool CheckPath(string path, bool optional, bool resolved = false)
     {
         var attributes = Probe(path);
-        if (attributes == null && !optional)
-        {
-            throw new PatchCompatibilityException();
-        }
         for (var directory = path; directory != null; directory = Path.GetDirectoryName(directory))
         {
             var entry = Probe(directory);
-            if (entry.HasValue && (!entry.Value.HasFlag(FileAttributes.Directory) || entry.Value.HasFlag(FileAttributes.ReparsePoint)))
+            if (entry == null) continue;
+            var link = IsLink(directory, entry.Value);
+            // Resolving costs a walk of its own, so it waits for a parent that really is a link.
+            // It is resolved once. A path that still leads through a link after that is a loop.
+            if (link && !resolved && directory != path) return CheckPath(Locate(path), optional, true);
+            if (link || !entry.Value.HasFlag(FileAttributes.Directory))
             {
                 throw new PatchCompatibilityException();
             }
+        }
+        if (attributes == null && !optional)
+        {
+            throw new PatchCompatibilityException();
         }
         return attributes.HasValue;
     }
@@ -303,6 +380,7 @@ public sealed class PatchCompatibility
             return;
         }
         var directory = Path.Combine(target.Root, target.Leaf);
+        if (target.Source) directory = Physical(directory);
         if (CheckPath(directory, true))
         {
             if (target.RequireAbsent || HasReservedEntry(directory))
@@ -323,7 +401,8 @@ public sealed class PatchCompatibility
     // then check every protected leaf under the held leases without acquiring N times.
     public IDisposable AcquireDescriptorRoots(IEnumerable<PatchTarget> targets, CancellationToken token)
     {
-        var normalized = targets.Select(Normalize).Distinct().ToArray();
+        var known = new Dictionary<string, string>(StringComparer.Ordinal);
+        var normalized = targets.Select(target => Normalize(target, known)).Distinct().ToArray();
         var roots = normalized.Select(t => t with { Leaf = null }).Distinct().ToArray();
         var lease = Acquire(roots);
         try
@@ -340,8 +419,10 @@ public sealed class PatchCompatibility
                 var control = Path.Combine(target.Root, OwnershipDirectory);
                 if (HasOwnerSlot(control, target.Leaf)) throw new PatchCompatibilityException();
                 var directory = Path.Combine(target.Root, target.Leaf);
+                // The root is already real, so only the folder itself can still be a link.
+                if (target.Source && Probe(directory) is { } entry && IsLink(directory, entry)) directory = Physical(directory);
                 if (Probe(directory) is { } attributes &&
-                    (attributes.HasFlag(FileAttributes.ReparsePoint) || !attributes.HasFlag(FileAttributes.Directory) ||
+                    (IsLink(directory, attributes) || !attributes.HasFlag(FileAttributes.Directory) ||
                      HasReservedEntry(directory))) throw new PatchCompatibilityException();
             }
             Recheck(roots, active.Value.Roots);
@@ -359,7 +440,13 @@ public sealed class PatchCompatibility
     {
         if (!Path.IsPathFullyQualified(path) || path.Split(Path.DirectorySeparatorChar).Any(IsReserved))
             throw new PatchCompatibilityException();
-        var directory = Directory.Exists(path) ? path : Path.GetDirectoryName(path);
+        foreach (var name in patch ? [Locate(path)] : Names(path)) CheckReportName(name, patch);
+    }
+
+    private static void CheckReportName(string path, bool patch)
+    {
+        if (path.Split(Path.DirectorySeparatorChar).Any(IsReserved)) throw new PatchCompatibilityException();
+        var directory = Directory.Exists(path) && (patch || !IsLink(path, File.GetAttributes(path))) ? path : Path.GetDirectoryName(path);
         CheckPath(directory, false);
         for (var p = directory; p != null; p = Path.GetDirectoryName(p))
         {
@@ -376,7 +463,7 @@ public sealed class PatchCompatibility
 
     public FileStream OpenReportInput(string path)
     {
-        CheckPath(Path.GetDirectoryName(path), false);
+        CheckPath(Physical(Path.GetDirectoryName(path)), false);
         var handle = PatchRootLock.OpenDescriptor(path, readOnly: true);
         try
         {
@@ -399,7 +486,9 @@ public sealed class PatchCompatibility
 
     public void VerifyDescriptorEntry(string path)
     {
+        // The held roots are real locations, and the identity below proves that this one still is.
         var root = Path.GetDirectoryName(path);
+        if (active.Value?.Roots?.ContainsKey(root) != true) root = Physical(root);
         var control = Path.Combine(root, OwnershipDirectory);
         if (active.Value?.Roots?.TryGetValue(root, out var identity) != true ||
             PatchRootLock.IdentifyDirectory(root) != identity || Probe(Path.Combine(control, PendingFile)) != null ||
@@ -414,24 +503,44 @@ public sealed class PatchCompatibility
     {
         if (string.IsNullOrEmpty(path)) return;
         if (!Path.IsPathFullyQualified(path)) throw new PatchCompatibilityException();
-        path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (Unreachable(path)) return;
+        foreach (var name in Names(path)) VerifyAttributeName(name);
+    }
+
+    private static void VerifyAttributeName(string path)
+    {
         if (path.Split(Path.DirectorySeparatorChar).Any(IsReserved)) throw new PatchCompatibilityException();
         var attributes = Probe(path);
-        if (attributes?.HasFlag(FileAttributes.ReparsePoint) == true) throw new PatchCompatibilityException();
-        var directory = attributes?.HasFlag(FileAttributes.Directory) == true ? path : Path.GetDirectoryName(path);
+        var directory = attributes?.HasFlag(FileAttributes.Directory) == true && !IsLink(path, attributes.Value) ? path : Path.GetDirectoryName(path);
         for (; directory != null; directory = Path.GetDirectoryName(directory))
         {
             var entry = Probe(directory);
             if (entry == null) continue;
-            if ((entry.Value & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory ||
+            if (!entry.Value.HasFlag(FileAttributes.Directory) || IsLink(directory, entry.Value) ||
                 Probe(Path.Combine(directory, EmbeddedFile)) != null) throw new PatchCompatibilityException();
             var control = Path.Combine(directory, OwnershipDirectory);
             if (Probe(control) == null) continue;
             var leaf = Path.GetRelativePath(directory, path).Split(Path.DirectorySeparatorChar)[0];
-            if (leaf == "." || active.Value?.Roots?.TryGetValue(directory, out var identity) != true ||
-                identity != PatchRootLock.IdentifyDirectory(directory) || Probe(Path.Combine(control, PendingFile)) != null ||
+            if (leaf == "." || active.Value?.Roots?.ContainsValue(PatchRootLock.IdentifyDirectory(directory)) != true || Probe(Path.Combine(control, PendingFile)) != null ||
                 HasOwnerSlot(control, leaf)) throw new PatchCompatibilityException();
             return;
+        }
+    }
+
+    // A registered path that cannot be reached leaves nothing to read or to protect.
+    private static bool Unreachable(string path)
+    {
+        try
+        {
+            if (Probe(path) != null) return false;
+            // The path may lead through a link whose disk is gone.
+            for (var current = Physical(path); current != null; current = Path.GetDirectoryName(current))
+                if (Probe(current) is { } attributes) return IsLink(current, attributes);
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return !File.Exists(path) && !Directory.Exists(path);
         }
     }
 
@@ -442,18 +551,19 @@ public sealed class PatchCompatibility
             return;
         }
 
-        path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (Unreachable(path)) return;
+        foreach (var name in Names(path)) VerifySourceName(name);
+    }
+
+    private static void VerifySourceName(string path)
+    {
         if (path.Split(Path.DirectorySeparatorChar).Any(IsReserved))
         {
             throw new PatchCompatibilityException();
         }
         var attributes = Probe(path);
-        if (attributes?.HasFlag(FileAttributes.ReparsePoint) == true)
-        {
-            throw new PatchCompatibilityException();
-        }
-
-        var directory = attributes?.HasFlag(FileAttributes.Directory) == true ? path : Path.GetDirectoryName(path);
+        var linked = attributes.HasValue && IsLink(path, attributes.Value);
+        var directory = attributes?.HasFlag(FileAttributes.Directory) == true && !linked ? path : Path.GetDirectoryName(path);
         for (; directory != null; directory = Path.GetDirectoryName(directory))
         {
             if (!CheckPath(directory, true))
@@ -477,7 +587,7 @@ public sealed class PatchCompatibility
             }
         }
 
-        if (attributes != null && !attributes.Value.HasFlag(FileAttributes.Directory) &&
+        if (attributes != null && !linked && !attributes.Value.HasFlag(FileAttributes.Directory) &&
             (Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase) ||
              Path.GetExtension(path).Equals(".bin", StringComparison.OrdinalIgnoreCase)))
         {
@@ -508,7 +618,7 @@ public sealed class PatchCompatibility
             foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
             {
                 var attributes = File.GetAttributes(entry);
-                if (IsReserved(Path.GetFileName(entry)) || attributes.HasFlag(FileAttributes.ReparsePoint))
+                if (IsReserved(Path.GetFileName(entry)) || IsLink(entry, attributes))
                 {
                     throw new PatchCompatibilityException();
                 }

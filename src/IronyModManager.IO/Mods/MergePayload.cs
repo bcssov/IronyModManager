@@ -9,6 +9,7 @@ using System.Threading;
 using IronyModManager.IO.Common;
 using IronyModManager.IO.Common.Mods;
 using IronyModManager.IO.Common.Readers;
+using IronyModManager.IO.Readers;
 
 namespace IronyModManager.IO.Mods;
 
@@ -31,8 +32,10 @@ public partial class ModCollectionExporter : IMergePayload
             var source = inputs[index];
             var path = source.Path;
             guard.CheckReportRoot(path,source.Patch);
-            var directory = Directory.Exists(path);
-            var identity = new SourceIdentity().Observe(path,directory);
+            // A linked source is read at its target. A patch must be a real folder.
+            var origin = source.Patch ? path : PatchCompatibility.Physical(path);
+            var directory = Directory.Exists(origin);
+            var identity = new SourceIdentity().Observe(origin,directory);
             Record(path,identity,source.Archive,source.Replace);
             var seen = new HashSet<string>(directory && !OperatingSystem.IsWindows() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
             var archive = source.Archive;
@@ -72,25 +75,29 @@ public partial class ModCollectionExporter : IMergePayload
             }
             if (directory)
             {
-                void Walk(string folder,int depth)
+                void Walk(SourceFolder folder,int depth)
                 {
                     if (depth > 96) throw new InvalidDataException();
-                    var id = PatchCompatibility.DirectoryId(folder);
-                    foreach (var item in new DirectoryInfo(folder).EnumerateFileSystemInfos().OrderBy(i => i.Name,StringComparer.Ordinal))
+                    foreach (var item in new DirectoryInfo(folder.Path).EnumerateFileSystemInfos().OrderBy(i => i.Name,StringComparer.Ordinal))
                     {
                         token.ThrowIfCancellationRequested();
-                        if (item.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException();
+                        var linked = PatchCompatibility.IsLink(item);
+                        if (linked && source.Patch) throw new IOException();
                         if (source.Patch && depth == 0 && item.Name == PatchCompatibility.EmbeddedFile) continue;
-                        if (item is DirectoryInfo) Walk(item.FullName,depth+1);
-                        else Read(Path.GetRelativePath(path,item.FullName),((System.IO.FileInfo)item).Length,()=>guard.OpenReportInput(item.FullName));
+                        if (item is DirectoryInfo) Walk(folder.Enter(item.FullName),depth+1);
+                        else
+                        {
+                            var file = linked ? new System.IO.FileInfo(PatchCompatibility.Physical(item.FullName)) : (System.IO.FileInfo)item;
+                            Read(Path.GetRelativePath(origin,item.FullName),file.Length,()=>guard.OpenReportInput(file.FullName));
+                        }
                     }
-                    if (id != PatchCompatibility.DirectoryId(folder)) throw new IOException();
+                    folder.Verify();
                 }
-                Walk(path,0);
+                Walk(new SourceFolder(origin),0);
             }
             else
             {
-                using var file = guard.OpenReportInput(path);
+                using var file = guard.OpenReportInput(origin);
                 // Keep the game reader's filename decoding. The central directory also
                 // exposes duplicate entries which the legacy reader may coalesce.
                 int expected;
@@ -114,9 +121,9 @@ public partial class ModCollectionExporter : IMergePayload
                     Read(entry.FileName,entry.UncompressedSize,()=>entry.OpenReader(),unchecked((uint)entry.Crc));
                 }
                 if (seen.Count != expected) throw new InvalidDataException();
-                guard.CheckReportInput(file,path);
+                guard.CheckReportInput(file,origin);
             }
-            if (identity != new SourceIdentity().Observe(path,directory)) throw new IOException();
+            if (!source.Patch && origin != PatchCompatibility.Physical(path) || identity != new SourceIdentity().Observe(origin,directory)) throw new IOException();
             if (archive == null) continue;
             if (zip != null)
             {

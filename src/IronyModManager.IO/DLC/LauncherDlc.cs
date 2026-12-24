@@ -25,7 +25,7 @@ public partial class DLCExporter
         var files = new List<DlcFile>();
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         void Add(string value) => hash.AppendData(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
-        Add(PatchCompatibility.DirectoryId(root));
+        Add(PatchCompatibility.RootId(root));
         var remaining = 32 << 20;
         var entries = 0;
         foreach (var folder in new[] { "dlc", "builtin_dlc" })
@@ -49,7 +49,7 @@ public partial class DLCExporter
                     token.ThrowIfCancellationRequested();
                     if (++entries > 100000 || PatchCompatibility.IsReserved(Path.GetFileName(child))) throw new InvalidDataException();
                     var flags = File.GetAttributes(child);
-                    if (flags.HasFlag(FileAttributes.ReparsePoint)) throw new IOException();
+                    if (flags.HasFlag(FileAttributes.ReparsePoint) && PatchCompatibility.IsLink(flags.HasFlag(FileAttributes.Directory) ? new DirectoryInfo(child) : new System.IO.FileInfo(child))) throw new IOException();
                     if (flags.HasFlag(FileAttributes.Directory)) Walk(child, depth + 1);
                     else if (Is(child, ".json") || Is(child, ".dlc")) candidates.Add(child);
                 }
@@ -89,7 +89,7 @@ public partial class DLCExporter
     private (JObject Data, string Digest) Read(string root, string name)
     {
         var path = Path.Combine(root, name);
-        var id = PatchCompatibility.DirectoryId(root);
+        var id = PatchCompatibility.RootId(root);
         if (!File.Exists(path))
         {
             DescriptorPin.RequireAbsent(path);

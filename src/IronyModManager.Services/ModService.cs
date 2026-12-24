@@ -652,7 +652,7 @@ namespace IronyModManager.Services
             {
                 Cache.Invalidate(new CacheInvalidateParameters { Region = ModsCacheRegion, Prefix = game.Type, Keys = [regularCacheKey, allCacheKey] });
                 string[] Bindings() => !game.HasDescriptorFiles ? new ModSources(Reader, game, default).Identities() :
-                    DiscoveryDirectories(game).Select(path => Reader.ProbeSource(path) is { Kind: SourceKind.Directory } dir
+                    DiscoveryDirectories(game).Select(path => Reader.ProbeModSource(path) is { Kind: SourceKind.Directory } dir
                         ? dir.Identity : throw new IOException("Unavailable descriptor root.")).ToArray();
                 string[] identities;
                 List<IMod> result;
@@ -661,6 +661,7 @@ namespace IronyModManager.Services
                     try
                     {
                         identities = catalog == null ? null : Bindings();
+                        if (catalog != null && game.HasDescriptorFiles) RequireReadableMods(game);
                         result = (catalog == null ? GetInstalledModsInternal(game, true) :
                             ReadInstalledModsInternal(game, true, false, catalog)).ToList();
                         if (catalog != null && !identities.SequenceEqual(Bindings())) throw new IOException("Discovery root changed.");
@@ -707,6 +708,15 @@ namespace IronyModManager.Services
                 }
 
                 return new InstalledModsResult { IsAuthoritative = false, FromCache = previousRegularMods != null, Mods = previousRegularMods ?? [] };
+            }
+        }
+
+        // v1 lists every mod folder of a source during discovery, registered or not. One that cannot be read locks the game.
+        private void RequireReadableMods(IGame game)
+        {
+            foreach (var folder in DiscoveryDirectories(game).Distinct(StringComparer.Ordinal).SelectMany(Directory.EnumerateDirectories))
+            {
+                if (!PatchCompatibility.IsReserved(Path.GetFileName(folder))) _ = Directory.EnumerateFileSystemEntries(folder).Any();
             }
         }
 
@@ -834,6 +844,9 @@ namespace IronyModManager.Services
             return sources;
         }
 
+        /// <inheritdoc />
+        public virtual string ResolveLocation(string path) => PatchCompatibility.Physical(path);
+
         public virtual DiscoverySources InspectSources(IGame game)
         {
             string Inspect(string path)
@@ -857,7 +870,7 @@ namespace IronyModManager.Services
                 workshop.Contains("unavailable") ? "unavailable" :
                 workshop.Contains("missing") ? "missing" : "available";
             // Without descriptor files this reports the local mod folder. Its absence is a normal state.
-            string Local() => Reader.ProbeSource(Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory)).Kind switch
+            string Local() => Reader.ProbeModSource(Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory)).Kind switch
             {
                 SourceKind.Directory => "available",
                 SourceKind.Absent => "missing",
@@ -1099,8 +1112,10 @@ namespace IronyModManager.Services
             {
                 try
                 {
-                    var attributes = File.GetAttributes(target);
-                    if (attributes.HasFlag(FileAttributes.ReparsePoint) ||
+                    // The descriptor folder may be a link, the descriptor itself may not.
+                    var location = target == parent && PatchCompatibility.IsLink(new DirectoryInfo(target)) ? PatchCompatibility.Physical(target) : target;
+                    var attributes = File.GetAttributes(location);
+                    if (PatchCompatibility.IsLink(new FileInfo(location)) ||
                         attributes.HasFlag(FileAttributes.Directory) != (target == parent))
                     {
                         throw new PatchCompatibilityException();

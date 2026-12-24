@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using IronyModManager.IO.Common;
 using IronyModManager.Models.Common;
 using IronyModManager.Services.Common;
 
@@ -16,7 +17,8 @@ public partial class ModService
         var path = mod.FullPath;
         if (string.IsNullOrWhiteSpace(path) || path.Length > 4096 || path.Any(char.IsControl)) path = null;
         var kind = live && mod.IsValid && !mod.IsVirtual && path != null ? AssociatedKind(game, path) : null;
-        return new(web, steam, kind == null ? null : path, kind, member || steam != null ? path : null);
+        // The desktop opens the real location and refuses a path that still leads through a link.
+        return new(web, steam, kind == null ? null : PatchCompatibility.Physical(path), kind, member || steam != null ? path : null);
     }
 
     private string AssociatedKind(IGame game, string path)
@@ -31,11 +33,10 @@ public partial class ModService
                 path.StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar,
                     OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))) return null;
 
+            path = PatchCompatibility.Physical(path);
+            if (path.StartsWith(@"\\", StringComparison.Ordinal)) return null;
             var attributes = File.GetAttributes(path);
-            for (var current = path; current != null; current = Path.GetDirectoryName(current))
-            {
-                if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0) return null;
-            }
+            if (PatchCompatibility.IsLink(new FileInfo(path))) return null;
 
             if ((attributes & FileAttributes.Directory) != 0) return "directory";
             return Path.GetExtension(path).ToLowerInvariant() is ".zip" or ".bin" or ".mod" or ".json" ? "file" : null;

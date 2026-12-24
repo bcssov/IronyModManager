@@ -43,11 +43,14 @@ public partial class ModService
         if (prefixes.Length == 0) return new("failed", [], null, []);
         var roots = new HashSet<string> { game.UserDirectory, game.CustomModDirectory, Path.GetDirectoryName(game.ExecutableLocation) };
         roots.UnionWith(game.WorkshopDirectory ?? []);
-        roots.UnionWith(census?.LinkedMods() ?? []);
+        // The mod folder can be a link that leads out of the data folder.
+        if (!string.IsNullOrWhiteSpace(game.UserDirectory)) roots.Add(Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory));
+        roots.UnionWith(census?.LinkedMods(roots.ToArray()) ?? []);
         var shared = new Dictionary<(string, SourceKind), ReportFile[]>();
         ReportFile[] Read(string path, bool patch = false)
         {
-            var probe = Reader.ProbeSource(path);
+            PhysicalSource Probe() => patch ? Reader.ProbeSource(path) : Reader.ProbeModSource(path);
+            var probe = Probe();
             if (!probe.Present) throw new IOException();
             var id = (probe.Identity, probe.Kind);
             if (!shared.TryGetValue(id, out var values))
@@ -55,7 +58,7 @@ public partial class ModService
                 var entries = Reader.HashContent(path, prefixes, patch, token);
                 bytes += entries.Sum(e => e.Bytes);
                 values = entries.Select(e => new ReportFile(e.File, e.Hash)).ToArray();
-                if (Reader.ProbeSource(path) != probe) throw new IOException();
+                if (Probe() != probe) throw new IOException();
                 shared.Add(id, values);
             }
             return values;
@@ -192,8 +195,8 @@ public partial class ModService
     private void CheckReportPatch(IGame game, IModCollection active, string path)
     {
         var root = Path.GetDirectoryName(path);
-        var physical = new PhysicalRoot(game.UserDirectory, PatchCompatibility.DirectoryId(game.UserDirectory),
-            root, PatchCompatibility.DirectoryId(root));
+        var physical = new PhysicalRoot(game.UserDirectory, PatchCompatibility.RootId(game.UserDirectory),
+            root, PatchCompatibility.RootId(root));
         var slot = new OwnershipSlot(physical, CollectionPatch.Leaf(active), active.OwnershipId, PatchCompatibility.DirectoryId(path));
         var ownership = new PatchOwnership();
         if (active.OwnershipRoot != physical.Id) throw new IOException("Unverified patch location.");

@@ -63,15 +63,15 @@ internal sealed partial record OwnershipPlan
         foreach (var row in rows)
         {
             if (string.IsNullOrWhiteSpace(row.Data) || !Path.IsPathFullyQualified(row.Data) ||
-                !PatchOwnership.Exists(row.Data, true)) continue;
+                !PatchOwnership.Exists(PatchCompatibility.Physical(row.Data), true)) continue;
             var data = Path.TrimEndingDirectorySeparator(Path.GetFullPath(row.Data));
-            var dataId = PatchCompatibility.DirectoryId(data);
+            var dataId = PatchCompatibility.RootId(data);
             OwnershipSlot selected = null;
             foreach (var path in new[] { Path.Combine(data, "mod"), row.Custom }.Where(p => !string.IsNullOrWhiteSpace(p)).Distinct())
             {
-                if (!Path.IsPathFullyQualified(path) || !PatchOwnership.Exists(path, true)) continue;
+                if (!Path.IsPathFullyQualified(path) || !PatchOwnership.Exists(PatchCompatibility.Physical(path), true)) continue;
                 var directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
-                var root = new PhysicalRoot(data, dataId, directory, PatchCompatibility.DirectoryId(directory));
+                var root = new PhysicalRoot(data, dataId, directory, PatchCompatibility.RootId(directory));
                 if (!roots.Contains(root)) roots.Add(root);
                 var slot = new OwnershipSlot(root, row.Leaf, row.Owner, null);
                 // Historical names can exceed the filesystem component limit. Never truncate

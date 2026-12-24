@@ -901,7 +901,8 @@ namespace IronyModManager.Services
                     }
                 }
             }
-            return GetPatchTargets(game, false, requireStandardRoot, [.. paths.Distinct()]);
+            // These folders are only read. A linked mod is checked at its real location.
+            return [.. GetPatchTargets(game, false, requireStandardRoot, [.. paths.Distinct()]).Select(target => target with { Source = true })];
         }
 
         protected IDisposable ProtectPatchLocations(IGame game, params string[] destinations) => ProtectPatchLocations(game, false, destinations);

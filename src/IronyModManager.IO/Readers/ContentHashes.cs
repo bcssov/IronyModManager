@@ -17,7 +17,8 @@ public partial class Reader
     {
         var guard = new PatchCompatibility();
         guard.CheckReportRoot(path, patch);
-        var source = ProbeSource(path);
+        PhysicalSource Probe() => patch ? ProbeSource(path) : ProbeModSource(path);
+        var source = Probe();
         if (!source.Present) throw new IOException();
         var result = new List<ContentDigest>();
         var paths = new HashSet<string>(source.Kind == SourceKind.Archive ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
@@ -44,7 +45,8 @@ public partial class Reader
 
         if (source.Kind == SourceKind.Archive)
         {
-            using var input = guard.OpenReportInput(path);
+            var archive = PatchCompatibility.Physical(path);
+            using var input = guard.OpenReportInput(archive);
             // DotNetZip may rename repeated entries while indexing. Inspect the original
             // central directory first, without decompressing any contents.
             using (var original = new System.IO.Compression.ZipArchive(input, System.IO.Compression.ZipArchiveMode.Read, true))
@@ -83,15 +85,15 @@ public partial class Reader
                 scratch.Position = 0;
                 Add(name, scratch);
             }
-            guard.CheckReportInput(input, path);
+            guard.CheckReportInput(input, archive);
         }
         else
         {
-            var pending = new Queue<string>();
-            pending.Enqueue(path);
-            while (pending.TryDequeue(out var directory))
+            var pending = new Queue<SourceFolder>();
+            pending.Enqueue(new(path));
+            while (pending.TryDequeue(out var folder))
             {
-                var id = PatchCompatibility.DirectoryId(directory);
+                var directory = folder.Path;
                 var time = Directory.GetLastWriteTimeUtc(directory);
                 foreach (var file in Directory.EnumerateFileSystemEntries(directory))
                 {
@@ -100,26 +102,28 @@ public partial class Reader
                     var name = Path.GetRelativePath(path, file);
                     var include = Include(name);
                     var attributes = File.GetAttributes(file);
-                    if (attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException();
+                    var linked = attributes.HasFlag(FileAttributes.ReparsePoint) && PatchCompatibility.IsLink(Entry(file, attributes));
+                    if (linked && patch) throw new IOException();
                     if (attributes.HasFlag(FileAttributes.Directory))
                     {
-                        if (include || prefixes.Any(p => p.StartsWith(name))) pending.Enqueue(file);
+                        if (include || prefixes.Any(p => p.StartsWith(name))) pending.Enqueue(folder.Enter(file));
                         continue;
                     }
                     if (!include) continue;
-                    using var stream = guard.OpenReportInput(file);
-                    var modified = File.GetLastWriteTimeUtc(file);
+                    var target = linked ? PatchCompatibility.Physical(file) : file;
+                    using var stream = guard.OpenReportInput(target);
+                    var modified = File.GetLastWriteTimeUtc(target);
                     var length = stream.Length;
                     Add(name, stream);
-                    guard.CheckReportInput(stream, file);
-                    if (modified != File.GetLastWriteTimeUtc(file) || length != stream.Length) throw new IOException();
+                    guard.CheckReportInput(stream, target);
+                    if (modified != File.GetLastWriteTimeUtc(target) || length != stream.Length) throw new IOException();
                 }
-                if (time != Directory.GetLastWriteTimeUtc(directory) || id != PatchCompatibility.DirectoryId(directory))
-                    throw new IOException();
+                folder.Verify();
+                if (time != Directory.GetLastWriteTimeUtc(directory)) throw new IOException();
             }
         }
         guard.CheckReportRoot(path, patch);
-        if (source != ProbeSource(path)) throw new IOException();
+        if (source != Probe()) throw new IOException();
         return result;
     }
 

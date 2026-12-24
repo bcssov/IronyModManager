@@ -166,9 +166,14 @@ internal sealed class DescriptorCatalog(IStorageProvider storage, IGame game, st
 
 internal sealed class DescriptorBinding
 {
-    // Games without descriptor files read a linked mod folder as v1 does. Descriptor registrations keep refusing links.
-    internal PhysicalSource Observe(IReader reader, IGame game, string path) =>
-        game.HasDescriptorFiles ? reader.ProbeSource(path) : reader.ProbeModSource(path);
+    // A working link is read as v1 does and identified by its target. A broken link stays an error.
+    internal PhysicalSource Observe(IReader reader, IGame game, string path)
+    {
+        var observed = reader.ProbeModSource(path);
+        // v1 lists a registration whose path does not exist for it as an invalid mod. Content that exists but cannot be read still locks.
+        return game.HasDescriptorFiles && observed.Kind is SourceKind.Unavailable or SourceKind.Denied or SourceKind.Ambiguous &&
+            !File.Exists(path) && !Directory.Exists(path) ? new(SourceKind.Absent) : observed;
+    }
 
     internal (string Path, PhysicalSource Probe) Resolve(IReader reader, IGame game, IMod mod, CancellationToken token)
     {

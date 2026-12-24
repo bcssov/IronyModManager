@@ -29,12 +29,12 @@ internal sealed partial class CollectionPatchWork(string profile)
     private IDisposable Lock(IGame game, bool optional, bool registrations)
     {
         if (optional && (string.IsNullOrEmpty(game.UserDirectory) || !Directory.Exists(game.UserDirectory))) return null;
-        var dataId = PatchCompatibility.DirectoryId(game.UserDirectory);
-        locked = Roots(game).Select(r => new PhysicalRoot(game.UserDirectory, dataId, r, PatchCompatibility.DirectoryId(r))).ToArray();
+        var dataId = PatchCompatibility.RootId(game.UserDirectory);
+        locked = Roots(game).Select(r => new PhysicalRoot(game.UserDirectory, dataId, r, PatchCompatibility.RootId(r))).ToArray();
         if (registrations)
         {
             var registry = Path.Combine(game.UserDirectory,Shared.Constants.JsonModDirectory);
-            locked = [.. locked, new PhysicalRoot(game.UserDirectory,dataId,registry,PatchCompatibility.DirectoryId(registry))];
+            locked = [.. locked, new PhysicalRoot(game.UserDirectory,dataId,registry,PatchCompatibility.RootId(registry))];
         }
         // Workshop-only games have no mod root. The game data must stay leased even so.
         if (locked.Length == 0 && !game.HasDescriptorFiles)
@@ -58,7 +58,8 @@ internal sealed partial class CollectionPatchWork(string profile)
         try
         {
             var flags = File.GetAttributes(path);
-            if ((flags & FileAttributes.ReparsePoint) != 0 || flags.HasFlag(FileAttributes.Directory) != directory)
+            if (flags.HasFlag(FileAttributes.Directory) != directory ||
+                PatchCompatibility.IsLink(directory ? new DirectoryInfo(path) : new FileInfo(path)))
                 throw new IOException("Unexpected patch artifact.");
             return true;
         }
@@ -72,7 +73,8 @@ internal sealed partial class CollectionPatchWork(string profile)
             if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
                 throw new IOException("The patch root is unknown.");
             var directory = new DirectoryInfo(path);
-            for (var current = directory; current != null; current = current.Parent)
+            // A link is followed once. The leases and every identity belong to its real location.
+            for (var current = new DirectoryInfo(PatchCompatibility.Physical(directory.FullName)); current != null; current = current.Parent)
                 if (!Exists(current.FullName, true)) throw new IOException("Patch root not accessible.");
             // Directory.Exists alone cannot distinguish a missing child from an inaccessible parent.
             using var entries = directory.EnumerateFileSystemInfos().GetEnumerator();
@@ -82,7 +84,7 @@ internal sealed partial class CollectionPatchWork(string profile)
 
         var user = Root(game.UserDirectory);
         var standard = Path.Combine(user, "mod");
-        if (Exists(standard, true)) yield return Root(standard);
+        if (Exists(PatchCompatibility.Physical(standard), true)) yield return Root(standard);
         if (!string.IsNullOrWhiteSpace(game.CustomModDirectory)) yield return Root(game.CustomModDirectory);
     }
 
@@ -91,7 +93,7 @@ internal sealed partial class CollectionPatchWork(string profile)
         if (!CollectionPatch.Valid(key) || key.Length == CollectionPatch.Prefix.Length || key.EndsWith('.'))
             throw new IOException("Ambiguous physical name.");
         string result = null;
-        foreach (var root in Roots(game).Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal))
+        foreach (var root in Roots(game).DistinctBy(PatchCompatibility.RootId))
         {
             var candidate = Path.Combine(root, key);
             if (!Exists(candidate, true)) continue;
@@ -104,7 +106,7 @@ internal sealed partial class CollectionPatchWork(string profile)
     public void Prepare(IGame game, IModCollection model, Guid newOwner, string source, string destinationKey, string id, CancellationToken token)
     {
         var root = Path.GetDirectoryName(source);
-        var binding = locked.Single(r => r.Path == root);
+        var binding = locked.First(r => r.Path == root);
         if (model.OwnershipRoot != binding.Id) throw new IOException("Unverified patch location.");
         var original = new OwnershipSlot(binding, Path.GetFileName(source), model.OwnershipId, null);
         var previous = ownership.VerifyCommitted(original);
@@ -157,7 +159,7 @@ internal sealed partial class CollectionPatchWork(string profile)
         foreach (var item in new DirectoryInfo(root).EnumerateFileSystemInfos())
         {
             token.ThrowIfCancellationRequested();
-            if ((item.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("Linked patch content.");
+            if (PatchCompatibility.IsLink(item)) throw new IOException("Linked patch content.");
             if (PatchCompatibility.IsReserved(item.Name) &&
                 !(top && item is FileInfo && (item.Name == PatchCompatibility.EmbeddedFile || item.Name == Proof)))
                 throw new IOException("Protected child.");
@@ -177,7 +179,7 @@ internal sealed partial class CollectionPatchWork(string profile)
         foreach (var entry in new DirectoryInfo(source).EnumerateFileSystemInfos())
         {
             token.ThrowIfCancellationRequested();
-            if ((entry.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("Linked patch content.");
+            if (PatchCompatibility.IsLink(entry)) throw new IOException("Linked patch content.");
             if (PatchCompatibility.IsReserved(entry.Name) && !(source == original && entry.Name == PatchCompatibility.EmbeddedFile))
                 throw new IOException("Reserved patch entry.");
             if (replacements != null && source == original && entry.Name == PatchCompatibility.EmbeddedFile) continue;
@@ -267,7 +269,7 @@ internal sealed partial class CollectionPatchWork(string profile)
         using var held = Lock(game, false, !game.HasDescriptorFiles &&
             header.RootElement.TryGetProperty("Merge",out var merge) && merge.ValueKind==JsonValueKind.Object &&
             merge.TryGetProperty("Registry",out var registry) && registry.ValueKind==JsonValueKind.String &&
-            Exists(Path.Combine(game.UserDirectory,Shared.Constants.JsonModDirectory),true));
+            Exists(PatchCompatibility.Physical(Path.Combine(game.UserDirectory,Shared.Constants.JsonModDirectory)),true));
         if (header.RootElement.TryGetProperty("ImportToken", out _))
         {
             RecoverImport(header.RootElement.Deserialize<ImportPlan>(), game, rows, exclusive);
@@ -278,7 +280,7 @@ internal sealed partial class CollectionPatchWork(string profile)
             !CollectionPatch.Valid(plan.Key) || plan.Key.Length == CollectionPatch.Prefix.Length || plan.Key.EndsWith('.') ||
             !exclusive(plan.Id, plan.Key, Live) || plan.Id is not { Length: 64 } || !plan.Id.All(char.IsAsciiHexDigitUpper))
             throw new IOException("Cannot verify collection recovery.");
-        var binding = locked.SingleOrDefault(r => r.Path == plan.Root && r.Id == plan.RootId);
+        var binding = locked.FirstOrDefault(r => r.Path == plan.Root && r.Id == plan.RootId);
         if (binding == null || plan.Owner == Guid.Empty || plan.OwnerTransaction == Guid.Empty) throw new IOException("Ownership proof missing.");
         slot = new OwnershipSlot(binding, plan.Key, plan.Owner, null);
         ownership.CheckSlot(slot, false);

@@ -55,10 +55,14 @@ public partial class ModService
                 .Distinct(comparer).Select(x => new PatchTarget(x, null, GameData: game.UserDirectory)).ToArray();
             using var scope = guard.Acquire(roots);
             var sources = new List<IModInstallationResult>();
+            var discovered = new HashSet<string>(StringComparer.Ordinal);
             void Discover(string root, ModSource kind)
             {
                 Check();
-                Require(Reader.ProbeSource(root).Present);
+                var probe = Reader.ProbeModSource(root);
+                Require(probe.Present);
+                // Two names of one folder hold the same mods.
+                if (!discovered.Add(probe.Identity)) return;
                 guard.VerifyDescriptorSource(root);
                 sources.AddRange(GetAllModDescriptors(root, kind, game.ModDescriptorType, game.Type, args, true));
                 Require(sources.Count <= 50000);
@@ -68,9 +72,9 @@ public partial class ModService
             if (package == null) foreach (var root in workshop) Discover(root, ModSource.Steam);
             else
             {
-                var wanted = package.ToHashSet(comparer);
-                sources.RemoveAll(x => x.Mod == null || !wanted.Contains(x.Mod.FullPath));
-                Require(sources.Count == package.Length && wanted.SetEquals(sources.Select(x => x.Mod.FullPath)));
+                var wanted = package.Select(PatchCompatibility.Physical).ToHashSet(comparer);
+                sources.RemoveAll(x => x.Mod == null || !wanted.Contains(PatchCompatibility.Physical(x.Mod.FullPath)));
+                Require(sources.Count == package.Length && wanted.SetEquals(sources.Select(x => PatchCompatibility.Physical(x.Mod.FullPath))));
             }
 
             string PathOf(IMod mod)
@@ -116,8 +120,8 @@ public partial class ModService
                     Path.TrimEndingDirectorySeparator(workshop[0]) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)).ToArray();
                 var candidate = (first.Length == 0 ? choices : first).Single().Mod;
                 if (IsPatchModInternal(candidate)) continue;
-                Require(before == null || !IsPatchModInternal(before) && (!before.IsValid ||
-                    comparer.Equals(Path.GetFullPath(before.FullPath), Path.GetFullPath(candidate.FullPath))));
+                Require(before == null || !IsPatchModInternal(before) && (!before.IsValid || comparer.Equals(before.FullPath, candidate.FullPath) ||
+                    comparer.Equals(PatchCompatibility.Physical(before.FullPath), PatchCompatibility.Physical(candidate.FullPath))));
                 writes.Add(path, candidate);
             }
 
@@ -155,7 +159,7 @@ public partial class ModService
                 if (after != null)
                 {
                     guard.VerifyDescriptorSource(after.FullPath);
-                    source = Reader.ProbeSource(after.FullPath);
+                    source = Reader.ProbeModSource(after.FullPath);
                     Require(source.Present);
                     using var buffer = new MemoryStream();
                     Require(ModWriter.WriteDescriptorToStreamAsync(new ModWriterParameters
@@ -196,7 +200,7 @@ public partial class ModService
                 if (file.After != null)
                 {
                     guard.VerifyAttributeSource(file.After.FullPath);
-                    Require(Reader.ProbeSource(file.After.FullPath) == file.Source);
+                    Require(Reader.ProbeModSource(file.After.FullPath) == file.Source);
                 }
                 token.ThrowIfCancellationRequested();
             }

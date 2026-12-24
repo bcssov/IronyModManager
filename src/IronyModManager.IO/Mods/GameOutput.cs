@@ -30,7 +30,7 @@ public partial class ModWriter
         var guard = new PatchCompatibility();
         var root = order.RootDirectory;
         guard.VerifyDescriptorSource(root);
-        var identity = PatchCompatibility.DirectoryId(root);
+        var identity = PatchCompatibility.RootId(root);
         var stage = Path.Combine(root, ".irony-order-" + Guid.NewGuid().ToString("N"));
         DescriptorPin.RequireAbsent(stage);
         Directory.CreateDirectory(stage);
@@ -39,7 +39,7 @@ public partial class ModWriter
         var output = new Dictionary<string, string>();
         void Verify()
         {
-            if (identity != PatchCompatibility.DirectoryId(root) || stageId != PatchCompatibility.DirectoryId(stage))
+            if (identity != PatchCompatibility.RootId(root) || stageId != PatchCompatibility.DirectoryId(stage))
                 throw new IOException();
         }
         string Observe(string file, string copy = null)
@@ -49,7 +49,7 @@ public partial class ModWriter
                 foreach (var suffix in new[] { "-wal", "-shm", "-journal" }) DescriptorPin.RequireAbsent(file + suffix);
             try
             {
-                if ((File.GetAttributes(file) & (FileAttributes.Directory | FileAttributes.ReparsePoint | FileAttributes.ReadOnly)) != 0)
+                if ((File.GetAttributes(file) & (FileAttributes.Directory | FileAttributes.ReadOnly)) != 0 || PatchCompatibility.IsLink(new System.IO.FileInfo(file)))
                     throw new IOException();
             }
             catch (FileNotFoundException) { return null; }

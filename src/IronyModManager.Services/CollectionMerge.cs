@@ -124,6 +124,23 @@ public partial class ModCollectionService
         var sources = delete ? new List<IMod>() : members.Where(mod=> !mod.IsVirtual).ToList();
         if (!delete && (sources.Count == 0 || sources.Any(mod=> !mod.IsValid || string.IsNullOrEmpty(mod.FullPath))))
             throw new InvalidOperationException("sources");
+        // A source that cannot be read is reported as such. Only the output side blames the destination.
+        T ReadSources<T>(Func<T> read)
+        {
+            try { return read(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw new InvalidOperationException("sources",ex); }
+        }
+        ReadSources(() =>
+        {
+            foreach (var mod in sources)
+            {
+                token.ThrowIfCancellationRequested();
+                new PatchCompatibility().CheckReportRoot(mod.FullPath,false);
+                using var content = Directory.Exists(mod.FullPath) ? Directory.EnumerateFileSystemEntries(mod.FullPath).GetEnumerator() : null;
+                content?.MoveNext();
+            }
+            return true;
+        });
         var targets = GetDescriptorPatchTargets(game,sources).Concat(GetPatchTargets(game,false,false,folder))
             .Select(t => physical.Root.Id == null ? t with { OptionalRoot = true } : t).ToArray();
         if (targets.Any(t=>t.RequireAbsent)) throw new IOException();
@@ -233,24 +250,29 @@ public partial class ModCollectionService
         physical = work.InspectMerge(game,physical,row,leaf,game.HasDescriptorFiles ? products.Select(p=>p.File).ToArray() : [],
             delete,previousPatch != null && !copyPatch,token);
         var oldFiles = physical.Merge.Old?.Registrations.Select(r=>registry+"/"+r.File).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
+        var output = PatchCompatibility.Physical(folder);
         bool Overlap(string path)
         {
             if (string.IsNullOrEmpty(path)) return false;
             static bool Within(string a,string b) => string.Equals(a,b,StringComparison.OrdinalIgnoreCase) ||
                 a.StartsWith(Path.TrimEndingDirectorySeparator(b)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
-            var full = Path.GetFullPath(path);
-            return Within(full,folder) || Within(folder,full);
+            return Within(path,output) || Within(output,path);
         }
+        // An unreachable registration keeps its configured name.
+        string Real(IMod mod) => mod.IsValid ? PatchCompatibility.Physical(mod.FullPath) :
+            string.IsNullOrEmpty(mod.FullPath) ? null : Path.GetFullPath(mod.FullPath);
         var keys = new ModKeys();
         bool Replaced(IMod mod) => game.HasDescriptorFiles ? oldFiles.Contains(mod.DescriptorFile) :
-            physical.Merge.Old != null && keys.SameFolder(mod.FullPath,folder);
-        if (inputs.Any(i=>Overlap(i.Path)) || installed.Any(i=>Overlap(i.FullPath) && !Replaced(i)))
+            physical.Merge.Old != null && Real(mod) is { } real && keys.SameFolder(real,output);
+        if (inputs.Any(i=>Overlap(PatchCompatibility.Physical(i.Path))) || installed.Any(i=>Overlap(Real(i)) && !Replaced(i)))
             throw new IOException();
         phase("reading");
-        var evidence = ((IMergePayload)Files).Generate(inputs.ToArray(),game.GameFolders.ToArray(),null,token);
+        var evidence = ReadSources(() => ((IMergePayload)Files).Generate(inputs.ToArray(),game.GameFolders.ToArray(),null,token));
         var patchProof = copyPatch ? work.TreeDigest(patch,token) : null;
         var patchBytes = copyPatch ? Directory.EnumerateFiles(patch,"*",SearchOption.AllDirectories).Sum(p=>new FileInfo(p).Length) : 0;
-        if (!delete && new DriveInfo(Path.GetPathRoot(root)).AvailableFreeSpace < evidence.Bytes + patchBytes + products.Sum(x=>(long)x.Body.Length+x.Inner.Length))
+        // A disk mounted into a folder has no drive letter to ask.
+        var drive = Path.GetPathRoot(output);
+        if (!delete && !drive.StartsWith(@"\\?\",StringComparison.Ordinal) && new DriveInfo(drive).AvailableFreeSpace < evidence.Bytes + patchBytes + products.Sum(x=>(long)x.Body.Length+x.Inner.Length))
             throw new InvalidOperationException("space");
         row.Members = slots;
         row.MergedFolderName = leaf;

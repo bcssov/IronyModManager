@@ -248,9 +248,9 @@ namespace IronyModManager.Services
             var ownership = new PatchOwnership();
             foreach (var target in targets)
             {
-                if (!PatchOwnership.Exists(target.Root, true)) continue;
-                var root = new PhysicalRoot(game.UserDirectory, PatchCompatibility.DirectoryId(game.UserDirectory),
-                    target.Root, PatchCompatibility.DirectoryId(target.Root));
+                if (!PatchOwnership.Exists(PatchCompatibility.Physical(target.Root), true)) continue;
+                var root = new PhysicalRoot(game.UserDirectory, PatchCompatibility.RootId(game.UserDirectory),
+                    target.Root, PatchCompatibility.RootId(target.Root));
                 var slot = new OwnershipSlot(root, target.Leaf, model.OwnershipId, null);
                 if (model.OwnershipRoot != root.Id)
                 {
@@ -721,12 +721,16 @@ namespace IronyModManager.Services
                 if (owner.Game == game.Type) return false;
                 var other = catalog.Games.FirstOrDefault(e => e.Game.Type == owner.Game)?.Game;
                 if (other == null || string.IsNullOrEmpty(other.UserDirectory)) return false;
-                var parent = Path.GetDirectoryName(path);
+                var parent = PatchCompatibility.Physical(Path.GetDirectoryName(path));
                 foreach (var root in new[] { Path.Combine(other.UserDirectory, "mod"), other.CustomModDirectory })
                 {
                     if (string.IsNullOrWhiteSpace(root)) continue;
                     if (!Path.IsPathFullyQualified(root)) return false;
-                    var directory = new DirectoryInfo(root);
+                    string real;
+                    // Another game's folder can be offline. It is then compared by its configured name.
+                    try { real = PatchCompatibility.Physical(root); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { real = root; }
+                    var directory = new DirectoryInfo(real);
                     if (string.Equals(Path.TrimEndingDirectorySeparator(directory.FullName), parent, StringComparison.OrdinalIgnoreCase))
                         return false;
                     for (var current = directory; current != null; current = current.Parent)

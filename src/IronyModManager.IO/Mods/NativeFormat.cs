@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using IronyModManager.IO.Common;
+using IronyModManager.IO.Readers;
 using IronyModManager.Shared;
 
 namespace IronyModManager.IO.Mods;
@@ -16,19 +17,27 @@ internal static class NativeFormat
     internal const int Version = 1;
     internal static byte[] Marker => JsonSerializer.SerializeToUtf8Bytes(new { ironyFormat = PatchCompatibility.PatchIdentity, ironyFormatVersion = Version });
 
-    internal static string[] PatchFiles(string root)
+    internal static string[] PatchFiles(string root) => Files(root, false);
+
+    // A packaged mod follows links as v1 does. A patch must not contain any.
+    internal static string[] ModFiles(string root) => Files(root, true);
+
+    private static string[] Files(string root, bool follow)
     {
         var result = new List<string>();
-        Visit(root);
+        if (!follow && PatchCompatibility.IsLink(new DirectoryInfo(root))) throw new PatchCompatibilityException();
+        Visit(new(root));
         return result.ToArray();
 
-        void Visit(string directory)
+        void Visit(SourceFolder folder)
         {
-            if (File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint)) throw new PatchCompatibilityException();
+            var directory = folder.Path;
             foreach (var path in Directory.EnumerateFileSystemEntries(directory))
             {
                 var attributes = File.GetAttributes(path);
-                if (attributes.HasFlag(FileAttributes.ReparsePoint)) throw new PatchCompatibilityException();
+                var link = attributes.HasFlag(FileAttributes.ReparsePoint) &&
+                    PatchCompatibility.IsLink(attributes.HasFlag(FileAttributes.Directory) ? new DirectoryInfo(path) : new System.IO.FileInfo(path));
+                if (link && !follow) throw new PatchCompatibilityException();
                 var name = Path.GetFileName(path);
                 if (directory == root && name == PatchCompatibility.EmbeddedFile)
                 {
@@ -39,7 +48,7 @@ internal static class NativeFormat
                 if (PatchCompatibility.IsReserved(name) || directory == root &&
                     (name.Equals(Common.Constants.ExportedModContentId, StringComparison.OrdinalIgnoreCase) ||
                      name.Equals(Common.Constants.ModExportPath, StringComparison.OrdinalIgnoreCase))) throw new PatchCompatibilityException();
-                if (attributes.HasFlag(FileAttributes.Directory)) Visit(path);
+                if (attributes.HasFlag(FileAttributes.Directory)) Visit(folder.Enter(path));
                 else result.Add(path);
             }
         }

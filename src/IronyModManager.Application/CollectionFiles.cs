@@ -48,13 +48,15 @@ public sealed partial class GameWorkspace
             var review = service.Export(game,library.Active.Model,projection.Rows.Select(r => r.Mod).ToArray(),format,output,token);
             if (!ReportCurrent(scope,root,out _) || !installed.Plan.MatchesCatalog(game,installed.Mods,token)) return new("stale");
             var paths = new[] { profile,game.UserDirectory,game.CustomModDirectory,Path.GetDirectoryName(game.ExecutableLocation) }
+                // The mod folder can be a link that leads out of the data folder.
+                .Append(string.IsNullOrWhiteSpace(game.UserDirectory) ? null : Path.Combine(game.UserDirectory,"mod"))
                 .Concat(game.WorkshopDirectory ?? [])
                 .Where(p => !string.IsNullOrWhiteSpace(p)).Distinct().ToArray();
             var roots = paths;
             paths = roots.Concat(installed.Mods.Select(m => m.FullPath).Where(p =>
                 !string.IsNullOrWhiteSpace(p) && !roots.Any(r => p.StartsWith(Path.TrimEndingDirectorySeparator(r) +
                     Path.DirectorySeparatorChar,OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal))))
-                .Concat(installed.Plan.LinkedMods()).Where(p => !string.IsNullOrWhiteSpace(p)).Distinct().ToArray();
+                .Concat(installed.Plan.LinkedMods(roots.Where(p => p != profile))).Where(p => !string.IsNullOrWhiteSpace(p)).Distinct().ToArray();
             if (paths.Sum(p => (long)p.Length) > 120000) return new("failed");
             return new("ready",review,output.Length,paths);
         }
@@ -163,8 +165,8 @@ public sealed partial class GameWorkspace
                     {
                         var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
                         var found = installed.Mods.Where(mod => mod.IsValid && !string.IsNullOrEmpty(mod.FullPath))
-                            .Select(mod => Path.GetFullPath(mod.FullPath)).ToHashSet(comparer);
-                        installedCount = unpacked.Count(path => found.Contains(Path.GetFullPath(path)));
+                            .Select(mod => mods.ResolveLocation(mod.FullPath)).ToHashSet(comparer);
+                        installedCount = unpacked.Count(path => found.Contains(mods.ResolveLocation(path)));
                         if (installedCount == unpacked.Length) status = "changed";
                     }
                 }
@@ -174,8 +176,10 @@ public sealed partial class GameWorkspace
                     {
                         // A copy with the same folder name may own the plain key; the path identifies the result.
                         if (!descriptorFiles) generated = generated.Select(g => ("", g.Path)).ToArray();
+                        // The list may name the folder by another configured name of the same root.
+                        generated = generated.Select(g => (g.Descriptor, mods.ResolveLocation(g.Path))).ToArray();
                         var bindings = installed.Mods.Where(mod => mod.IsValid && !string.IsNullOrEmpty(mod.FullPath))
-                            .Select(mod => (descriptorFiles ? mod.DescriptorFile : "", Path.GetFullPath(mod.FullPath))).ToHashSet();
+                            .Select(mod => (descriptorFiles ? mod.DescriptorFile : "", mods.ResolveLocation(mod.FullPath))).ToHashSet();
                         if (!generated.All(bindings.Contains)) return new("recovery", proposal.Review);
                     }
                 }
