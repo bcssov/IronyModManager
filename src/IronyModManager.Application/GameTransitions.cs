@@ -104,13 +104,23 @@ public sealed partial class GameWorkspace
             if (selecting) history.Clear();
             // Compare the folders in use. A different executable can bring another launcher data folder,
             // and an explicit path can equal the automatic one.
-            var after = Context(root, out var configured);
-            var sourcesChanged = !selecting && (configured?.Type != target.Type || SourceKey(configured) != sources);
-            if (selecting || sourcesChanged) InvalidateInstalled();
-            if (sourcesChanged)
+            // If they cannot be read back, assume a change unless the draft rules it out.
+            GameContext after = null;
+            var sourcesChanged = !selecting && (draft.Data != before.Draft.Data || draft.Custom != before.Draft.Custom ||
+                draft.Data == "" && draft.Executable != before.Draft.Executable);
+            try
             {
-                mods.InvalidateInstalledMods(target);
-                safety.Lock(target, GameStateLockReason.ConfigurationChanged, "Workspace sources changed");
+                after = Context(root, out var configured);
+                sourcesChanged = !selecting && (configured?.Type != target.Type || SourceKey(configured) != sources);
+            }
+            finally
+            {
+                if (selecting || sourcesChanged) InvalidateInstalled();
+                if (sourcesChanged)
+                {
+                    mods.InvalidateInstalledMods(target);
+                    safety.Lock(target, GameStateLockReason.ConfigurationChanged, "Workspace sources changed");
+                }
             }
 
             return new(after.ActiveGameId == gameId && (selecting || after.Draft == draft) ? "changed" : "unconfirmed", after, Rescan: selecting || sourcesChanged);

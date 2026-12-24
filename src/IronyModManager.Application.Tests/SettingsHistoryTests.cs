@@ -322,4 +322,58 @@ public sealed partial class GameWorkspaceProfileTests
         Save(same, false, "a");
         Save(other, true, "b");
     }
+
+    // The settings are saved, but the launcher file that names the new data folder cannot be read back.
+    [Theory]
+    [InlineData("executable", true)]
+    [InlineData("data", true)]
+    [InlineData("close", false)]
+    public void An_unreadable_launcher_file_after_the_save_locks_a_possible_folder_change(string setting, bool locked)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        string Install(string name)
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(profile.FullName, name)).FullName;
+            File.WriteAllText(Path.Combine(folder, "launcher-settings.json"), System.Text.Json.JsonSerializer.Serialize(
+                new { gameDataPath = Directory.CreateDirectory(Path.Combine(folder, "data")).FullName, exePath = "game.exe", exeArgs = Array.Empty<string>() }));
+            return Path.Combine(folder, "game.exe");
+        }
+        var (first, second) = (Install("one"), Install("two"));
+        using var container = Open();
+        var storage = container.GetInstance<IStorageProvider>();
+        var type = container.GetInstance<IGameType>();
+        type.Name = type.Abrv = "test";
+        type.LauncherSettingsFileName = "launcher-settings.json";
+        type.WorkshopDirectory = [];
+        type.SupportedOperatingSystems = SupportedOperatingSystems.Windows;
+        Assert.True(storage.RegisterGame(type));
+        var settings = container.GetInstance<IGameSettings>();
+        settings.Type = "test";
+        settings.ExecutableLocation = first;
+        if (setting == "data") settings.UserDirectory = profile.FullName;
+        Assert.True(storage.SetGameSettings([settings]));
+        var prefs = storage.GetPreferences();
+        prefs.Game = "test";
+        storage.SetPreferences(prefs);
+        var ws = container.GetInstance<GameWorkspace>();
+        var context = ws.ReadContext(null).Context;
+        var draft = setting switch
+        {
+            "executable" => context.Draft with { Executable = second },
+            "data" => context.Draft with { Data = "" },
+            _ => context.Draft with { CloseAfterLaunch = false }
+        };
+        FileStream held = null;
+        try
+        {
+            Assert.ThrowsAny<IOException>(() => ws.ChangeGame(context.Stamp, "test", draft, null, () =>
+                held = new(Path.Combine(Path.GetDirectoryName(draft.Executable), "launcher-settings.json"), FileMode.Open, FileAccess.Read, FileShare.None)));
+        }
+        finally
+        {
+            held?.Dispose();
+        }
+        Assert.Equal(draft, ws.ReadContext(null).Context.Draft);
+        Assert.Equal(locked, ws.GetActiveGame().Locked);
+    }
 }
