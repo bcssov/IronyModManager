@@ -211,7 +211,7 @@ namespace IronyModManager.Services.Registrations
             if (!string.IsNullOrWhiteSpace(game.LauncherSettingsFileName))
             {
                 var path = Path.Combine(basePath, game.LauncherSettingsFileName);
-                if (!File.Exists(path) && game.GogAppId.HasValue &&
+                if (!File.Exists(path) && game.GogAppId.HasValue && SteamDirectory.Isolated == null &&
                     string.IsNullOrWhiteSpace(DIResolver.Get<IDomainConfiguration>().GetOptions().Steam.InstallLocationOverride))
                 {
                     basePath = GogDirectory.GetGameDirectory(game.GogAppId.GetValueOrDefault());

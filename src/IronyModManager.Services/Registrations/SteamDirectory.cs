@@ -243,6 +243,12 @@ namespace IronyModManager.Services.Registrations
         }
 
         /// <summary>
+        /// Gets the Steam root that replaces the installed Steam and GOG games in a test process, or null.
+        /// </summary>
+        /// <value>The isolated root.</value>
+        internal static string Isolated => Environment.GetEnvironmentVariable("IRONY_STEAM_ROOT") is { } root && Path.IsPathFullyQualified(root) ? root : null;
+
+        /// <summary>
         /// Gets the steam root path.
         /// </summary>
         /// <returns>System.String.</returns>
@@ -256,6 +262,12 @@ namespace IronyModManager.Services.Registrations
                 {
                     baseSteamLocation = options.Steam.InstallLocationOverride;
                     return baseSteamLocation;
+                }
+
+                // Test processes must never find the installed Steam. See TestIsolation.cs.
+                if (Isolated is { } isolated)
+                {
+                    return isolated;
                 }
 
                 if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))

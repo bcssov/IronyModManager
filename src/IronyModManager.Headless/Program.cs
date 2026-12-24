@@ -117,11 +117,7 @@ internal sealed class Program
                     profileRoot = RequireAbsolutePath(args[index + 1]);
                     break;
                 case "--steam-root":
-                    steamRoot = RequireAbsolutePath(args[index + 1]);
-                    if (!Directory.Exists(steamRoot))
-                    {
-                        throw new DirectoryNotFoundException(steamRoot);
-                    }
+                    steamRoot = RequireSteamRoot(args[index + 1]);
                     break;
                 case "--game-data" when args[0] == "ipc" && root == null && index + 2 < args.Length:
                     root = new DiscoveryRoot(args[index + 1], RequireAbsolutePath(args[index + 2]));
@@ -134,6 +130,18 @@ internal sealed class Program
 
         return new Command(RequireAbsolutePath(profileRoot), steamRoot, discoversMods ? args[1] : null,
             root);
+    }
+
+    // A missing folder must not silently become the installed Steam.
+    internal static string RequireSteamRoot(string path)
+    {
+        var steamRoot = RequireAbsolutePath(path);
+        if (!Directory.Exists(steamRoot))
+        {
+            throw new DirectoryNotFoundException(steamRoot);
+        }
+
+        return steamRoot;
     }
 
     private static string RequireAbsolutePath(string path)
