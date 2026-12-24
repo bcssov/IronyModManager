@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using IronyModManager.Application;
+using IronyModManager.Shared;
 
 namespace IronyModManager.Headless.Ipc;
 
@@ -102,6 +103,7 @@ internal sealed partial class RpcEngine
             if (request == lastImport && ex is OperationCanceledException && work.Token.IsCancellationRequested)
                 return importResult = new("cancelled");
             if (ex is OperationCanceledException or RpcMethodException) throw;
+            if (ex is PatchMismatchException && request.Operation != "apply") return new FileOperation("mismatch");
             if (request.Operation == "preview" && request.Format is "merge" or "compress" or "purgeMerge")
                 return new FileOperation(ex is InvalidOperationException && ex.Message is "space" or "sources" ?
                     ex.Message : ex is InvalidDataException ? "sources" : "destination");

@@ -596,7 +596,7 @@ namespace IronyModManager.Services.Tests
             var output = Path.Combine(slot.Patch, "backup.zip");
             storage.Setup(s => s.CollectionLinks()).Returns([(game.Type, model.Name, model.CollectionId, model.PatchDirectoryName, null)]);
             await Assert.ThrowsAsync<IronyModManager.Shared.PatchCompatibilityException>(() => service.ExportAsync(output, model, true));
-            await Assert.ThrowsAsync<IronyModManager.Shared.PatchCompatibilityException>(() => service.ExportAsync(file, model));
+            await Assert.ThrowsAsync<IronyModManager.Shared.PatchMismatchException>(() => service.ExportAsync(file, model));
             exporter.Verify(s => s.ExportAsync(It.IsAny<ModCollectionExporterParams>()), Times.Once);
         }
 

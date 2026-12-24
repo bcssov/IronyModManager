@@ -5,6 +5,7 @@
     "RemoveFiles": "Diese Dateien und die Sammlung werden gelöscht. Dies lässt sich in der Sammlung nicht rückgängig machen.",
     "Validate": "Erzeugte Dateien werden geprüft…",
     "Ownership": "Ziel oder Eigentümer nicht verifizierbar. Prüfe gleiche Namen, geänderte Dateien und geöffnete Archive.",
+    "Mismatch": "Der Ordner des Patches oder des zusammengeführten Mods fehlt oder passt nicht zu dieser Sammlung. Stelle den zugehörigen Ordner wieder her oder importiere einen früheren Export als neue Sammlung.",
     "NotPacked": "Ohne die Dateien nicht verfügbarer Mods gespeichert. Diese Mods bleiben in der Sammlungsliste:",
     "NoSources": "Keine lesbaren Mods. Prüfe die Quelldateien und aktualisiere die Ansicht.",
     "Compressing": "Mods werden komprimiert…",

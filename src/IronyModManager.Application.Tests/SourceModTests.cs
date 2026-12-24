@@ -41,8 +41,8 @@ public sealed partial class GameWorkspaceProfileTests
             Start();
         }
 
-        public string Data { get; }
-        public string Local { get; }
+        public string Data { get; set; }
+        public string Local { get; set; }
         public string Workshop { get; }
         public string Custom { get; }
         // Steam registration lists only Workshop folders that exist at start.
@@ -72,8 +72,10 @@ public sealed partial class GameWorkspaceProfileTests
             prefs.Game = "Fixture";
             Storage.SetPreferences(prefs);
             var selected = Game;
-            if ((selected.CustomModDirectory ?? "") != Custom)
+            // Saved settings also keep the data folder, which a test can move.
+            if ((selected.CustomModDirectory ?? "") != Custom || selected.UserDirectory != Data)
             {
+                selected.UserDirectory = Data;
                 selected.CustomModDirectory = Custom;
                 Assert.True(Get<IGameService>().Save(selected));
             }

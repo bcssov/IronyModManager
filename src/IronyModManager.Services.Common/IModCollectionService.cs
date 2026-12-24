@@ -197,6 +197,13 @@ namespace IronyModManager.Services.Common
         [GameStateSafetyExempt("Recovery verifies the original game and safety state before touching a patch.")]
         void RecoverCollectionWork(string profile);
 
+        /// <summary>
+        /// Update the stored folder identity of patches whose data folder was moved or restored. Exact ownership proof only.
+        /// </summary>
+        /// <returns><c>true</c> if the profile changed.</returns>
+        [GameStateSafetyExempt("Runs after an authoritative scan and checks the lock and ownership itself.")]
+        bool AcceptMovedPatches(IGame game, string profile);
+
         /// <summary>Commit one reviewed edit, including any associated patch work.</summary>
         [GameStateSafetyExempt("Profile-only edits do not depend on discovery. The service gates physical work separately.")]
         CollectionEditOutcome EditStoredCollections(IGame game, IReadOnlyList<(string Id, string Name, bool Selected)> expected,

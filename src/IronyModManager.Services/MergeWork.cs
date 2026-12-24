@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using IronyModManager.IO.Common;
+using IronyModManager.Shared;
 using IronyModManager.IO.Common.Readers;
 using IronyModManager.Models.Common;
 
@@ -90,6 +91,7 @@ internal sealed partial class CollectionPatchWork
             using var input = guard.OpenReportInput(receipt);
             if (input.Length > 32 << 20 || model.MergedFolderName != leaf) throw new IOException();
             var old = JsonSerializer.Deserialize<Artifact>(input) ?? throw new IOException();
+            old = Relocate(job,old,directory,location);
             if (registry == null && old.RegistryId != null)
             {
                 // The folder alone proves the output. Its old registration files stay untouched.
@@ -99,7 +101,7 @@ internal sealed partial class CollectionPatchWork
             VerifyArtifact(job,old);
             VerifyFolder(location,old.Directory);
             CheckTree(location,token);
-            if (old.Digest != Fingerprint(location,token)) throw new IOException();
+            if (old.Digest != Fingerprint(location,token)) throw new PatchMismatchException();
             foreach (var entry in old.Registrations)
             {
                 token.ThrowIfCancellationRequested();
@@ -124,6 +126,25 @@ internal sealed partial class CollectionPatchWork
             if (!names.Add(file) || present[file].Any(x=>x!=file || !previous.Contains(x))) throw new IOException();
         }
         return job with { Merge = plan };
+    }
+
+    // The recorded folder identities change when any part of the data folder is moved or restored, so they are read again.
+    // The caller still compares the owner, the name and the complete content. The profile record is replaced when the operation commits.
+    private Artifact Relocate(ImportPlan job,Artifact old,string directory,string location)
+    {
+        if (!Exists(location,true) || old.Owner != job.Owner || old.Leaf != job.Merge.Leaf) throw new PatchMismatchException();
+        return old with
+        {
+            Root = job.Root, Directory = PatchCompatibility.DirectoryId(location),
+            RegistryId = directory == null || old.RegistryId == null ? old.RegistryId : job.Merge.RegistryId,
+            Registrations = directory == null ? old.Registrations : [.. old.Registrations.Select(item =>
+            {
+                CheckLeaf(item.File);
+                if (!Exists(Path.Combine(directory,item.File),false)) throw new PatchMismatchException();
+                var present = Observe(directory,item.File);
+                return present.Proof.Digest == item.Proof.Digest ? present : throw new PatchMismatchException();
+            })]
+        };
     }
 
     private ImportPlan PrepareMerge(ImportPlan job)

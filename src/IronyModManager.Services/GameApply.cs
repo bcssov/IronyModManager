@@ -31,31 +31,31 @@ public partial class ModService
         return null;
     }
 
-    public bool CanPrepareLaunch(IGame game, IModCollection active, string profile)
+    public string LaunchFailure(IGame game, IModCollection active, string profile)
     {
         var work = new CollectionPatchWork(profile);
         using var lease = work.Lock(game);
-        if (work.Pending) return false;
-        if (active == null) return true;
+        if (work.Pending) return "ownership";
+        if (active == null) return null;
         var path = GetPatchModDirectory(game, active);
         var probe = Reader.ProbeSource(path);
-        if (probe.Kind == SourceKind.Absent) return true;
-        if (probe.Kind != SourceKind.Directory) return false;
-        return VerifiedLaunchPatch(game, active, path);
+        if (probe.Kind == SourceKind.Absent) return null;
+        if (probe.Kind != SourceKind.Directory) return "ownership";
+        return PatchFailure(game, active, path);
     }
 
-    private bool VerifiedLaunchPatch(IGame game, IModCollection active, string path)
+    private string PatchFailure(IGame game, IModCollection active, string path)
     {
         try
         {
             CheckReportPatch(game, active, path);
             new PatchCompatibility().CheckReportRoot(path, true);
-            return true;
+            return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             logger.Error(ex);
-            return false;
+            return ex is PatchMismatchException ? "mismatch" : "ownership";
         }
     }
 
@@ -98,7 +98,7 @@ public partial class ModService
             if (probe.Kind != SourceKind.Absent)
             {
                 if (probe.Kind != SourceKind.Directory) return new("ownership");
-                if (!VerifiedLaunchPatch(game, active, path)) return new("ownership");
+                if (PatchFailure(game, active, path) is string refused) return new(refused);
                 if (ModWriter.ModDirectoryExists(new ModWriterParameters { RootDirectory = path }))
                 {
                     var patch = GeneratePatchModDescriptor(installed, game, leaf);
@@ -136,9 +136,10 @@ public partial class ModService
                             attributes = pin.Attributes;
                             if (!internalFile)
                             {
+                                // The patch folder is already proven. After a move its registration still holds the old path.
                                 var parsed = Mapper.Map<IMod>(ModParser.Parse(text.Split('\n'), MapDescriptorModType(game.ModDescriptorType), new ModParserArgs()));
                                 if (parsed.Name != leaf || string.IsNullOrEmpty(parsed.FileName) ||
-                                    Path.GetFullPath(parsed.FileName, game.UserDirectory) != Path.GetFullPath(path))
+                                    Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(parsed.FileName, game.UserDirectory))) != leaf)
                                     throw new IOException();
                             }
                         }

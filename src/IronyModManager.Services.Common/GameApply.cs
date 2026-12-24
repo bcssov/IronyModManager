@@ -10,7 +10,7 @@ public sealed record GameRun(string Status, int Written = 0, int Unchanged = 0, 
 
 public interface IGameApply
 {
-    bool CanPrepareLaunch(IGame game, IModCollection active, string profile);
+    string LaunchFailure(IGame game, IModCollection active, string profile);
     string CheckDispatch(IGame game, string mode);
     GameRun ApplyOrder(IGame game, IModCollection active, IMod[] enabled, IMod[] installed,
         string profile, Func<bool> current, Action commit, Action<string> phase, CancellationToken token);
