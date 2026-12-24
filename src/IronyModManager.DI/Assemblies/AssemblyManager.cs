@@ -18,6 +18,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.Loader;
+using System.Threading;
 
 namespace IronyModManager.DI.Assemblies
 {
@@ -37,6 +38,11 @@ namespace IronyModManager.DI.Assemblies
         /// The type cache
         /// </summary>
         private static readonly ConcurrentDictionary<string, Type> typeCache = new ConcurrentDictionary<string, Type>();
+
+        /// <summary>
+        /// Not zero once the handlers are registered.
+        /// </summary>
+        private static int handlersRegistered;
 
         #endregion Fields
 
@@ -147,8 +153,10 @@ namespace IronyModManager.DI.Assemblies
         internal static void RegisterHandlers()
         {
             // The event belongs to the process. Each new container must not add another handler.
-            AppDomain.CurrentDomain.AssemblyResolve -= ResolveAssembly;
-            AppDomain.CurrentDomain.AssemblyResolve += ResolveAssembly;
+            if (Interlocked.Exchange(ref handlersRegistered, 1) == 0)
+            {
+                AppDomain.CurrentDomain.AssemblyResolve += ResolveAssembly;
+            }
         }
 
         /// <summary>
