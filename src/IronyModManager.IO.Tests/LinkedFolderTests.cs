@@ -267,6 +267,27 @@ public sealed class LinkedFolderTests : IDisposable
         finally { Unlink(At("disk")); }
     }
 
+    // Windows follows this link, but .NET reports a wrong target. The folder behind it cannot be checked for markers.
+    [Fact]
+    public void A_source_below_a_link_that_cannot_be_resolved_is_refused()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        Directory.CreateDirectory(At("real", "mod"));
+        var drive = Path.GetPathRoot(root.FullName);
+        var device = new StringBuilder(1024);
+        Assert.NotEqual(0u, QueryDosDevice(drive.TrimEnd('\\'), device, 1024));
+        Link(At("link"), $@"\\?\GLOBALROOT{device}\{Path.GetRelativePath(drive, At("real"))}");
+        try
+        {
+            Assert.True(Directory.Exists(At("link", "mod")));
+            VerifySource(At("link", "mod"), true);
+        }
+        finally { Unlink(At("link")); }
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "QueryDosDeviceW")]
+    private static extern uint QueryDosDevice(string name, StringBuilder target, uint length);
+
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetVolumeNameForVolumeMountPointW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetVolumeNameForVolumeMountPoint(string path, StringBuilder name, uint length);
