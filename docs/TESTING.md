@@ -98,7 +98,7 @@ Use Release, one MSBuild worker, and the repository's `net10.0` test target for 
 
 ### Running suites at the same time
 
-After the test projects are built one by one, their suites can run at the same time with `--no-build`, also in two working trees. Each process has its own folders. For timing measurements, compare only runs with the same load.
+After the test projects are built one by one, their suites can run at the same time with `--no-build`, also in two working trees. Each process has its own folders. For timing measurements, compare only runs with the same load. On Linux and macOS, run only one Headless suite at a time for each user account, because they share the migration lock.
 
 The Headless tests run in parallel by themselves. Put new tests into the class of their area, and start a new class when one takes much longer than the others.
 
