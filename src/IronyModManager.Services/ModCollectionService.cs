@@ -254,7 +254,7 @@ namespace IronyModManager.Services
                 var slot = new OwnershipSlot(root, target.Leaf, model.OwnershipId, null);
                 if (model.OwnershipRoot != root.Id)
                 {
-                    if (PatchOwnership.Exists(slot.Patch, true)) throw new PatchCompatibilityException();
+                    if (PatchOwnership.Exists(slot.Patch, true)) throw new PatchMismatchException();
                     using var unowned = new PatchCompatibility().Acquire(target);
                     continue;
                 }
@@ -267,7 +267,7 @@ namespace IronyModManager.Services
                 verified = slot.Patch;
             }
 
-            if (model.OwnershipRoot != null && verified == null) throw new PatchCompatibilityException();
+            if (model.OwnershipRoot != null && verified == null) throw new PatchMismatchException();
             return verified;
         }
 
@@ -756,7 +756,7 @@ namespace IronyModManager.Services
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
             {
-                result = new(work.Admitted ? "failed" : "unavailable");
+                result = new(work.Admitted ? "failed" : ex is PatchMismatchException ? "mismatch" : "unavailable");
             }
             catch (OperationCanceledException)
             {
@@ -835,7 +835,12 @@ namespace IronyModManager.Services
                         if (!CanModify()) return new("blocked");
                         work.Prepare(game, source, newOwner, location, newPatch, newId ?? source.CollectionId, token);
                     }
-                    else if (source.OwnershipRoot != null) return new("blocked");
+                    else if (source.OwnershipRoot != null)
+                    {
+                        // As in v1, a collection can be deleted after its patch folder. An unavailable disk is not a deleted folder.
+                        if (gameStateSafetyService?.IsLocked(game) != false) return new("blocked");
+                        if (operation != "delete" || !work.RootReadable(game, source.OwnershipRoot)) return new("mismatch");
+                    }
                 }
 
                 if (operation == "delete") all.Remove(catalog[index]);

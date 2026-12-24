@@ -103,11 +103,49 @@ internal sealed partial class CollectionPatchWork(string profile)
         return result;
     }
 
+    // Finds collections whose patch exists in one configured root, but not in the folder their profile row names.
+    // The data folder was then moved, or restored from a copy. Nothing is written here.
+    public (IModCollection Row, PhysicalRoot Root)[] Relocated(IGame game, IEnumerable<IModCollection> rows)
+    {
+        var dataId = PatchCompatibility.RootId(game.UserDirectory);
+        var roots = Roots(game).Select(r => new PhysicalRoot(game.UserDirectory, dataId, r, PatchCompatibility.RootId(r)))
+            .DistinctBy(r => r.Id).ToArray();
+        var moved = new List<(IModCollection, PhysicalRoot)>();
+        foreach (var row in rows)
+        {
+            var leaf = CollectionPatch.Leaf(row);
+            if (!CollectionPatch.Valid(leaf) || leaf.Length == CollectionPatch.Prefix.Length || leaf.EndsWith('.')) continue;
+            try
+            {
+                var found = roots.Where(r => Exists(Path.Combine(r.Path, leaf), true)).Take(2).ToArray();
+                if (found.Length == 1 && found[0].Id != row.OwnershipRoot) moved.Add((row, found[0]));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // Keeps its stored identity.
+        }
+        return [.. moved];
+    }
+
+    // The random owner ID, the exact folder name and the marker prove whose patch this is. A name alone never does.
+    public bool Belongs(IModCollection row, PhysicalRoot root)
+    {
+        try
+        {
+            ownership.VerifyCommitted(new OwnershipSlot(root, CollectionPatch.Leaf(row), row.OwnershipId, null));
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    // A deleted patch folder is only certain when the folder that would hold it can be read.
+    // Unreadable roots already failed when the lock was taken.
+    public bool RootReadable(IGame game, string stored) => locked.Any(r => r.Id == stored ||
+        r.Path == Path.Combine(Path.TrimEndingDirectorySeparator(Path.GetFullPath(game.UserDirectory)), Shared.Constants.ModDirectory));
+
     public void Prepare(IGame game, IModCollection model, Guid newOwner, string source, string destinationKey, string id, CancellationToken token)
     {
         var root = Path.GetDirectoryName(source);
         var binding = locked.First(r => r.Path == root);
-        if (model.OwnershipRoot != binding.Id) throw new IOException("Unverified patch location.");
+        if (model.OwnershipRoot != binding.Id) throw new PatchMismatchException();
         var original = new OwnershipSlot(binding, Path.GetFileName(source), model.OwnershipId, null);
         var previous = ownership.VerifyCommitted(original);
         var transaction = SequentialGuidGenerator.Shared.Next();

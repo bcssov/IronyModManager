@@ -5,6 +5,7 @@
     "RemoveFiles": "Ces fichiers et la collection seront supprimés. Annuler dans la collection ne les restaurera pas.",
     "Validate": "Vérification des fichiers générés…",
     "Ownership": "Impossible de vérifier la destination ou son propriétaire. Vérifiez les noms identiques, les fichiers modifiés et les archives ouvertes.",
+    "Mismatch": "Le dossier du patch ou du mod fusionné est absent ou ne correspond pas à cette collection. Restaurez le dossier qui lui appartient ou importez un export antérieur comme nouvelle collection.",
     "NotPacked": "Enregistré sans les fichiers des mods indisponibles. Ces mods restent dans la liste de la collection :",
     "NoSources": "Aucun mod lisible. Vérifiez les fichiers sources et actualisez la vue.",
     "Compressing": "Compression des mods…",

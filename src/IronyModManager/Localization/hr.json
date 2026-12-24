@@ -5,6 +5,7 @@
     "RemoveFiles": "Ove datoteke i kolekcija bit će obrisane. Poništavanje u kolekciji ne može ih vratiti.",
     "Validate": "Provjera generiranih datoteka…",
     "Ownership": "Nije moguće potvrditi odredište ili vlasništvo. Provjeri ista imena, izmijenjene datoteke i otvorene arhive.",
+    "Mismatch": "Mapa patcha ili spojenog moda nedostaje ili ne odgovara ovoj kolekciji. Vrati mapu koja joj pripada ili uvezi raniji izvoz kao novu kolekciju.",
     "NotPacked": "Spremljeno bez datoteka nedostupnih modova. Ti modovi ostaju na popisu kolekcije:",
     "NoSources": "Nema čitljivih modova. Provjeri izvorne datoteke i osvježi prikaz.",
     "Compressing": "Sažimanje modova…",

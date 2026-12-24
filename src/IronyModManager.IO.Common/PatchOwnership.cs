@@ -138,11 +138,13 @@ public sealed class PatchOwnership
     {
         CheckSlot(slot, false);
         if (!Exists(slot.Slot, true) || !Exists(slot.OwnerPath, false) || new FileInfo(slot.OwnerPath).Length > 4096)
-            throw new PatchCompatibilityException();
-        var record = JsonSerializer.Deserialize<OwnerRecord>(File.ReadAllBytes(slot.OwnerPath), json);
+            throw new PatchMismatchException();
+        OwnerRecord record;
+        try { record = JsonSerializer.Deserialize<OwnerRecord>(File.ReadAllBytes(slot.OwnerPath), json); }
+        catch (JsonException) { throw new PatchMismatchException(); }
         if (record == null || record.TransactionId == Guid.Empty || !Matches(slot.OwnerPath, Record(slot, record.TransactionId, false)))
-            throw new PatchCompatibilityException();
-        if (Exists(slot.Patch, true) && !Matches(slot.Marker, Marker)) throw new PatchCompatibilityException();
+            throw new PatchMismatchException();
+        if (Exists(slot.Patch, true) && !Matches(slot.Marker, Marker)) throw new PatchMismatchException();
         return record.TransactionId;
     }
 

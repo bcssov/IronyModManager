@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using IronyModManager.IO.Common;
+using IronyModManager.Shared;
 using IronyModManager.IO.Common.Readers;
 using IronyModManager.Models.Common;
 using IronyModManager.Services.Common;
@@ -199,7 +200,7 @@ public partial class ModService
             root, PatchCompatibility.RootId(root));
         var slot = new OwnershipSlot(physical, CollectionPatch.Leaf(active), active.OwnershipId, PatchCompatibility.DirectoryId(path));
         var ownership = new PatchOwnership();
-        if (active.OwnershipRoot != physical.Id) throw new IOException("Unverified patch location.");
+        if (active.OwnershipRoot != physical.Id) throw new PatchMismatchException();
         ownership.VerifyCommitted(slot);
     }
 }

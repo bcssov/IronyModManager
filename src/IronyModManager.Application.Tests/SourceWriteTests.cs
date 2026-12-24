@@ -518,7 +518,7 @@ public sealed partial class GameWorkspaceProfileTests
         var held = await Task.Run(() => new PatchCompatibility().Acquire(new PatchTarget(game.Local, null, OptionalRoot: true, GameData: game.Data)));
         try
         {
-            Assert.Throws<PatchCompatibilityException>(() => apply.CanPrepareLaunch(selected, active, profile.FullName));
+            Assert.Throws<PatchCompatibilityException>(() => apply.LaunchFailure(selected, active, profile.FullName));
             Assert.Throws<PatchCompatibilityException>(() => apply.Dispatch(selected, profile.FullName, false, Current));
             Assert.NotEqual("saved", Dlc(review.Evidence, [false]).Status);
             Assert.NotEqual("applied", apply.ApplyOrder(selected, active, installed, installed, profile.FullName, Current, () => { }, _ => { }, default).Status);
@@ -527,7 +527,7 @@ public sealed partial class GameWorkspaceProfileTests
         }
         finally { held.Dispose(); }
 
-        Assert.True(apply.CanPrepareLaunch(selected, active, profile.FullName));
+        Assert.Null(apply.LaunchFailure(selected, active, profile.FullName));
         Assert.False(apply.Dispatch(selected, profile.FullName, false, Current));
         Assert.True(asked);
         Assert.Equal("saved", Dlc(review.Evidence, [false]).Status);

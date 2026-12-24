@@ -5,6 +5,7 @@
     "RemoveFiles": "These files and the collection will be deleted. Collection Undo cannot restore them.",
     "Validate": "Checking generated files…",
     "Ownership": "Cannot verify the destination or its ownership. Check for matching names, changed files and open archives.",
+    "Mismatch": "The patch or merged mod folder is missing or does not match this collection. Restore the folder that belongs to it, or import an earlier export as a new collection.",
     "NotPacked": "Saved without the files of unavailable mods. These mods stay in the collection list:",
     "NoSources": "No readable mods. Check the source files and refresh.",
     "Compressing": "Compressing mods…",

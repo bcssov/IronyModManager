@@ -35,7 +35,7 @@ internal sealed partial class CollectionPatchWork
             var target = new OwnershipSlot(root, key, model.OwnershipId, null);
             if (existing != null || model.OwnershipRoot != null)
             {
-                if (model.OwnershipRoot != root.Id) throw new IOException();
+                if (model.OwnershipRoot != root.Id) throw new PatchMismatchException();
                 record = ownership.VerifyCommitted(target);
                 if (existing != null) CheckTree(existing, token);
             }

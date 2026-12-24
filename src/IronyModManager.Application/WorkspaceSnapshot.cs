@@ -146,10 +146,20 @@ public sealed partial class GameWorkspace
                     if (selected?.Abrv != game.Abrv) throw new DiscoveryException("expired", "Game changed.");
                     ApplyRoot(selected, root);
                     if (SourceKey(selected) != SourceKey(game)) throw new DiscoveryException("expired", "Sources changed.");
-                    if (library?.Stamp != current.Stamp)
+                    // A moved or restored data folder keeps its patches. The saved rows change, so read them again,
+                    // but only after pending edits are durable. Members stay the same, and so does their Undo history.
+                    var accepted = scanned.IsAuthoritative && reason == null && root == null && catalogProfile != null &&
+                        !recoveryRequired && Drain() && collections.AcceptMovedPatches(selected, catalogProfile);
+                    if (library?.Stamp != current.Stamp || accepted)
                     {
-                        history.Clear();
-                        library = ReadLibrary(current.Stamp, root, token);
+                        if (library?.Stamp != current.Stamp) history.Clear();
+                        if (accepted)
+                        {
+                            // The profile already changed. A cancelled or failed read must not keep the old rows.
+                            library = null;
+                            projection = null;
+                        }
+                        library = ReadLibrary(current.Stamp, root, accepted ? CancellationToken.None : token);
                     }
                     if (library.Active != null)
                         projection = Resolve(library.Active, installed, scanned.IsAuthoritative ? "current" : "cached", token);
