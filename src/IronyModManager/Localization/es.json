@@ -5,6 +5,7 @@
     "RemoveFiles": "Se eliminarán estos archivos y la colección. Deshacer en la colección no los restaurará.",
     "Validate": "Comprobando los archivos generados…",
     "Ownership": "No se puede verificar el destino o su propiedad. Revisa los nombres coincidentes, los archivos modificados y los archivos comprimidos abiertos.",
+    "NotPacked": "Guardado sin los archivos de los mods no disponibles. Estos mods siguen en la lista de la colección:",
     "NoSources": "No hay mods legibles. Comprueba los archivos de origen y actualiza la vista.",
     "Compressing": "Comprimiendo mods…",
     "Files": "Archivo de colección",

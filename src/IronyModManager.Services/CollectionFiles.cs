@@ -28,6 +28,7 @@ public partial class ModCollectionService : ICollectionFileService
         var sources = new Dictionary<string,PortableAsset>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         var payloads = new OutgoingPayloadNames();
         var output = new List<PortableMember>();
+        var skipped = new List<string>();
         for (var i = 0; i < members.Length; i++)
         {
             token.ThrowIfCancellationRequested();
@@ -41,7 +42,11 @@ public partial class ModCollectionService : ICollectionFileService
                 continue;
             }
             string bundle = null;
-            if (whole && !mod.IsVirtual)
+            // As in v1, a mod whose path does not exist stays in the list without its files. One that exists but
+            // cannot be read still stops the export, and so does a listed mod whose disk drops out meanwhile.
+            if (whole && (mod.IsVirtual || !mod.IsValid && !File.Exists(mod.FullPath) && !Directory.Exists(mod.FullPath)))
+                skipped.Add(new[] { mod.Name, mod.DescriptorFile, "—" }.First(n => !string.IsNullOrWhiteSpace(n)));
+            else if (whole)
             {
                 if (!mod.IsValid || string.IsNullOrEmpty(mod.FullPath)) throw new IOException();
                 if (!sources.TryGetValue(mod.FullPath, out var item))
@@ -55,7 +60,6 @@ public partial class ModCollectionService : ICollectionFileService
             output.Add(new(slot.Descriptor, slot.Name, null, slot.Source?.SteamId,
                 slot.Source?.ParadoxId, (int)slot.Fields, slot.Source != null, bundle));
         }
-        if (whole && sources.Count == 0) throw new InvalidDataException();
         var order = new PortableOrder(format, model.Name, external ? game.ParadoxGameId : game.Type, output.ToArray(), model.PatchModEnabled);
         var patch = format is "native" or "whole";
         IReadOnlyCollection<PatchTarget> targets = patch ? GetPatchTargets(game, true, false, GetPatchModDirectory(game, model)) : [];
@@ -65,9 +69,10 @@ public partial class ModCollectionService : ICollectionFileService
         var folder = patch ? ResolveExportSource(game, model, targets) : null;
         Files.Write(target, order, folder, sources.Values, token);
         if (patch && folder != ResolveExportSource(game, model, targets)) throw new IOException();
-        return new(format, model.Name, game.Type, game.Type, model.Name, output.Count, members.Count(m => !m.IsVirtual),
-            members.Count(m => m.IsVirtual), 0, 0, model.PatchModEnabled, folder != null, 0, sources.Count, 0,
-            false, false, true, members.Length - output.Count);
+        return new(format, model.Name, game.Type, game.Type, model.Name, output.Count, whole ? output.Count - skipped.Count : members.Count(m => !m.IsVirtual),
+            whole ? skipped.Count : members.Count(m => m.IsVirtual), 0, 0, model.PatchModEnabled, folder != null, 0, sources.Count, 0,
+            false, false, true, members.Length - output.Count,
+            Skipped: whole ? skipped.Take(32).Select(n => n.Length > 256 ? n[..256] : n).ToArray() : null);
     }
 
     public FileProposal Preview(IGame game, string path, string format, string name, IModCollection[] rows,

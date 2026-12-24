@@ -16,6 +16,7 @@ namespace IronyModManager.Shared
             public const string RemoveFiles = Prefix + "RemoveFiles";
             public const string Validate = Prefix + "Validate";
             public const string Ownership = Prefix + "Ownership";
+            public const string NotPacked = Prefix + "NotPacked";
             public const string NoSources = Prefix + "NoSources";
             public const string Compressing = Prefix + "Compressing";
             public const string Files = Prefix + "Files";

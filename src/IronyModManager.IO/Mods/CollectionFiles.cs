@@ -231,7 +231,8 @@ public partial class ModCollectionExporter
         }
         if (order?.Format == "native" && order.Members.Any(m => m.Bundle != null) &&
             !bundles.SetEquals(order.Members.Select(m => m.Bundle).Where(key => key != null))) throw new InvalidDataException();
-        if (order == null || assets != 0 && bundles.Count == 0 || order.Members.Any(m => m.Bundle != null && !bundles.Contains(m.Bundle)))
+        // An archive can hold no mod at all when none of them existed during the export, in v1 too.
+        if (order == null || order.Members.Any(m => m.Bundle != null && !bundles.Contains(m.Bundle)))
             throw new InvalidDataException();
         NativeFormat.Inspect(input);
         return order with { Patch = hasPatch || marker, PatchBytes = bytes, ModBytes = assets, Bundles = bundles.Order(StringComparer.Ordinal).ToArray(), ArchiveDescriptors = archives };

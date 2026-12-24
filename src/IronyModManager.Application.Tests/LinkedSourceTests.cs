@@ -325,6 +325,62 @@ public sealed partial class GameWorkspaceProfileTests
     }
 
     [Theory]
+    [InlineData("folder")]
+    [InlineData("archive")]
+    [InlineData("drive")]
+    [InlineData("all")]
+    public async Task A_whole_export_skips_mods_that_do_not_exist_and_names_them(string kind)
+    {
+        using var linked = new LinkedGame(this, ModDescriptorType.DescriptorMod);
+        var game = linked.Game;
+        // The missing mod is in the middle, so a lost place would show.
+        linked.Register("extra", "Extra", kind switch
+        {
+            "archive" => Path.Combine(game.Custom, "extra.zip"),
+            "drive" when OperatingSystem.IsWindows() => Enumerable.Range('F', 21).Select(c => (char)c + @":\").Last(d => !Directory.Exists(d)) + @"mods\extra",
+            _ => Path.Combine(game.Custom, "extra")
+        });
+        linked.Mod(game.Custom, "last", "Last");
+        if (kind == "all")
+        {
+            game.Workspace.StopSources();
+            foreach (var mod in new[] { linked.One, linked.Steam, linked.Zulu, Path.Combine(game.Custom, "last") }) Directory.Delete(mod, true);
+        }
+        string[] names = ["One", "Steam", "Zulu", "Extra", "Last"], missing = kind == "all" ? names : ["Extra"];
+        game.Restart();
+        await game.Healthy();
+        Assert.Equal(names.Select(n => n + (missing.Contains(n) ? ":invalid" : ":available")), game.Members());
+
+        var package = Path.Combine(profile.FullName, "package.zip");
+        using (var output = File.Create(package))
+        {
+            var export = game.Workspace.ReviewFile(Scope(game), null, profile.FullName, "whole", null, null, output, default);
+            Assert.Equal("ready", export.Status);
+            Assert.Equal(missing, export.Review.Skipped);
+            Assert.Equal((5, 5 - missing.Length, missing.Length, 5 - missing.Length),
+                (export.Review.Members, export.Review.Resolved, export.Review.Missing, export.Review.Bundles));
+        }
+        using (var zip = ZipFile.OpenRead(package))
+            Assert.Equal(kind == "all" ? [] : ["111.txt", "last.txt", "one.txt", "zulu.txt"],
+                zip.Entries.Where(e => e.FullName.Contains("/common/")).Select(e => e.Name).Order(StringComparer.Ordinal));
+
+        Assert.Equal("preview", game.Workspace.ReviewFile(Scope(game), null, profile.FullName, null, package, "Imported", null, default).Status);
+        Assert.Equal("changed", (await ApplyReviewed(game)).Status);
+        await Select(game, "Imported");
+        Assert.Equal(names, game.Members().Select(m => m.Split(':')[0].Split(") ").Last()));
+    }
+
+    [Fact]
+    public async Task A_whole_export_does_not_skip_a_mod_that_exists_but_cannot_be_read()
+    {
+        using var linked = new LinkedGame(this, ModDescriptorType.DescriptorMod);
+        await linked.Game.Healthy();
+        using (Break(linked.Zulu, "denied"))
+        using (var output = new MemoryStream())
+            Assert.ThrowsAny<Exception>(() => linked.Game.Workspace.ReviewFile(Scope(linked.Game), null, profile.FullName, "whole", null, null, output, default));
+    }
+
+    [Theory]
     [InlineData("custom")]
     [InlineData("workshop")]
     [InlineData("workshop-mod")]
