@@ -138,6 +138,26 @@ public sealed partial class EngineProcessTests
         Assert.Empty(Directory.GetFileSystemEntries(parent));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Migration_refuses_a_steam_folder_that_does_not_exist(bool absolute)
+    {
+        var source = NewDirectory("source");
+        var parent = NewDirectory("destination");
+        WriteExecutionFixture(Path.Combine(source, "Database_1.28.json"), "Original", "2026-01-01T00:00:00Z");
+        var token = await MigrationToken(source, "1.28");
+        var steam = absolute ? Path.Combine(root, "missing-steam") : "missing-steam";
+
+        var run = await RunCommand(HostDirectory, ["migrate-profile", source, "--schema", "1.28", "--profile-root", parent,
+            "--expect", token, "--confirm", "--steam-root", steam]);
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Contains("missing-steam", run.Error);
+        Assert.DoesNotContain("\"review\":", run.Error);
+        Assert.Empty(Directory.GetFileSystemEntries(parent));
+    }
+
     [Fact]
     public async Task Migration_revalidates_the_legacy_source_after_staging()
     {

@@ -30,7 +30,7 @@ internal sealed class ProfileMigrationCommand
             switch (args[index])
             {
                 case "--steam-root" when steam == null && index + 1 < args.Length:
-                    steam = args[++index];
+                    steam = Program.RequireSteamRoot(args[++index]);
                     break;
                 case "--schema" when schema == null && index + 1 < args.Length:
                     schema = args[++index];
