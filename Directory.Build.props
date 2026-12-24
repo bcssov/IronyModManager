@@ -11,6 +11,10 @@
 		<ProduceReferenceAssembly>false</ProduceReferenceAssembly>
 		<ErrorOnDuplicatePublishOutputFiles>false</ErrorOnDuplicatePublishOutputFiles>
 	</PropertyGroup>
+	<ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
+		<!-- Keeps every test process and its child processes out of the real game, Steam and application data folders. -->
+		<Compile Include="$(MSBuildThisFileDirectory)src/TestIsolation.cs" Link="TestIsolation.cs" />
+	</ItemGroup>
 	<PropertyGroup Label="BasePath">
 		<SolutionDir Condition="'$(SolutionDir)'==''">$(MSBuildThisFileDirectory)</SolutionDir>
 	</PropertyGroup>

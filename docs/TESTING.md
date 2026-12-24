@@ -36,6 +36,19 @@ The Irony-specific attribute has existed since 2020. Its `Reason` records the in
 
 Coverage is descriptive, not a contribution KPI. AI-assisted contributors are encouraged to add focused characterization or regression tests when they change unit-testable behavior. Do not remove or bypass an exclusion without understanding its Reason and intended testing layer. If actual tooling contradicts this documented policy, report the discrepancy rather than silently redefining the denominator.
 
+## Folder isolation
+
+`src/TestIsolation.cs` is compiled into every `*.Tests` project by `Directory.Build.props`. A new test or test project needs no setup of its own.
+
+- Before the first test, each test process moves its user folders to one disposable folder in the temporary directory. Child processes inherit this. It covers Documents, local and roaming application data, Steam, engine logs and the default v1 profile. On Windows it also covers the migration lock.
+- If one of these still points to a real folder, every test in the project fails. This also happens when Windows keeps Documents at a fixed path outside the user folder.
+- After the last test, the names and times in the few real folders where Irony writes are compared with the start. A change makes the run fail even if all tests passed. Irony or a game running at the same time can cause this too.
+- Reading a real folder through a path written in a test is not detected. Use temporary folders for all explicit paths.
+- On Linux and macOS the migration lock is in the home folder of the account, which cannot be redirected.
+- `FUNCTIONAL_TEST` builds are not isolated, because they read installed games on purpose.
+
+`IRONY_STEAM_ROOT` replaces the installed Steam and turns off the GOG lookup. It exists for tests. An existing `--steam-root` folder has priority.
+
 ## Validation scope
 
 Validation scope must match change scope. Relevant regression confidence matters more than maximizing the number of unrelated tests executed. A full regression gate required by an earlier high-blast-radius task does not automatically carry forward into a later narrow follow-up.

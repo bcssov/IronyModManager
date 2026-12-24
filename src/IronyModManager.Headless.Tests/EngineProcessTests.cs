@@ -290,7 +290,8 @@ public sealed partial class EngineProcessTests : IDisposable
         if (args.FirstOrDefault() == "migrate-profile")
         {
             startInfo.ArgumentList.Add("--steam-root");
-            startInfo.ArgumentList.Add(Path.Combine(root, "fixture-steam"));
+            // The engine ignores a Steam folder that does not exist and looks for the installed one.
+            startInfo.ArgumentList.Add(Directory.CreateDirectory(Path.Combine(root, "fixture-steam")).FullName);
         }
         startInfo.Environment["IRONY_GAME_DATA_PARENT"] = Path.Combine(root, "fixture-games");
         startInfo.Environment["IRONY_ENGINE_DIAGNOSTICS_ROOT"] = DiagnosticsRoot;
