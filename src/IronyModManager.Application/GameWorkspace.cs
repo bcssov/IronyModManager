@@ -76,6 +76,7 @@ public sealed partial class GameWorkspace(IGameService games, IModService mods, 
             // The legacy service can persist settings before the preference. Retire
             // reviewed commands even if the second write throws or returns false.
             RetireGameContext();
+            history.Clear();
             InvalidateInstalled();
             var saved = games.SetSelected(available, requested);
             active = games.GetSelected();

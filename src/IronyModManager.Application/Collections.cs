@@ -130,8 +130,8 @@ public sealed partial class GameWorkspace
 
             if (library?.Stamp != query.Stamp)
             {
-                history.Clear();
                 library = ReadLibrary(query.Stamp, root, token);
+                history.Keep(library.Active?.Info.Id);
                 projection = null;
             }
             if (query.Revision != null && query.Revision != library.Revision)

@@ -153,7 +153,7 @@ public sealed partial class GameWorkspace
             working == null ? null : library.Entries.Select(e => e.Model).ToArray());
         if (result.Status == "changed")
         {
-            history.Committed(command.Operation, source.Members, result.Rows.Single(c => c.CollectionId == source.CollectionId).Members);
+            history.Committed(source.CollectionId, command.Operation, source.Members, result.Rows.Single(c => c.CollectionId == source.CollectionId).Members);
             projection = null;
             library = BuildLibrary(result.Rows, command.Stamp, root, CancellationToken.None);
         }

@@ -60,7 +60,7 @@ public sealed partial class GameWorkspace
             var selecting = draft == null;
             var target = selecting ? games.GetWorkspaceGames().Games.SingleOrDefault(x => x.Game.Abrv == gameId)?.Game : active;
             if (target == null || target.Abrv != gameId) return new("invalid", before);
-            var sourcesChanged = false;
+            var sources = SourceKey(target);
             if (selecting)
             {
                 if (before.ActiveGameId == gameId) return new("unchanged", before);
@@ -68,11 +68,11 @@ public sealed partial class GameWorkspace
             else
             {
                 if (draft == before.Draft) return new("unchanged", before);
+                // Saved arguments need a saved executable. As in v1, store the detected one with them.
+                if (draft.Executable == "" && !string.IsNullOrEmpty(draft.Arguments) &&
+                    (draft.Arguments != before.Draft.Arguments || before.Draft.Executable != ""))
+                    draft = draft with { Executable = before.Defaults.Executable };
                 if (!Valid(draft, before) || draft.RefreshDescriptors && !target.HasDescriptorFiles) return new("invalid", before);
-                // With no explicit data override a different executable may change
-                // the launcher-derived data root even when the draft paths match.
-                sourcesChanged = before.Draft.Data != draft.Data || before.Draft.Custom != draft.Custom ||
-                    draft.Data == "" && draft.Executable != before.Draft.Executable;
                 // The effective model is detached. Never persist diagnostic root overrides.
                 target.ExecutableLocation = draft.Executable;
                 target.UserDirectory = draft.Data;
@@ -101,6 +101,11 @@ public sealed partial class GameWorkspace
             }
 
             RetireGameContext();
+            if (selecting) history.Clear();
+            // Compare the folders in use. A different executable can bring another launcher data folder,
+            // and an explicit path can equal the automatic one.
+            var after = Context(root, out var configured);
+            var sourcesChanged = !selecting && (configured?.Type != target.Type || SourceKey(configured) != sources);
             if (selecting || sourcesChanged) InvalidateInstalled();
             if (sourcesChanged)
             {
@@ -108,7 +113,6 @@ public sealed partial class GameWorkspace
                 safety.Lock(target, GameStateLockReason.ConfigurationChanged, "Workspace sources changed");
             }
 
-            var after = Context(root, out _);
             return new(after.ActiveGameId == gameId && (selecting || after.Draft == draft) ? "changed" : "unconfirmed", after, Rescan: selecting || sourcesChanged);
         }
     }

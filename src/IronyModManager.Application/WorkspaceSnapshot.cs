@@ -152,7 +152,6 @@ public sealed partial class GameWorkspace
                         !recoveryRequired && Drain() && collections.AcceptMovedPatches(selected, catalogProfile);
                     if (library?.Stamp != current.Stamp || accepted)
                     {
-                        if (library?.Stamp != current.Stamp) history.Clear();
                         if (accepted)
                         {
                             // The profile already changed. A cancelled or failed read must not keep the old rows.
@@ -160,6 +159,7 @@ public sealed partial class GameWorkspace
                             projection = null;
                         }
                         library = ReadLibrary(current.Stamp, root, accepted ? CancellationToken.None : token);
+                        history.Keep(library.Active?.Info.Id);
                     }
                     if (library.Active != null)
                         projection = Resolve(library.Active, installed, scanned.IsAuthoritative ? "current" : "cached", token);
