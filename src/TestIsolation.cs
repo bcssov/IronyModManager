@@ -75,7 +75,7 @@ internal static class DisposableFolders
     public static bool Inside(string path) => Path.GetFullPath(path).StartsWith(Root + Path.DirectorySeparatorChar,
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
-    // Reads names and times only, in the few real folders where Irony itself writes.
+    // Reads names, sizes and times only, of the files directly in the few real folders where Irony itself writes.
     public static string[] Observe()
     {
         var folders = new List<string>
@@ -85,19 +85,21 @@ internal static class DisposableFolders
         };
         foreach (var parent in new[] { Real[0], Real[1] }.Select(path => Path.Combine(path, "Paradox Interactive")).Where(Directory.Exists))
             foreach (var game in Directory.GetDirectories(parent))
-                folders.AddRange([Path.Combine(game, "mod"), Path.Combine(game, "irony-mod"), Path.Combine(game, ".irony-game-v1"),
+                folders.AddRange([game, Path.Combine(game, "mod"), Path.Combine(game, "irony-mod"), Path.Combine(game, ".irony-game-v1"),
                     Path.Combine(game, "mod", ".irony-ownership-v1")]);
-        return [.. folders.Select(Describe)];
+        return [.. folders.SelectMany(Describe)];
     }
 
-    private static string Describe(string path)
+    private static string[] Describe(string path)
     {
         try
         {
             var folder = new DirectoryInfo(path);
-            return path + (folder.Exists ? $" {folder.LastWriteTimeUtc:O} {folder.EnumerateFileSystemInfos().Count()}" : " absent");
+            if (!folder.Exists) return [path + " absent"];
+            return [$"{path} {folder.LastWriteTimeUtc:O} {folder.EnumerateFileSystemInfos().Count()}",
+                .. folder.EnumerateFiles().Select(file => $"{file.FullName} {file.Length} {file.LastWriteTimeUtc:O}")];
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return path + " unreadable"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return [path + " unreadable"]; }
     }
 
     private static void Remove()

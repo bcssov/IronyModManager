@@ -42,7 +42,7 @@ Coverage is descriptive, not a contribution KPI. AI-assisted contributors are en
 
 - Before the first test, each test process moves its user folders to one disposable folder in the temporary directory. Child processes inherit this. It covers Documents, local and roaming application data, Steam, engine logs and the default v1 profile. On Windows it also covers the migration lock.
 - If one of these still points to a real folder, every test in the project fails. This also happens when Windows keeps Documents at a fixed path outside the user folder.
-- After the last test, the names and times in the few real folders where Irony writes are compared with the start. A change makes the run fail even if all tests passed. Irony or a game running at the same time can cause this too.
+- After the last test, the few real folders where Irony writes are compared with the start: application data, each game data folder and its `mod`, `irony-mod` and lock folders. The check covers names, sizes and times of the files directly in them, not deeper content such as the files of a patch. A change makes the run fail even if all tests passed. Irony or a game running at the same time can cause this too.
 - Reading a real folder through a path written in a test is not detected. Use temporary folders for all explicit paths.
 - On Linux and macOS the migration lock is in the home folder of the account, which cannot be redirected.
 - `FUNCTIONAL_TEST` builds are not isolated, because they read installed games on purpose.
