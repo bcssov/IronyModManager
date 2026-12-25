@@ -85,7 +85,14 @@ public sealed class ApplicationPreferences(IPreferencesService preferences, Appl
         if (stored.Appearance == value)
             return true;
         stored.Appearance = value;
-        return preferences.Save(stored);
+        try
+        {
+            return preferences.Save(stored);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     // The string overload also changes MathExpression.Culture. Game expression

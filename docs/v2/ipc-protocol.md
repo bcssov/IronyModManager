@@ -72,6 +72,17 @@ Optional capabilities `preferences.locale.get` and `preferences.locale.set` are 
 
 The revision is the exact bundled catalog fingerprint. Set rejects unsupported input with `-32602`, rejected preference persistence with `-32014`, and a mismatched catalog revision with `-32015`. An accepted change is persisted before applying the runtime locale. Calls use the same request dispatch and cancellation path. React refreshes its mounted labels from its local catalog and the accepted locale snapshot. No per-label calls or unsolicited locale notifications are used. See [Task 11 localization](localization-infrastructure.md).
 
+### Application appearance
+
+Optional capabilities `preferences.appearance.get` and `preferences.appearance.set` read and save the appearance of the opened profile.
+
+| Method | Parameters | Result |
+| --- | --- | --- |
+| `preferences.appearance.get` | None | `{ appearance }` with `light`, `dark`, `system` or null when no supported value is stored |
+| `preferences.appearance.set` | `{ appearance }` with `light`, `dark` or `system` | The stored appearance after an accepted save, or for an unchanged selection |
+
+Set rejects any other value with `-32602` and a failed save with `-32014`. A failed save leaves the stored appearance unchanged. The desktop applies an appearance only after the engine confirms it. After an unclear result it reads the stored value and never repeats the save. An engine without the set capability shows no Appearance setting.
+
 ### Bounded desktop requests (#81)
 
 The qualified desktop gives each locale read or write 30 seconds. On timeout it requests cancellation and abandons the ID locally. Only an engine cancellation response received while current confirms cancellation. An uncertain setter permits one automatic `preferences.locale.get` on the same live session. Serialized writes, ordered admission and the single worker place this read after any admitted setter. A valid snapshot establishes effective state, even if different from the requested value. No operation receipt is inferred.
@@ -198,6 +209,7 @@ Each pending request uses its existing cancellation source and a short lock. Dis
 | Queries | Short reads check dispatch. Inspection also checks after probing. Discovery checks before and after the non-cancellable service call and after projection. In-flight service work may finish and affect caches or safety locks. | Request a fresh snapshot if needed. No requested profile write. |
 | `onboarding.complete` | After staging, source revalidation and final destination checks, immediately before the sibling directory move. Cancellation during preparation can wait for those steps. Successful move commits choices and markers together. Only `Completed` confirms publication. | A known rejection or accepted cancellation leaves this attempt unpublished. Cleanup tries to remove its stage. Inspect again and review any changed source or competing destination. |
 | `preferences.locale.set` | After parameter and revision checks, before entering the synchronous Application setter. File replacement commits a changed preference. An unchanged committed value can succeed without IO. Runtime culture follows successful persistence. | `-32014` leaves the previous preference and culture. An explicit identical retry is safe after the fault clears. Read effective state with `preferences.locale.get` and reopen for durable state after an uncertain write. |
+| `preferences.appearance.set` | After parameter checks, before entering the synchronous Application setter. File replacement commits a changed preference. | `-32014` leaves the previous preference. An identical retry is safe. Read the stored value with `preferences.appearance.get` after an uncertain write. |
 | `session.initialize` | Ignores client cancellation. EOF can stop dispatch before bootstrap. Direct initialization may independently create a directory, lock file and initial store. Existing-only handoff verifies the digest under lock. | A successful reply establishes an open session. Failure can leave startup artifacts or a previously published profile. Inspect on a fresh host before retry. Never infer successful setup from a directory. Shutdown also ignores client cancellation. |
 
 Treat disconnect, process death, deadline expiry, an internal fault without effect information, or failed response delivery as **unconfirmed** for a submitted mutation. A local timeout can win even when the host returns success. Reconnect under single-process ownership and read back before deciding whether to retry. An RPC ID correlates one exchange. A digest identifies content. Neither proves which attempt produced the current state. After lost setup confirmation, preserve choices in the live desktop process, inspect again, and require explicit adoption of a valid profile or explicit resubmission when absent. After desktop restart apply ordinary profile admission. Never replay a mutation on reconnect.

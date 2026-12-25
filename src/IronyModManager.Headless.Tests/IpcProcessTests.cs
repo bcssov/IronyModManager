@@ -1988,6 +1988,71 @@ public sealed class IpcProtocolTests : EngineProcess
         await StopIpc(reopened);
     }
 
+    [Theory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    [InlineData("system")]
+    public async Task Ipc_saves_the_appearance_and_restores_it_after_restart(string appearance)
+    {
+        await using (var ipc = StartIpc())
+        {
+            var initialized = await InitializeIpc(ipc);
+            Assert.Contains("preferences.appearance.set", initialized.GetProperty("capabilities").EnumerateArray().Select(value => value.GetString()));
+            Assert.Null(await ReadAppearance(ipc));
+            await ipc.SendAsync("""{"jsonrpc":"2.0","id":31,"method":"preferences.appearance.set","params":{"appearance":"Dark"}}""");
+            AssertError(await ipc.ReceiveAsync(), -32602, 31);
+            await ipc.SendAsync("""{"jsonrpc":"2.0","id":32,"method":"preferences.appearance.set","params":{}}""");
+            AssertError(await ipc.ReceiveAsync(), -32602, 32);
+            Assert.Null(await ReadAppearance(ipc));
+
+            var path = StoreFile;
+            var before = File.ReadAllBytes(path);
+            // Same obstruction as the locale test below.
+            if (OperatingSystem.IsWindows())
+                File.SetAttributes(path, FileAttributes.ReadOnly);
+            else
+            {
+                File.Move(path, path + ".saved");
+                Directory.CreateDirectory(path);
+            }
+            try
+            {
+                await ipc.SendAsync(CreateAppearanceRequest(33, appearance));
+                AssertError(await ipc.ReceiveAsync(), -32014, 33);
+                Assert.Null(await ReadAppearance(ipc));
+            }
+            finally
+            {
+                if (OperatingSystem.IsWindows())
+                    File.SetAttributes(path, FileAttributes.Normal);
+                else
+                {
+                    Directory.Delete(path);
+                    File.Move(path + ".saved", path);
+                }
+            }
+            Assert.Equal(before, File.ReadAllBytes(path));
+
+            await ipc.SendAsync(CreateAppearanceRequest(34, appearance));
+            Assert.Equal(appearance, (await ipc.ReceiveAsync()).GetProperty("result").GetProperty("appearance").GetString());
+            await StopIpc(ipc);
+        }
+
+        await using var reopened = StartIpc();
+        await InitializeIpc(reopened);
+        Assert.Equal(appearance, await ReadAppearance(reopened));
+        await StopIpc(reopened);
+    }
+
+    private static string CreateAppearanceRequest(int id, string appearance) =>
+        JsonSerializer.Serialize(new { jsonrpc = "2.0", id, method = "preferences.appearance.set", @params = new { appearance } });
+
+    private static async Task<string> ReadAppearance(IpcChild ipc)
+    {
+        await ipc.SendAsync("""{"jsonrpc":"2.0","id":30,"method":"preferences.appearance.get"}""");
+        return (await ipc.ReceiveAsync()).GetProperty("result").GetProperty("appearance").GetString();
+    }
+
     [Fact]
     public async Task Ipc_locale_retry_after_repeated_write_failures_survives_process_restart()
     {
