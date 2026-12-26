@@ -790,6 +790,12 @@ namespace IronyModManager.Shared
             public const string Close = Prefix + "Close";
             public const string NavigateTo = Prefix + "NavigateTo";
             public const string Reset = Prefix + "Reset";
+            public static class Tabs
+            {
+                public const string Prefix = "Options.Tabs.";
+                public const string Application = Prefix + "Application";
+                public const string Game = Prefix + "Game";
+            }
             public static class AppOptions
             {
                 public const string Prefix = "Options.AppOptions.";

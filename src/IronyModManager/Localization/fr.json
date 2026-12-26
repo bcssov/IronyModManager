@@ -638,6 +638,10 @@
     "Close": "Fermer",
     "NavigateTo": "...",
     "Reset": "X",
+    "Tabs": {
+      "Application": "Application",
+      "Game": "Jeu"
+    },
     "AppOptions": {
       "Title": "Options d'application",
       "NotificationPosition": "Position des notifications"

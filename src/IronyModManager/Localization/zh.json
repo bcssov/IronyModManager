@@ -637,6 +637,10 @@
     "Close": "关闭",
     "NavigateTo": "…",
     "Reset": "×",
+    "Tabs": {
+      "Application": "应用",
+      "Game": "游戏"
+    },
     "AppOptions": {
       "Title": "应用选项",
       "NotificationPosition": "通知位置"

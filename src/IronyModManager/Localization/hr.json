@@ -638,6 +638,10 @@
     "Close": "Zatvori",
     "NavigateTo": "...",
     "Reset": "X",
+    "Tabs": {
+      "Application": "Aplikacija",
+      "Game": "Igra"
+    },
     "AppOptions": {
       "Title": "Mogućnosti aplikacije",
       "NotificationPosition": "Pozicija obavijesti"
