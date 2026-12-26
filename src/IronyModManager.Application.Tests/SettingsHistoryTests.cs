@@ -87,6 +87,40 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.Equal(["rel", "abs"], moved.Order.ModNames);
     }
 
+    // The user sees why a setting was not saved. Nothing changes until the retry.
+    [Theory]
+    [InlineData(false, "denied")]
+    [InlineData(true, "pending")]
+    public async Task A_failed_setting_names_its_problem_and_can_be_repeated(bool edited, string problem)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var moved = new MovedGame(this);
+        var game = moved.Game;
+        game.Workspace.WorkingStatus(profile.FullName, false);
+        await game.Healthy();
+        if (edited) Assert.Equal("changed", EditMembers(game, "remove", 1));
+        var before = game.Context;
+        GameOutcome Save() => Configure(game, draft => draft with { CloseAfterLaunch = !before.Draft.CloseAfterLaunch });
+        File.SetAttributes(StoreFile, FileAttributes.ReadOnly);
+        try
+        {
+            for (var i = 0; i < 2; i++)
+            {
+                var failed = Save();
+                Assert.Equal(("failed", problem), (failed.Status, failed.Problem));
+                Assert.Equal(before, failed.Context);
+            }
+        }
+        finally
+        {
+            File.SetAttributes(StoreFile, FileAttributes.Normal);
+        }
+        var saved = Save();
+        Assert.Equal(("changed", null), (saved.Status, saved.Problem));
+        Assert.Equal(!before.Draft.CloseAfterLaunch, saved.Context.Draft.CloseAfterLaunch);
+        Assert.Equal(edited ? 1 : 2, game.Members().Length);
+    }
+
     // Members of a folder that is no longer used become virtual. They return with the folder.
     [Theory]
     [InlineData("data", false)]

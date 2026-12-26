@@ -985,6 +985,19 @@
     "CustomWarning": "Promjena mape neće premjestiti modove. Nastaviti?",
     "Cancelled": "Spremanje otkazano"
   },
+  "Recovery": {
+    "NotSaved": "Nije spremljeno. Prethodna postavka i dalje vrijedi.",
+    "Denied": "Irony nema dopuštenje za pisanje u profil.",
+    "DiskFull": "Disk je pun.",
+    "InUse": "Drugi program koristi profil.",
+    "Pending": "Ni ranije promjene nisu se mogle spremiti.",
+    "NeedsExecutable": "Nije spremljeno. Ova postavka treba valjanu izvršnu datoteku igre. Prethodna postavka i dalje vrijedi.",
+    "Unconfirmed": "Irony nije mogao potvrditi spremanje. Prikazana postavka možda nije aktualna. Ponovno pokreni Irony da vidiš spremljenu.",
+    "TryAgain": "Pokušaj ponovno",
+    "OpenProfile": "Otvori mapu profila",
+    "OpenFailed": "Mapa se nije mogla otvoriti: {Path}",
+    "RestartBlocked": "Irony se nije ponovno pokrenuo jer neke promjene još nisu spremljene. Ostaju sačuvane dok je Irony otvoren."
+  },
   "InstalledBrowser": {
     "DuplicateNames": "Ista imena",
     "NameWarning": "Registrirani modovi imaju isto izvorno ime. Igra može preskočiti mod čak i kad drugi nije aktivan. Nadimci ne mijenjaju izvorno ime.",

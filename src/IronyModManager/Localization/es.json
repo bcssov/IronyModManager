@@ -985,6 +985,19 @@
     "CustomWarning": "Cambiar la carpeta no mueve los mods. ¿Continuar?",
     "Cancelled": "Guardado cancelado"
   },
+  "Recovery": {
+    "NotSaved": "No se ha guardado. Se sigue usando el ajuste anterior.",
+    "Denied": "Irony no tiene permiso para escribir en el perfil.",
+    "DiskFull": "El disco está lleno.",
+    "InUse": "Otro programa está usando el perfil.",
+    "Pending": "Tampoco se pudieron guardar cambios anteriores.",
+    "NeedsExecutable": "No se ha guardado. Este ajuste necesita un ejecutable del juego válido. Se sigue usando el ajuste anterior.",
+    "Unconfirmed": "Irony no pudo confirmar que se guardó. El ajuste mostrado puede no estar actualizado. Reinicia Irony para ver el guardado.",
+    "TryAgain": "Intentar de nuevo",
+    "OpenProfile": "Abrir carpeta del perfil",
+    "OpenFailed": "No se pudo abrir la carpeta: {Path}",
+    "RestartBlocked": "Irony no se reinició porque algunos cambios aún no se han guardado. Se conservan mientras Irony siga abierto."
+  },
   "InstalledBrowser": {
     "DuplicateNames": "Nombres repetidos",
     "NameWarning": "Varios mods registrados tienen el mismo nombre original. El juego puede omitir un mod aunque el otro esté inactivo. Los alias no cambian el nombre original.",

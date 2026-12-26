@@ -985,6 +985,19 @@
     "CustomWarning": "Changing the custom folder does not move your mods. Continue?",
     "Cancelled": "Save cancelled"
   },
+  "Recovery": {
+    "NotSaved": "Not saved. The previous setting is still used.",
+    "Denied": "Irony has no write access to the profile.",
+    "DiskFull": "The disk is full.",
+    "InUse": "Another program is using the profile.",
+    "Pending": "Earlier changes could not be saved either.",
+    "NeedsExecutable": "Not saved. This setting needs a valid game executable. The previous setting is still used.",
+    "Unconfirmed": "Irony could not confirm the save. The setting shown may be out of date. Restart Irony to see the saved one.",
+    "TryAgain": "Try again",
+    "OpenProfile": "Open profile folder",
+    "OpenFailed": "Could not open the folder: {Path}",
+    "RestartBlocked": "Irony did not restart because some changes are not saved yet. They are kept while Irony stays open."
+  },
   "InstalledBrowser": {
     "DuplicateNames": "Duplicate names",
     "NameWarning": "Registered mods share the same original name. A game may skip a mod even if the other is inactive. Display aliases do not change the original name.",

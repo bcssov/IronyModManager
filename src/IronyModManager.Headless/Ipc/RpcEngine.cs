@@ -480,9 +480,16 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
             _ => throw InvalidParameters()
         };
         work.BeginCommit();
-        if (!host.Preferences.SetAppearance(selection))
-            throw new RpcMethodException(new(-32014, "The appearance could not be saved."));
-        return DescribeAppearance();
+        string problem = null;
+        try
+        {
+            if (host.Preferences.SetAppearance(selection)) return DescribeAppearance();
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            problem = ex.SaveProblem();
+        }
+        throw new RpcMethodException(new(-32014, "The appearance could not be saved.", problem == null ? null : new { problem }));
     }
 
     private object DescribeAppearance() =>

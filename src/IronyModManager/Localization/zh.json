@@ -984,6 +984,19 @@
     "CustomWarning": "更改目录不会移动模组。是否继续？",
     "Cancelled": "已取消保存"
   },
+  "Recovery": {
+    "NotSaved": "未保存。仍在使用之前的设置。",
+    "Denied": "Irony 没有写入配置文件夹的权限。",
+    "DiskFull": "磁盘已满。",
+    "InUse": "其他程序正在使用该配置。",
+    "Pending": "之前的更改也未能保存。",
+    "NeedsExecutable": "未保存。此设置需要有效的游戏可执行文件。仍在使用之前的设置。",
+    "Unconfirmed": "Irony 无法确认是否已保存。显示的设置可能不是最新的。请重启 Irony 查看已保存的设置。",
+    "TryAgain": "重试",
+    "OpenProfile": "打开配置文件夹",
+    "OpenFailed": "无法打开文件夹：{Path}",
+    "RestartBlocked": "Irony 未重启，因为部分更改尚未保存。只要 Irony 保持打开，这些更改就会保留。"
+  },
   "InstalledBrowser": {
     "DuplicateNames": "模组重名",
     "NameWarning": "已注册的模组具有相同的原名。即使另一个模组未启用，游戏也可能跳过其中一个模组。显示别名不会更改原名。",

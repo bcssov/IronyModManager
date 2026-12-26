@@ -2018,7 +2018,10 @@ public sealed class IpcProtocolTests : EngineProcess
             try
             {
                 await ipc.SendAsync(CreateAppearanceRequest(33, appearance));
-                AssertError(await ipc.ReceiveAsync(), -32014, 33);
+                var failed = await ipc.ReceiveAsync();
+                AssertError(failed, -32014, 33);
+                if (OperatingSystem.IsWindows())
+                    Assert.Equal("denied", failed.GetProperty("error").GetProperty("data").GetProperty("problem").GetString());
                 Assert.Null(await ReadAppearance(ipc));
             }
             finally

@@ -1243,6 +1243,21 @@ namespace IronyModManager.Shared
             public const string CustomWarning = Prefix + "CustomWarning";
             public const string Cancelled = Prefix + "Cancelled";
         }
+        public static class Recovery
+        {
+            public const string Prefix = "Recovery.";
+            public const string NotSaved = Prefix + "NotSaved";
+            public const string Denied = Prefix + "Denied";
+            public const string DiskFull = Prefix + "DiskFull";
+            public const string InUse = Prefix + "InUse";
+            public const string Pending = Prefix + "Pending";
+            public const string NeedsExecutable = Prefix + "NeedsExecutable";
+            public const string Unconfirmed = Prefix + "Unconfirmed";
+            public const string TryAgain = Prefix + "TryAgain";
+            public const string OpenProfile = Prefix + "OpenProfile";
+            public const string OpenFailed = Prefix + "OpenFailed";
+            public const string RestartBlocked = Prefix + "RestartBlocked";
+        }
         public static class InstalledBrowser
         {
             public const string Prefix = "InstalledBrowser.";

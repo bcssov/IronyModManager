@@ -16,7 +16,7 @@ public sealed record GameDraft([property: JsonRequired] string Executable, [prop
 public sealed record GameContext(Guid WorkspaceId, string Stamp, string ActiveGameId, string Selection,
     GameDraft Draft, GameDraft Effective, GameDraft Defaults, string OverrideDirectory, string Installation);
 
-public sealed record GameOutcome(string Status, GameContext Context, GameDraft Candidate = null, bool Rescan = false);
+public sealed record GameOutcome(string Status, GameContext Context, GameDraft Candidate = null, bool Rescan = false, string Problem = null);
 
 public sealed partial class GameWorkspace
 {
@@ -56,7 +56,7 @@ public sealed partial class GameWorkspace
             if (before.Stamp != stamp) return new("stale", before);
             if (string.IsNullOrWhiteSpace(gameId) || gameId.Length > 64) return new("invalid", before);
 
-            if (!Drain()) return new("failed", before);
+            if (!Drain()) return new("failed", before, Problem: "pending");
             var selecting = draft == null;
             var target = selecting ? games.GetWorkspaceGames().Games.SingleOrDefault(x => x.Game.Abrv == gameId)?.Game : active;
             if (target == null || target.Abrv != gameId) return new("invalid", before);
@@ -92,7 +92,7 @@ public sealed partial class GameWorkspace
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 var current = Context(root, out _);
-                return new(current.Stamp == before.Stamp ? "failed" : "unconfirmed", current);
+                return new(current.Stamp == before.Stamp ? "failed" : "unconfirmed", current, Problem: ex.SaveProblem());
             }
             if (!saved)
             {

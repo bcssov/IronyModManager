@@ -35,7 +35,7 @@ The engine process starts in a waiting state. Call `session.initialize` before e
 | `game.context` | none | Active [game context](#game-transitions) and edit stamp. |
 | `game.detect` | { stamp, folder, dataPicker } | Normalize a picked data directory or detect configuration from installation. |
 | `game.select` | { stamp, gameId } | Save active preference only. |
-| `game.configure` | { stamp, gameId, draft } | Save active game settings only. |
+| `game.configure` | { stamp, gameId, draft } | Save active game settings only. A `failed` reply can carry `problem`: `denied`, `diskFull`, `inUse`, or `pending` when earlier collection edits could not be saved. |
 | `workspace.prepare.v1` | `{ "gameId": "Stellaris", "stamp": "…" }` | Active configuration only. Prepare the standard root when eligible, then return a full refresh snapshot. Stale authority returns -32018. |
 | `workspace.recheck` | Same as workspace.inspect | Use refresh true with a game for guarded read-only source verification. |
 | `workspace.inspect` | `{ "gameId": "Stellaris", "refresh": false }` | Optional [workspace observation](#optional-workspace-inspection). |
@@ -81,7 +81,7 @@ Optional capabilities `preferences.appearance.get` and `preferences.appearance.s
 | `preferences.appearance.get` | None | `{ appearance }` with `light`, `dark`, `system` or null when no supported value is stored |
 | `preferences.appearance.set` | `{ appearance }` with `light`, `dark` or `system` | The stored appearance after an accepted save, or for an unchanged selection |
 
-Set rejects any other value with `-32602` and a failed save with `-32014`. A failed save leaves the stored appearance unchanged. The desktop applies an appearance only after the engine confirms it. After an unclear result it reads the stored value and never repeats the save. An engine without the set capability shows no Appearance setting.
+Set rejects any other value with `-32602` and a failed save with `-32014`. A failed save leaves the stored appearance unchanged. The error can carry `data.problem`: `denied`, `diskFull` or `inUse`. The desktop applies an appearance only after the engine confirms it. After an unclear result it reads the stored value and never repeats the save. An engine without the set capability shows no Appearance setting.
 
 ### Bounded desktop requests (#81)
 

@@ -985,6 +985,19 @@
     "CustomWarning": "Ein Ordnerwechsel verschiebt keine Mods. Fortfahren?",
     "Cancelled": "Speichern abgebrochen"
   },
+  "Recovery": {
+    "NotSaved": "Nicht gespeichert. Die bisherige Einstellung gilt weiter.",
+    "Denied": "Irony hat keinen Schreibzugriff auf das Profil.",
+    "DiskFull": "Der Datenträger ist voll.",
+    "InUse": "Ein anderes Programm verwendet das Profil.",
+    "Pending": "Auch frühere Änderungen konnten nicht gespeichert werden.",
+    "NeedsExecutable": "Nicht gespeichert. Diese Einstellung benötigt eine gültige ausführbare Spieldatei. Die bisherige Einstellung gilt weiter.",
+    "Unconfirmed": "Irony konnte das Speichern nicht bestätigen. Die angezeigte Einstellung ist möglicherweise veraltet. Starte Irony neu, um die gespeicherte zu sehen.",
+    "TryAgain": "Erneut versuchen",
+    "OpenProfile": "Profilordner öffnen",
+    "OpenFailed": "Der Ordner konnte nicht geöffnet werden: {Path}",
+    "RestartBlocked": "Irony wurde nicht neu gestartet, weil einige Änderungen noch nicht gespeichert sind. Sie bleiben erhalten, solange Irony geöffnet ist."
+  },
   "InstalledBrowser": {
     "DuplicateNames": "Gleiche Namen",
     "NameWarning": "Registrierte Mods haben denselben Originalnamen. Das Spiel kann eine Mod überspringen, auch wenn die andere inaktiv ist. Aliasse ändern den Originalnamen nicht.",

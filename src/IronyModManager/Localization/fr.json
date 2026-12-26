@@ -985,6 +985,19 @@
     "CustomWarning": "Changer de dossier ne déplace pas vos mods. Continuer ?",
     "Cancelled": "Enregistrement annulé"
   },
+  "Recovery": {
+    "NotSaved": "Non enregistré. Le réglage précédent reste utilisé.",
+    "Denied": "Irony n’a pas l’autorisation d’écrire dans le profil.",
+    "DiskFull": "Le disque est plein.",
+    "InUse": "Un autre programme utilise le profil.",
+    "Pending": "Des modifications antérieures n’ont pas pu être enregistrées non plus.",
+    "NeedsExecutable": "Non enregistré. Ce réglage nécessite un exécutable du jeu valide. Le réglage précédent reste utilisé.",
+    "Unconfirmed": "Irony n’a pas pu confirmer l’enregistrement. Le réglage affiché n’est peut-être pas à jour. Redémarrez Irony pour voir celui qui est enregistré.",
+    "TryAgain": "Réessayer",
+    "OpenProfile": "Ouvrir le dossier du profil",
+    "OpenFailed": "Impossible d’ouvrir le dossier : {Path}",
+    "RestartBlocked": "Irony n’a pas redémarré, car certaines modifications ne sont pas encore enregistrées. Elles sont conservées tant qu’Irony reste ouvert."
+  },
   "InstalledBrowser": {
     "DuplicateNames": "Noms identiques",
     "NameWarning": "Des mods enregistrés ont le même nom d’origine. Le jeu peut ignorer un mod même si l’autre est inactif. Les alias ne changent pas le nom d’origine.",
