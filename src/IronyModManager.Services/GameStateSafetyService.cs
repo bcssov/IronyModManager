@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using IronyModManager.IO.Common.FileSystem;
 using IronyModManager.Models.Common;
@@ -225,6 +226,7 @@ namespace IronyModManager.Services
             {
                 Context = context ?? string.Empty,
                 ExceptionType = exception?.GetType().FullName ?? string.Empty,
+                Folder = Path.IsPathFullyQualified(context ?? string.Empty) ? context : exception?.Data[nameof(GameStateLockInfo.Folder)] as string,
                 GameType = game.Type,
                 Reason = reason
             };

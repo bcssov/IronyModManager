@@ -23,7 +23,8 @@ public partial class ModService
     // A review retains only the digest. Repeat discovery and serialization under D/R
     // before comparing the exact effects. No handles survive the confirmation dialog.
     public ReloadEffects ReloadDescriptors(IGame game, ISourceCensus scan, IMod[] installed, IMod[] delete,
-        string confirmation, Func<bool> current, Action<string> progress, CancellationToken token, string[] package = null)
+        string confirmation, Func<bool> current, Action<string> progress, CancellationToken token, string[] package = null,
+        GameStateLockInfo revalidationLock = null)
     {
         if (!game.HasDescriptorFiles) return new("unsupported");
         var report = new ReloadEffects("refused");
@@ -37,7 +38,8 @@ public partial class ModService
         void Check()
         {
             token.ThrowIfCancellationRequested();
-            Require(current() && !gameStateSafetyService.IsLocked(game) && census.RootsCurrent(game));
+            Require(current() && (revalidationLock == null ? !gameStateSafetyService.IsLocked(game) :
+                gameStateSafetyService.IsCurrentRevalidation(game, revalidationLock)) && census.RootsCurrent(game));
         }
 
         try
@@ -233,8 +235,13 @@ public partial class ModService
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             logger.Error(ex);
+            // The guard wraps an access failure of its own files. Those are written, so writing failed there.
+            GameStateLockReason? AccessFailure(Exception error) =>
+                error is PatchCompatibilityException ? fileSystemStateProbe.IsFileSystemAccessFailure(error.InnerException) ? GameStateLockReason.WriteAccessFailure : null :
+                !fileSystemStateProbe.IsFileSystemAccessFailure(error) ? null :
+                report.Status == "planned" ? GameStateLockReason.WriteAccessFailure : GameStateLockReason.DiscoveryUnavailable;
             return report with { Status = attempted ? "uncertain" : report.Status == "planned" ? "failed" : "refused",
-                Problem = problem };
+                Problem = problem, AccessFailure = AccessFailure(ex) };
         }
     }
 }

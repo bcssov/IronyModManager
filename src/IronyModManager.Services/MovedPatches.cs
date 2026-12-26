@@ -2,24 +2,27 @@ using System;
 using System.IO;
 using System.Linq;
 using IronyModManager.Models.Common;
+using IronyModManager.Services.Common;
 
 namespace IronyModManager.Services;
 
 public partial class ModCollectionService
 {
     /// <inheritdoc />
-    public virtual bool AcceptMovedPatches(IGame game, string profile)
+    public virtual bool AcceptMovedPatches(IGame game, string profile, GameStateLockInfo revalidationLock = null)
     {
-        try { return AcceptLocked(game, profile); }
+        try { return AcceptLocked(game, profile, revalidationLock); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
     // The lock has its own method for the reason given in EditStoredCollections.
-    private bool AcceptLocked(IGame game, string profile)
+    private bool AcceptLocked(IGame game, string profile, GameStateLockInfo revalidationLock)
     {
         lock (serviceLock)
         {
-            if (GameService.GetSelected()?.Type != game.Type || gameStateSafetyService?.IsLocked(game) != false) return false;
+            if (GameService.GetSelected()?.Type != game.Type || (revalidationLock == null
+                ? gameStateSafetyService?.IsLocked(game) != false
+                : gameStateSafetyService?.IsCurrentRevalidation(game, revalidationLock) != true)) return false;
             var all = StorageProvider.GetModCollections().ToList();
             // A row without a stored binding never had a verified v2 patch. A later folder grants it nothing.
             var rows = all.Where(c => c.Game == game.Type && !string.IsNullOrEmpty(c.OwnershipRoot)).ToArray();

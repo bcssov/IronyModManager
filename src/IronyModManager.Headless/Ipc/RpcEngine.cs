@@ -14,7 +14,8 @@ namespace IronyModManager.Headless.Ipc;
 internal sealed partial class RpcEngine(string profilePath, string steamRoot, DiscoveryRoot discoveryRoot) : IDisposable
 {
     private sealed record ConfigureParameters([property: JsonRequired] string Stamp, [property: JsonRequired] string GameId,
-        [property: JsonRequired] GameDraft Draft);
+        [property: JsonRequired] GameDraft Draft, bool PickedData = false, bool AskCustom = false,
+        string Fill = null);
 
     private static readonly ProtocolVersion Version = new(1, 0);
     private readonly JsonSerializerOptions parameters = new()
@@ -113,7 +114,8 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
                 RequireInitialized();
                 var save = Read<ConfigureParameters>(request.Parameters);
                 if (save.Draft == null) throw InvalidParameters();
-                return operations.Workspace.ChangeGame(save.Stamp, save.GameId, save.Draft, discoveryRoot, work.BeginCommit);
+                return operations.Workspace.ChangeGame(save.Stamp, save.GameId, save.Draft, discoveryRoot, work.BeginCommit,
+                    save.PickedData, save.AskCustom, save.Fill);
             case "workspace.prepare.v1":
                 RequireInitialized();
                 var prepare = Read<SelectParameters>(request.Parameters);
@@ -428,7 +430,7 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
     // Shared by read-only qualification and the final handshake. Never construct a host here.
     private InitializeResult DescribeSession() =>
         new(Version, DescribeEngine(),
-            ["engine.info", "games.list", "game.context", "game.detect", "game.select", "game.configure", "workspace.recheck", "workspace.prepare.v1",
+            ["engine.info", "games.list", "game.context", "game.detect", "game.select", "game.configure", "game.folders.v1", "workspace.recheck", "workspace.prepare.v1",
                 "game.dlc.v1", "game.intent.v1", "game.run.v1", "collections.files.v1", "reports.v1", "collections.clipboard.v1", "mods.search.v1", "collections.focus.v1", "collections.removeVirtual.v1", "mods.names.v1", "workspace.reconciled.v1", "workspace.inventory.v1", "workspace.subscribe.v1", "workspace.members.v1", "workspace.installed.v1", "workspace.credit.v1",
             "workspace.installed", "workspace.members", "workspace.next", "workspace.working", "workspace.flush", "workspace.inspect", "mods.page", "collections.page", "collections.select", "collections.edit", "collections.result", "collections.membership.v1", "collections.order.v1", "collections.interactive.v1", "collections.deselectAll.v1", "mods.targets.v1", "mods.review.v1", "mods.alias.v1", "mods.alias.result.v1", "mods.reload.review.v1", "mods.reload.plan.v1", "mods.reload.v1", "mods.reload.result.v1", "mods.refresh.v1", "mods.refresh.result.v1", "workspace.descriptorFiles.v1", "mods.attributes.review.v1", "mods.attributes.v1", "mods.attributes.result.v1", "mods.discover", "preferences.locale.get", "preferences.locale.set",
                 "preferences.appearance.get", "preferences.appearance.set", "session.shutdown", "$/cancelRequest", "onboarding.inspect",

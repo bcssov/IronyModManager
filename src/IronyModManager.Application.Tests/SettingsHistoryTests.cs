@@ -27,7 +27,7 @@ public sealed partial class GameWorkspaceProfileTests
     }
 
     // A changed folder locks the game. A recheck reads the new folder and keeps the lock, and changing
-    // the folder back does too. The engine has no command that unlocks a game while it runs.
+    // the folder back does too. Only the check that follows the change unlocks the game.
     private static async Task StaysLocked(SourceGame game)
     {
         for (var i = 0; i < 2; i++)
@@ -38,15 +38,7 @@ public sealed partial class GameWorkspaceProfileTests
         }
     }
 
-    // Finishes the check through the safety service, as v1 does.
-    private static async Task Unlock(SourceGame game)
-    {
-        var safety = game.Get<IGameStateSafetyService>();
-        var pending = safety.BeginRevalidation(game.Game, "fixture");
-        Assert.True((await game.Get<IModService>().RevalidateInstalledModsAsync(game.Game, pending)).IsAuthoritative);
-        Assert.True(safety.CompleteRevalidation(game.Game, pending));
-        await game.Healthy();
-    }
+    private static async Task Unlock(SourceGame game) => await Unlocked(game, await Check(game));
 
     // v1 clears Undo only for another game or another collection.
     [Theory]
@@ -355,6 +347,45 @@ public sealed partial class GameWorkspaceProfileTests
         Save(first, true, "a");
         Save(same, false, "a");
         Save(other, true, "b");
+    }
+
+    // Irony found no installation, so the launcher settings next to the chosen executable are the only source, as in v1.
+    [Fact]
+    public void A_chosen_executable_brings_its_launch_options()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(profile.FullName, "install")).FullName;
+        var used = Directory.CreateDirectory(Path.Combine(profile.FullName, "used")).FullName;
+        File.WriteAllText(Path.Combine(folder, "launcher-settings.json"), System.Text.Json.JsonSerializer.Serialize(
+            new { gameDataPath = Directory.CreateDirectory(Path.Combine(folder, "data")).FullName, exePath = "game.exe", exeArgs = new[] { "-found" } }));
+        var exe = Path.Combine(folder, "game.exe");
+        using var container = Open();
+        var storage = container.GetInstance<IStorageProvider>();
+        var type = container.GetInstance<IGameType>();
+        type.Name = type.Abrv = "test";
+        type.UserDirectory = used;
+        type.LauncherSettingsFileName = "launcher-settings.json";
+        type.WorkshopDirectory = [];
+        type.SupportedOperatingSystems = SupportedOperatingSystems.Windows | SupportedOperatingSystems.Linux | SupportedOperatingSystems.OSX;
+        Assert.True(storage.RegisterGame(type));
+        var prefs = storage.GetPreferences();
+        prefs.Game = "test";
+        storage.SetPreferences(prefs);
+        var ws = container.GetInstance<GameWorkspace>();
+        (string, string, string) Save(string executable, string arguments, string fill)
+        {
+            var context = ws.ReadContext(null).Context;
+            var result = ws.ChangeGame(context.Stamp, "test", context.Draft with { Executable = executable, Arguments = arguments }, null, () => { }, fill: fill);
+            Assert.Contains(result.Status, new[] { "changed", "unchanged" });
+            var draft = result.Context.Draft;
+            return (draft.Executable, draft.Arguments, draft.Data);
+        }
+
+        Assert.Equal((exe, "-found", used), Save(exe, "", "executable"));
+        Assert.Equal((exe, "-mine", used), Save(exe, "-mine", "executable"));
+        Assert.Equal((exe, "-found", used), Save(exe, "", "arguments"));
+        Assert.Equal((exe, "", used), Save(exe, "", null));
+        File.Delete(Path.Combine(folder, "launcher-settings.json"));
+        Assert.Equal((exe, "", used), Save(exe, "", "arguments"));
     }
 
     // The settings are saved, but the launcher file that names the new data folder cannot be read back.

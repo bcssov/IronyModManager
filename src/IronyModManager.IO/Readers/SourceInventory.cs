@@ -87,24 +87,36 @@ public partial class Reader
 
         var result = new List<MetadataFolder>();
         root = Path.TrimEndingDirectorySeparator(root.StandardizeDirectorySeparator());
-        foreach (var folder in Children(root))
+        var reading = root;
+        try
         {
-            token.ThrowIfCancellationRequested();
-            if (ReadMetadata(folder, metadata) is { } file)
-            {
-                RequireReadable(folder);
-                // A mod folder owns everything below it.
-                result.Add(new(folder, 1, file));
-                continue;
-            }
-
-            foreach (var child in Children(folder))
+            foreach (var folder in Children(root))
             {
                 token.ThrowIfCancellationRequested();
-                if (ReadMetadata(child, metadata) is not { } nested) continue;
-                RequireReadable(child);
-                result.Add(new(child, 2, nested));
+                reading = folder;
+                if (ReadMetadata(folder, metadata) is { } file)
+                {
+                    RequireReadable(folder);
+                    // A mod folder owns everything below it.
+                    result.Add(new(folder, 1, file));
+                    continue;
+                }
+
+                foreach (var child in Children(folder))
+                {
+                    token.ThrowIfCancellationRequested();
+                    reading = child;
+                    if (ReadMetadata(child, metadata) is not { } nested) continue;
+                    RequireReadable(child);
+                    result.Add(new(child, 2, nested));
+                }
             }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The user sees which folder it was.
+            ex.Data["Folder"] = reading;
+            throw;
         }
 
         return result;

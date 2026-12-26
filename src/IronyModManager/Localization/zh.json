@@ -999,7 +999,21 @@
     "TryAgain": "重试",
     "OpenProfile": "打开配置文件夹",
     "OpenFailed": "无法打开文件夹：{Path}",
-    "RestartBlocked": "Irony 未重启，因为部分更改尚未保存。只要 Irony 保持打开，这些更改就会保留。"
+    "RestartBlocked": "Irony 未重启，因为部分更改尚未保存。只要 Irony 保持打开，这些更改就会保留。",
+    "BadFolder": "未保存。无法使用此目录。仍使用之前的设置。"
+  },
+  "Lock": {
+    "Title": "此游戏已锁定",
+    "Unchecked": "Irony 未完成对新目录的检查。",
+    "Missing": "Irony 找不到此游戏使用的一个目录。",
+    "Unreadable": "Irony 无法读取此游戏使用的一个目录。",
+    "NoWrite": "Irony 无法写入此游戏使用的一个目录。",
+    "Kept": "没有删除任何内容，但您无法更改或应用合集。",
+    "Next": "如果该目录已恢复可用，请重新启动 Irony。否则请选择其他目录。",
+    "ChooseFolder": "选择其他目录",
+    "ChangeFolder": "更改目录",
+    "Unlocked": "目录检查已完成。游戏已解锁。",
+    "NotAdded": "游戏已解锁，但 Irony 无法自行添加所有新模组。"
   },
   "InstalledBrowser": {
     "DuplicateNames": "模组重名",

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using IronyModManager.Models.Common;
@@ -9,7 +10,10 @@ using IronyModManager.Services.Common;
 namespace IronyModManager.Application;
 
 public sealed record WorkspaceSnapshot(Guid WorkspaceId, long Revision, string ActiveGameId, string Selection,
-    string GameId, WorkspaceConfiguration Configuration, string LockReason, WorkspaceDiscovery Discovery);
+    string GameId, WorkspaceConfiguration Configuration, string LockReason, WorkspaceDiscovery Discovery,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string LockFolder = null,
+    // The game is unlocked, but its new or changed mods could not be registered automatically.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool InstallRefused = false);
 
 public sealed record WorkspaceConfiguration(bool HasSettings, bool DataOverride, string Executable,
     string Installation, bool HasArguments, DiscoverySources Sources, bool CanRefresh, bool DescriptorFiles);
@@ -66,6 +70,8 @@ public sealed partial class GameWorkspace
         var configurationLock = beginCommit != null ? safety.GetLock(game) : null;
         if (configurationLock != null && safety.IsCurrentRevalidation(game, configurationLock))
             recheck = true;
+        var check = beginCommit != null && refresh && eligible ? TakeFolderCheck(game, configurationLock) : null;
+        var refused = false;
 
         // Only an explicit active-game command may bootstrap. A root lost during
         // this session must still surface as missing, not as a new empty catalog.
@@ -111,7 +117,9 @@ public sealed partial class GameWorkspace
         if (refresh && eligible)
         {
             PrepareDiscovery(game);
-            var result = scanned = catalogProfile != null
+            if (check != null)
+                (scanned, refused) = await CheckFoldersAsync(game, root, check, generation, preparationStamp, beginCommit, token);
+            var result = scanned = check != null ? scanned : catalogProfile != null
                 ? await mods.InspectCatalogAsync(game, catalogProfile, recheck, token)
                 : recheck ? await mods.RecheckSourcesAsync(game) : await mods.RefreshInstalledModsReadOnlyAsync(game);
             token.ThrowIfCancellationRequested();
@@ -128,11 +136,24 @@ public sealed partial class GameWorkspace
                     ? result.DuplicateNames[^1].Group : null);
         }
 
-        var reason = safety.GetLock(game)?.Reason.ToString();
+        var restriction = safety.GetLock(game);
         token.ThrowIfCancellationRequested();
         lock (selectionLock)
         {
             if (generation != inspectionGeneration) throw new DiscoveryException("expired", "Superseded reconciliation.");
+            // The lock of a finished check is released only after the collections are reconciled. The reconciliation
+            // waits for pending saves, so it must not run inside the safety service, which those saves can ask too.
+            var finishing = check != null && ReferenceEquals(restriction, check) && scanned is { IsAuthoritative: true };
+            Publish(finishing ? null : restriction?.Reason.ToString());
+            if (finishing && !safety.CompleteRevalidation(game, check))
+                Publish((restriction = safety.GetLock(game))?.Reason.ToString());
+            else if (finishing) restriction = null;
+        }
+        return new(workspaceId, observation, active, selection, game.Abrv, configuration, restriction?.Reason.ToString(), discovery,
+            restriction?.Folder, refused && restriction == null);
+
+        void Publish(string reason)
+        {
             if (scanned != null)
             {
                 if (scanned.IsAuthoritative || scanned.FromCache)
@@ -149,7 +170,7 @@ public sealed partial class GameWorkspace
                     // A moved or restored data folder keeps its patches. The saved rows change, so read them again,
                     // but only after pending edits are durable. Members stay the same, and so does their Undo history.
                     var accepted = scanned.IsAuthoritative && reason == null && root == null && catalogProfile != null &&
-                        !recoveryRequired && Drain() && collections.AcceptMovedPatches(selected, catalogProfile);
+                        !recoveryRequired && Drain() && collections.AcceptMovedPatches(selected, catalogProfile, check);
                     if (library?.Stamp != current.Stamp || accepted)
                     {
                         if (accepted)
@@ -175,7 +196,6 @@ public sealed partial class GameWorkspace
                 if (scanned.IsAuthoritative) StartSources(installed, scanned.Census, game.Abrv, replacing != null);
             }
         }
-        return new(workspaceId, observation, active, selection, game.Abrv, configuration, reason, discovery);
     }
 
     private bool ApplyRoot(IGame game, DiscoveryRoot root)

@@ -1000,7 +1000,21 @@
     "TryAgain": "Try again",
     "OpenProfile": "Open profile folder",
     "OpenFailed": "Could not open the folder: {Path}",
-    "RestartBlocked": "Irony did not restart because some changes are not saved yet. They are kept while Irony stays open."
+    "RestartBlocked": "Irony did not restart because some changes are not saved yet. They are kept while Irony stays open.",
+    "BadFolder": "Not saved. This folder cannot be used. The previous setting is still used."
+  },
+  "Lock": {
+    "Title": "This game is locked",
+    "Unchecked": "Irony did not finish checking the new folder.",
+    "Missing": "Irony cannot find a folder that this game uses.",
+    "Unreadable": "Irony cannot read a folder that this game uses.",
+    "NoWrite": "Irony cannot write to a folder that this game uses.",
+    "Kept": "Nothing was deleted, but you cannot change or apply your collections.",
+    "Next": "If the folder works again, restart Irony. Otherwise choose another folder.",
+    "ChooseFolder": "Choose another folder",
+    "ChangeFolder": "Change folder",
+    "Unlocked": "The folder check is complete. The game is unlocked.",
+    "NotAdded": "The game is unlocked, but Irony could not add all new mods by itself."
   },
   "InstalledBrowser": {
     "DuplicateNames": "Duplicate names",

@@ -1499,9 +1499,12 @@ public sealed class IpcSessionTests : EngineProcess
             stamp = (await Call("game.select", new { gameId, stamp })).GetProperty("result").GetProperty("context").GetProperty("stamp").GetString();
         if (mode == "configured")
         {
-            var draft = new { executable = "", data, custom = "", arguments = "", closeAfterLaunch = true, refreshDescriptors = false };
-            var saved = (await Call("game.configure", new { gameId, stamp, draft })).GetProperty("result");
+            Assert.Contains("game.folders.v1", init.GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()));
+            // The mod folder itself was picked. Its data folder is saved.
+            var draft = new { executable = "", data = mod, custom = "", arguments = "", closeAfterLaunch = true, refreshDescriptors = false };
+            var saved = (await Call("game.configure", new { gameId, stamp, draft, pickedData = true, askCustom = true })).GetProperty("result");
             Assert.Equal("changed", saved.GetProperty("status").GetString());
+            Assert.Equal(data, saved.GetProperty("context").GetProperty("draft").GetProperty("data").GetString());
             AssertError(await Call("workspace.prepare.v1", new { gameId, stamp }), -32018, 42);
             stamp = saved.GetProperty("context").GetProperty("stamp").GetString();
         }
@@ -1514,7 +1517,8 @@ public sealed class IpcSessionTests : EngineProcess
         var result = (await Call("workspace.prepare.v1", new { gameId, stamp })).GetProperty("result");
         Assert.Equal(mode is "fresh" or "configured", result.GetProperty("discovery").GetProperty("authoritative").GetBoolean());
         Assert.Equal(mode is "fresh" or "configured", Directory.Exists(mod));
-        if (mode == "configured") Assert.Equal("ConfigurationChanged", result.GetProperty("lockReason").GetString());
+        // The complete check of the new folder releases the lock of the change.
+        if (mode == "configured") Assert.Equal(JsonValueKind.Null, result.GetProperty("lockReason").ValueKind);
         Assert.False(Directory.Exists(Path.Combine(data, "irony-mod")));
         if (mode == "fresh")
         {
@@ -1524,9 +1528,10 @@ public sealed class IpcSessionTests : EngineProcess
             Directory.Move(mod, mod + "-offline");
             var lost = (await Call("workspace.prepare.v1", new { gameId, stamp })).GetProperty("result");
             Assert.Equal("ExpectedSourceMissing", lost.GetProperty("lockReason").GetString());
+            Assert.Equal(mod, lost.GetProperty("lockFolder").GetString());
             Assert.False(Directory.Exists(mod));
         }
-        else Assert.False(string.IsNullOrEmpty(result.GetProperty("lockReason").GetString()));
+        else if (mode != "configured") Assert.False(string.IsNullOrEmpty(result.GetProperty("lockReason").GetString()));
         if (mode == "parent") Assert.False(Directory.Exists(data));
         if (mode == "occupied") Assert.Equal("keep", File.ReadAllText(mod));
         if (mode == "protected") Assert.Equal("keep", File.ReadAllText(Path.Combine(data, ".irony-patch.json")));

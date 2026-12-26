@@ -1000,7 +1000,21 @@
     "TryAgain": "Erneut versuchen",
     "OpenProfile": "Profilordner öffnen",
     "OpenFailed": "Der Ordner konnte nicht geöffnet werden: {Path}",
-    "RestartBlocked": "Irony wurde nicht neu gestartet, weil einige Änderungen noch nicht gespeichert sind. Sie bleiben erhalten, solange Irony geöffnet ist."
+    "RestartBlocked": "Irony wurde nicht neu gestartet, weil einige Änderungen noch nicht gespeichert sind. Sie bleiben erhalten, solange Irony geöffnet ist.",
+    "BadFolder": "Nicht gespeichert. Dieser Ordner kann nicht verwendet werden. Die bisherige Einstellung gilt weiter."
+  },
+  "Lock": {
+    "Title": "Dieses Spiel ist gesperrt",
+    "Unchecked": "Irony hat die Prüfung des neuen Ordners nicht abgeschlossen.",
+    "Missing": "Irony kann einen Ordner dieses Spiels nicht finden.",
+    "Unreadable": "Irony kann einen Ordner dieses Spiels nicht lesen.",
+    "NoWrite": "Irony kann nicht in einen Ordner dieses Spiels schreiben.",
+    "Kept": "Es wurde nichts gelöscht, aber du kannst deine Sammlungen weder ändern noch anwenden.",
+    "Next": "Wenn der Ordner wieder funktioniert, starte Irony neu. Wähle sonst einen anderen Ordner.",
+    "ChooseFolder": "Anderen Ordner wählen",
+    "ChangeFolder": "Ordner ändern",
+    "Unlocked": "Die Prüfung der Ordner ist abgeschlossen. Das Spiel ist entsperrt.",
+    "NotAdded": "Das Spiel ist entsperrt, aber Irony konnte nicht alle neuen Mods selbst hinzufügen."
   },
   "InstalledBrowser": {
     "DuplicateNames": "Gleiche Namen",

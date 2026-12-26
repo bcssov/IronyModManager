@@ -1000,7 +1000,21 @@
     "TryAgain": "Intentar de nuevo",
     "OpenProfile": "Abrir carpeta del perfil",
     "OpenFailed": "No se pudo abrir la carpeta: {Path}",
-    "RestartBlocked": "Irony no se reinició porque algunos cambios aún no se han guardado. Se conservan mientras Irony siga abierto."
+    "RestartBlocked": "Irony no se reinició porque algunos cambios aún no se han guardado. Se conservan mientras Irony siga abierto.",
+    "BadFolder": "No se ha guardado. Esta carpeta no se puede usar. Se sigue usando el ajuste anterior."
+  },
+  "Lock": {
+    "Title": "Este juego está bloqueado",
+    "Unchecked": "Irony no terminó de comprobar la nueva carpeta.",
+    "Missing": "Irony no encuentra una carpeta que usa este juego.",
+    "Unreadable": "Irony no puede leer una carpeta que usa este juego.",
+    "NoWrite": "Irony no puede escribir en una carpeta que usa este juego.",
+    "Kept": "No se ha eliminado nada, pero no puedes cambiar ni aplicar tus colecciones.",
+    "Next": "Si la carpeta vuelve a funcionar, reinicia Irony. Si no, elige otra carpeta.",
+    "ChooseFolder": "Elegir otra carpeta",
+    "ChangeFolder": "Cambiar carpeta",
+    "Unlocked": "La comprobación de las carpetas ha terminado. El juego está desbloqueado.",
+    "NotAdded": "El juego está desbloqueado, pero Irony no pudo añadir por sí solo todos los mods nuevos."
   },
   "InstalledBrowser": {
     "DuplicateNames": "Nombres repetidos",

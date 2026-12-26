@@ -1000,7 +1000,21 @@
     "TryAgain": "Pokušaj ponovno",
     "OpenProfile": "Otvori mapu profila",
     "OpenFailed": "Mapa se nije mogla otvoriti: {Path}",
-    "RestartBlocked": "Irony se nije ponovno pokrenuo jer neke promjene još nisu spremljene. Ostaju sačuvane dok je Irony otvoren."
+    "RestartBlocked": "Irony se nije ponovno pokrenuo jer neke promjene još nisu spremljene. Ostaju sačuvane dok je Irony otvoren.",
+    "BadFolder": "Nije spremljeno. Ova se mapa ne može koristiti. Prethodna postavka i dalje vrijedi."
+  },
+  "Lock": {
+    "Title": "Ova igra je zaključana",
+    "Unchecked": "Irony nije dovršio provjeru nove mape.",
+    "Missing": "Irony ne može pronaći mapu koju ova igra koristi.",
+    "Unreadable": "Irony ne može čitati mapu koju ova igra koristi.",
+    "NoWrite": "Irony ne može pisati u mapu koju ova igra koristi.",
+    "Kept": "Ništa nije izbrisano, ali ne možeš mijenjati ni primijeniti kolekcije.",
+    "Next": "Ako mapa ponovno radi, ponovno pokreni Irony. Inače odaberi drugu mapu.",
+    "ChooseFolder": "Odaberi drugu mapu",
+    "ChangeFolder": "Promijeni mapu",
+    "Unlocked": "Provjera mapa je dovršena. Igra je otključana.",
+    "NotAdded": "Igra je otključana, ali Irony nije mogao sam dodati sve nove modove."
   },
   "InstalledBrowser": {
     "DuplicateNames": "Ista imena",

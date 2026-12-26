@@ -1263,6 +1263,22 @@ namespace IronyModManager.Shared
             public const string OpenProfile = Prefix + "OpenProfile";
             public const string OpenFailed = Prefix + "OpenFailed";
             public const string RestartBlocked = Prefix + "RestartBlocked";
+            public const string BadFolder = Prefix + "BadFolder";
+        }
+        public static class Lock
+        {
+            public const string Prefix = "Lock.";
+            public const string Title = Prefix + "Title";
+            public const string Unchecked = Prefix + "Unchecked";
+            public const string Missing = Prefix + "Missing";
+            public const string Unreadable = Prefix + "Unreadable";
+            public const string NoWrite = Prefix + "NoWrite";
+            public const string Kept = Prefix + "Kept";
+            public const string Next = Prefix + "Next";
+            public const string ChooseFolder = Prefix + "ChooseFolder";
+            public const string ChangeFolder = Prefix + "ChangeFolder";
+            public const string Unlocked = Prefix + "Unlocked";
+            public const string NotAdded = Prefix + "NotAdded";
         }
         public static class InstalledBrowser
         {
