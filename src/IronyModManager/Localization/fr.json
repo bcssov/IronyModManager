@@ -971,7 +971,6 @@
   },
   "GameSetup": {
     "Choose": "Choisir un jeu",
-    "Save": "Enregistrer",
     "Reset": "Valeurs par défaut",
     "Browse": "Parcourir…",
     "Recheck": "Revérifier",
@@ -980,11 +979,9 @@
     "Unchanged": "Aucun changement",
     "Failed": "Échec de l’enregistrement. Réessayez.",
     "Invalid": "Vérifiez les chemins et les options de lancement. Utilisez des chemins absolus et indiquez un exécutable pour les arguments personnalisés.",
-    "Stale": "Les paramètres ont changé. Rouvrez la configuration avant d’enregistrer.",
+    "Stale": "Les paramètres du jeu ont changé. Rien n’a été enregistré. Réessayez.",
     "Unconfirmed": "Enregistrement non confirmé. Revérifiez avant toute modification.",
     "Readback": "Paramètres actuels relus depuis le moteur. Vérifiez-les avant de réessayer.",
-    "Manual": "Valeurs personnalisées · laissez les chemins vides pour la détection automatique",
-    "Effective": "En vigueur",
     "Automatic": "Automatique",
     "CustomWarning": "Changer de dossier ne déplace pas vos mods. Continuer ?",
     "Cancelled": "Enregistrement annulé"
@@ -1002,6 +999,7 @@
     "OpenFailed": "Impossible d’ouvrir le dossier : {Path}",
     "RestartBlocked": "Irony n’a pas redémarré, car certaines modifications ne sont pas encore enregistrées. Elles sont conservées tant qu’Irony reste ouvert.",
     "BadFolder": "Non enregistré. Ce dossier ne peut pas être utilisé. Le réglage précédent reste actif.",
+    "NoLauncher": "Non enregistré. Irony n’a trouvé dans ce dossier aucun paramètre du lanceur pour ce jeu. Les réglages précédents restent actifs. Choisissez le dossier où le jeu est installé.",
     "Closing": "Irony enregistre vos modifications, puis se fermera.",
     "NotClosed": "Irony ne s'est pas fermé, car certaines modifications ne sont pas encore enregistrées. Elles sont conservées tant qu'Irony reste ouvert.",
     "KeepOpen": "Garder ouvert"

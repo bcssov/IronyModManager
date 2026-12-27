@@ -971,7 +971,6 @@
   },
   "GameSetup": {
     "Choose": "Choose a game",
-    "Save": "Save",
     "Reset": "Reset to defaults",
     "Browse": "Browse…",
     "Recheck": "Recheck",
@@ -980,11 +979,9 @@
     "Unchanged": "No changes",
     "Failed": "Could not save. Try again.",
     "Invalid": "Check paths and launch options. Use absolute paths and specify an executable for custom arguments.",
-    "Stale": "Game settings changed. Reopen configuration before saving.",
+    "Stale": "The game settings changed. Nothing was saved. Try again.",
     "Unconfirmed": "Save unconfirmed. Recheck before making changes.",
     "Readback": "Current settings restored from the engine. Verify them before retrying.",
-    "Manual": "Saved overrides · leave paths blank for automatic values",
-    "Effective": "Effective",
     "Automatic": "Automatic",
     "CustomWarning": "Changing the custom folder does not move your mods. Continue?",
     "Cancelled": "Save cancelled"
@@ -1002,6 +999,7 @@
     "OpenFailed": "Could not open the folder: {Path}",
     "RestartBlocked": "Irony did not restart because some changes are not saved yet. They are kept while Irony stays open.",
     "BadFolder": "Not saved. This folder cannot be used. The previous setting is still used.",
+    "NoLauncher": "Not saved. Irony found no launcher settings for this game in this folder. The previous settings are still used. Choose the folder where the game is installed.",
     "Closing": "Irony is saving your changes and closes after that.",
     "NotClosed": "Irony did not close because some changes are not saved yet. They are kept while Irony stays open.",
     "KeepOpen": "Keep open"

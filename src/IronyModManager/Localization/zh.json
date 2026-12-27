@@ -970,7 +970,6 @@
   },
   "GameSetup": {
     "Choose": "选择游戏",
-    "Save": "保存",
     "Reset": "恢复默认值",
     "Browse": "浏览…",
     "Recheck": "重新检查",
@@ -979,11 +978,9 @@
     "Unchanged": "没有更改",
     "Failed": "无法保存，请重试。",
     "Invalid": "请检查路径和启动选项。请使用绝对路径，并为自定义参数指定可执行文件。",
-    "Stale": "游戏设置已更改。请重新打开配置后再保存。",
+    "Stale": "游戏设置已更改。未保存任何内容。请重试。",
     "Unconfirmed": "尚未确认保存结果。请重新检查后再更改。",
     "Readback": "已从引擎重新读取当前设置。请核对后再重试。",
-    "Manual": "自定义设置 · 路径留空时自动选择",
-    "Effective": "实际使用",
     "Automatic": "自动",
     "CustomWarning": "更改目录不会移动模组。是否继续？",
     "Cancelled": "已取消保存"
@@ -1001,6 +998,7 @@
     "OpenFailed": "无法打开文件夹：{Path}",
     "RestartBlocked": "Irony 未重启，因为部分更改尚未保存。只要 Irony 保持打开，这些更改就会保留。",
     "BadFolder": "未保存。无法使用此目录。仍使用之前的设置。",
+    "NoLauncher": "未保存。Irony 在此目录中找不到该游戏的启动器设置。仍使用之前的设置。请选择游戏的安装目录。",
     "Closing": "Irony 正在保存更改，随后将关闭。",
     "NotClosed": "Irony 未关闭，因为部分更改尚未保存。只要 Irony 保持打开，这些更改就会保留。",
     "KeepOpen": "保持打开"
