@@ -25,12 +25,13 @@ public sealed partial class GameWorkspace
 
     // Order as in v1: check the sources, register missing mods, scan everything. The caller reconciles the
     // collections and then releases the lock. A failure replaces the lock with its real reason.
-    private async Task<(InstalledModsResult Scan, bool Refused)> CheckFoldersAsync(IGame game, DiscoveryRoot root, GameStateLockInfo check,
+    private async Task<(InstalledModsResult Scan, bool Refused, InstallNote Note)> CheckFoldersAsync(IGame game, DiscoveryRoot root, GameStateLockInfo check,
         long generation, string stamp, Action beginCommit, CancellationToken token)
     {
         var scan = await mods.InspectCatalogAsync(game, catalogProfile, true, token, check);
-        if (!scan.IsAuthoritative) return (scan, false);
+        if (!scan.IsAuthoritative) return (scan, false, null);
         var refused = false;
+        InstallNote note = null;
         if (game.HasDescriptorFiles)
         {
             ReloadEffects effects;
@@ -42,7 +43,7 @@ public sealed partial class GameWorkspace
                 ReloadEffects Install(string evidence) => mods.ReloadDescriptors(game, scan.Census, scan.Mods.ToArray(), [], evidence,
                     Current, _ => { }, token, revalidationLock: check);
                 effects = Install(null);
-                if (effects.Status == "planned" && effects.Create + effects.Update == 0) return (Finish(scan), false);
+                if (effects.Status == "planned" && effects.Create + effects.Update == 0) return (Finish(scan), false, effects.Note);
                 if (effects.Status == "planned")
                 {
                     beginCommit();
@@ -55,15 +56,16 @@ public sealed partial class GameWorkspace
             {
                 safety.LockRevalidationFailure(game, check, reason,
                     reason == GameStateLockReason.WriteAccessFailure ? game.UserDirectory : "Read mod sources");
-                return (scan, false);
+                return (scan, false, null);
             }
 
             // Every other refusal needs a decision of the user, and a restart would unlock the game too.
             refused = effects.Status != "complete";
+            note = effects.Note;
             scan = await mods.InspectCatalogAsync(game, catalogProfile, true, token, check);
         }
 
-        return (Finish(scan), refused);
+        return (Finish(scan), refused, note);
 
         InstalledModsResult Finish(InstalledModsResult result)
         {

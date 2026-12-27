@@ -384,8 +384,14 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.Equal((exe, "-mine", used), Save(exe, "-mine", "executable"));
         Assert.Equal((exe, "-found", used), Save(exe, "", "arguments"));
         Assert.Equal((exe, "", used), Save(exe, "", null));
+
+        // Resetting the data folder uses the one that the launcher settings of the chosen executable name.
+        var context = ws.ReadContext(null).Context;
+        var reset = ws.ChangeGame(context.Stamp, "test", context.Draft with { Data = "" }, null, () => { });
+        Assert.Equal(("changed", true, Path.Combine(folder, "data")), (reset.Status, reset.Rescan, reset.Context.Effective.Data));
+
         File.Delete(Path.Combine(folder, "launcher-settings.json"));
-        Assert.Equal((exe, "", used), Save(exe, "", "arguments"));
+        Assert.Equal((exe, "", used), Save(exe, "", "executable"));
     }
 
     // The settings are saved, but the launcher file that names the new data folder cannot be read back.

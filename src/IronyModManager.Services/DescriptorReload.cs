@@ -30,10 +30,21 @@ public partial class ModService
         var report = new ReloadEffects("refused");
         var attempted = false;
         string problem = null;
-        if (scan is not SourceCensus census || delete.Any(m => m.IsVirtual || IsPatchModInternal(m))) return report;
-        void Require(bool valid)
+        // The mod, or else the folder, that a refusal names. A failed guard means that Irony must not change it.
+        string subject = null, reason = null;
+        var duplicates = new List<DuplicateMod>();
+        var skipped = new List<string>();
+        InstallNote Note() => reason == null && skipped.Count == 0 && duplicates.Count == 0 ? null :
+            new(reason != null ? Short(subject) : skipped.Count > 0 ? Short(string.Join(", ", skipped)) : null,
+                reason ?? (skipped.Count > 0 ? "protected" : null), duplicates.Take(50).ToArray(), duplicates.Count);
+        static string Short(string text) => text is { Length: > 512 } ? text[..512] : text;
+        if (scan is not SourceCensus census) return report with { Note = new(Reason: "changed") };
+        if (delete.FirstOrDefault(m => m.IsVirtual || IsPatchModInternal(m)) is { } fixture) return report with { Note = new(Short(fixture.Name), "protected") };
+        void Require(bool valid, string why = "changed")
         {
-            if (!valid) throw new PatchCompatibilityException();
+            if (valid) return;
+            reason ??= why;
+            throw new PatchCompatibilityException();
         }
         void Check()
         {
@@ -49,6 +60,7 @@ public partial class ModService
             var guard = new PatchCompatibility();
             var json = game.ModDescriptorType != ModDescriptorType.DescriptorMod;
             var directory = Path.Combine(game.UserDirectory, json ? Shared.Constants.JsonModDirectory : Shared.Constants.ModDirectory);
+            subject = directory;
             var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
             var workshop = (game.WorkshopDirectory ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
             var args = new ModParserArgs { BaseSteamDirectory = game.BaseSteamGameDirectory,
@@ -61,13 +73,15 @@ public partial class ModService
             void Discover(string root, ModSource kind)
             {
                 Check();
+                subject = root;
                 var probe = Reader.ProbeModSource(root);
                 Require(probe.Present);
                 // Two names of one folder hold the same mods.
                 if (!discovered.Add(probe.Identity)) return;
                 guard.VerifyDescriptorSource(root);
-                sources.AddRange(GetAllModDescriptors(root, kind, game.ModDescriptorType, game.Type, args, true));
-                Require(sources.Count <= 50000);
+                // The folders are read in parallel. Sorted, the first one found is always the same.
+                sources.AddRange(GetAllModDescriptors(root, kind, game.ModDescriptorType, game.Type, args, true).OrderBy(x => x.Path, StringComparer.Ordinal));
+                Require(sources.Count <= 50000, "blocked");
             }
             Discover(Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory), ModSource.Local);
             if (!string.IsNullOrWhiteSpace(game.CustomModDirectory)) Discover(GetModDirectoryRootPath(game), ModSource.Local);
@@ -81,20 +95,28 @@ public partial class ModService
 
             string PathOf(IMod mod)
             {
+                subject = Subject(mod);
                 var path = ResolveRefreshDescriptor(game, mod);
                 Require(Path.GetExtension(path).Equals(json ? Shared.Constants.JsonExtension : Shared.Constants.ModExtension,
-                    StringComparison.OrdinalIgnoreCase));
+                    StringComparison.OrdinalIgnoreCase), "blocked");
                 return path;
             }
+            string Subject(IMod mod) => string.IsNullOrWhiteSpace(mod.Name) ? Path.GetFileName(mod.DescriptorFile) : mod.Name;
+            bool Same(string left, string right) => comparer.Equals(left, right) ||
+                comparer.Equals(PatchCompatibility.Physical(left), PatchCompatibility.Physical(right));
             var old = installed.ToDictionary(PathOf, comparer);
             var remove = delete.Select(PathOf).ToHashSet(comparer);
+            subject = directory;
             Require(remove.Count == delete.Length);
             var actual = Reader.DescriptorInventory(directory) ?? throw new IOException();
             Require(census.RegisteredNames.SequenceEqual(actual.Select(i => i.FileName).Order(StringComparer.Ordinal)));
             var live = actual.ToDictionary(x => Path.Combine(directory, x.FileName), comparer);
             foreach (var (path, mod) in old)
+            {
+                subject = Subject(mod);
                 Require(live.TryGetValue(path, out var item) && census.Proofs.TryGetValue(mod, out var proof) &&
                     proof == item.DescriptorProof);
+            }
 
             var writes = new Dictionary<string, IMod>(comparer);
             var unchanged = 0;
@@ -116,24 +138,37 @@ public partial class ModService
                     existing.Version ??= string.Empty;
                     existing.DescriptorFile = before.DescriptorFile;
                 }
-                var choices = group.Where(x => !AreModDefinitionsEquivalent(existing, x.Mod)).ToArray();
-                if (choices.Length == 0) { unchanged++; continue; }
-                var first = choices.Where(x => workshop.Length > 0 && x.Path.StartsWith(
-                    Path.TrimEndingDirectorySeparator(workshop[0]) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)).ToArray();
-                var candidate = (first.Length == 0 ? choices : first).Single().Mod;
+                // As in v1, one copy is used for a descriptor: the one in the first Workshop folder, else the first one
+                // found. In v1 the choice could change with every check. Here a valid descriptor keeps its copy.
+                var copies = group.Select(x => x.Mod).ToArray();
+                var registered = before is { IsValid: true } ? before.FullPath : null;
+                var candidate = (registered == null ? null : copies.FirstOrDefault(m => Same(registered, m.FullPath))) ??
+                    group.FirstOrDefault(x => workshop.Length > 0 && x.Path.StartsWith(
+                        Path.TrimEndingDirectorySeparator(workshop[0]) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))?.Mod ?? copies[0];
                 if (IsPatchModInternal(candidate)) continue;
-                Require(before == null || !IsPatchModInternal(before) && (!before.IsValid || comparer.Equals(before.FullPath, candidate.FullPath) ||
-                    comparer.Equals(PatchCompatibility.Physical(before.FullPath), PatchCompatibility.Physical(candidate.FullPath))));
+                subject = Subject(candidate);
+                var ignored = copies.Select(m => m.FullPath).Append(registered).Where(x => x != null && !Same(x, candidate.FullPath))
+                    .Distinct(comparer).ToArray();
+                if (ignored.Length > 0) duplicates.Add(new(Short(subject), candidate.FullPath, ignored.Take(8).ToArray()));
+                if (AreModDefinitionsEquivalent(existing, candidate)) { unchanged++; continue; }
+                // The file belongs to a patch of Irony, which is not in the list of mods. Only this mod stays out.
+                if (before == null && live.ContainsKey(path) || before != null && IsPatchModInternal(before)) { skipped.Add(subject); continue; }
                 writes.Add(path, candidate);
             }
 
             if (package != null) Require(writes.Count == package.Length);
+            subject = directory;
             var affected = delete.Concat(writes.Values).Concat(writes.Keys.Where(old.ContainsKey).Select(k => old[k])).ToArray();
             var targets = GetDescriptorPatchTargets(game, affected).ToList();
             if (json)
                 targets.AddRange(GuardStoredPatchLeaves(affected.Select(m => new PatchTarget(directory,
                     Path.GetFileNameWithoutExtension(m.DescriptorFile), GameData: game.UserDirectory))));
-            Require(!targets.Any(t => t.RequireAbsent));
+            if (targets.Any(t => t.RequireAbsent))
+            {
+                var owner = affected.FirstOrDefault(m => GetDescriptorPatchTargets(game, [m]).Any(t => t.RequireAbsent));
+                if (owner != null) subject = Subject(owner);
+                Require(false, "protected");
+            }
             using var lease = targets.Count == 0 ? null : guard.AcquireDescriptorRoots(targets, token);
             Check();
             foreach (var parent in targets.Select(t => t.Root).Distinct(comparer)) guard.VerifyDescriptorSource(parent);
@@ -142,9 +177,10 @@ public partial class ModService
             foreach (var path in remove.Union(writes.Keys, comparer).Order(StringComparer.Ordinal))
             {
                 token.ThrowIfCancellationRequested();
-                guard.VerifyDescriptorEntry(path);
                 old.TryGetValue(path, out var before);
                 writes.TryGetValue(path, out var after);
+                subject = Subject(after ?? before);
+                guard.VerifyDescriptorEntry(path);
                 DescriptorProof proof = null;
                 FileAttributes flags = 0;
                 if (before == null) DescriptorPin.RequireAbsent(path);
@@ -167,9 +203,9 @@ public partial class ModService
                     Require(ModWriter.WriteDescriptorToStreamAsync(new ModWriterParameters
                     {
                         Mod = after, DescriptorType = MapDescriptorType(game.ModDescriptorType)
-                    }, buffer).GetAwaiter().GetResult());
+                    }, buffer).GetAwaiter().GetResult(), "blocked");
                     bytes += buffer.Length;
-                    Require(buffer.Length is > 0 and <= 4194304 && bytes <= 67108864);
+                    Require(buffer.Length is > 0 and <= 4194304 && bytes <= 67108864, "blocked");
                     content = buffer.ToArray();
                 }
                 files.Add(new(path, before, after, remove.Contains(path), proof, flags, content,
@@ -185,13 +221,14 @@ public partial class ModService
             var create = files.Count(f => f.After != null && (f.Before == null || f.Delete));
             report = new("planned", evidence, remove.Count, create, writes.Count - create,
                 files.Count(f => f.Delete && f.After == null), Unchanged: unchanged,
-                Losses: files.Where(f => f.Delete && f.After == null).Select(f => Path.GetFileName(f.Path)).ToArray());
+                Losses: files.Where(f => f.Delete && f.After == null).Select(f => Path.GetFileName(f.Path)).ToArray(), Note: Note());
             if (confirmation == null) return report;
             if (confirmation != evidence) return new("stale");
 
             void Validate(ReloadFile file)
             {
                 problem = Path.GetFileName(file.Path);
+                subject = Subject(file.After ?? file.Before);
                 Check();
                 guard.VerifyDescriptorEntry(file.Path);
                 if (file.Before != null)
@@ -240,8 +277,10 @@ public partial class ModService
                 error is PatchCompatibilityException ? fileSystemStateProbe.IsFileSystemAccessFailure(error.InnerException) ? GameStateLockReason.WriteAccessFailure : null :
                 !fileSystemStateProbe.IsFileSystemAccessFailure(error) ? null :
                 report.Status == "planned" ? GameStateLockReason.WriteAccessFailure : GameStateLockReason.DiscoveryUnavailable;
+            var access = AccessFailure(ex);
+            reason ??= access != null || ex is IOException and not PatchCompatibilityException or UnauthorizedAccessException ? "access" : "blocked";
             return report with { Status = attempted ? "uncertain" : report.Status == "planned" ? "failed" : "refused",
-                Problem = problem, AccessFailure = AccessFailure(ex) };
+                Problem = problem, Note = Note(), AccessFailure = access };
         }
     }
 }

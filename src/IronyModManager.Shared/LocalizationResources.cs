@@ -1264,6 +1264,9 @@ namespace IronyModManager.Shared
             public const string OpenFailed = Prefix + "OpenFailed";
             public const string RestartBlocked = Prefix + "RestartBlocked";
             public const string BadFolder = Prefix + "BadFolder";
+            public const string Closing = Prefix + "Closing";
+            public const string NotClosed = Prefix + "NotClosed";
+            public const string KeepOpen = Prefix + "KeepOpen";
         }
         public static class Lock
         {
@@ -1279,6 +1282,20 @@ namespace IronyModManager.Shared
             public const string ChangeFolder = Prefix + "ChangeFolder";
             public const string Unlocked = Prefix + "Unlocked";
             public const string NotAdded = Prefix + "NotAdded";
+            public const string Checking = Prefix + "Checking";
+        }
+        public static class Install_Notes
+        {
+            public const string Prefix = "Install_Notes.";
+            public const string Duplicates = Prefix + "Duplicates";
+            public const string Used = Prefix + "Used";
+            public const string Ignored = Prefix + "Ignored";
+            public const string More = Prefix + "More";
+            public const string NotInstalled = Prefix + "NotInstalled";
+            public const string Changed = Prefix + "Changed";
+            public const string Protected = Prefix + "Protected";
+            public const string Blocked = Prefix + "Blocked";
+            public const string Access = Prefix + "Access";
         }
         public static class InstalledBrowser
         {

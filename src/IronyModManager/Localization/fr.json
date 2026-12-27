@@ -1001,7 +1001,10 @@
     "OpenProfile": "Ouvrir le dossier du profil",
     "OpenFailed": "Impossible d’ouvrir le dossier : {Path}",
     "RestartBlocked": "Irony n’a pas redémarré, car certaines modifications ne sont pas encore enregistrées. Elles sont conservées tant qu’Irony reste ouvert.",
-    "BadFolder": "Non enregistré. Ce dossier ne peut pas être utilisé. Le réglage précédent reste actif."
+    "BadFolder": "Non enregistré. Ce dossier ne peut pas être utilisé. Le réglage précédent reste actif.",
+    "Closing": "Irony enregistre vos modifications, puis se fermera.",
+    "NotClosed": "Irony ne s'est pas fermé, car certaines modifications ne sont pas encore enregistrées. Elles sont conservées tant qu'Irony reste ouvert.",
+    "KeepOpen": "Garder ouvert"
   },
   "Lock": {
     "Title": "Ce jeu est verrouillé",
@@ -1014,7 +1017,19 @@
     "ChooseFolder": "Choisir un autre dossier",
     "ChangeFolder": "Changer de dossier",
     "Unlocked": "La vérification des dossiers est terminée. Le jeu est déverrouillé.",
-    "NotAdded": "Le jeu est déverrouillé, mais Irony n’a pas pu ajouter lui-même tous les nouveaux mods."
+    "NotAdded": "Le jeu est déverrouillé, mais Irony n’a pas pu ajouter lui-même tous les nouveaux mods.",
+    "Checking": "Irony vérifie le nouveau dossier et ses mods. Vous pourrez modifier les autres paramètres une fois la vérification terminée."
+  },
+  "Install_Notes": {
+    "Duplicates": "Certains mods se trouvent dans plusieurs dossiers. Irony utilise une copie de chacun et ignore les autres.",
+    "Used": "Utilisée",
+    "Ignored": "Ignorée",
+    "More": "Autres : {Count}",
+    "NotInstalled": "Non ajouté : {Name}",
+    "Changed": "Les mods ont changé pendant la vérification.",
+    "Protected": "Un patch d'Irony utilise déjà ce descripteur.",
+    "Blocked": "Le dossier ou le descripteur est protégé, est un lien ou n'est pas utilisable.",
+    "Access": "Irony ne peut pas le lire ou l'écrire. Vérifiez les droits d'accès et fermez les programmes qui l'utilisent."
   },
   "InstalledBrowser": {
     "DuplicateNames": "Noms identiques",

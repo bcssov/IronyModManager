@@ -1001,7 +1001,10 @@
     "OpenProfile": "Open profile folder",
     "OpenFailed": "Could not open the folder: {Path}",
     "RestartBlocked": "Irony did not restart because some changes are not saved yet. They are kept while Irony stays open.",
-    "BadFolder": "Not saved. This folder cannot be used. The previous setting is still used."
+    "BadFolder": "Not saved. This folder cannot be used. The previous setting is still used.",
+    "Closing": "Irony is saving your changes and closes after that.",
+    "NotClosed": "Irony did not close because some changes are not saved yet. They are kept while Irony stays open.",
+    "KeepOpen": "Keep open"
   },
   "Lock": {
     "Title": "This game is locked",
@@ -1014,7 +1017,19 @@
     "ChooseFolder": "Choose another folder",
     "ChangeFolder": "Change folder",
     "Unlocked": "The folder check is complete. The game is unlocked.",
-    "NotAdded": "The game is unlocked, but Irony could not add all new mods by itself."
+    "NotAdded": "The game is unlocked, but Irony could not add all new mods by itself.",
+    "Checking": "Irony is checking the new folder and its mods. You can change other settings when this is finished."
+  },
+  "Install_Notes": {
+    "Duplicates": "Some mods are in more than one folder. Irony uses one copy of each and ignores the others.",
+    "Used": "Used",
+    "Ignored": "Ignored",
+    "More": "More: {Count}",
+    "NotInstalled": "Not added: {Name}",
+    "Changed": "The mods changed during the check.",
+    "Protected": "An Irony patch already uses this descriptor.",
+    "Blocked": "The folder or the descriptor is protected, is a link or cannot be used.",
+    "Access": "Irony cannot read or write it. Check the access rights and close programs that use it."
   },
   "InstalledBrowser": {
     "DuplicateNames": "Duplicate names",

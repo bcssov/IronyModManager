@@ -82,7 +82,7 @@ public sealed partial class GameWorkspace
                     ReloadEffects Reload(string evidence) => mods.ReloadDescriptors(game, dataset.Plan, all, all,
                         evidence, () => installed == dataset && !safety.IsLocked(game), phase, token);
                     var plan = Reload(null);
-                    if (plan.Status != "planned") return new(plan.Status == "cancelled" ? "cancelled" : "descriptors");
+                    if (plan.Status != "planned") return new(plan.Status == "cancelled" ? "cancelled" : "descriptors", Note: plan.Note);
                     if (confirmation != null && plan.Evidence != previous.Evidence) return result;
                     if (plan.WithoutReplacement > 0 && confirmation == null)
                     {
@@ -96,7 +96,7 @@ public sealed partial class GameWorkspace
                     var effects = Reload(plan.Evidence);
                     result = new(effects.Status is "complete" or "missing" ? "ready" :
                         effects.Status == "cancelled" ? "cancelled" : "descriptors",
-                        Deleted: effects.Deleted, Installed: effects.Created + effects.Updated, Refresh: true);
+                        Deleted: effects.Deleted, Installed: effects.Created + effects.Updated, Refresh: true, Note: effects.Note);
                 }
             }
             if (result.Refresh)
@@ -114,7 +114,7 @@ public sealed partial class GameWorkspace
                     var order = service.ApplyOrder(game, library.Active.Model, members, installed.Mods.ToArray(),
                         profile, Current, commit, phase, token);
                     result = order with { Deleted = result.Deleted, Installed = result.Installed,
-                        Skipped = projection.Rows.Length - members.Length, Refresh = result.Refresh || order.PatchChanged };
+                        Skipped = projection.Rows.Length - members.Length, Refresh = result.Refresh || order.PatchChanged, Note = result.Note };
                     if (order.PatchChanged) reconciling = true;
                 }
             }

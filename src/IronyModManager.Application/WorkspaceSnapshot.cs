@@ -13,7 +13,8 @@ public sealed record WorkspaceSnapshot(Guid WorkspaceId, long Revision, string A
     string GameId, WorkspaceConfiguration Configuration, string LockReason, WorkspaceDiscovery Discovery,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string LockFolder = null,
     // The game is unlocked, but its new or changed mods could not be registered automatically.
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool InstallRefused = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool InstallRefused = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InstallNote InstallNote = null);
 
 public sealed record WorkspaceConfiguration(bool HasSettings, bool DataOverride, string Executable,
     string Installation, bool HasArguments, DiscoverySources Sources, bool CanRefresh, bool DescriptorFiles);
@@ -72,6 +73,7 @@ public sealed partial class GameWorkspace
             recheck = true;
         var check = beginCommit != null && refresh && eligible ? TakeFolderCheck(game, configurationLock) : null;
         var refused = false;
+        InstallNote note = null;
 
         // Only an explicit active-game command may bootstrap. A root lost during
         // this session must still surface as missing, not as a new empty catalog.
@@ -118,7 +120,7 @@ public sealed partial class GameWorkspace
         {
             PrepareDiscovery(game);
             if (check != null)
-                (scanned, refused) = await CheckFoldersAsync(game, root, check, generation, preparationStamp, beginCommit, token);
+                (scanned, refused, note) = await CheckFoldersAsync(game, root, check, generation, preparationStamp, beginCommit, token);
             var result = scanned = check != null ? scanned : catalogProfile != null
                 ? await mods.InspectCatalogAsync(game, catalogProfile, recheck, token)
                 : recheck ? await mods.RecheckSourcesAsync(game) : await mods.RefreshInstalledModsReadOnlyAsync(game);
@@ -150,7 +152,7 @@ public sealed partial class GameWorkspace
             else if (finishing) restriction = null;
         }
         return new(workspaceId, observation, active, selection, game.Abrv, configuration, restriction?.Reason.ToString(), discovery,
-            restriction?.Folder, refused && restriction == null);
+            restriction?.Folder, refused && restriction == null, restriction == null ? note : null);
 
         void Publish(string reason)
         {

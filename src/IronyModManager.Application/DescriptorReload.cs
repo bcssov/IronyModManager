@@ -11,7 +11,8 @@ public sealed record ReloadReview(DescriptorReview Menu, DescriptorOffer Reload,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DescriptorOffer Refresh = null);
 public sealed record ReloadReport(DescriptorCommand Command, string Status, Guid? Confirmation = null,
     int Delete = 0, int Create = 0, int Update = 0, int WithoutReplacement = 0, int Deleted = 0, int Created = 0,
-    int Updated = 0, int Unchanged = 0, string Problem = null);
+    int Updated = 0, int Unchanged = 0, string Problem = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] InstallNote Note = null);
 
 public sealed partial class GameWorkspace
 {
@@ -88,7 +89,7 @@ public sealed partial class GameWorkspace
                 reloadReview = new(prior with { Offer = prior.Offer with { Ticket = next.Value } }, command.Action, result.Evidence);
             }
             report = new(command, result.Status, next, result.Delete, result.Create, result.Update,
-                result.WithoutReplacement, result.Deleted, result.Created, result.Updated, result.Unchanged, result.Problem);
+                result.WithoutReplacement, result.Deleted, result.Created, result.Updated, result.Unchanged, result.Problem, result.Note);
             if (!execute) return report;
         }
 

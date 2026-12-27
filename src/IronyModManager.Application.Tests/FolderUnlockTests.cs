@@ -320,25 +320,47 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.Equal("one", Assert.Single(game.Installed()).Name);
     }
 
-    // The user must decide which source wins. A restart would unlock the game too.
+    // One copy is used, as in v1. A restart changes nothing.
     [Fact]
-    public async Task Two_sources_for_one_descriptor_unlock_with_a_notice()
+    public async Task A_duplicate_does_not_stop_the_other_mods_of_a_new_folder()
     {
         using var game = new SourceGame(this, ModDescriptorType.DescriptorMod);
         await game.Healthy();
-        var other = OtherData("other", "same");
+        var other = OtherData("other", "same", "alone");
         CopyTree(Path.Combine(other, "mod", "same"), Path.Combine(game.Custom, "same"));
         Assert.Equal("changed", Configure(game, d => d with { Data = other }).Status);
+
+        var snapshot = await Check(game);
+        await Unlocked(game, snapshot);
+        var note = Assert.Single(snapshot.InstallNote.Duplicates);
+        Assert.Equal(("same", Path.Combine(other, "mod", "same"), Path.Combine(game.Custom, "same")), (note.Name, note.Used, Assert.Single(note.Ignored)));
+        Assert.Equal((null, null, 1), (snapshot.InstallNote.Problem, snapshot.InstallNote.Reason, snapshot.InstallNote.DuplicateCount));
+        Assert.Equal(["alone", "same"], game.Installed().Select(r => r.Name));
+
         var files = Contents(profile.FullName).Where(x => x.Contains(".mod|")).ToArray();
-
-        await Unlocked(game, await Check(game), refused: true);
-
-        Assert.Empty(game.Installed());
-        Assert.Equal(files, Contents(profile.FullName).Where(x => x.Contains(".mod|")));
         game.Data = other;
         game.Local = Path.Combine(other, "mod");
         game.Restart();
         await Unlocked(game, await Check(game));
-        Assert.Empty(game.Installed());
+        Assert.Equal(["alone", "same"], game.Installed().Select(r => r.Name));
+        Assert.Equal(files, Contents(profile.FullName).Where(x => x.Contains(".mod|")));
+    }
+
+    // Irony's own patch keeps its descriptor. The other mod is installed.
+    [Fact]
+    public async Task A_refused_mod_is_named_and_the_others_are_installed()
+    {
+        using var game = new SourceGame(this, ModDescriptorType.DescriptorMod);
+        await game.Healthy();
+        var other = OtherData("other", "taken", "alone");
+        var patch = Path.Combine(other, "mod", "taken.mod");
+        File.WriteAllText(patch, "name=\"IronyModManager_Order\"\npath=\"mod/IronyModManager_Order\"\n");
+        var before = File.ReadAllText(patch);
+        Assert.Equal("changed", Configure(game, d => d with { Data = other }).Status);
+        var snapshot = await Check(game);
+        await Unlocked(game, snapshot);
+        Assert.Equal(("taken", "protected"), (snapshot.InstallNote.Problem, snapshot.InstallNote.Reason));
+        Assert.Equal(before, File.ReadAllText(patch));
+        Assert.True(File.Exists(Path.Combine(other, "mod", "alone.mod")));
     }
 }

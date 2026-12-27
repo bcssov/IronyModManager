@@ -1000,7 +1000,10 @@
     "OpenProfile": "打开配置文件夹",
     "OpenFailed": "无法打开文件夹：{Path}",
     "RestartBlocked": "Irony 未重启，因为部分更改尚未保存。只要 Irony 保持打开，这些更改就会保留。",
-    "BadFolder": "未保存。无法使用此目录。仍使用之前的设置。"
+    "BadFolder": "未保存。无法使用此目录。仍使用之前的设置。",
+    "Closing": "Irony 正在保存更改，随后将关闭。",
+    "NotClosed": "Irony 未关闭，因为部分更改尚未保存。只要 Irony 保持打开，这些更改就会保留。",
+    "KeepOpen": "保持打开"
   },
   "Lock": {
     "Title": "此游戏已锁定",
@@ -1013,7 +1016,19 @@
     "ChooseFolder": "选择其他目录",
     "ChangeFolder": "更改目录",
     "Unlocked": "目录检查已完成。游戏已解锁。",
-    "NotAdded": "游戏已解锁，但 Irony 无法自行添加所有新模组。"
+    "NotAdded": "游戏已解锁，但 Irony 无法自行添加所有新模组。",
+    "Checking": "Irony 正在检查新文件夹及其模组。检查完成后即可更改其他设置。"
+  },
+  "Install_Notes": {
+    "Duplicates": "某些模组存在于多个文件夹中。Irony 对每个模组只使用一个副本，并忽略其他副本。",
+    "Used": "使用",
+    "Ignored": "忽略",
+    "More": "其他：{Count}",
+    "NotInstalled": "未添加：{Name}",
+    "Changed": "检查期间模组发生了变化。",
+    "Protected": "Irony 的补丁已在使用此描述文件。",
+    "Blocked": "文件夹或描述文件受保护、是链接或无法使用。",
+    "Access": "Irony 无法读取或写入。请检查访问权限，并关闭正在使用它的程序。"
   },
   "InstalledBrowser": {
     "DuplicateNames": "模组重名",
