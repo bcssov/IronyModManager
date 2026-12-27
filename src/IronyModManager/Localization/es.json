@@ -1012,6 +1012,7 @@
     "Missing": "Irony no encuentra una carpeta que usa este juego.",
     "Unreadable": "Irony no puede leer una carpeta que usa este juego.",
     "NoWrite": "Irony no puede escribir en una carpeta que usa este juego.",
+    "Why": "Irony ha bloqueado el juego para que un problema con una carpeta no pueda dañar tus colecciones.",
     "Kept": "No se ha eliminado nada, pero no puedes cambiar ni aplicar tus colecciones.",
     "Next": "Si la carpeta vuelve a funcionar, reinicia Irony. Si no, elige otra carpeta.",
     "ChooseFolder": "Elegir otra carpeta",

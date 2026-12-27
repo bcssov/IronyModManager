@@ -118,6 +118,10 @@ public partial class ModService
                     proof == item.DescriptorProof);
             }
 
+            // Patches are not in the list of mods. Empty and damaged files are, and are written again as in v1.
+            bool OfPatch(IFileInfo file) =>
+                IsPatchModInternal(ModParser.Parse(file.Content, MapDescriptorModType(game.ModDescriptorType), args).Name);
+
             var writes = new Dictionary<string, IMod>(comparer);
             var unchanged = 0;
             foreach (var group in sources.GroupBy(x => x.ParentDirectory)
@@ -151,8 +155,8 @@ public partial class ModService
                     .Distinct(comparer).ToArray();
                 if (ignored.Length > 0) duplicates.Add(new(Short(subject), candidate.FullPath, ignored.Take(8).ToArray()));
                 if (AreModDefinitionsEquivalent(existing, candidate)) { unchanged++; continue; }
-                // The file belongs to a patch of Irony, which is not in the list of mods. Only this mod stays out.
-                if (before == null && live.ContainsKey(path) || before != null && IsPatchModInternal(before)) { skipped.Add(subject); continue; }
+                // The file belongs to a patch of Irony. Only this mod stays out.
+                if (before != null ? IsPatchModInternal(before) : live.TryGetValue(path, out var file) && OfPatch(file)) { skipped.Add(subject); continue; }
                 writes.Add(path, candidate);
             }
 

@@ -1012,6 +1012,7 @@
     "Missing": "Irony ne može pronaći mapu koju ova igra koristi.",
     "Unreadable": "Irony ne može čitati mapu koju ova igra koristi.",
     "NoWrite": "Irony ne može pisati u mapu koju ova igra koristi.",
+    "Why": "Irony je zaključao igru kako problem s mapom ne bi oštetio tvoje kolekcije.",
     "Kept": "Ništa nije izbrisano, ali ne možeš mijenjati ni primijeniti kolekcije.",
     "Next": "Ako mapa ponovno radi, ponovno pokreni Irony. Inače odaberi drugu mapu.",
     "ChooseFolder": "Odaberi drugu mapu",
