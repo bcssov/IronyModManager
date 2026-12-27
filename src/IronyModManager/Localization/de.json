@@ -716,9 +716,13 @@
       }
     },
     "ModMerge": {
-      "Title": "Mod Merge Optionen",
-      "ModMergeTemplate": "Mod-Vorlage",
-      "CollectionMergeTemplate": "Kollektion Vorlage"
+      "Title": "Optionen für das Zusammenführen",
+      "ModMergeTemplate": "Vorlage für Mods",
+      "CollectionMergeTemplate": "Vorlage für Kollektionen",
+      "Hint": "Diese Namen gelten für alle Spiele. {Merged} steht für den Text, den Irony hinzufügt, und {Name} für den ursprünglichen Namen.",
+      "SampleCollection": "Meine Kollektion",
+      "SampleMod": "Mein Mod",
+      "Standard": "Standard: {Name}"
     }
   },
   "DLC": {
@@ -1000,6 +1004,10 @@
     "RestartBlocked": "Irony wurde nicht neu gestartet, weil einige Änderungen noch nicht gespeichert sind. Sie bleiben erhalten, solange Irony geöffnet ist.",
     "BadFolder": "Nicht gespeichert. Dieser Ordner kann nicht verwendet werden. Die bisherige Einstellung gilt weiter.",
     "NoLauncher": "Nicht gespeichert. Irony hat in diesem Ordner keine Launcher-Einstellungen für dieses Spiel gefunden. Die bisherigen Einstellungen gelten weiter. Wähle den Ordner, in dem das Spiel installiert ist.",
+    "TemplateMissing": "Nicht gespeichert. Im Text fehlt: {Missing}. Die bisherige Einstellung gilt weiter.",
+    "BadTemplate": "Nicht gespeichert. Dieser Text kann nicht als Name verwendet werden. Die bisherige Einstellung gilt weiter.",
+    "StoredTemplate": "Dieser Text kann nicht als Name verwendet werden. Deshalb schlägt jedes Zusammenführen fehl. Korrigieren Sie den Text oder setzen Sie ihn zurück.",
+    "UsePrevious": "Bisherige Einstellung verwenden",
     "Closing": "Irony speichert deine Änderungen und wird danach geschlossen.",
     "NotClosed": "Irony wurde nicht geschlossen, weil einige Änderungen noch nicht gespeichert sind. Sie bleiben erhalten, solange Irony geöffnet ist.",
     "KeepOpen": "Geöffnet lassen"

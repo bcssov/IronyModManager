@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using IronyModManager.Localization;
 using IronyModManager.Services.Common;
 
@@ -11,6 +12,9 @@ public enum AppearancePreference { Light, Dark, System }
 public enum LocaleTransition { Changed, Unchanged, Unsupported, PersistenceFailed }
 
 public sealed record LocaleSnapshot(string Locale, string[] SupportedLocales, string CatalogRevision);
+
+/// <summary>The names that a merge gives to its mods and to its collection. Empty means the default names.</summary>
+public sealed record MergeTemplates(string Mod, string Collection);
 
 public sealed record LocaleSelection(LocaleTransition Status, LocaleSnapshot State);
 
@@ -87,6 +91,41 @@ public sealed class ApplicationPreferences(IPreferencesService preferences, Appl
         stored.Appearance = value;
         return preferences.Save(stored);
     }
+
+    // v1 shows each template under the label of the other one. Here every label shows and saves the text that it controls.
+    // As in v1, a stored text without both parts has no effect and is read as empty.
+    public MergeTemplates GetMergeTemplates()
+    {
+        var stored = preferences.Get();
+        string Usable(string template) => HasBothParts(template) ? template : string.Empty;
+        return new(Usable(stored.MergedCollectionNameTemplate), Usable(stored.MergeCollectionModNameTemplate));
+    }
+
+    // Null keeps a template, and an empty text returns to the default name.
+    public bool SetMergeTemplates(string mod, string collection)
+    {
+        var stored = preferences.Get();
+        var changed = false;
+        if (mod != null && mod != (stored.MergedCollectionNameTemplate ?? string.Empty))
+        {
+            stored.MergedCollectionNameTemplate = mod;
+            changed = true;
+        }
+        if (collection != null && collection != (stored.MergeCollectionModNameTemplate ?? string.Empty))
+        {
+            stored.MergeCollectionModNameTemplate = collection;
+            changed = true;
+        }
+        return !changed || preferences.Save(stored);
+    }
+
+    // Another part in braces or a backslash would stop every later merge. A merged name has at most 256 characters, so
+    // half of them stay free for the names that are filled in.
+    public bool IsMergeTemplate(string template) => HasBothParts(template) && template.Length <= 128 && !template.Any(char.IsControl) &&
+        template.Replace(Constants.MergeModTemplateFormat, "").Replace(Constants.MergeTemplateFormat, "").IndexOfAny(['{', '}', '\\']) < 0;
+
+    private bool HasBothParts(string template) => template?.Contains(Constants.MergeModTemplateFormat) == true &&
+        template.Contains(Constants.MergeTemplateFormat);
 
     // The string overload also changes MathExpression.Culture. Game expression
     // parsing retains the culture configured by headless startup.

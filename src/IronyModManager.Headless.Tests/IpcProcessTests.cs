@@ -691,9 +691,11 @@ public sealed class IpcCollectionTests : EngineProcess
     }
 
     [Theory]
-    [InlineData("merge")]
-    [InlineData("compress")]
-    public async Task Merge_is_reviewed_exact_and_reconciled(string format)
+    [InlineData("merge", false)]
+    [InlineData("compress", false)]
+    [InlineData("merge", true)]
+    [InlineData("compress", true)]
+    public async Task Merge_is_reviewed_exact_and_reconciled(string format, bool changed)
     {
         var source = NewDirectory("legacy");
         var data = NewDirectory("data");
@@ -717,10 +719,27 @@ public sealed class IpcCollectionTests : EngineProcess
                 (name=="a" ? "dependencies={ \"b\" }" : ""));
         }
         File.WriteAllText(file,items.ToJsonString());
+        var modName = "{0} - (Merged Original)";
+        var collectionName = "Original (Merged)";
+        await using (var setup = StartIpc(data,legacyRoot:source))
+        {
+            var migration = await InspectOnboarding(setup);
+            Assert.Equal("Completed",await CompleteOnboarding(setup,migration,"migrate",migration.GetProperty("token").GetString(),"en","light"));
+            await InitializeIpc(setup);
+            // Each migrated v1 text appears under the label that matches its effect.
+            Assert.Equal(("{Name} - {Merged}","{Name} {Merged}"),await MergeTemplates(setup,new{}));
+            if (changed)
+            {
+                modName = "M (Merged Original) {0}";
+                collectionName = "C (Merged) Original";
+                await MergeTemplates(setup,new{mod="M {Merged} {Name}"});
+                Assert.Equal(("M {Merged} {Name}","C {Merged} {Name}"),await MergeTemplates(setup,new{collection="C {Merged} {Name}"}));
+            }
+            await StopIpc(setup);
+        }
         await using var ipc = StartIpc(data,legacyRoot:source);
-        var migration = await InspectOnboarding(ipc);
-        Assert.Equal("Completed",await CompleteOnboarding(ipc,migration,"migrate",migration.GetProperty("token").GetString(),"en","light"));
         await InitializeIpc(ipc);
+        if (changed) Assert.Equal(("M {Merged} {Name}","C {Merged} {Name}"),await MergeTemplates(ipc,new{}));
         async Task<JsonElement> Call(string method,object args)
         {
             await ipc.SendAsync(JsonSerializer.Serialize(new{jsonrpc="2.0",id=26,method,@params=args}));
@@ -741,7 +760,7 @@ public sealed class IpcCollectionTests : EngineProcess
         var before = File.ReadAllBytes(StoreFile);
         var preview = await Command("preview");
         var review = preview.GetProperty("review");
-        Assert.Equal("Original (Merged)",review.GetProperty("name").GetString());
+        Assert.Equal(collectionName,review.GetProperty("name").GetString());
         Assert.Equal(1,review.GetProperty("missing").GetInt32());
         var leaf = review.GetProperty("artifact").GetString();
         var folder = Path.Combine(mods,leaf);
@@ -769,7 +788,8 @@ public sealed class IpcCollectionTests : EngineProcess
                 File.SetAttributes(descriptor,attributes & ~FileAttributes.ReadOnly);
                 Assert.True(attributes.HasFlag(FileAttributes.ReadOnly));
             }
-            Assert.Equal(2,Directory.GetFiles(folder,"*.zip").Length);
+            Assert.Equal(new[]{"a","b"}.Select(name=>string.Format(modName,name)),
+                Directory.GetFiles(folder,"*.zip").Select(DescriptorName).Order());
             foreach (var output in Directory.GetFiles(folder,"*.zip"))
             {
                 using var zip = System.IO.Compression.ZipFile.OpenRead(output);
@@ -782,6 +802,62 @@ public sealed class IpcCollectionTests : EngineProcess
         }
         Assert.Equal("keep",File.ReadAllText(keep));
         Assert.Equal("b",File.ReadAllText(Path.Combine(mods,"b","common","winner.txt")));
+        Assert.Contains(IdentityRows(JsonNode.Parse(File.ReadAllText(StoreFile))["items"],"ModCollection"),
+            row=>(string)row["Name"]==collectionName);
+
+        static string DescriptorName(string archive)
+        {
+            using var zip = System.IO.Compression.ZipFile.OpenRead(archive);
+            using var reader = new StreamReader(zip.GetEntry("descriptor.mod").Open());
+            return System.Text.RegularExpressions.Regex.Match(reader.ReadToEnd(),"(?m)^name=\"(.*?)\"").Groups[1].Value;
+        }
+    }
+
+    private async Task<(string Mod, string Collection)> MergeTemplates(IpcChild ipc,object change)
+    {
+        await ipc.SendAsync(JsonSerializer.Serialize(new{jsonrpc="2.0",id=27,method="preferences.mergeTemplates.v1",@params=change}));
+        var result = (await ipc.ReceiveAsync()).GetProperty("result");
+        return (result.GetProperty("mod").GetString(),result.GetProperty("collection").GetString());
+    }
+
+    [Fact]
+    public async Task Merge_templates_need_both_parts_and_an_empty_text_survives_a_restart()
+    {
+        await using (var ipc = StartIpc())
+        {
+            var session = await InitializeIpc(ipc);
+            Assert.Contains("preferences.mergeTemplates.v1",session.GetProperty("capabilities").EnumerateArray().Select(c=>c.GetString()));
+            Assert.Equal(("",""),await MergeTemplates(ipc,new{}));
+            Assert.Equal(("{Merged} {Name}",""),await MergeTemplates(ipc,new{mod="{Merged} {Name}"}));
+            Assert.Equal(("{Merged} {Name}","{Name}{Merged}"),await MergeTemplates(ipc,new{collection="{Name}{Merged}"}));
+            var before = File.ReadAllBytes(StoreFile);
+            foreach (var text in new[]{"plain","{Name}","{Merged}","{Name} { Merged }","{Name} {Merged} {Other}","{Name} {Merged} {","{Name} {Merged} \\",
+                " ","{Name} {Merged}\n","{Name} {Merged}"+new string('x',114)})
+            {
+                await ipc.SendAsync(JsonSerializer.Serialize(new{jsonrpc="2.0",id=28,method="preferences.mergeTemplates.v1",@params=new{mod=text}}));
+                AssertError(await ipc.ReceiveAsync(),-32602,28);
+            }
+            Assert.Equal(before,File.ReadAllBytes(StoreFile));
+            if (OperatingSystem.IsWindows())
+            {
+                File.SetAttributes(StoreFile,FileAttributes.ReadOnly);
+                try
+                {
+                    await ipc.SendAsync("""{"jsonrpc":"2.0","id":29,"method":"preferences.mergeTemplates.v1","params":{"mod":""}}""");
+                    var failed = await ipc.ReceiveAsync();
+                    AssertError(failed,-32014,29);
+                    Assert.Equal("denied",failed.GetProperty("error").GetProperty("data").GetProperty("problem").GetString());
+                }
+                finally { File.SetAttributes(StoreFile,FileAttributes.Normal); }
+                Assert.Equal(("{Merged} {Name}","{Name}{Merged}"),await MergeTemplates(ipc,new{}));
+            }
+            Assert.Equal(("","{Name}{Merged}"),await MergeTemplates(ipc,new{mod=""}));
+            await StopIpc(ipc);
+        }
+        await using var reopened = StartIpc();
+        await InitializeIpc(reopened);
+        Assert.Equal(("","{Name}{Merged}"),await MergeTemplates(reopened,new{}));
+        await StopIpc(reopened);
     }
 
     [Fact]
