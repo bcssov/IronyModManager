@@ -1,8 +1,10 @@
 using System;
 using System.IO;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using IronyModManager.Application;
+using IronyModManager.Services.Common;
 using IronyModManager.Shared;
 
 namespace IronyModManager.Headless.Ipc;
@@ -104,10 +106,16 @@ internal sealed partial class RpcEngine
                 return importResult = new("cancelled");
             if (ex is OperationCanceledException or RpcMethodException) throw;
             if (ex is PatchMismatchException && request.Operation != "apply") return new FileOperation("mismatch");
+            if (request.Operation == "apply") return new FileOperation("unconfirmed");
+            var (reason, detail) = ex.Cause();
+            if (ex is MergeSpaceException space) return new FileOperation("space", Detail: space.Disk, Needed: space.Needed, Free: space.Free);
             if (request.Operation == "preview" && request.Format is "merge" or "compress" or "purgeMerge")
-                return new FileOperation(ex is InvalidOperationException && ex.Message is "space" or "sources" ?
-                    ex.Message : ex is InvalidDataException ? "sources" : "destination");
-            return new FileOperation(request.Operation == "apply" ? "unconfirmed" : "failed");
+                return new FileOperation(ex is InvalidDataException || ex is InvalidOperationException && ex.Message == "sources" ?
+                    "sources" : "destination", Reason: reason, Detail: detail);
+            if (request.Operation == "preview")
+                reason ??= ex is InvalidDataException or JsonException or System.Xml.XmlException ? "format" :
+                    ex is FileNotFoundException or DirectoryNotFoundException ? "missing" : null;
+            return new FileOperation("failed", Reason: reason, Detail: detail);
         }
         finally { if (ReportPhase != null) { OperationTiming.End("files-" + ReportPhase,timing); ReportPhase = null; SourceChanged(); } }
     }

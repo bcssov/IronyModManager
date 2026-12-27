@@ -35,7 +35,7 @@ public partial class ModCollectionService
             token.ThrowIfCancellationRequested();
             var game = GameService.GetSelected();
             if (game == null || game.Type != reviewed.Game) return new("stale");
-            if (gameStateSafetyService?.IsLocked(game) != false) return new("blocked");
+            if (gameStateSafetyService?.IsLocked(game) != false) return new("blocked", Reason: "locked");
             if (restore != null ? names != null || destination.HasValue || positions.Count != 0 || additions.Count != 0 :
                 names != null ? destination.HasValue || positions.Count != 0 || additions.Count != 0 :
                 destination.HasValue && positions.Count == 0 || positions.Count > 0 && additions.Count > 0 ||
@@ -90,7 +90,7 @@ public partial class ModCollectionService
             else
             {
                 if (additions.Select(item => item.Mod).Any(m => m == null || m.Game != game.Type || m.IsVirtual || !m.IsValid ||
-                    string.IsNullOrWhiteSpace(m.DescriptorFile))) return new("blocked");
+                    string.IsNullOrWhiteSpace(m.DescriptorFile))) return new("blocked", Reason: "mod");
                 var descriptors = rows.Take(count).Select(r => r.Descriptor).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 var added = new List<StoredMember>(additions.Count);
             var keys = new ModKeys();
@@ -121,7 +121,7 @@ public partial class ModCollectionService
             }
 
             if (!isCurrent() || GameService.GetSelected()?.Type != game.Type) return new("stale");
-            if (gameStateSafetyService.IsLocked(game)) return new("blocked");
+            if (gameStateSafetyService.IsLocked(game)) return new("blocked", Reason: "locked");
             token.ThrowIfCancellationRequested();
             if (!changed) return new("unchanged");
             beginCommit();

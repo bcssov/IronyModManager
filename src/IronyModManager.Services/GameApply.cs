@@ -31,20 +31,20 @@ public partial class ModService
         return null;
     }
 
-    public string LaunchFailure(IGame game, IModCollection active, string profile)
+    public GameRun LaunchFailure(IGame game, IModCollection active, string profile)
     {
         var work = new CollectionPatchWork(profile);
         using var lease = work.Lock(game);
-        if (work.Pending) return "ownership";
+        if (work.Pending) return new("ownership", Reason: "pending");
         if (active == null) return null;
         var path = GetPatchModDirectory(game, active);
         var probe = Reader.ProbeSource(path);
         if (probe.Kind == SourceKind.Absent) return null;
-        if (probe.Kind != SourceKind.Directory) return "ownership";
+        if (probe.Kind != SourceKind.Directory) return new("ownership");
         return PatchFailure(game, active, path);
     }
 
-    private string PatchFailure(IGame game, IModCollection active, string path)
+    private GameRun PatchFailure(IGame game, IModCollection active, string path)
     {
         try
         {
@@ -55,7 +55,7 @@ public partial class ModService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             logger.Error(ex);
-            return ex is PatchMismatchException ? "mismatch" : "ownership";
+            return ex is PatchMismatchException ? new("mismatch") : new("ownership", Reason: ex.Cause().Reason);
         }
     }
 
@@ -98,7 +98,7 @@ public partial class ModService
             if (probe.Kind != SourceKind.Absent)
             {
                 if (probe.Kind != SourceKind.Directory) return new("ownership");
-                if (PatchFailure(game, active, path) is string refused) return new(refused);
+                if (PatchFailure(game, active, path) is { } refused) return refused;
                 if (ModWriter.ModDirectoryExists(new ModWriterParameters { RootDirectory = path }))
                 {
                     var patch = GeneratePatchModDescriptor(installed, game, leaf);

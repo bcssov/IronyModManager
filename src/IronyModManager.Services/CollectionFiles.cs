@@ -103,8 +103,8 @@ public partial class ModCollectionService : ICollectionFileService
         var transaction = Guid.NewGuid();
         var physical = compatible && (input.Patch || bundles.Length > 0) ?
             new CollectionPatchWork(profile).InspectImport(game, draft, input.Patch, bundles.Length > 0, transaction,token) : null;
-        if (physical?.Key != null && !ExclusivePatch(game, draft.CollectionId, physical.Key, Path.Combine(physical.Root.Path, physical.Key)))
-            throw new IOException();
+        if (physical?.Key != null && !IsExclusivePatch(game, draft.CollectionId, physical.Key, Path.Combine(physical.Root.Path, physical.Key), out var shared))
+            throw shared == null ? new IOException() : new IOException().Because("shared", shared);
         var rename = bundles.Select((key,i) => (key, value: "imm_" + transaction.ToString("N") + "_" + i +
             (Path.GetExtension(key).ToLowerInvariant() is ".zip" or ".bin" ? Path.GetExtension(key) : ""))).ToDictionary(t => t.key,t => t.value);
         var descriptors = installed.ToLookup(m => m.DescriptorFile, StringComparer.OrdinalIgnoreCase);

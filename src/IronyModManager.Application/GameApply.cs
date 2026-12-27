@@ -90,7 +90,7 @@ public sealed partial class GameWorkspace
                         return new("warning", Ticket: lossReview.Ticket, Missing: plan.WithoutReplacement,
                             Losses: plan.Losses.Take(128).ToArray());
                     }
-                    if (service.LaunchFailure(game, library.Active?.Model, profile) is string refused) return new(refused);
+                    if (service.LaunchFailure(game, library.Active?.Model, profile) is { } refused) return refused;
                     if (!Current() || service.CheckDispatch(game, mode) != null) return result;
                     reconciling = true;
                     var effects = Reload(plan.Evidence);

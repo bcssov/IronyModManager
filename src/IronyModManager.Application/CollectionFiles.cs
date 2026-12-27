@@ -8,7 +8,11 @@ using IronyModManager.Services.Common;
 namespace IronyModManager.Application;
 
 public sealed record FileOperation(string Status, FileReview Review = null, long Size = 0,
-    string[] ProtectedRoots = null, int Installed = 0, Guid? Ticket = null);
+    string[] ProtectedRoots = null, int Installed = 0, Guid? Ticket = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string Reason = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string Detail = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] long Needed = 0,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] long Free = 0);
 
 public sealed partial class GameWorkspace
 {

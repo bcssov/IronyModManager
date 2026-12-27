@@ -499,9 +499,38 @@ public sealed partial class GameWorkspaceProfileTests
         using var linked = new LinkedGame(this, ModDescriptorType.DescriptorMod);
         await linked.Game.Healthy();
         using (Break(linked.Zulu, "denied"))
-            Assert.Equal("sources", Assert.Throws<InvalidOperationException>(() => ReviewMerge(linked.Game)).Message);
+        {
+            var refused = Assert.Throws<InvalidOperationException>(() => ReviewMerge(linked.Game));
+            Assert.Equal("sources", refused.Message);
+            Assert.Equal(("denied", "Zulu"), refused.Cause());
+        }
         Directory.CreateDirectory(Path.Combine(linked.Game.Custom, "Merged_Order"));
-        Assert.ThrowsAny<IOException>(() => ReviewMerge(linked.Game));
+        Assert.Equal(default, Assert.ThrowsAny<IOException>(() => ReviewMerge(linked.Game)).Cause());
+    }
+
+    [Fact]
+    public async Task A_refused_merge_names_the_collection_that_uses_the_folder()
+    {
+        using var linked = new LinkedGame(this, ModDescriptorType.DescriptorMod);
+        var game = linked.Game;
+        var other = game.Get<IModCollection>();
+        other.Game = game.Storage.GetModCollections().Single(c => c.IsSelected).Game;
+        other.Name = "Other";
+        other.MergedFolderName = "Merged_Order";
+        Assert.True(game.Storage.SetModCollections([.. game.Storage.GetModCollections(), other]));
+        await game.Healthy();
+        Assert.Equal(("taken", "Other"), Assert.ThrowsAny<IOException>(() => ReviewMerge(game)).Cause());
+    }
+
+    [Fact]
+    public void A_cause_keeps_the_exception_and_falls_back_to_the_system_error()
+    {
+        Assert.Equal(("shared", "Other"), new IOException().Because("shared", "Other").Cause());
+        Assert.Equal(("denied", null), new InvalidOperationException("sources", new UnauthorizedAccessException()).Cause());
+        Assert.Equal(default, new IOException().Cause());
+        Assert.Equal(("inUse", null), new IOException("", unchecked((int)0x80070020)).Cause());
+        var space = new MergeSpaceException("C:", 3, 2);
+        Assert.Equal(("space", "C:", 3L, 2L), (space.Message, space.Disk, space.Needed, space.Free));
     }
 
     [Theory]

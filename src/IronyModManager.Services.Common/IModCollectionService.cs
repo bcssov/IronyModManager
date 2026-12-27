@@ -225,5 +225,6 @@ namespace IronyModManager.Services.Common
         #endregion Methods
     }
 
-    public sealed record CollectionEditOutcome(string Status, IModCollection[] Rows = null, string CreatedId = null, bool RecoveryRequired = false);
+    public sealed record CollectionEditOutcome(string Status, IModCollection[] Rows = null, string CreatedId = null, bool RecoveryRequired = false,
+        string Reason = null, string Detail = null);
 }
