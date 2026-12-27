@@ -656,14 +656,14 @@
       "TestRight": "faucibus purus in massa tempor nec feugiat nisl pretium fusce"
     },
     "Game": {
-      "Title": "Mogućnosti igre",
+      "Title": "Opcije igre",
       "GameExecutable": "Izvršna datoteka",
-      "UserDirectory": "Katalog podataka",
+      "UserDirectory": "Mapa s podacima igre",
       "GameArgs": "Argumenti",
-      "RefreshMods": "Osvježite deskriptore prije startanja igre",
+      "RefreshMods": "Osvježi deskriptore prije pokretanja igre",
       "CloseAfterLaunch": "Zatvori nakon pokretanja igre",
       "AutoConfigure": "Konfiguriraj sve...",
-      "CustomModPath": "Prilagođeni direktorij modova"
+      "CustomModPath": "Vlastita mapa za modove"
     },
     "ConflictSolver": {
       "Title": "Rješavanje sukoba",
@@ -716,9 +716,9 @@
       }
     },
     "ModMerge": {
-      "Title": "Mod spajanja opcija",
-      "ModMergeTemplate": "Mod predložak",
-      "CollectionMergeTemplate": "Predložak zbirke",
+      "Title": "Opcije spajanja modova",
+      "ModMergeTemplate": "Predložak za modove",
+      "CollectionMergeTemplate": "Predložak za kolekciju",
       "Hint": "Ovi nazivi vrijede za sve igre. {Merged} označava tekst koji dodaje Irony, a {Name} izvorni naziv.",
       "SampleCollection": "Moja kolekcija",
       "SampleMod": "Moj mod",

@@ -716,9 +716,9 @@
       }
     },
     "ModMerge": {
-      "Title": "Mod Merge Optionen",
-      "ModMergeTemplate": "Mod-Vorlage",
-      "CollectionMergeTemplate": "Kollektion Vorlage",
+      "Title": "Optionen für das Zusammenführen",
+      "ModMergeTemplate": "Vorlage für Mods",
+      "CollectionMergeTemplate": "Vorlage für Kollektionen",
       "Hint": "Diese Namen gelten für alle Spiele. {Merged} steht für den Text, den Irony hinzufügt, und {Name} für den ursprünglichen Namen.",
       "SampleCollection": "Meine Kollektion",
       "SampleMod": "Mein Mod",
