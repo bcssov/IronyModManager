@@ -604,7 +604,7 @@ namespace IronyModManager.Services
         }
 
         public virtual async Task<InstalledModsResult> InspectCatalogAsync(IGame game, string profile, bool preview,
-            System.Threading.CancellationToken token)
+            System.Threading.CancellationToken token, GameStateLockInfo revalidationLock = null)
         {
             var catalog = new DescriptorCatalog(StorageProvider, game, profile, modFactory, token);
             var cached = catalog.Load();
@@ -612,7 +612,7 @@ namespace IronyModManager.Services
             InstalledModsResult result;
             try
             {
-                result = await RefreshInstalledModsInternalAsync(game, allowDescriptorInitialization: false, inspectLocked: preview, catalog: catalog);
+                result = await RefreshInstalledModsInternalAsync(game, revalidationLock, allowDescriptorInitialization: false, inspectLocked: preview, catalog: catalog);
             }
             catch (AggregateException) when (token.IsCancellationRequested)
             {
@@ -672,7 +672,7 @@ namespace IronyModManager.Services
                         catalog.Restart();
                     }
                 }
-                if (catalog != null && !ValidateDiscoverySources(game, null, false))
+                if (catalog != null && !ValidateDiscoverySources(game, revalidationLock, false))
                     return new InstalledModsResult { IsAuthoritative = false, Mods = [] };
                 var stillAuthoritative = isRevalidation
                     ? gameStateSafetyService.IsCurrentRevalidation(game, revalidationLock)
@@ -716,7 +716,16 @@ namespace IronyModManager.Services
         {
             foreach (var folder in DiscoveryDirectories(game).Distinct(StringComparer.Ordinal).SelectMany(Directory.EnumerateDirectories))
             {
-                if (!PatchCompatibility.IsReserved(Path.GetFileName(folder))) _ = Directory.EnumerateFileSystemEntries(folder).Any();
+                if (PatchCompatibility.IsReserved(Path.GetFileName(folder))) continue;
+                try
+                {
+                    _ = Directory.EnumerateFileSystemEntries(folder).Any();
+                }
+                catch (Exception ex)
+                {
+                    ex.Data[nameof(GameStateLockInfo.Folder)] = folder;
+                    throw;
+                }
             }
         }
 

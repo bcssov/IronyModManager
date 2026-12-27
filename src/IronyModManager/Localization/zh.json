@@ -637,6 +637,10 @@
     "Close": "关闭",
     "NavigateTo": "…",
     "Reset": "×",
+    "Tabs": {
+      "Application": "应用",
+      "Game": "游戏"
+    },
     "AppOptions": {
       "Title": "应用选项",
       "NotificationPosition": "通知位置"
@@ -983,6 +987,48 @@
     "Automatic": "自动",
     "CustomWarning": "更改目录不会移动模组。是否继续？",
     "Cancelled": "已取消保存"
+  },
+  "Recovery": {
+    "NotSaved": "未保存。仍在使用之前的设置。",
+    "Denied": "Irony 没有写入配置文件夹的权限。",
+    "DiskFull": "磁盘已满。",
+    "InUse": "其他程序正在使用该配置。",
+    "Pending": "之前的更改也未能保存。",
+    "NeedsExecutable": "未保存。此设置需要有效的游戏可执行文件。仍在使用之前的设置。",
+    "Unconfirmed": "Irony 无法确认是否已保存。显示的设置可能不是最新的。请重启 Irony 查看已保存的设置。",
+    "TryAgain": "重试",
+    "OpenProfile": "打开配置文件夹",
+    "OpenFailed": "无法打开文件夹：{Path}",
+    "RestartBlocked": "Irony 未重启，因为部分更改尚未保存。只要 Irony 保持打开，这些更改就会保留。",
+    "BadFolder": "未保存。无法使用此目录。仍使用之前的设置。",
+    "Closing": "Irony 正在保存更改，随后将关闭。",
+    "NotClosed": "Irony 未关闭，因为部分更改尚未保存。只要 Irony 保持打开，这些更改就会保留。",
+    "KeepOpen": "保持打开"
+  },
+  "Lock": {
+    "Title": "此游戏已锁定",
+    "Unchecked": "Irony 未完成对新目录的检查。",
+    "Missing": "Irony 找不到此游戏使用的一个目录。",
+    "Unreadable": "Irony 无法读取此游戏使用的一个目录。",
+    "NoWrite": "Irony 无法写入此游戏使用的一个目录。",
+    "Kept": "没有删除任何内容，但您无法更改或应用合集。",
+    "Next": "如果该目录已恢复可用，请重新启动 Irony。否则请选择其他目录。",
+    "ChooseFolder": "选择其他目录",
+    "ChangeFolder": "更改目录",
+    "Unlocked": "目录检查已完成。游戏已解锁。",
+    "NotAdded": "游戏已解锁，但 Irony 无法自行添加所有新模组。",
+    "Checking": "Irony 正在检查新文件夹及其模组。检查完成后即可更改其他设置。"
+  },
+  "Install_Notes": {
+    "Duplicates": "某些模组存在于多个文件夹中。Irony 对每个模组只使用一个副本，并忽略其他副本。",
+    "Used": "使用",
+    "Ignored": "忽略",
+    "More": "其他：{Count}",
+    "NotInstalled": "未添加：{Name}",
+    "Changed": "检查期间模组发生了变化。",
+    "Protected": "Irony 的补丁已在使用此描述文件。",
+    "Blocked": "文件夹或描述文件受保护、是链接或无法使用。",
+    "Access": "Irony 无法读取或写入。请检查访问权限，并关闭正在使用它的程序。"
   },
   "InstalledBrowser": {
     "DuplicateNames": "模组重名",

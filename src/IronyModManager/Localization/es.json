@@ -638,6 +638,10 @@
     "Close": "Cerrar",
     "NavigateTo": "...",
     "Reset": "X",
+    "Tabs": {
+      "Application": "Aplicación",
+      "Game": "Juego"
+    },
     "AppOptions": {
       "Title": "Opciones de aplicación",
       "NotificationPosition": "Posición de notificación"
@@ -984,6 +988,48 @@
     "Automatic": "Automático",
     "CustomWarning": "Cambiar la carpeta no mueve los mods. ¿Continuar?",
     "Cancelled": "Guardado cancelado"
+  },
+  "Recovery": {
+    "NotSaved": "No se ha guardado. Se sigue usando el ajuste anterior.",
+    "Denied": "Irony no tiene permiso para escribir en el perfil.",
+    "DiskFull": "El disco está lleno.",
+    "InUse": "Otro programa está usando el perfil.",
+    "Pending": "Tampoco se pudieron guardar cambios anteriores.",
+    "NeedsExecutable": "No se ha guardado. Este ajuste necesita un ejecutable del juego válido. Se sigue usando el ajuste anterior.",
+    "Unconfirmed": "Irony no pudo confirmar que se guardó. El ajuste mostrado puede no estar actualizado. Reinicia Irony para ver el guardado.",
+    "TryAgain": "Intentar de nuevo",
+    "OpenProfile": "Abrir carpeta del perfil",
+    "OpenFailed": "No se pudo abrir la carpeta: {Path}",
+    "RestartBlocked": "Irony no se reinició porque algunos cambios aún no se han guardado. Se conservan mientras Irony siga abierto.",
+    "BadFolder": "No se ha guardado. Esta carpeta no se puede usar. Se sigue usando el ajuste anterior.",
+    "Closing": "Irony está guardando los cambios y después se cerrará.",
+    "NotClosed": "Irony no se ha cerrado porque algunos cambios aún no están guardados. Se conservan mientras Irony siga abierto.",
+    "KeepOpen": "Mantener abierto"
+  },
+  "Lock": {
+    "Title": "Este juego está bloqueado",
+    "Unchecked": "Irony no terminó de comprobar la nueva carpeta.",
+    "Missing": "Irony no encuentra una carpeta que usa este juego.",
+    "Unreadable": "Irony no puede leer una carpeta que usa este juego.",
+    "NoWrite": "Irony no puede escribir en una carpeta que usa este juego.",
+    "Kept": "No se ha eliminado nada, pero no puedes cambiar ni aplicar tus colecciones.",
+    "Next": "Si la carpeta vuelve a funcionar, reinicia Irony. Si no, elige otra carpeta.",
+    "ChooseFolder": "Elegir otra carpeta",
+    "ChangeFolder": "Cambiar carpeta",
+    "Unlocked": "La comprobación de las carpetas ha terminado. El juego está desbloqueado.",
+    "NotAdded": "El juego está desbloqueado, pero Irony no pudo añadir por sí solo todos los mods nuevos.",
+    "Checking": "Irony está comprobando la nueva carpeta y sus mods. Podrás cambiar otros ajustes cuando termine."
+  },
+  "Install_Notes": {
+    "Duplicates": "Algunos mods están en más de una carpeta. Irony usa una copia de cada uno e ignora las demás.",
+    "Used": "Usada",
+    "Ignored": "Ignorada",
+    "More": "Más: {Count}",
+    "NotInstalled": "No añadido: {Name}",
+    "Changed": "Los mods cambiaron durante la comprobación.",
+    "Protected": "Un parche de Irony ya usa este descriptor.",
+    "Blocked": "La carpeta o el descriptor está protegido, es un enlace o no se puede usar.",
+    "Access": "Irony no puede leerlo ni escribirlo. Comprueba los permisos y cierra los programas que lo usen."
   },
   "InstalledBrowser": {
     "DuplicateNames": "Nombres repetidos",

@@ -16,7 +16,7 @@ public sealed record GameDraft([property: JsonRequired] string Executable, [prop
 public sealed record GameContext(Guid WorkspaceId, string Stamp, string ActiveGameId, string Selection,
     GameDraft Draft, GameDraft Effective, GameDraft Defaults, string OverrideDirectory, string Installation);
 
-public sealed record GameOutcome(string Status, GameContext Context, GameDraft Candidate = null, bool Rescan = false);
+public sealed record GameOutcome(string Status, GameContext Context, GameDraft Candidate = null, bool Rescan = false, string Problem = null);
 
 public sealed partial class GameWorkspace
 {
@@ -32,10 +32,7 @@ public sealed partial class GameWorkspace
             if (game == null || !Absolute(folder) || !Directory.Exists(folder)) return new("invalid", context);
             if (dataPicker)
             {
-                var path = Path.TrimEndingDirectorySeparator(folder);
-                if (Path.GetFileName(path) is IronyModManager.Shared.Constants.ModDirectory or IronyModManager.Shared.Constants.JsonModDirectory)
-                    path = Path.GetDirectoryName(path);
-                return new("ok", context, context.Draft with { Data = path });
+                return new("ok", context, context.Draft with { Data = DataFolder(folder) });
             }
             var candidate = games.GetGameSettingsFromJson(game, folder);
             if (candidate == null) return new("invalid", context);
@@ -48,7 +45,8 @@ public sealed partial class GameWorkspace
         }
     }
 
-    public GameOutcome ChangeGame(string stamp, string gameId, GameDraft draft, DiscoveryRoot root, Action beginCommit)
+    public GameOutcome ChangeGame(string stamp, string gameId, GameDraft draft, DiscoveryRoot root, Action beginCommit,
+        bool pickedData = false, bool askCustom = false, string fill = null)
     {
         lock (selectionLock)
         {
@@ -56,23 +54,26 @@ public sealed partial class GameWorkspace
             if (before.Stamp != stamp) return new("stale", before);
             if (string.IsNullOrWhiteSpace(gameId) || gameId.Length > 64) return new("invalid", before);
 
-            if (!Drain()) return new("failed", before);
+            if (!Drain()) return new("failed", before, Problem: "pending");
             var selecting = draft == null;
             var target = selecting ? games.GetWorkspaceGames().Games.SingleOrDefault(x => x.Game.Abrv == gameId)?.Game : active;
             if (target == null || target.Abrv != gameId) return new("invalid", before);
-            var sourcesChanged = false;
+            var sources = SourceKey(target);
             if (selecting)
             {
                 if (before.ActiveGameId == gameId) return new("unchanged", before);
             }
             else
             {
+                if (pickedData && Absolute(draft.Data)) draft = draft with { Data = DataFolder(draft.Data) };
+                draft = Fill(draft, before, target, fill);
                 if (draft == before.Draft) return new("unchanged", before);
+                // Saved arguments need a saved executable. As in v1, store the detected one with them.
+                if (draft.Executable == "" && !string.IsNullOrEmpty(draft.Arguments) &&
+                    (draft.Arguments != before.Draft.Arguments || before.Draft.Executable != ""))
+                    draft = draft with { Executable = before.Defaults.Executable };
                 if (!Valid(draft, before) || draft.RefreshDescriptors && !target.HasDescriptorFiles) return new("invalid", before);
-                // With no explicit data override a different executable may change
-                // the launcher-derived data root even when the draft paths match.
-                sourcesChanged = before.Draft.Data != draft.Data || before.Draft.Custom != draft.Custom ||
-                    draft.Data == "" && draft.Executable != before.Draft.Executable;
+                if (askCustom && draft.Custom != before.Draft.Custom && MayHoldFiles(before.Draft.Custom)) return new("confirm", before);
                 // The effective model is detached. Never persist diagnostic root overrides.
                 target.ExecutableLocation = draft.Executable;
                 target.UserDirectory = draft.Data;
@@ -92,7 +93,7 @@ public sealed partial class GameWorkspace
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 var current = Context(root, out _);
-                return new(current.Stamp == before.Stamp ? "failed" : "unconfirmed", current);
+                return new(current.Stamp == before.Stamp ? "failed" : "unconfirmed", current, Problem: ex.SaveProblem());
             }
             if (!saved)
             {
@@ -101,15 +102,81 @@ public sealed partial class GameWorkspace
             }
 
             RetireGameContext();
-            if (selecting || sourcesChanged) InvalidateInstalled();
-            if (sourcesChanged)
+            if (selecting) history.Clear();
+            // Compare the folders in use. A different executable can bring another launcher data folder,
+            // and an explicit path can equal the automatic one.
+            // If they cannot be read back, assume a change unless the draft rules it out.
+            GameContext after = null;
+            var sourcesChanged = !selecting && (draft.Data != before.Draft.Data || draft.Custom != before.Draft.Custom ||
+                draft.Data == "" && draft.Executable != before.Draft.Executable);
+            try
             {
-                mods.InvalidateInstalledMods(target);
-                safety.Lock(target, GameStateLockReason.ConfigurationChanged, "Workspace sources changed");
+                after = Context(root, out var configured);
+                sourcesChanged = !selecting && (configured?.Type != target.Type || SourceKey(configured) != sources);
+            }
+            finally
+            {
+                if (selecting || sourcesChanged) InvalidateInstalled();
+                if (sourcesChanged)
+                {
+                    mods.InvalidateInstalledMods(target);
+                    // As in v1, a changed folder replaces any earlier lock. Only the complete check of the new
+                    // folders can release this one.
+                    changedFolders[target.Type] = safety.BeginRevalidation(target, "Workspace sources changed");
+                }
             }
 
-            var after = Context(root, out _);
             return new(after.ActiveGameId == gameId && (selecting || after.Draft == draft) ? "changed" : "unconfirmed", after, Rescan: selecting || sourcesChanged);
+        }
+    }
+
+    // As in v1, choosing the mod folder itself means the data folder above it.
+    private string DataFolder(string folder)
+    {
+        var path = Path.TrimEndingDirectorySeparator(folder);
+        return Path.GetFileName(path) is IronyModManager.Shared.Constants.ModDirectory or IronyModManager.Shared.Constants.JsonModDirectory
+            ? Path.GetDirectoryName(path) : path;
+    }
+
+    // As in v1, a chosen executable brings its launch options when they are empty and keeps the data folder in use.
+    // Resetting the options returns to those of the executable, also when Irony found no installation itself.
+    private GameDraft Fill(GameDraft draft, GameContext before, IGame game, string fill)
+    {
+        if (fill is not ("executable" or "arguments") || !Absolute(draft.Executable)) return draft;
+        string arguments;
+        try
+        {
+            game.ExecutableLocation = draft.Executable;
+            arguments = games.GetDefaultGameSettings(game).LaunchArguments ?? "";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The launcher settings of that executable cannot be read, so it has no known options.
+            arguments = "";
+        }
+
+        if (fill == "arguments") return draft with { Arguments = arguments };
+        return draft with
+        {
+            Arguments = string.IsNullOrEmpty(draft.Arguments) ? arguments : draft.Arguments,
+            Data = string.IsNullOrEmpty(draft.Data) ? before.Effective.Data : draft.Data
+        };
+    }
+
+    // Irony does not move the mods of the previous custom folder. A folder that cannot be read may hold some.
+    private bool MayHoldFiles(string folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder)) return false;
+        try
+        {
+            return Directory.EnumerateFiles(folder, "*", new EnumerationOptions
+            {
+                RecurseSubdirectories = true, IgnoreInaccessible = false, AttributesToSkip = 0
+            }).Any();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException)
+        {
+            return true;
         }
     }
 

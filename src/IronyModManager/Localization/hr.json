@@ -638,6 +638,10 @@
     "Close": "Zatvori",
     "NavigateTo": "...",
     "Reset": "X",
+    "Tabs": {
+      "Application": "Aplikacija",
+      "Game": "Igra"
+    },
     "AppOptions": {
       "Title": "Mogućnosti aplikacije",
       "NotificationPosition": "Pozicija obavijesti"
@@ -984,6 +988,48 @@
     "Automatic": "Automatski",
     "CustomWarning": "Promjena mape neće premjestiti modove. Nastaviti?",
     "Cancelled": "Spremanje otkazano"
+  },
+  "Recovery": {
+    "NotSaved": "Nije spremljeno. Prethodna postavka i dalje vrijedi.",
+    "Denied": "Irony nema dopuštenje za pisanje u profil.",
+    "DiskFull": "Disk je pun.",
+    "InUse": "Drugi program koristi profil.",
+    "Pending": "Ni ranije promjene nisu se mogle spremiti.",
+    "NeedsExecutable": "Nije spremljeno. Ova postavka treba valjanu izvršnu datoteku igre. Prethodna postavka i dalje vrijedi.",
+    "Unconfirmed": "Irony nije mogao potvrditi spremanje. Prikazana postavka možda nije aktualna. Ponovno pokreni Irony da vidiš spremljenu.",
+    "TryAgain": "Pokušaj ponovno",
+    "OpenProfile": "Otvori mapu profila",
+    "OpenFailed": "Mapa se nije mogla otvoriti: {Path}",
+    "RestartBlocked": "Irony se nije ponovno pokrenuo jer neke promjene još nisu spremljene. Ostaju sačuvane dok je Irony otvoren.",
+    "BadFolder": "Nije spremljeno. Ova se mapa ne može koristiti. Prethodna postavka i dalje vrijedi.",
+    "Closing": "Irony sprema tvoje promjene i zatim se zatvara.",
+    "NotClosed": "Irony se nije zatvorio jer neke promjene još nisu spremljene. Ostaju sačuvane dok je Irony otvoren.",
+    "KeepOpen": "Ostavi otvoreno"
+  },
+  "Lock": {
+    "Title": "Ova igra je zaključana",
+    "Unchecked": "Irony nije dovršio provjeru nove mape.",
+    "Missing": "Irony ne može pronaći mapu koju ova igra koristi.",
+    "Unreadable": "Irony ne može čitati mapu koju ova igra koristi.",
+    "NoWrite": "Irony ne može pisati u mapu koju ova igra koristi.",
+    "Kept": "Ništa nije izbrisano, ali ne možeš mijenjati ni primijeniti kolekcije.",
+    "Next": "Ako mapa ponovno radi, ponovno pokreni Irony. Inače odaberi drugu mapu.",
+    "ChooseFolder": "Odaberi drugu mapu",
+    "ChangeFolder": "Promijeni mapu",
+    "Unlocked": "Provjera mapa je dovršena. Igra je otključana.",
+    "NotAdded": "Igra je otključana, ali Irony nije mogao sam dodati sve nove modove.",
+    "Checking": "Irony provjerava novu mapu i njezine modove. Ostale postavke možeš mijenjati kad provjera završi."
+  },
+  "Install_Notes": {
+    "Duplicates": "Neki su modovi u više mapa. Irony koristi po jednu kopiju, a ostale zanemaruje.",
+    "Used": "Koristi se",
+    "Ignored": "Zanemareno",
+    "More": "Još: {Count}",
+    "NotInstalled": "Nije dodano: {Name}",
+    "Changed": "Modovi su se promijenili tijekom provjere.",
+    "Protected": "Taj deskriptor već koristi Ironyjev patch.",
+    "Blocked": "Mapa ili deskriptor je zaštićen, poveznica je ili se ne može koristiti.",
+    "Access": "Irony ga ne može čitati ili pisati. Provjeri prava pristupa i zatvori programe koji ga koriste."
   },
   "InstalledBrowser": {
     "DuplicateNames": "Ista imena",

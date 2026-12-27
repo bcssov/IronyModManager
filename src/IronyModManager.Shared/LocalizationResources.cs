@@ -790,6 +790,12 @@ namespace IronyModManager.Shared
             public const string Close = Prefix + "Close";
             public const string NavigateTo = Prefix + "NavigateTo";
             public const string Reset = Prefix + "Reset";
+            public static class Tabs
+            {
+                public const string Prefix = "Options.Tabs.";
+                public const string Application = Prefix + "Application";
+                public const string Game = Prefix + "Game";
+            }
             public static class AppOptions
             {
                 public const string Prefix = "Options.AppOptions.";
@@ -1242,6 +1248,54 @@ namespace IronyModManager.Shared
             public const string Automatic = Prefix + "Automatic";
             public const string CustomWarning = Prefix + "CustomWarning";
             public const string Cancelled = Prefix + "Cancelled";
+        }
+        public static class Recovery
+        {
+            public const string Prefix = "Recovery.";
+            public const string NotSaved = Prefix + "NotSaved";
+            public const string Denied = Prefix + "Denied";
+            public const string DiskFull = Prefix + "DiskFull";
+            public const string InUse = Prefix + "InUse";
+            public const string Pending = Prefix + "Pending";
+            public const string NeedsExecutable = Prefix + "NeedsExecutable";
+            public const string Unconfirmed = Prefix + "Unconfirmed";
+            public const string TryAgain = Prefix + "TryAgain";
+            public const string OpenProfile = Prefix + "OpenProfile";
+            public const string OpenFailed = Prefix + "OpenFailed";
+            public const string RestartBlocked = Prefix + "RestartBlocked";
+            public const string BadFolder = Prefix + "BadFolder";
+            public const string Closing = Prefix + "Closing";
+            public const string NotClosed = Prefix + "NotClosed";
+            public const string KeepOpen = Prefix + "KeepOpen";
+        }
+        public static class Lock
+        {
+            public const string Prefix = "Lock.";
+            public const string Title = Prefix + "Title";
+            public const string Unchecked = Prefix + "Unchecked";
+            public const string Missing = Prefix + "Missing";
+            public const string Unreadable = Prefix + "Unreadable";
+            public const string NoWrite = Prefix + "NoWrite";
+            public const string Kept = Prefix + "Kept";
+            public const string Next = Prefix + "Next";
+            public const string ChooseFolder = Prefix + "ChooseFolder";
+            public const string ChangeFolder = Prefix + "ChangeFolder";
+            public const string Unlocked = Prefix + "Unlocked";
+            public const string NotAdded = Prefix + "NotAdded";
+            public const string Checking = Prefix + "Checking";
+        }
+        public static class Install_Notes
+        {
+            public const string Prefix = "Install_Notes.";
+            public const string Duplicates = Prefix + "Duplicates";
+            public const string Used = Prefix + "Used";
+            public const string Ignored = Prefix + "Ignored";
+            public const string More = Prefix + "More";
+            public const string NotInstalled = Prefix + "NotInstalled";
+            public const string Changed = Prefix + "Changed";
+            public const string Protected = Prefix + "Protected";
+            public const string Blocked = Prefix + "Blocked";
+            public const string Access = Prefix + "Access";
         }
         public static class InstalledBrowser
         {

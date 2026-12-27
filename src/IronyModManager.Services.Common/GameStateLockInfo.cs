@@ -20,6 +20,11 @@ namespace IronyModManager.Services.Common
         public string ExceptionType { get; set; }
 
         /// <summary>
+        /// Gets or sets the folder that could not be used, when it is known.
+        /// </summary>
+        public string Folder { get; set; }
+
+        /// <summary>
         /// Gets or sets the stable game key.
         /// </summary>
         public string GameType { get; set; }

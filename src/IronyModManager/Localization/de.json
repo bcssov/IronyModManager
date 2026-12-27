@@ -638,6 +638,10 @@
     "Close": "Schließen",
     "NavigateTo": "...",
     "Reset": "X",
+    "Tabs": {
+      "Application": "Anwendung",
+      "Game": "Spiel"
+    },
     "AppOptions": {
       "Title": "Anwendungsoptionen",
       "NotificationPosition": "Benachrichtigungsposition"
@@ -984,6 +988,48 @@
     "Automatic": "Automatisch",
     "CustomWarning": "Ein Ordnerwechsel verschiebt keine Mods. Fortfahren?",
     "Cancelled": "Speichern abgebrochen"
+  },
+  "Recovery": {
+    "NotSaved": "Nicht gespeichert. Die bisherige Einstellung gilt weiter.",
+    "Denied": "Irony hat keinen Schreibzugriff auf das Profil.",
+    "DiskFull": "Der Datenträger ist voll.",
+    "InUse": "Ein anderes Programm verwendet das Profil.",
+    "Pending": "Auch frühere Änderungen konnten nicht gespeichert werden.",
+    "NeedsExecutable": "Nicht gespeichert. Diese Einstellung benötigt eine gültige ausführbare Spieldatei. Die bisherige Einstellung gilt weiter.",
+    "Unconfirmed": "Irony konnte das Speichern nicht bestätigen. Die angezeigte Einstellung ist möglicherweise veraltet. Starte Irony neu, um die gespeicherte zu sehen.",
+    "TryAgain": "Erneut versuchen",
+    "OpenProfile": "Profilordner öffnen",
+    "OpenFailed": "Der Ordner konnte nicht geöffnet werden: {Path}",
+    "RestartBlocked": "Irony wurde nicht neu gestartet, weil einige Änderungen noch nicht gespeichert sind. Sie bleiben erhalten, solange Irony geöffnet ist.",
+    "BadFolder": "Nicht gespeichert. Dieser Ordner kann nicht verwendet werden. Die bisherige Einstellung gilt weiter.",
+    "Closing": "Irony speichert deine Änderungen und wird danach geschlossen.",
+    "NotClosed": "Irony wurde nicht geschlossen, weil einige Änderungen noch nicht gespeichert sind. Sie bleiben erhalten, solange Irony geöffnet ist.",
+    "KeepOpen": "Geöffnet lassen"
+  },
+  "Lock": {
+    "Title": "Dieses Spiel ist gesperrt",
+    "Unchecked": "Irony hat die Prüfung des neuen Ordners nicht abgeschlossen.",
+    "Missing": "Irony kann einen Ordner dieses Spiels nicht finden.",
+    "Unreadable": "Irony kann einen Ordner dieses Spiels nicht lesen.",
+    "NoWrite": "Irony kann nicht in einen Ordner dieses Spiels schreiben.",
+    "Kept": "Es wurde nichts gelöscht, aber du kannst deine Sammlungen weder ändern noch anwenden.",
+    "Next": "Wenn der Ordner wieder funktioniert, starte Irony neu. Wähle sonst einen anderen Ordner.",
+    "ChooseFolder": "Anderen Ordner wählen",
+    "ChangeFolder": "Ordner ändern",
+    "Unlocked": "Die Prüfung der Ordner ist abgeschlossen. Das Spiel ist entsperrt.",
+    "NotAdded": "Das Spiel ist entsperrt, aber Irony konnte nicht alle neuen Mods selbst hinzufügen.",
+    "Checking": "Irony prüft den neuen Ordner und seine Mods. Andere Einstellungen kannst du danach ändern."
+  },
+  "Install_Notes": {
+    "Duplicates": "Einige Mods liegen in mehreren Ordnern. Irony verwendet jeweils eine Kopie und ignoriert die anderen.",
+    "Used": "Verwendet",
+    "Ignored": "Ignoriert",
+    "More": "Weitere: {Count}",
+    "NotInstalled": "Nicht hinzugefügt: {Name}",
+    "Changed": "Die Mods haben sich während der Prüfung geändert.",
+    "Protected": "Ein Patch von Irony verwendet diesen Deskriptor bereits.",
+    "Blocked": "Der Ordner oder der Deskriptor ist geschützt, eine Verknüpfung oder nicht verwendbar.",
+    "Access": "Irony kann nicht darauf zugreifen. Prüfe die Zugriffsrechte und schließe Programme, die darauf zugreifen."
   },
   "InstalledBrowser": {
     "DuplicateNames": "Gleiche Namen",

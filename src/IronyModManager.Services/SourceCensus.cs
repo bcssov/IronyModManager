@@ -25,7 +25,7 @@ internal sealed class SourceCensus : ISourceCensus
     internal string[] RegisteredNames { get; }
     internal IReadOnlyDictionary<IMod, DescriptorProof> Proofs { get; }
     private readonly PhysicalSource data;
-    internal bool RootsCurrent(IGame game) => data.Present && reader.ProbeModSource(game.UserDirectory).Identity == data.Identity && Healthy();
+    public bool RootsCurrent(IGame game) => data.Present && reader.ProbeModSource(game.UserDirectory).Identity == data.Identity && Healthy();
     private readonly IStorageProvider storage;
     private readonly string profile, scope;
     private readonly string[] roots, identities, prefixes;

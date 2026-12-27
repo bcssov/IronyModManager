@@ -1499,9 +1499,12 @@ public sealed class IpcSessionTests : EngineProcess
             stamp = (await Call("game.select", new { gameId, stamp })).GetProperty("result").GetProperty("context").GetProperty("stamp").GetString();
         if (mode == "configured")
         {
-            var draft = new { executable = "", data, custom = "", arguments = "", closeAfterLaunch = true, refreshDescriptors = false };
-            var saved = (await Call("game.configure", new { gameId, stamp, draft })).GetProperty("result");
+            Assert.Contains("game.folders.v1", init.GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()));
+            // The mod folder itself was picked. Its data folder is saved.
+            var draft = new { executable = "", data = mod, custom = "", arguments = "", closeAfterLaunch = true, refreshDescriptors = false };
+            var saved = (await Call("game.configure", new { gameId, stamp, draft, pickedData = true, askCustom = true })).GetProperty("result");
             Assert.Equal("changed", saved.GetProperty("status").GetString());
+            Assert.Equal(data, saved.GetProperty("context").GetProperty("draft").GetProperty("data").GetString());
             AssertError(await Call("workspace.prepare.v1", new { gameId, stamp }), -32018, 42);
             stamp = saved.GetProperty("context").GetProperty("stamp").GetString();
         }
@@ -1514,7 +1517,8 @@ public sealed class IpcSessionTests : EngineProcess
         var result = (await Call("workspace.prepare.v1", new { gameId, stamp })).GetProperty("result");
         Assert.Equal(mode is "fresh" or "configured", result.GetProperty("discovery").GetProperty("authoritative").GetBoolean());
         Assert.Equal(mode is "fresh" or "configured", Directory.Exists(mod));
-        if (mode == "configured") Assert.Equal("ConfigurationChanged", result.GetProperty("lockReason").GetString());
+        // The complete check of the new folder releases the lock of the change.
+        if (mode == "configured") Assert.Equal(JsonValueKind.Null, result.GetProperty("lockReason").ValueKind);
         Assert.False(Directory.Exists(Path.Combine(data, "irony-mod")));
         if (mode == "fresh")
         {
@@ -1524,9 +1528,10 @@ public sealed class IpcSessionTests : EngineProcess
             Directory.Move(mod, mod + "-offline");
             var lost = (await Call("workspace.prepare.v1", new { gameId, stamp })).GetProperty("result");
             Assert.Equal("ExpectedSourceMissing", lost.GetProperty("lockReason").GetString());
+            Assert.Equal(mod, lost.GetProperty("lockFolder").GetString());
             Assert.False(Directory.Exists(mod));
         }
-        else Assert.False(string.IsNullOrEmpty(result.GetProperty("lockReason").GetString()));
+        else if (mode != "configured") Assert.False(string.IsNullOrEmpty(result.GetProperty("lockReason").GetString()));
         if (mode == "parent") Assert.False(Directory.Exists(data));
         if (mode == "occupied") Assert.Equal("keep", File.ReadAllText(mod));
         if (mode == "protected") Assert.Equal("keep", File.ReadAllText(Path.Combine(data, ".irony-patch.json")));
@@ -1986,6 +1991,74 @@ public sealed class IpcProtocolTests : EngineProcess
         Assert.Equal("de", restored.GetProperty("locale").GetString());
         Assert.Equal("de", restored.GetProperty("uiCulture").GetString());
         await StopIpc(reopened);
+    }
+
+    [Theory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    [InlineData("system")]
+    public async Task Ipc_saves_the_appearance_and_restores_it_after_restart(string appearance)
+    {
+        await using (var ipc = StartIpc())
+        {
+            var initialized = await InitializeIpc(ipc);
+            Assert.Contains("preferences.appearance.set", initialized.GetProperty("capabilities").EnumerateArray().Select(value => value.GetString()));
+            Assert.Null(await ReadAppearance(ipc));
+            await ipc.SendAsync("""{"jsonrpc":"2.0","id":31,"method":"preferences.appearance.set","params":{"appearance":"Dark"}}""");
+            AssertError(await ipc.ReceiveAsync(), -32602, 31);
+            await ipc.SendAsync("""{"jsonrpc":"2.0","id":32,"method":"preferences.appearance.set","params":{}}""");
+            AssertError(await ipc.ReceiveAsync(), -32602, 32);
+            Assert.Null(await ReadAppearance(ipc));
+
+            var path = StoreFile;
+            var before = File.ReadAllBytes(path);
+            // Same obstruction as the locale test below.
+            if (OperatingSystem.IsWindows())
+                File.SetAttributes(path, FileAttributes.ReadOnly);
+            else
+            {
+                File.Move(path, path + ".saved");
+                Directory.CreateDirectory(path);
+            }
+            try
+            {
+                await ipc.SendAsync(CreateAppearanceRequest(33, appearance));
+                var failed = await ipc.ReceiveAsync();
+                AssertError(failed, -32014, 33);
+                if (OperatingSystem.IsWindows())
+                    Assert.Equal("denied", failed.GetProperty("error").GetProperty("data").GetProperty("problem").GetString());
+                Assert.Null(await ReadAppearance(ipc));
+            }
+            finally
+            {
+                if (OperatingSystem.IsWindows())
+                    File.SetAttributes(path, FileAttributes.Normal);
+                else
+                {
+                    Directory.Delete(path);
+                    File.Move(path + ".saved", path);
+                }
+            }
+            Assert.Equal(before, File.ReadAllBytes(path));
+
+            await ipc.SendAsync(CreateAppearanceRequest(34, appearance));
+            Assert.Equal(appearance, (await ipc.ReceiveAsync()).GetProperty("result").GetProperty("appearance").GetString());
+            await StopIpc(ipc);
+        }
+
+        await using var reopened = StartIpc();
+        await InitializeIpc(reopened);
+        Assert.Equal(appearance, await ReadAppearance(reopened));
+        await StopIpc(reopened);
+    }
+
+    private static string CreateAppearanceRequest(int id, string appearance) =>
+        JsonSerializer.Serialize(new { jsonrpc = "2.0", id, method = "preferences.appearance.set", @params = new { appearance } });
+
+    private static async Task<string> ReadAppearance(IpcChild ipc)
+    {
+        await ipc.SendAsync("""{"jsonrpc":"2.0","id":30,"method":"preferences.appearance.get"}""");
+        return (await ipc.ReceiveAsync()).GetProperty("result").GetProperty("appearance").GetString();
     }
 
     [Fact]

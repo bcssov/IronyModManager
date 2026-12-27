@@ -202,7 +202,7 @@ namespace IronyModManager.Services.Common
         /// </summary>
         /// <returns><c>true</c> if the profile changed.</returns>
         [GameStateSafetyExempt("Runs after an authoritative scan and checks the lock and ownership itself.")]
-        bool AcceptMovedPatches(IGame game, string profile);
+        bool AcceptMovedPatches(IGame game, string profile, GameStateLockInfo revalidationLock = null);
 
         /// <summary>Commit one reviewed edit, including any associated patch work.</summary>
         [GameStateSafetyExempt("Profile-only edits do not depend on discovery. The service gates physical work separately.")]

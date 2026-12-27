@@ -638,6 +638,10 @@
     "Close": "Fermer",
     "NavigateTo": "...",
     "Reset": "X",
+    "Tabs": {
+      "Application": "Application",
+      "Game": "Jeu"
+    },
     "AppOptions": {
       "Title": "Options d'application",
       "NotificationPosition": "Position des notifications"
@@ -984,6 +988,48 @@
     "Automatic": "Automatique",
     "CustomWarning": "Changer de dossier ne déplace pas vos mods. Continuer ?",
     "Cancelled": "Enregistrement annulé"
+  },
+  "Recovery": {
+    "NotSaved": "Non enregistré. Le réglage précédent reste utilisé.",
+    "Denied": "Irony n’a pas l’autorisation d’écrire dans le profil.",
+    "DiskFull": "Le disque est plein.",
+    "InUse": "Un autre programme utilise le profil.",
+    "Pending": "Des modifications antérieures n’ont pas pu être enregistrées non plus.",
+    "NeedsExecutable": "Non enregistré. Ce réglage nécessite un exécutable du jeu valide. Le réglage précédent reste utilisé.",
+    "Unconfirmed": "Irony n’a pas pu confirmer l’enregistrement. Le réglage affiché n’est peut-être pas à jour. Redémarrez Irony pour voir celui qui est enregistré.",
+    "TryAgain": "Réessayer",
+    "OpenProfile": "Ouvrir le dossier du profil",
+    "OpenFailed": "Impossible d’ouvrir le dossier : {Path}",
+    "RestartBlocked": "Irony n’a pas redémarré, car certaines modifications ne sont pas encore enregistrées. Elles sont conservées tant qu’Irony reste ouvert.",
+    "BadFolder": "Non enregistré. Ce dossier ne peut pas être utilisé. Le réglage précédent reste actif.",
+    "Closing": "Irony enregistre vos modifications, puis se fermera.",
+    "NotClosed": "Irony ne s'est pas fermé, car certaines modifications ne sont pas encore enregistrées. Elles sont conservées tant qu'Irony reste ouvert.",
+    "KeepOpen": "Garder ouvert"
+  },
+  "Lock": {
+    "Title": "Ce jeu est verrouillé",
+    "Unchecked": "Irony n’a pas terminé la vérification du nouveau dossier.",
+    "Missing": "Irony ne trouve pas un dossier utilisé par ce jeu.",
+    "Unreadable": "Irony ne peut pas lire un dossier utilisé par ce jeu.",
+    "NoWrite": "Irony ne peut pas écrire dans un dossier utilisé par ce jeu.",
+    "Kept": "Rien n’a été supprimé, mais vous ne pouvez ni modifier ni appliquer vos collections.",
+    "Next": "Si le dossier fonctionne à nouveau, redémarrez Irony. Sinon, choisissez un autre dossier.",
+    "ChooseFolder": "Choisir un autre dossier",
+    "ChangeFolder": "Changer de dossier",
+    "Unlocked": "La vérification des dossiers est terminée. Le jeu est déverrouillé.",
+    "NotAdded": "Le jeu est déverrouillé, mais Irony n’a pas pu ajouter lui-même tous les nouveaux mods.",
+    "Checking": "Irony vérifie le nouveau dossier et ses mods. Vous pourrez modifier les autres paramètres une fois la vérification terminée."
+  },
+  "Install_Notes": {
+    "Duplicates": "Certains mods se trouvent dans plusieurs dossiers. Irony utilise une copie de chacun et ignore les autres.",
+    "Used": "Utilisée",
+    "Ignored": "Ignorée",
+    "More": "Autres : {Count}",
+    "NotInstalled": "Non ajouté : {Name}",
+    "Changed": "Les mods ont changé pendant la vérification.",
+    "Protected": "Un patch d'Irony utilise déjà ce descripteur.",
+    "Blocked": "Le dossier ou le descripteur est protégé, est un lien ou n'est pas utilisable.",
+    "Access": "Irony ne peut pas le lire ou l'écrire. Vérifiez les droits d'accès et fermez les programmes qui l'utilisent."
   },
   "InstalledBrowser": {
     "DuplicateNames": "Noms identiques",

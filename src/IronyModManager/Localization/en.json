@@ -638,6 +638,10 @@
     "Close": "Close",
     "NavigateTo": "...",
     "Reset": "X",
+    "Tabs": {
+      "Application": "Application",
+      "Game": "Game"
+    },
     "AppOptions": {
       "Title": "Application Options",
       "NotificationPosition": "Notification Position"
@@ -984,6 +988,48 @@
     "Automatic": "Automatic",
     "CustomWarning": "Changing the custom folder does not move your mods. Continue?",
     "Cancelled": "Save cancelled"
+  },
+  "Recovery": {
+    "NotSaved": "Not saved. The previous setting is still used.",
+    "Denied": "Irony has no write access to the profile.",
+    "DiskFull": "The disk is full.",
+    "InUse": "Another program is using the profile.",
+    "Pending": "Earlier changes could not be saved either.",
+    "NeedsExecutable": "Not saved. This setting needs a valid game executable. The previous setting is still used.",
+    "Unconfirmed": "Irony could not confirm the save. The setting shown may be out of date. Restart Irony to see the saved one.",
+    "TryAgain": "Try again",
+    "OpenProfile": "Open profile folder",
+    "OpenFailed": "Could not open the folder: {Path}",
+    "RestartBlocked": "Irony did not restart because some changes are not saved yet. They are kept while Irony stays open.",
+    "BadFolder": "Not saved. This folder cannot be used. The previous setting is still used.",
+    "Closing": "Irony is saving your changes and closes after that.",
+    "NotClosed": "Irony did not close because some changes are not saved yet. They are kept while Irony stays open.",
+    "KeepOpen": "Keep open"
+  },
+  "Lock": {
+    "Title": "This game is locked",
+    "Unchecked": "Irony did not finish checking the new folder.",
+    "Missing": "Irony cannot find a folder that this game uses.",
+    "Unreadable": "Irony cannot read a folder that this game uses.",
+    "NoWrite": "Irony cannot write to a folder that this game uses.",
+    "Kept": "Nothing was deleted, but you cannot change or apply your collections.",
+    "Next": "If the folder works again, restart Irony. Otherwise choose another folder.",
+    "ChooseFolder": "Choose another folder",
+    "ChangeFolder": "Change folder",
+    "Unlocked": "The folder check is complete. The game is unlocked.",
+    "NotAdded": "The game is unlocked, but Irony could not add all new mods by itself.",
+    "Checking": "Irony is checking the new folder and its mods. You can change other settings when this is finished."
+  },
+  "Install_Notes": {
+    "Duplicates": "Some mods are in more than one folder. Irony uses one copy of each and ignores the others.",
+    "Used": "Used",
+    "Ignored": "Ignored",
+    "More": "More: {Count}",
+    "NotInstalled": "Not added: {Name}",
+    "Changed": "The mods changed during the check.",
+    "Protected": "An Irony patch already uses this descriptor.",
+    "Blocked": "The folder or the descriptor is protected, is a link or cannot be used.",
+    "Access": "Irony cannot read or write it. Check the access rights and close programs that use it."
   },
   "InstalledBrowser": {
     "DuplicateNames": "Duplicate names",

@@ -10,6 +10,7 @@ internal sealed class CollectionHistory
     private sealed record Delta(int Start, StoredMember[] Before, StoredMember[] After);
     private readonly Stack<Delta> past = new();
     private readonly Stack<Delta> future = new();
+    private string owner;
 
     public bool CanUndo => past.Count != 0;
     public bool CanRedo => future.Count != 0;
@@ -18,6 +19,13 @@ internal sealed class CollectionHistory
     {
         past.Clear();
         future.Clear();
+    }
+
+    // Collection IDs are unique across games. Reading the same collection again, for example
+    // after a settings change, keeps Undo as in v1. Another collection or game starts empty.
+    public void Keep(string collectionId)
+    {
+        if (collectionId == null || collectionId != owner) Clear();
     }
 
     public List<StoredMember> Preview(bool undo, List<StoredMember> current)
@@ -32,8 +40,9 @@ internal sealed class CollectionHistory
         return next;
     }
 
-    public void Committed(string operation, List<StoredMember> before, List<StoredMember> after)
+    public void Committed(string collectionId, string operation, List<StoredMember> before, List<StoredMember> after)
     {
+        owner = collectionId;
         if (operation == "undo") future.Push(past.Pop());
         else if (operation == "redo") past.Push(future.Pop());
         else

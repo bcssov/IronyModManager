@@ -62,7 +62,8 @@ namespace IronyModManager.Services.Common
 
         [GameStateSafetyExempt("Fresh descriptor diff under explicit admission and physical ownership guards.")]
         ReloadEffects ReloadDescriptors(IGame game, ISourceCensus scan, IMod[] installed, IMod[] delete,
-            string confirmation, System.Func<bool> current, System.Action<string> progress, System.Threading.CancellationToken token, string[] package = null);
+            string confirmation, System.Func<bool> current, System.Action<string> progress, System.Threading.CancellationToken token, string[] package = null,
+            GameStateLockInfo revalidationLock = null);
 
         [GameStateSafetyExempt("Descriptor menu policy over scanned rows only.")]
         bool AllowsAttribute(IGame game, IMod mod);
@@ -198,7 +199,8 @@ namespace IronyModManager.Services.Common
         Task PrepareStandardDirectoryAsync(IGame game, string profile, GameStateLockInfo configurationLock, System.Action authorize);
 
         [GameStateSafetyExempt("Read-only catalog preview and guarded synchronization.")]
-        Task<InstalledModsResult> InspectCatalogAsync(IGame game, string profile, bool preview, System.Threading.CancellationToken token);
+        Task<InstalledModsResult> InspectCatalogAsync(IGame game, string profile, bool preview, System.Threading.CancellationToken token,
+            GameStateLockInfo revalidationLock = null);
 
         [GameStateSafetyExempt("Read-only source recheck verifies the current lock and never releases it.")]
         Task<InstalledModsResult> RecheckSourcesAsync(IGame game);
