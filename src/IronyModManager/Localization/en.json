@@ -1012,7 +1012,7 @@
     "Missing": "Irony cannot find a folder that this game uses.",
     "Unreadable": "Irony cannot read a folder that this game uses.",
     "NoWrite": "Irony cannot write to a folder that this game uses.",
-    "Why": "Irony locked the game so that a missing or unreadable folder cannot damage your collections.",
+    "Why": "Irony locked the game so that a problem with a folder cannot damage your collections.",
     "Kept": "Nothing was deleted, but you cannot change or apply your collections.",
     "Next": "If the folder works again, restart Irony. Otherwise choose another folder.",
     "ChooseFolder": "Choose another folder",
