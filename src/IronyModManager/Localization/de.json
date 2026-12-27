@@ -971,7 +971,6 @@
   },
   "GameSetup": {
     "Choose": "Spiel auswählen",
-    "Save": "Speichern",
     "Reset": "Standardwerte",
     "Browse": "Durchsuchen…",
     "Recheck": "Erneut prüfen",
@@ -980,11 +979,9 @@
     "Unchanged": "Keine Änderungen",
     "Failed": "Speichern fehlgeschlagen. Erneut versuchen.",
     "Invalid": "Pfade und Startoptionen prüfen. Absolute Pfade und für eigene Argumente eine ausführbare Datei angeben.",
-    "Stale": "Spieleinstellungen geändert. Konfiguration vor dem Speichern erneut öffnen.",
+    "Stale": "Die Spieleinstellungen haben sich geändert. Es wurde nichts gespeichert. Versuche es erneut.",
     "Unconfirmed": "Speichern unbestätigt. Vor Änderungen erneut prüfen.",
     "Readback": "Aktuelle Einstellungen vom Dienst geladen. Vor erneutem Versuch prüfen.",
-    "Manual": "Eigene Einstellungen · Pfade für automatische Werte leer lassen",
-    "Effective": "Wirksam",
     "Automatic": "Automatisch",
     "CustomWarning": "Ein Ordnerwechsel verschiebt keine Mods. Fortfahren?",
     "Cancelled": "Speichern abgebrochen"
@@ -1002,6 +999,7 @@
     "OpenFailed": "Der Ordner konnte nicht geöffnet werden: {Path}",
     "RestartBlocked": "Irony wurde nicht neu gestartet, weil einige Änderungen noch nicht gespeichert sind. Sie bleiben erhalten, solange Irony geöffnet ist.",
     "BadFolder": "Nicht gespeichert. Dieser Ordner kann nicht verwendet werden. Die bisherige Einstellung gilt weiter.",
+    "NoLauncher": "Nicht gespeichert. Irony hat in diesem Ordner keine Launcher-Einstellungen für dieses Spiel gefunden. Die bisherigen Einstellungen gelten weiter. Wähle den Ordner, in dem das Spiel installiert ist.",
     "Closing": "Irony speichert deine Änderungen und wird danach geschlossen.",
     "NotClosed": "Irony wurde nicht geschlossen, weil einige Änderungen noch nicht gespeichert sind. Sie bleiben erhalten, solange Irony geöffnet ist.",
     "KeepOpen": "Geöffnet lassen"
