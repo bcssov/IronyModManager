@@ -832,7 +832,7 @@ public sealed class IpcCollectionTests : EngineProcess
             Assert.Equal(("{Merged} {Name}","{Name}{Merged}"),await MergeTemplates(ipc,new{collection="{Name}{Merged}"}));
             var before = File.ReadAllBytes(StoreFile);
             foreach (var text in new[]{"plain","{Name}","{Merged}","{Name} { Merged }","{Name} {Merged} {Other}","{Name} {Merged} {","{Name} {Merged} \\",
-                " ","{Name} {Merged}\n","{Name} {Merged}"+new string('x',256)})
+                " ","{Name} {Merged}\n","{Name} {Merged}"+new string('x',114)})
             {
                 await ipc.SendAsync(JsonSerializer.Serialize(new{jsonrpc="2.0",id=28,method="preferences.mergeTemplates.v1",@params=new{mod=text}}));
                 AssertError(await ipc.ReceiveAsync(),-32602,28);

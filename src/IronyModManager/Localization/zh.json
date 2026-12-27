@@ -720,7 +720,8 @@
       "CollectionMergeTemplate": "合集模板",
       "Hint": "这些名称适用于所有游戏。{Merged} 表示 Irony 添加的文字，{Name} 表示原名称。",
       "SampleCollection": "我的合集",
-      "SampleMod": "我的模组"
+      "SampleMod": "我的模组",
+      "Standard": "默认：{Name}"
     }
   },
   "DLC": {
@@ -1002,9 +1003,10 @@
     "RestartBlocked": "Irony 未重启，因为部分更改尚未保存。只要 Irony 保持打开，这些更改就会保留。",
     "BadFolder": "未保存。无法使用此目录。仍使用之前的设置。",
     "NoLauncher": "未保存。Irony 在此目录中找不到该游戏的启动器设置。仍使用之前的设置。请选择游戏的安装目录。",
-    "TemplateMissing": "未保存。文本中缺少 {Missing}。仍使用之前的文本。",
-    "BadTemplate": "未保存。此文本不能用作名称。仍使用之前的文本。",
-    "UsePrevious": "使用之前的文本",
+    "TemplateMissing": "未保存。文本中缺少 {Missing}。仍在使用之前的设置。",
+    "BadTemplate": "未保存。此文本不能用作名称。仍在使用之前的设置。",
+    "StoredTemplate": "此文本不能用作名称，因此每次合并都会失败。请更正文本或恢复默认值。",
+    "UsePrevious": "使用之前的设置",
     "Closing": "Irony 正在保存更改，随后将关闭。",
     "NotClosed": "Irony 未关闭，因为部分更改尚未保存。只要 Irony 保持打开，这些更改就会保留。",
     "KeepOpen": "保持打开"

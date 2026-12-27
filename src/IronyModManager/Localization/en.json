@@ -721,7 +721,8 @@
       "CollectionMergeTemplate": "Collection Template",
       "Hint": "These names apply to all games. {Merged} stands for the text that Irony adds, and {Name} for the original name.",
       "SampleCollection": "My collection",
-      "SampleMod": "My mod"
+      "SampleMod": "My mod",
+      "Standard": "Default: {Name}"
     }
   },
   "DLC": {
@@ -1003,9 +1004,10 @@
     "RestartBlocked": "Irony did not restart because some changes are not saved yet. They are kept while Irony stays open.",
     "BadFolder": "Not saved. This folder cannot be used. The previous setting is still used.",
     "NoLauncher": "Not saved. Irony found no launcher settings for this game in this folder. The previous settings are still used. Choose the folder where the game is installed.",
-    "TemplateMissing": "Not saved. The text needs {Missing}. The previous text is still used.",
-    "BadTemplate": "Not saved. This text cannot be used as a name. The previous text is still used.",
-    "UsePrevious": "Use the previous text",
+    "TemplateMissing": "Not saved. The text needs {Missing}. The previous setting is still used.",
+    "BadTemplate": "Not saved. This text cannot be used as a name. The previous setting is still used.",
+    "StoredTemplate": "This text cannot be used as a name, so every merge fails. Correct the text or reset it.",
+    "UsePrevious": "Use the previous setting",
     "Closing": "Irony is saving your changes and closes after that.",
     "NotClosed": "Irony did not close because some changes are not saved yet. They are kept while Irony stays open.",
     "KeepOpen": "Keep open"

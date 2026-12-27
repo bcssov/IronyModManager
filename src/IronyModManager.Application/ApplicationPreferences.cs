@@ -119,8 +119,9 @@ public sealed class ApplicationPreferences(IPreferencesService preferences, Appl
         return !changed || preferences.Save(stored);
     }
 
-    // Another part in braces or a backslash would stop every later merge.
-    public bool IsMergeTemplate(string template) => HasBothParts(template) && template.Length <= 256 && !template.Any(char.IsControl) &&
+    // Another part in braces or a backslash would stop every later merge. A merged name has at most 256 characters, so
+    // half of them stay free for the names that are filled in.
+    public bool IsMergeTemplate(string template) => HasBothParts(template) && template.Length <= 128 && !template.Any(char.IsControl) &&
         template.Replace(Constants.MergeModTemplateFormat, "").Replace(Constants.MergeTemplateFormat, "").IndexOfAny(['{', '}', '\\']) < 0;
 
     private bool HasBothParts(string template) => template?.Contains(Constants.MergeModTemplateFormat) == true &&

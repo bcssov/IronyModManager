@@ -902,6 +902,7 @@ namespace IronyModManager.Shared
                 public const string Hint = Prefix + "Hint";
                 public const string SampleCollection = Prefix + "SampleCollection";
                 public const string SampleMod = Prefix + "SampleMod";
+                public const string Standard = Prefix + "Standard";
             }
         }
         public static class DLC
@@ -1267,6 +1268,7 @@ namespace IronyModManager.Shared
             public const string NoLauncher = Prefix + "NoLauncher";
             public const string TemplateMissing = Prefix + "TemplateMissing";
             public const string BadTemplate = Prefix + "BadTemplate";
+            public const string StoredTemplate = Prefix + "StoredTemplate";
             public const string UsePrevious = Prefix + "UsePrevious";
             public const string Closing = Prefix + "Closing";
             public const string NotClosed = Prefix + "NotClosed";

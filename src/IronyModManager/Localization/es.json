@@ -721,7 +721,8 @@
       "CollectionMergeTemplate": "Plantilla de colección",
       "Hint": "Estos nombres valen para todos los juegos. {Merged} es el texto que añade Irony y {Name} es el nombre original.",
       "SampleCollection": "Mi colección",
-      "SampleMod": "Mi mod"
+      "SampleMod": "Mi mod",
+      "Standard": "Predeterminado: {Name}"
     }
   },
   "DLC": {
@@ -1003,9 +1004,10 @@
     "RestartBlocked": "Irony no se reinició porque algunos cambios aún no se han guardado. Se conservan mientras Irony siga abierto.",
     "BadFolder": "No se ha guardado. Esta carpeta no se puede usar. Se sigue usando el ajuste anterior.",
     "NoLauncher": "No se ha guardado. Irony no ha encontrado en esta carpeta los ajustes del lanzador de este juego. Se siguen usando los ajustes anteriores. Elige la carpeta donde está instalado el juego.",
-    "TemplateMissing": "No se ha guardado. En el texto falta: {Missing}. Se sigue usando el texto anterior.",
-    "BadTemplate": "No se ha guardado. Este texto no se puede usar como nombre. Se sigue usando el texto anterior.",
-    "UsePrevious": "Usar el texto anterior",
+    "TemplateMissing": "No se ha guardado. En el texto falta: {Missing}. Se sigue usando el ajuste anterior.",
+    "BadTemplate": "No se ha guardado. Este texto no se puede usar como nombre. Se sigue usando el ajuste anterior.",
+    "StoredTemplate": "Este texto no se puede usar como nombre, por eso falla cada fusión. Corrige el texto o restablécelo.",
+    "UsePrevious": "Usar el ajuste anterior",
     "Closing": "Irony está guardando los cambios y después se cerrará.",
     "NotClosed": "Irony no se ha cerrado porque algunos cambios aún no están guardados. Se conservan mientras Irony siga abierto.",
     "KeepOpen": "Mantener abierto"

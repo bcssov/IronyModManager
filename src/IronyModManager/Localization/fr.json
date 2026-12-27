@@ -721,7 +721,8 @@
       "CollectionMergeTemplate": "Modèle de collection",
       "Hint": "Ces noms s’appliquent à tous les jeux. {Merged} est le texte ajouté par Irony et {Name} est le nom d’origine.",
       "SampleCollection": "Ma collection",
-      "SampleMod": "Mon mod"
+      "SampleMod": "Mon mod",
+      "Standard": "Par défaut : {Name}"
     }
   },
   "DLC": {
@@ -1003,9 +1004,10 @@
     "RestartBlocked": "Irony n’a pas redémarré, car certaines modifications ne sont pas encore enregistrées. Elles sont conservées tant qu’Irony reste ouvert.",
     "BadFolder": "Non enregistré. Ce dossier ne peut pas être utilisé. Le réglage précédent reste actif.",
     "NoLauncher": "Non enregistré. Irony n’a trouvé dans ce dossier aucun paramètre du lanceur pour ce jeu. Les réglages précédents restent actifs. Choisissez le dossier où le jeu est installé.",
-    "TemplateMissing": "Non enregistré. Il manque {Missing} dans le texte. Le texte précédent reste actif.",
-    "BadTemplate": "Non enregistré. Ce texte ne peut pas servir de nom. Le texte précédent reste actif.",
-    "UsePrevious": "Utiliser le texte précédent",
+    "TemplateMissing": "Non enregistré. Il manque {Missing} dans le texte. Le réglage précédent reste utilisé.",
+    "BadTemplate": "Non enregistré. Ce texte ne peut pas servir de nom. Le réglage précédent reste utilisé.",
+    "StoredTemplate": "Ce texte ne peut pas servir de nom, donc chaque fusion échoue. Corrigez le texte ou réinitialisez-le.",
+    "UsePrevious": "Utiliser le réglage précédent",
     "Closing": "Irony enregistre vos modifications, puis se fermera.",
     "NotClosed": "Irony ne s'est pas fermé, car certaines modifications ne sont pas encore enregistrées. Elles sont conservées tant qu'Irony reste ouvert.",
     "KeepOpen": "Garder ouvert"
