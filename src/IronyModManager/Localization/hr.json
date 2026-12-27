@@ -1006,7 +1006,7 @@
     "NoLauncher": "Nije spremljeno. Irony u ovoj mapi nije našao postavke launchera za ovu igru. Prethodne postavke i dalje vrijede. Odaberi mapu u kojoj je igra instalirana.",
     "TemplateMissing": "Nije spremljeno. U tekstu nedostaje: {Missing}. Prethodna postavka i dalje vrijedi.",
     "BadTemplate": "Nije spremljeno. Ovaj se tekst ne može koristiti kao naziv. Prethodna postavka i dalje vrijedi.",
-    "StoredTemplate": "Ovaj se tekst ne može koristiti kao naziv, pa svako spajanje ne uspijeva. Ispravi tekst ili vrati zadani.",
+    "StoredTemplate": "Ovaj se tekst ne može koristiti kao naziv, pa nijedno spajanje ne uspijeva. Ispravi tekst ili vrati zadani.",
     "UsePrevious": "Koristi prethodnu postavku",
     "Closing": "Irony sprema tvoje promjene i zatim se zatvara.",
     "NotClosed": "Irony se nije zatvorio jer neke promjene još nisu spremljene. Ostaju sačuvane dok je Irony otvoren.",
