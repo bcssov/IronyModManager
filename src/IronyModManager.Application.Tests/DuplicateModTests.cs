@@ -169,4 +169,33 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.Contains(report.Note.Reason, new[] { "blocked", "access" });
         Assert.False(File.Exists(Path.Combine(game.Local, "linked.mod")));
     }
+
+    // As in v1, a damaged descriptor is written again. Only the descriptor of a patch is protected.
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("\r\n\n  \n", true)]
+    [InlineData("\0\u0001}{ ?? = \"", true)]
+    [InlineData("name=\"IronyModManager_Order\"\npath=\"mod/IronyModManager_Order\"\n", false)]
+    public async Task A_damaged_descriptor_is_replaced_and_a_patch_is_not(string content, bool replaced)
+    {
+        using var game = new SourceGame(this, ModDescriptorType.DescriptorMod);
+        var folder = Copy(game.Local, "taken");
+        Copy(game.Local, "alone");
+        var file = Path.Combine(game.Local, "taken.mod");
+        File.WriteAllText(file, content);
+        File.SetAttributes(file, FileAttributes.ReadOnly);
+
+        var report = await Reload(game);
+
+        Assert.Equal(("complete", 1, replaced ? 1 : 0), (report.Status, report.Created, report.Updated));
+        Assert.Equal(replaced ? null : "protected", report.Note?.Reason);
+        Assert.Equal(replaced ? ["alone", "taken"] : ["alone"], game.Installed().Select(r => r.Name).Order());
+        if (replaced) Assert.True(Uses(game, "taken", folder));
+        else Assert.Equal(content, File.ReadAllText(file));
+        var files = Contents(game.Local);
+        report = await Reload(game);
+        Assert.Equal(("complete", 0, 0), (report.Status, report.Created, report.Updated));
+        Assert.Equal(files, Contents(game.Local));
+        File.SetAttributes(file, FileAttributes.Normal);
+    }
 }

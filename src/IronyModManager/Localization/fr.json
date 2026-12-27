@@ -1012,6 +1012,7 @@
     "Missing": "Irony ne trouve pas un dossier utilisé par ce jeu.",
     "Unreadable": "Irony ne peut pas lire un dossier utilisé par ce jeu.",
     "NoWrite": "Irony ne peut pas écrire dans un dossier utilisé par ce jeu.",
+    "Why": "Irony a verrouillé le jeu afin qu'un dossier manquant ou illisible ne puisse pas endommager vos collections.",
     "Kept": "Rien n’a été supprimé, mais vous ne pouvez ni modifier ni appliquer vos collections.",
     "Next": "Si le dossier fonctionne à nouveau, redémarrez Irony. Sinon, choisissez un autre dossier.",
     "ChooseFolder": "Choisir un autre dossier",

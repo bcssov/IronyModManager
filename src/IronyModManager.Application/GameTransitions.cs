@@ -163,10 +163,24 @@ public sealed partial class GameWorkspace
         };
     }
 
-    // Irony does not move the mods of the previous custom folder. A folder that cannot be read may hold some.
+    // Irony does not move the mods of the previous custom folder. As in v1, only an existing folder with a file
+    // matters. A folder that cannot be read may hold some.
     private bool MayHoldFiles(string folder)
     {
         if (string.IsNullOrWhiteSpace(folder)) return false;
+        try
+        {
+            // Directory.Exists is also false for a folder without access.
+            if (!File.GetAttributes(folder).HasFlag(FileAttributes.Directory)) return false;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException)
+        {
+            return true;
+        }
         try
         {
             return Directory.EnumerateFiles(folder, "*", new EnumerationOptions

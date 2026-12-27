@@ -277,7 +277,8 @@ public sealed partial class GameWorkspaceProfileTests
     [InlineData("empty", "changed")]
     [InlineData("deep", "confirm")]
     [InlineData("denied", "confirm")]
-    [InlineData("missing", "confirm")]
+    [InlineData("missing", "changed")]
+    [InlineData("hidden", "confirm")]
     public async Task Leaving_a_custom_folder_asks_only_when_it_may_hold_files(string kind, string expected)
     {
         using var game = new SourceGame(this, custom: kind != "none");
@@ -285,7 +286,7 @@ public sealed partial class GameWorkspaceProfileTests
         var folders = game.Custom == "" ? "" : Directory.CreateDirectory(Path.Combine(game.Custom, "a", "b")).FullName;
         if (kind == "deep") File.WriteAllText(Path.Combine(folders, "file.txt"), "");
         if (kind == "missing") Directory.Delete(game.Custom, true);
-        using var denied = kind == "denied" ? Break(folders, "denied") : null;
+        using var denied = kind == "denied" ? Break(folders, "denied") : kind == "hidden" ? Break(game.Custom, "denied") : null;
         var next = Directory.CreateDirectory(Path.Combine(profile.FullName, "next")).FullName;
         GameOutcome Change(bool ask)
         {

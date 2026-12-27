@@ -1012,6 +1012,7 @@
     "Missing": "Irony kann einen Ordner dieses Spiels nicht finden.",
     "Unreadable": "Irony kann einen Ordner dieses Spiels nicht lesen.",
     "NoWrite": "Irony kann nicht in einen Ordner dieses Spiels schreiben.",
+    "Why": "Irony hat das Spiel gesperrt, damit ein fehlender oder nicht lesbarer Ordner deine Sammlungen nicht beschädigen kann.",
     "Kept": "Es wurde nichts gelöscht, aber du kannst deine Sammlungen weder ändern noch anwenden.",
     "Next": "Wenn der Ordner wieder funktioniert, starte Irony neu. Wähle sonst einen anderen Ordner.",
     "ChooseFolder": "Anderen Ordner wählen",

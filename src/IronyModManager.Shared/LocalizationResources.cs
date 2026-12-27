@@ -1276,6 +1276,7 @@ namespace IronyModManager.Shared
             public const string Missing = Prefix + "Missing";
             public const string Unreadable = Prefix + "Unreadable";
             public const string NoWrite = Prefix + "NoWrite";
+            public const string Why = Prefix + "Why";
             public const string Kept = Prefix + "Kept";
             public const string Next = Prefix + "Next";
             public const string ChooseFolder = Prefix + "ChooseFolder";
