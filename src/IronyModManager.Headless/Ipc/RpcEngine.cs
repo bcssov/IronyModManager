@@ -86,6 +86,9 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
             case "preferences.appearance.set":
                 RequireInitialized();
                 return SetAppearance(Read<SetAppearanceParameters>(request.Parameters), work);
+            case "preferences.mergeTemplates.v1":
+                RequireInitialized();
+                return MergeTemplates(Read<MergeTemplateParameters>(request.Parameters), work);
             case "session.initialize":
                 work.BeginCommit();
                 return Initialize(Read<InitializeParameters>(request.Parameters));
@@ -433,7 +436,7 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
             ["engine.info", "games.list", "game.context", "game.detect", "game.select", "game.configure", "game.folders.v1", "workspace.recheck", "workspace.prepare.v1",
                 "game.dlc.v1", "game.intent.v1", "game.run.v1", "collections.files.v1", "reports.v1", "collections.clipboard.v1", "mods.search.v1", "collections.focus.v1", "collections.removeVirtual.v1", "mods.names.v1", "workspace.reconciled.v1", "workspace.inventory.v1", "workspace.subscribe.v1", "workspace.members.v1", "workspace.installed.v1", "workspace.credit.v1",
             "workspace.installed", "workspace.members", "workspace.next", "workspace.working", "workspace.flush", "workspace.inspect", "mods.page", "collections.page", "collections.select", "collections.edit", "collections.result", "collections.membership.v1", "collections.order.v1", "collections.interactive.v1", "collections.deselectAll.v1", "mods.targets.v1", "mods.review.v1", "mods.alias.v1", "mods.alias.result.v1", "mods.reload.review.v1", "mods.reload.plan.v1", "mods.reload.v1", "mods.reload.result.v1", "mods.refresh.v1", "mods.refresh.result.v1", "workspace.descriptorFiles.v1", "mods.attributes.review.v1", "mods.attributes.v1", "mods.attributes.result.v1", "mods.discover", "preferences.locale.get", "preferences.locale.set",
-                "preferences.appearance.get", "preferences.appearance.set", "session.shutdown", "$/cancelRequest", "onboarding.inspect",
+                "preferences.appearance.get", "preferences.appearance.set", "preferences.mergeTemplates.v1", "session.shutdown", "$/cancelRequest", "onboarding.inspect",
                 "onboarding.complete", "profile.lifecycle.v1", "profile.upgrade.v4", "migration.close"],
             RpcFrames.MaximumPayloadBytes, Catalog.Revision);
 
@@ -492,6 +495,25 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
             problem = ex.SaveProblem();
         }
         throw new RpcMethodException(new(-32014, "The appearance could not be saved.", problem == null ? null : new { problem }));
+    }
+
+    // Without a change this only reads the templates. An empty text returns to the default name.
+    private MergeTemplates MergeTemplates(MergeTemplateParameters request, PendingRequest work)
+    {
+        if (request.Mod == null && request.Collection == null) return host.Preferences.GetMergeTemplates();
+        if (request.Mod is { Length: > 0 } && !host.Preferences.IsMergeTemplate(request.Mod) ||
+            request.Collection is { Length: > 0 } && !host.Preferences.IsMergeTemplate(request.Collection)) throw InvalidParameters();
+        work.BeginCommit();
+        string problem = null;
+        try
+        {
+            if (host.Preferences.SetMergeTemplates(request.Mod, request.Collection)) return host.Preferences.GetMergeTemplates();
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            problem = ex.SaveProblem();
+        }
+        throw new RpcMethodException(new(-32014, "The merge templates could not be saved.", problem == null ? null : new { problem }));
     }
 
     private object DescribeAppearance() =>

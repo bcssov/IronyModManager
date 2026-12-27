@@ -718,7 +718,10 @@
     "ModMerge": {
       "Title": "Mod spajanja opcija",
       "ModMergeTemplate": "Mod predložak",
-      "CollectionMergeTemplate": "Predložak zbirke"
+      "CollectionMergeTemplate": "Predložak zbirke",
+      "Hint": "Ovi nazivi vrijede za sve igre. {Merged} označava tekst koji dodaje Irony, a {Name} izvorni naziv.",
+      "SampleCollection": "Moja kolekcija",
+      "SampleMod": "Moj mod"
     }
   },
   "DLC": {
@@ -1000,6 +1003,9 @@
     "RestartBlocked": "Irony se nije ponovno pokrenuo jer neke promjene još nisu spremljene. Ostaju sačuvane dok je Irony otvoren.",
     "BadFolder": "Nije spremljeno. Ova se mapa ne može koristiti. Prethodna postavka i dalje vrijedi.",
     "NoLauncher": "Nije spremljeno. Irony u ovoj mapi nije našao postavke launchera za ovu igru. Prethodne postavke i dalje vrijede. Odaberi mapu u kojoj je igra instalirana.",
+    "TemplateMissing": "Nije spremljeno. U tekstu nedostaje: {Missing}. Prethodni tekst i dalje vrijedi.",
+    "BadTemplate": "Nije spremljeno. Ovaj se tekst ne može koristiti kao naziv. Prethodni tekst i dalje vrijedi.",
+    "UsePrevious": "Koristi prethodni tekst",
     "Closing": "Irony sprema tvoje promjene i zatim se zatvara.",
     "NotClosed": "Irony se nije zatvorio jer neke promjene još nisu spremljene. Ostaju sačuvane dok je Irony otvoren.",
     "KeepOpen": "Ostavi otvoreno"

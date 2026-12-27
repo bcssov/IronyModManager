@@ -22,6 +22,20 @@ public sealed class ApplicationPreferencesTests : IDisposable
     private readonly Mock<IPreferencesService> store = new();
     private readonly ApplicationCatalog catalog = new(new FixtureCatalog());
 
+    // The merge formats an accepted text. The result must be exactly the text with both parts filled in.
+    [Theory]
+    [InlineData("{Name} {Merged}")]
+    [InlineData("{Merged}{Name}{Name}")]
+    [InlineData("{Name}/{Merged} \"quoted\" #")]
+    [InlineData("{Name} {Merged} : | , ( ) $ %")]
+    public void Accepted_merge_templates_are_filled_in_literally(string template)
+    {
+        var preferences = new ApplicationPreferences(store.Object, catalog);
+        Assert.True(preferences.IsMergeTemplate(template));
+        Assert.Equal(template.Replace("{Name}", "Original").Replace("{Merged}", "(Merged)"),
+            IronyModManager.Shared.IronyFormatter.Format(template, new { Name = "Original", Merged = "(Merged)" }));
+    }
+
     [Fact]
     public void Restores_supported_legacy_region_and_does_not_save_or_change_game_language()
     {
