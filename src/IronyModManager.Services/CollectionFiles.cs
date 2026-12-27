@@ -75,12 +75,34 @@ public partial class ModCollectionService : ICollectionFileService
             Skipped: whole ? skipped.Take(32).Select(n => n.Length > 256 ? n[..256] : n).ToArray() : null);
     }
 
+    // Only problems of the chosen file are reported as problems of the file.
+    private PortableOrder InspectFile(string path, string database, CancellationToken token)
+    {
+        try { return Files.Inspect(path, database, token); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            ex.Because(ex is InvalidDataException or System.Text.Json.JsonException or System.Xml.XmlException ? "format" :
+                ex is FileNotFoundException or DirectoryNotFoundException ? "missing" : ex.Cause().Reason ?? "file");
+            throw;
+        }
+    }
+
+    private T InspectPatch<T>(Func<T> inspect)
+    {
+        try { return inspect(); }
+        catch (Exception ex) when (ex is not (OperationCanceledException or PatchMismatchException))
+        {
+            ex.Because(ex.Cause().Reason switch { "pending" => "pending", "denied" => "patchDenied", "inUse" => "patchInUse", _ => "patch" });
+            throw;
+        }
+    }
+
     public FileProposal Preview(IGame game, string path, string format, string name, IModCollection[] rows,
         IMod[] installed, string profile, CancellationToken token)
     {
         string database = format is "database" or "beta" ? format : null;
         if (database != null) path = Path.Combine(game.UserDirectory, database == "beta" ? "launcher-v2_openbeta.sqlite" : "launcher-v2.sqlite");
-        var input = Files.Inspect(path, database, token);
+        var input = InspectFile(path, database, token);
         if (database != null && input.Format != database || input.Members.Length > 50000) throw new InvalidDataException();
         var native = input.Format is "native" or "legacy";
         var compatible = input.Game == null ? !native :
@@ -102,7 +124,7 @@ public partial class ModCollectionService : ICollectionFileService
         var bundles = input.Bundles ?? [];
         var transaction = Guid.NewGuid();
         var physical = compatible && (input.Patch || bundles.Length > 0) ?
-            new CollectionPatchWork(profile).InspectImport(game, draft, input.Patch, bundles.Length > 0, transaction,token) : null;
+            InspectPatch(() => new CollectionPatchWork(profile).InspectImport(game, draft, input.Patch, bundles.Length > 0, transaction,token)) : null;
         if (physical?.Key != null && !IsExclusivePatch(game, draft.CollectionId, physical.Key, Path.Combine(physical.Root.Path, physical.Key), out var shared))
             throw shared == null ? new IOException() : new IOException().Because("shared", shared);
         var rename = bundles.Select((key,i) => (key, value: "imm_" + transaction.ToString("N") + "_" + i +

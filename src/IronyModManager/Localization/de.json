@@ -1030,7 +1030,7 @@
     "MembershipUnknown": "Irony weiß noch nicht, ob diese Mod in der Sammlung ist. Aktualisiere die Liste.",
     "SearchNotSaved": "Die Suche funktioniert, aber Irony konnte sie nicht für den nächsten Start speichern.",
     "SearchNotRead": "Irony konnte deine letzte Suche nicht lesen.",
-    "SaveWaits": "Irony prüft noch die Mods. Danach wird die Einstellung gespeichert.",
+    "SaveWaits": "Irony schließt noch eine frühere Aktion ab. Danach wird die Einstellung gespeichert.",
     "NotChanged": "Die Sammlung wurde nicht geändert.",
     "Locked": "Das Spiel ist gesperrt.",
     "Shared": "Die Sammlung „{Name}“ verwendet denselben Patch-Ordner.",

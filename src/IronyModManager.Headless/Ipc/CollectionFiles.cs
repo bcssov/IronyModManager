@@ -112,9 +112,9 @@ internal sealed partial class RpcEngine
             if (request.Operation == "preview" && request.Format is "merge" or "compress" or "purgeMerge")
                 return new FileOperation(ex is InvalidDataException || ex is InvalidOperationException && ex.Message == "sources" ?
                     "sources" : "destination", Reason: reason, Detail: detail);
-            if (request.Operation == "preview")
-                reason ??= ex is InvalidDataException or JsonException or System.Xml.XmlException ? "format" :
-                    ex is FileNotFoundException or DirectoryNotFoundException ? "missing" : null;
+            if (request.Operation == "preview" && ex is InvalidDataException) reason ??= "format";
+            // An export reads mods and patch files here. Only the desktop knows about the destination.
+            if (request.Operation == "export" && reason != "diskFull") return new FileOperation("failed");
             return new FileOperation("failed", Reason: reason, Detail: detail);
         }
         finally { if (ReportPhase != null) { OperationTiming.End("files-" + ReportPhase,timing); ReportPhase = null; SourceChanged(); } }

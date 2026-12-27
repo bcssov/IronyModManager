@@ -1029,7 +1029,7 @@
     "MembershipUnknown": "Irony 尚不确定此模组是否在合集中。请刷新列表。",
     "SearchNotSaved": "搜索有效，但 Irony 无法将其保存到下次启动。",
     "SearchNotRead": "Irony 无法读取您上次的搜索。",
-    "SaveWaits": "Irony 仍在检查模组。完成后会保存此设置。",
+    "SaveWaits": "Irony 仍在完成之前的操作。完成后会保存此设置。",
     "NotChanged": "合集没有更改。",
     "Locked": "游戏已锁定。",
     "Shared": "合集“{Name}”使用同一个补丁文件夹。",

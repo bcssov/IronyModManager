@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.IO;
 
 namespace IronyModManager.Services.Common;
@@ -33,6 +34,15 @@ public static class Causes
         {
             39 or 112 => "diskFull",
             32 or 33 => "inUse",
+            _ => null
+        },
+        // The patch folder and import files are opened with system calls, which report the cause this way.
+        Win32Exception native when OperatingSystem.IsWindows() => native.NativeErrorCode switch
+        {
+            2 or 3 => "missing",
+            5 => "denied",
+            32 or 33 => "inUse",
+            39 or 112 => "diskFull",
             _ => null
         },
         _ => null

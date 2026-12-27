@@ -523,6 +523,41 @@ public sealed partial class GameWorkspaceProfileTests
     }
 
     [Fact]
+    public async Task An_import_separates_the_file_from_the_patch_folder()
+    {
+        using var linked = new LinkedGame(this, ModDescriptorType.DescriptorMod);
+        var game = linked.Game;
+        await game.Healthy();
+        var row = game.Storage.GetModCollections().Single(c => c.IsSelected);
+        PatchOf(game, row);
+        row.PatchModEnabled = true;
+        Assert.True(game.Storage.SetModCollections([row]));
+        game.Restart();
+        await game.Healthy();
+        var file = Path.Combine(profile.FullName, "patch.zip");
+        using (var output = File.Create(file))
+            Assert.True(game.Workspace.ReviewFile(Scope(game), null, profile.FullName, "native", null, null, output, default).Review.Patch);
+        (string, string) Import(string path) => Assert.ThrowsAny<Exception>(() =>
+            game.Workspace.ReviewFile(Scope(game), null, profile.FullName, null, path, row.Name, null, default)).Cause();
+
+        Assert.Equal(("missing", null), Import(Path.Combine(profile.FullName, "gone.zip")));
+        var bad = Path.Combine(profile.FullName, "bad.zip");
+        File.WriteAllText(bad, "not a collection");
+        Assert.Equal(("format", null), Import(bad));
+        using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Equal((OperatingSystem.IsWindows() ? "inUse" : "file", null), Import(file));
+
+        var other = game.Get<IModCollection>();
+        other.Game = row.Game;
+        other.Name = "Other";
+        other.PatchDirectoryName = row.PatchDirectoryName;
+        Assert.True(game.Storage.SetModCollections([.. game.Storage.GetModCollections(), other]));
+        game.Restart();
+        await game.Healthy();
+        Assert.Equal(("shared", "Other"), Import(file));
+    }
+
+    [Fact]
     public void A_cause_keeps_the_exception_and_falls_back_to_the_system_error()
     {
         Assert.Equal(("shared", "Other"), new IOException().Because("shared", "Other").Cause());

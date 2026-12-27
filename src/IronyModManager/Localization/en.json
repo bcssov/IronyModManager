@@ -1030,7 +1030,7 @@
     "MembershipUnknown": "Irony does not know yet whether this mod is in the collection. Refresh the list.",
     "SearchNotSaved": "The search works, but Irony could not save it for the next start.",
     "SearchNotRead": "Irony could not read your last search.",
-    "SaveWaits": "Irony is still checking the mods. The setting is saved after that.",
+    "SaveWaits": "Irony is still finishing earlier work. The setting is saved after that.",
     "NotChanged": "The collection was not changed.",
     "Locked": "The game is locked.",
     "Shared": "The collection “{Name}” uses the same patch folder.",
