@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using IronyModManager.Localization;
 using IronyModManager.Localization.ResourceProviders;
 using IronyModManager.Models;
@@ -108,6 +109,46 @@ public sealed class ApplicationPreferencesTests : IDisposable
         Assert.Equal(selection, preferences.GetAppearance());
         Assert.Equal("FluentDark", stored.Theme);
         Assert.Equal("hr", stored.Locale);
+    }
+
+    [Fact]
+    public void Shortcuts_store_only_changes_and_return_to_the_default()
+    {
+        var stored = new Preferences { Locale = "hr" };
+        store.Setup(service => service.Get()).Returns(stored);
+        store.Setup(service => service.Save(stored)).Returns(true);
+        var preferences = new ApplicationPreferences(store.Object, catalog);
+
+        Assert.Empty(preferences.GetShortcuts());
+        Assert.True(preferences.SetShortcuts(new Dictionary<string, string> { ["undo"] = "Ctrl+U", ["moveUp"] = "F7" }, false));
+        Assert.Equal("{\"moveUp\":\"F7\",\"undo\":\"Ctrl\\u002BU\"}", stored.Shortcuts);
+        Assert.Equal(new Dictionary<string, string> { ["moveUp"] = "F7", ["undo"] = "Ctrl+U" }, preferences.GetShortcuts());
+        Assert.True(preferences.SetShortcuts(new Dictionary<string, string> { ["undo"] = null }, false));
+        Assert.Equal(new Dictionary<string, string> { ["moveUp"] = "F7" }, preferences.GetShortcuts());
+        store.Invocations.Clear();
+        Assert.True(preferences.SetShortcuts(new Dictionary<string, string> { ["moveUp"] = "F7" }, false));
+        store.Verify(service => service.Save(It.IsAny<IPreferences>()), Times.Never);
+        Assert.True(preferences.SetShortcuts(new Dictionary<string, string>(), true));
+        Assert.Null(stored.Shortcuts);
+        Assert.Equal("hr", stored.Locale);
+    }
+
+    [Theory]
+    [InlineData("not json", "")]
+    [InlineData("[\"undo\"]", "")]
+    [InlineData("{\"undo\":", "")]
+    [InlineData("{\"undo\":5,\"redo\":null,\"moveUp\":{},\"\":\"F6\",\"moveDown\":\"\",\"moveToTop\":\"F7\"}", "moveToTop=F7")]
+    [InlineData("{\"from.a.newer.version\":\"F9\"}", "from.a.newer.version=F9")]
+    public void Damaged_shortcuts_count_as_unchanged_and_all_can_be_reset(string text, string expected)
+    {
+        var stored = new Preferences { Shortcuts = text };
+        store.Setup(service => service.Get()).Returns(stored);
+        store.Setup(service => service.Save(stored)).Returns(true);
+        var preferences = new ApplicationPreferences(store.Object, catalog);
+
+        Assert.Equal(expected, string.Join(",", preferences.GetShortcuts().Select(entry => entry.Key + "=" + entry.Value)));
+        Assert.True(preferences.SetShortcuts(new Dictionary<string, string>(), true));
+        Assert.Null(stored.Shortcuts);
     }
 
     public void Dispose() => CurrentLocale.SetCurrent(previous);

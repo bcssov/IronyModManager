@@ -640,7 +640,8 @@
     "Reset": "X",
     "Tabs": {
       "Application": "Aplikacija",
-      "Game": "Igra"
+      "Game": "Igra",
+      "Shortcuts": "Prečaci"
     },
     "AppOptions": {
       "Title": "Opcije aplikacije",
@@ -1146,6 +1147,31 @@
     "Automatic": "Nije otkriveno",
     "Remote": "Remote ID",
     "Retry": "Ponovi pretragu"
+  },
+  "Shortcuts": {
+    "MainWindow": "Glavni prozor",
+    "Hint": "Prečaci ne rade dok upisuješ tekst ni dok je otvoren neki prozor ili izbornik.",
+    "Target": "Premješta se mod pod pokazivačem. Ako se krećeš tipkovnicom, premješta se mod s okvirom.",
+    "MoveUp": "Pomakni mod gore",
+    "MoveDown": "Pomakni mod dolje",
+    "MoveToTop": "Pomakni mod na vrh",
+    "MoveToBottom": "Pomakni mod na dno",
+    "Change": "Promijeni",
+    "ResetAll": "Vrati sve prečace na zadano",
+    "Press": "Pritisni nove tipke. Escape odustaje.",
+    "Taken": "{Keys} već služi za radnju: {Action}.",
+    "Kept": "I dalje vrijede dosadašnje tipke.",
+    "NeedsCtrl": "{Keys} se ne može koristiti jer ta tipka treba za pisanje ili kretanje. Dodaj {Ctrl}.",
+    "TextEditing": "{Keys} se ne može koristiti jer treba za uređivanje teksta.",
+    "Window": "{Keys} se ne može koristiti jer upravlja prozorom Ironyja.",
+    "System": "{Keys} se ne može koristiti jer treba operacijskom sustavu.",
+    "Unsupported": "{Keys} se ne može koristiti. Odaberi slovo, znamenku, strelicu, Page Up, Page Down ili tipku F.",
+    "Ctrl": "Ctrl",
+    "Shift": "Shift",
+    "Up": "strelica gore",
+    "Down": "strelica dolje",
+    "Left": "strelica lijevo",
+    "Right": "strelica desno"
   },
   "Workspace": {
     "Census": "Provjeravam datoteke modova",

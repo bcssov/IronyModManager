@@ -639,7 +639,8 @@
     "Reset": "×",
     "Tabs": {
       "Application": "应用",
-      "Game": "游戏"
+      "Game": "游戏",
+      "Shortcuts": "快捷键"
     },
     "AppOptions": {
       "Title": "应用选项",
@@ -1145,6 +1146,31 @@
     "Automatic": "未检测到",
     "Remote": "远程 ID",
     "Retry": "重新搜索"
+  },
+  "Shortcuts": {
+    "MainWindow": "主窗口",
+    "Hint": "输入文字时，或者有窗口或菜单打开时，快捷键不起作用。",
+    "Target": "Irony 会移动指针下的模组。如果使用键盘移动，则移动带边框的模组。",
+    "MoveUp": "上移模组",
+    "MoveDown": "下移模组",
+    "MoveToTop": "将模组移到顶部",
+    "MoveToBottom": "将模组移到底部",
+    "Change": "更改",
+    "ResetAll": "恢复所有默认快捷键",
+    "Press": "请按新的按键。按 Escape 取消。",
+    "Taken": "{Keys} 已用于：{Action}。",
+    "Kept": "仍在使用之前的按键。",
+    "NeedsCtrl": "无法使用 {Keys}，因为输入文字或移动时需要此键。请加上 {Ctrl}。",
+    "TextEditing": "无法使用 {Keys}，因为编辑文字时需要它。",
+    "Window": "无法使用 {Keys}，因为它用于控制 Irony 窗口。",
+    "System": "无法使用 {Keys}，因为操作系统需要它。",
+    "Unsupported": "无法使用 {Keys}。请使用字母、数字、方向键、Page Up、Page Down 或 F 键。",
+    "Ctrl": "Ctrl",
+    "Shift": "Shift",
+    "Up": "上方向键",
+    "Down": "下方向键",
+    "Left": "左方向键",
+    "Right": "右方向键"
   },
   "Workspace": {
     "Census": "正在检查模组文件",

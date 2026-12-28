@@ -107,6 +107,13 @@ internal sealed class V2JsonStore(string profilePath, JsonConverter[] converters
         else if (document["migrationReceipt"] != null || File.Exists(Path.Combine(profilePath, "collection-work.json")))
             throw new InvalidDataException("Resolve prior collection work before enrollment.");
         new CollectionSchemaMigration().Prepare(items, schema == LegacySchema, upgrade, existing?.Enrollment);
+        // Unreadable shortcuts mean the default keys. They must not keep the profile closed.
+        foreach (var preferences in items.OfType<JObject>().Where(i => i["Name"] is JValue { Value: "Preferences" })
+            .Select(i => i["Value"]).OfType<JObject>())
+        {
+            if (preferences[nameof(IPreferences.Shortcuts)] is { Type: not (JTokenType.String or JTokenType.Null) })
+                preferences.Remove(nameof(IPreferences.Shortcuts));
+        }
         var serializer = JsonSerializer.Create(new JsonSerializerSettings { Converters = converters });
         var loaded = items.ToObject<List<StoreItem>>(serializer)!;
         Validate(loaded);

@@ -640,7 +640,8 @@
     "Reset": "X",
     "Tabs": {
       "Application": "Application",
-      "Game": "Game"
+      "Game": "Game",
+      "Shortcuts": "Shortcuts"
     },
     "AppOptions": {
       "Title": "Application Options",
@@ -1146,6 +1147,31 @@
     "Automatic": "Not detected",
     "Remote": "Remote ID",
     "Retry": "Retry search"
+  },
+  "Shortcuts": {
+    "MainWindow": "Main window",
+    "Hint": "Shortcuts are off while you type text and while a window or menu is open.",
+    "Target": "Irony moves the mod under the pointer. If you move around with the keyboard, it moves the mod with the outline.",
+    "MoveUp": "Move the mod up",
+    "MoveDown": "Move the mod down",
+    "MoveToTop": "Move the mod to the top",
+    "MoveToBottom": "Move the mod to the bottom",
+    "Change": "Change",
+    "ResetAll": "Reset all shortcuts",
+    "Press": "Press the new keys. Escape cancels.",
+    "Taken": "{Keys} is already used for: {Action}.",
+    "Kept": "The previous keys are still used.",
+    "NeedsCtrl": "{Keys} cannot be used, because this key is needed for typing or moving around. Add {Ctrl}.",
+    "TextEditing": "{Keys} cannot be used, because it is needed for editing text.",
+    "Window": "{Keys} cannot be used, because it controls the Irony window.",
+    "System": "{Keys} cannot be used, because the operating system needs it.",
+    "Unsupported": "{Keys} cannot be used. Use a letter, digit, arrow, Page Up, Page Down or an F key.",
+    "Ctrl": "Ctrl",
+    "Shift": "Shift",
+    "Up": "Up arrow",
+    "Down": "Down arrow",
+    "Left": "Left arrow",
+    "Right": "Right arrow"
   },
   "Workspace": {
     "Census": "Checking mod files",
