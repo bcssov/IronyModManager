@@ -1,26 +1,26 @@
 {
   "CollectionFiles": {
-    "Artifacts": "Generirane datoteke i descriptori",
-    "ReplaceFiles": "Ove će datoteke biti zamijenjene. Poništavanje u kolekciji ne može ih vratiti.",
-    "RemoveFiles": "Ove datoteke i kolekcija bit će obrisane. Poništavanje u kolekciji ne može ih vratiti.",
-    "Validate": "Provjera generiranih datoteka…",
-    "Ownership": "Nije moguće potvrditi odredište ili vlasništvo. Provjeri ista imena, izmijenjene datoteke i otvorene arhive.",
+    "Artifacts": "Generirane datoteke i deskriptori",
+    "ReplaceFiles": "Ove će datoteke biti zamijenjene. Poništavanjem promjena u kolekciji ne možeš ih vratiti.",
+    "RemoveFiles": "Ove datoteke i kolekcija bit će izbrisane. Poništavanjem promjena u kolekciji ne možeš ih vratiti.",
+    "Validate": "Provjeravam generirane datoteke…",
+    "Ownership": "Irony ne može provjeriti odredište ni kome pripada. Provjeri postoje li već isti nazivi, promijenjene datoteke i otvorene arhive.",
     "Mismatch": "Mapa patcha ili spojenog moda nedostaje ili ne odgovara ovoj kolekciji. Vrati mapu koja joj pripada ili uvezi raniji izvoz kao novu kolekciju.",
     "NotPacked": "Spremljeno bez datoteka nedostupnih modova. Ti modovi ostaju na popisu kolekcije:",
     "NoSources": "Nema čitljivih modova. Provjeri izvorne datoteke i osvježi prikaz.",
-    "Compressing": "Sažimanje modova…",
+    "Compressing": "Komprimiram modove…",
     "Files": "Datoteka kolekcije",
-    "Order": "Irony v2 · Samo redoslijed i podaci članova",
-    "Standard": "Irony v2 · Redoslijed i zakrpa ako postoji",
-    "Whole": "Irony v2 · Redoslijed, moguća zakrpa i datoteke modova",
-    "External": "Launcher JSON sadrži redoslijed udaljenih modova. Izostavlja lokalne datoteke, zakrpu i povijesne podatke.",
+    "Order": "Irony v2 · Samo redoslijed i podaci o modovima",
+    "Standard": "Irony v2 · Redoslijed i patch ako postoji",
+    "Whole": "Irony v2 · Redoslijed, patch ako postoji i datoteke modova",
+    "External": "JSON za launcher sadrži modove sa Steama i Paradoxa po redoslijedu. Lokalne datoteke, patch i povijest nisu uključeni.",
     "Replace": "Zamijeni i aktiviraj",
     "Resolved": "Pronađeno",
     "Install": "Instaliraj lokalne modove i deskriptore",
-    "NoPatch": "Arhiva ne sadrži zakrpu",
+    "NoPatch": "U arhivi nema patcha",
     "Wrong": "Izvor pripada drugoj igri.",
-    "Failed": "Provjeri format, dozvole, odredište i vlasništvo zakrpe.",
-    "Partial": "Kolekcija je spremljena. Instalacija deskriptora nije dovršena. Osvježi i provjeri instalirane modove.",
+    "Failed": "Provjeri format, dozvole, odredište i pripada li patch ovoj kolekciji.",
+    "Partial": "Kolekcija je spremljena, ali nisu instalirani svi deskriptori. Osvježi i provjeri instalirane modove.",
     "Done": "Kolekcija je spremljena i aktivirana",
     "Omitted": "Izostavljeno",
     "Target": "Naziv odredišta (neobavezno)",
@@ -28,72 +28,72 @@
   },
   "ContentReport": {
     "Ready": "Pregled izvještaja",
-    "Match": "Potvrđeno podudaranje",
-    "Different": "Pronađene razlike",
-    "Incomplete": "Nepotpuna provjera",
-    "Ambiguous": "Dvosmislena usporedba",
-    "Invalid": "Nevaljan ili nepodržan izvještaj",
+    "Match": "Provjereno, podudara se",
+    "Different": "Ima razlika",
+    "Incomplete": "Provjera nije potpuna",
+    "Ambiguous": "Nejasna usporedba",
+    "Invalid": "Izvještaj nije ispravan ili nije podržan",
     "Failed": "Radnja s izvještajem nije uspjela",
     "Scope": "Provjeravam izvore",
-    "Hashing": "Računam sažetke sadržaja",
+    "Hashing": "Računam hasheve sadržaja",
     "Comparing": "Uspoređujem izvještaje",
     "Writing": "Pripremam izvještaj",
     "Groups": "Grupe",
     "Files": "Datoteke",
-    "Excluded": "Izostavljeni virtualni članovi",
+    "Excluded": "Izostavljene stavke bez moda",
     "Unavailable": "Nedostupno",
-    "Errors": "Pogreške čitanja",
+    "Errors": "Greške pri čitanju",
     "Changed": "Promijenjeno",
-    "Missing": "Nedostajuće datoteke",
+    "Missing": "Datoteke koje nedostaju",
     "Extra": "Dodatne datoteke",
-    "MissingGroups": "Nedostajuće grupe",
+    "MissingGroups": "Grupe koje nedostaju",
     "ExtraGroups": "Dodatne grupe",
     "Copy": "Kopiraj tekst",
-    "Legend": "− nedostaje · + dodatno · [] grupa · ≠ promjena · ? dvosmisleno · ! nedostupno · ∅ izostavljeno · izvještaj → sada",
+    "Legend": "− nedostaje · + dodatno · [] grupa · ≠ promijenjeno · ? nejasno · ! nedostupno · ∅ izostavljeno · izvještaj → sada",
     "TooLarge": "Tekst je prevelik za međuspremnik"
   },
   "ClipboardOrder": {
-    "Replace": "Zamijeniti kolekciju ovim redoslijedom? Izostavljeni članovi bit će uklonjeni. Deskriptori se neće instalirati.",
-    "Entries": "Unosi",
+    "Replace": "Zamijeniti kolekciju ovim redoslijedom? Modovi kojih nema na popisu bit će uklonjeni. Deskriptori se neće instalirati.",
+    "Entries": "Stavke",
     "Added": "Dodano",
     "Removed": "Uklonjeno",
-    "Moved": "Promjena položaja",
-    "Historical": "Povijesni",
-    "Repeated": "Ponovljeni",
-    "Unknown": "Nepoznati ili nedostupni",
-    "Ambiguous": "Dvosmisleni",
-    "Resolve": "Nepoznati ili višeznačni unosi ostat će kao neaktivni članovi samo s nazivom. Neće se povezati s instaliranim modom.",
-    "Invalid": "Nije moguće koristiti ovaj format međuspremnika ili kolekciju. Provjerite imena, metapodatke i veličinu.",
-    "Failed": "Rad s međuspremnikom nije uspio.",
+    "Moved": "Promijenjena pozicija",
+    "Historical": "Iz povijesti",
+    "Repeated": "Ponovljeno",
+    "Unknown": "Nepoznato ili nedostupno",
+    "Ambiguous": "Nejasno",
+    "Resolve": "Nepoznate i nejasne stavke ostat će u kolekciji kao isključene stavke bez moda, samo s nazivom. Irony im neće dodijeliti nijedan instalirani mod.",
+    "Invalid": "Irony ne može koristiti ovaj format ili kolekciju iz međuspremnika. Provjeri nazive, metapodatke i veličinu.",
+    "Failed": "Radnja s međuspremnikom nije uspjela.",
     "Imported": "Redoslijed je uvezen."
   },
   "CollectionBrowser": {
     "OrderPosition": "Pozicija u redoslijedu učitavanja",
     "OrderUpdated": "Redoslijed je ažuriran.",
-    "MetadataGap": "Ovaj bi pomak odvojio povijesne podatke od moda. Redoslijed je sačuvan.",
-    "InvalidPosition": "Unesite valjanu poziciju u redoslijedu učitavanja.",
+    "MetadataGap": "Taj bi pomak odvojio povijesne podatke od njihova moda. Redoslijed nije promijenjen.",
+    "InvalidPosition": "Upiši ispravnu poziciju u redoslijedu učitavanja.",
     "PickMember": "Odaberi za uklanjanje ili premještanje",
-    "SortAndSave": "Sortiraj i spremi cijelu kolekciju po nazivu moda",
-    "CustomOrder": "Prilagođeno",
-    "Working": "Izmjene u memoriji",
+    "SortAndSave": "Sortiraj cijelu kolekciju po nazivu moda i spremi",
+    "CustomOrder": "Vlastiti",
+    "Working": "Promjene u memoriji",
     "Checkpoint": "Kopija za oporavak je spremna",
-    "RetrySave": "Spremanje nije uspjelo. Izmjene su u memoriji. Pokušaj ponovno.",
+    "RetrySave": "Spremanje nije uspjelo. Promjene su i dalje u memoriji. Pokušaj ponovno.",
     "OrderUnchanged": "Redoslijed je nepromijenjen.",
     "SortDescendingHint": "Shift + klik za silazno sortiranje",
-    "BlockStart": "Prva pozicija odabrane grupe",
+    "BlockStart": "Prva pozicija odabranih modova",
     "SelectionLimit": "Odaberi najviše 80 redaka odjednom.",
-    "DeselectAll": "Poništi odabir svih nevirtualnih modova u cijeloj kolekciji",
-    "ToggleMatches": "Uključi ili isključi sve filtrirane modove",
-    "Membership": "Članstvo u kolekciji",
+    "DeselectAll": "Poništi odabir svih modova u cijeloj kolekciji, osim stavki bez moda",
+    "ToggleMatches": "Uključi ili isključi sve modove koji odgovaraju filtru",
+    "Membership": "U kolekciji",
     "RemoveMember": "Ukloni iz kolekcije",
     "Evaluating": "Provjeravam…",
     "AddSelected": "Dodaj odabrane",
     "RemoveSelected": "Ukloni odabrane",
     "PickAdd": "Odaberi za dodavanje",
     "PickRemove": "Odaberi za uklanjanje",
-    "UpdatedMembers": "Članstvo je ažurirano.",
+    "UpdatedMembers": "Kolekcija je ažurirana.",
     "AlreadyIncluded": "Već u kolekciji.",
-    "MembershipBlocked": "Uređivanje članstva nije dostupno. Provjeri zaključavanje igre i osvježi radni prostor.",
+    "MembershipBlocked": "Modovi u kolekciji ne mogu se mijenjati. Provjeri je li igra zaključana i osvježi radni prostor.",
     "Actions": "Kolekcije",
     "Create": "Stvori",
     "Rename": "Preimenuj",
@@ -101,50 +101,50 @@
     "Delete": "Izbriši",
     "NameInput": "Naziv kolekcije",
     "CancelEdit": "Odustani",
-    "ConfirmDelete": "Izbrisati ovu kolekciju i njezinu mapu zakrpe? Instalirani modovi ostaju.",
-    "Saving": "Spremanje kolekcije…",
+    "ConfirmDelete": "Izbrisati ovu kolekciju i njezinu mapu patcha? Instalirani modovi ostaju.",
+    "Saving": "Spremam kolekciju…",
     "Saved": "Kolekcija je spremljena.",
     "Deleted": "Kolekcija je izbrisana.",
-    "InvalidName": "Unesi valjan naziv kolekcije.",
-    "Collision": "Naziv je već zauzet.",
-    "Blocked": "Zakrpa je zaključana ili dijeljena. Provjeri igru i kolekciju prije ponovnog pokušaja.",
-    "Unavailable": "Provjera zakrpe nije moguća. Provjeri mape igre i prava pristupa.",
+    "InvalidName": "Upiši ispravan naziv kolekcije.",
+    "Collision": "Ovaj se naziv već koristi.",
+    "Blocked": "Patch je zaključan ili ga koristi i druga kolekcija. Provjeri igru i kolekciju pa pokušaj ponovno.",
+    "Unavailable": "Irony ne može provjeriti datoteke patcha. Provjeri mape igre i prava pristupa.",
     "SaveFailed": "Spremanje kolekcije nije uspjelo. Pokušaj ponovno.",
-    "Uncertain": "Ishod nije potvrđen. Ponovno pokreni Irony prije novog pokušaja.",
-    "Recovery": "Oporavak kolekcije čeka. Omogući pristup izvornim mapama igre i ponovno pokreni Irony.",
+    "Uncertain": "Rezultat nije potvrđen. Prije novog pokušaja ponovno pokreni Irony da ga provjeriš.",
+    "Recovery": "Kolekcija još nije oporavljena. Omogući pristup izvornim mapama igre i ponovno pokreni Irony.",
     "Upgrade": "Nadogradi profil",
-    "UpgradeDetails": "Irony mora nadograditi profil prije otvaranja. Sačuvat će sigurnosnu kopiju. Postojeće mape zakrpa ostaju na mjestu.",
+    "UpgradeDetails": "Irony mora nadograditi ovaj profil prije otvaranja. Sačuvat će sigurnosnu kopiju. Postojeće mape patcha ostaju na mjestu.",
     "EditCancelled": "Promjena kolekcije je otkazana.",
-    "Recovered": "Ishod promjene kolekcije je provjeren.",
+    "Recovered": "Rezultat promjene kolekcije je provjeren.",
     "Activate": "Aktiviraj",
-    "Activating": "Aktivacija…",
+    "Activating": "Aktiviram…",
     "Activated": "Kolekcija je aktivirana.",
     "AlreadyActive": "Već je aktivna.",
-    "ActivationFailed": "Odabir nije uspio. Pokušajte ponovno.",
+    "ActivationFailed": "Odabir nije uspio. Pokušaj ponovno.",
     "ActivationCancelled": "Odabir je otkazan.",
-    "ActivationUnconfirmed": "Odabir nije potvrđen. Ponovno pokrenite Irony za provjeru.",
+    "ActivationUnconfirmed": "Odabir nije potvrđen. Ponovno pokreni Irony da ga provjeriš.",
     "Rechecked": "Aktivna kolekcija ponovno je provjerena.",
     "Title": "Kolekcija",
     "Active": "Aktivna kolekcija",
     "Inspect": "Pregled kolekcije",
-    "Inspected": "Pregledavana kolekcija",
-    "Checking": "Provjera članstva…",
-    "MembershipUnavailable": "Podaci o članstvu nisu dostupni",
+    "Inspected": "Kolekcija koju gledaš",
+    "Checking": "Provjeravam kolekciju…",
+    "MembershipUnavailable": "Nije poznato je li u kolekciji",
     "None": "Nema kolekcija za ovu igru.",
     "Unset": "Nema aktivne kolekcije",
-    "Ambiguous": "Višeznačno",
+    "Ambiguous": "Nejasno",
     "Empty": "Kolekcija je prazna.",
     "Search": "Pretraži kolekciju",
     "Order": "Redoslijed učitavanja",
     "State": "Dostupnost",
     "Unknown": "Neprovjereno",
     "Missing": "Nedostaje",
-    "Cached": "Iz predmemorije",
-    "Member": "U pregledanoj kolekciji",
+    "Cached": "Zadnje poznato stanje",
+    "Member": "U kolekciji koju gledaš",
     "ReadOnly": "Samo čitanje",
     "Failed": "Čitanje kolekcije nije uspjelo.",
-    "Stale": "Kontekst kolekcije promijenio se. Osvježi radni prostor.",
-    "Patch": "Zakrpa uključena",
+    "Stale": "Kolekcija se u međuvremenu promijenila. Osvježi radni prostor.",
+    "Patch": "Patch uključen",
     "Count": "Kolekcije: {Count}",
     "Choose": "Odaberi kolekciju",
     "Invalid": "Neispravan upit za kolekciju.",
@@ -156,10 +156,10 @@
     "FontFamily": "Noto Sans",
     "SupportedNameBlock": "",
     "Title": "Irony Mod Manager: v{AppVersion}",
-    "BackgroundOperationMessage": "Molimo pričekajte dok se pozadinska operacija ne izvrši. Aplikacija će se ugasiti nakon što se završi.",
-    "WaitBackgroundOperationMessage": "Molimo pričekajte dok se pozadinska operacija ne izvrši.",
+    "BackgroundOperationMessage": "Pričekaj da završi radnja u pozadini. Aplikacija će se zatim zatvoriti...",
+    "WaitBackgroundOperationMessage": "Pričekaj da završi radnja u pozadini.",
     "Actions": {
-      "Name": "Akcije",
+      "Name": "Radnje",
       "Wiki": "Wiki",
       "Logs": "Logovi",
       "ErrorLog": "Error.log",
@@ -169,49 +169,49 @@
   },
   "JokeError": {
     "Title": "Neobrađeno kršenje memorije spremnika jaja",
-    "Message": "Pritisnite OK da se pretvarate da se ništa nije dogodilo :)"
+    "Message": "Pritisni U redu i pravi se da se ništa nije dogodilo :)"
   },
   "FatalError": {
-    "Message": "Došlo je do greške. Aplikacija će se automatski zatvoriti.",
-    "MessageWithLastError": "Došlo je do greške. Koristite ovu informaciju da biste podnijeli izvješće o greški:{NewLine}{NewLine}{Message}",
+    "Message": "Dogodila se neočekivana greška. Aplikacija će se automatski zatvoriti.",
+    "MessageWithLastError": "Dogodila se neočekivana greška. Kad je prijavljuješ, priloži ove podatke:{NewLine}{NewLine}{Message}",
     "Title": "Greška",
-    "Header": "Fatalna pogreška"
+    "Header": "Kritična greška"
   },
   "SavingError": {
-    "Title": "Greška prilikom snimanja",
-    "Message": "Čini se da nešto blokira mogućnost Ironyja da piše u mod datoteke. Prijavite ovo na GitHub tracker i pošaljite izvješće o greškama."
+    "Title": "Greška pri spremanju",
+    "Message": "Čini se da nešto ne dopušta Ironyju da piše u datoteke modova. Prijavi to na GitHubu i priloži log grešaka."
   },
   "UnableToWriteError": {
-    "Title": "Aplikacija blokirana",
-    "Message": "Čini se da je program blokiran antivirusom ili dopuštenjima i ne može pisati u direktorij korisničkih dokumenata:{NewLine}{Paths}"
+    "Title": "Aplikacija je blokirana",
+    "Message": "Čini se da antivirus ili prava pristupa blokiraju aplikaciju pa ne može pisati u mapu s korisničkim dokumentima:{NewLine}{Paths}"
   },
   "InvalidModsDetected": {
-    "Title": "Otkriveni su nevaljani modovi",
-    "Message": "Sljedeće lokacije modova nisu mogle biti raščlanjene zbog nevaljanih arhiva ili zaključanih datoteka:{NewLine}{Mods}"
+    "Title": "Pronađeni su neispravni modovi",
+    "Message": "Irony nije mogao pročitati modove na ovim lokacijama jer su arhive neispravne ili su datoteke zaključane:{NewLine}{Mods}"
   },
   "Prompt": {
     "OK": "U redu",
     "Yes": "Da",
     "No": "Ne",
     "Confirm": "Potvrdi",
-    "Cancel": "Otkaži"
+    "Cancel": "Odustani"
   },
   "FileDialog": {
     "FileName": "Naziv datoteke",
-    "ShowHiddenFiles": "Pokaži skrivene datoteke",
-    "Volume": "{Size} volumen",
+    "ShowHiddenFiles": "Prikaži skrivene datoteke",
+    "Volume": "Disk: {Size}",
     "OK": "U redu",
-    "Cancel": "Otkaži",
-    "Name": "Ime",
+    "Cancel": "Odustani",
+    "Name": "Naziv",
     "DateModified": "Datum izmjene",
-    "Type": "Tip",
+    "Type": "Vrsta",
     "Size": "Veličina",
     "Folders": {
       "Downloads": "Preuzimanja",
-      "Desktop": "Desktop",
+      "Desktop": "Radna površina",
       "Documents": "Dokumenti",
       "Music": "Glazba",
-      "Videos": "Video",
+      "Videos": "Videozapisi",
       "Pictures": "Slike"
     }
   },
@@ -226,15 +226,15 @@
   },
   "Themes": {
     "Name": "Tema",
-    "Light": "Svjetlo",
-    "Dark": "Tamno",
+    "Light": "Svijetla",
+    "Dark": "Tamna",
     "FluentLight": "Fluent svijetla",
     "FluentDark": "Fluent tamna",
     "MaterialDark": "Material tamna",
     "MaterialLight": "Material svijetla",
     "Restart_Title": "Potrebno je ponovno pokretanje",
-    "Restart_Header": "Aplikaciju je potrebno ponovno pokrenuti",
-    "Restart_Message": "Aplikaciju treba ponovo pokrenuti kako bi se nova tema pravilno primijenila. Želite li ponovno pokrenuti aplikaciju?"
+    "Restart_Header": "Aplikaciju treba ponovno pokrenuti",
+    "Restart_Message": "Nova tema će se pravilno primijeniti tek nakon ponovnog pokretanja. Želiš li sada ponovno pokrenuti aplikaciju?"
   },
   "NotificationPosition": {
     "BottomRight": "Dolje desno",
@@ -260,7 +260,7 @@
     "l_german": "Njemački",
     "l_polish": "Poljski",
     "l_russian": "Ruski",
-    "l_simp_chinese": "Jednostavan kineski",
+    "l_simp_chinese": "Pojednostavljeni kineski",
     "l_spanish": "Španjolski",
     "l_chinese": "Kineski",
     "l_traditional_chinese": "Tradicionalni kineski",
@@ -271,97 +271,97 @@
     "Name": "Instalirani modovi",
     "Filter": "Filtriraj modove",
     "Selected": "Odabrano",
-    "Mod_Name": "Ime moda",
+    "Mod_Name": "Naziv moda",
     "Supported_Version": "Podržana verzija",
-    "LoadingMods": "Pričekajte dok se učitavaju mod podaci...",
-    "RefreshingModList": "Pričekajte dok se popis modova osvježava...",
+    "LoadingMods": "Pričekaj, učitavam podatke o modovima...",
+    "RefreshingModList": "Pričekaj, osvježavam popis modova...",
     "InvalidMods": {
-      "Title": "Otkriveni su nevaljani modovi",
-      "Message": "Nedostaju sljedeći modovi:{NewLine}{Mods}.{NewLine}{NewLine}Želite li izbrisati deskriptore?"
+      "Title": "Pronađeni su neispravni modovi",
+      "Message": "Ovi modovi nedostaju:{NewLine}{Mods}.{NewLine}{NewLine}Želiš li izbrisati njihove deskriptore?"
     }
   },
   "Collection_Mods": {
-    "Name": "Kolekcija modova",
+    "Name": "Modovi u kolekciji",
     "Remove": "-",
     "RemoveFromCollection": "Ukloni iz kolekcije",
     "Create": "+",
     "OK": "U redu",
-    "Cancel": "Otkaži",
-    "Watermark": "Unesi ime nove kolekcije",
-    "Delete_Title": "Obrisati kolekciju?",
+    "Cancel": "Odustani",
+    "Watermark": "Upiši naziv nove kolekcije",
+    "Delete_Title": "Izbrisati kolekciju?",
     "Delete_Header": "Potvrdi brisanje kolekcije",
-    "Delete_Message": "Jeste li sigurni da želite izbrisati kolekciju {CollectionName}?",
-    "Deleting_Message": "Pričekajte dok se kolekcija briše...",
+    "Delete_Message": "Želiš li stvarno izbrisati kolekciju {CollectionName}?",
+    "Deleting_Message": "Pričekaj, brišem kolekciju...",
     "Export": "Izvoz",
     "Import": "Uvoz",
-    "Export_Dialog_Title": "Izvoz kolekcije",
+    "Export_Dialog_Title": "Izvezi kolekciju",
     "Import_Dialog_Title": "Uvezi kolekciju",
-    "Overlay_Exporting_Message": "Pričekajte dok se kolekcija izvozi...",
-    "Overlay_Importing_Message": "Pričekajte dok se kolekcija uvozi...",
+    "Overlay_Exporting_Message": "Pričekaj, izvozim kolekciju...",
+    "Overlay_Importing_Message": "Pričekaj, uvozim kolekciju...",
     "Overlay_Import_Export_Progress": "{PercentDone}",
-    "Filter": "Traži modove",
+    "Filter": "Pretraži modove",
     "Selected": "Odabrano",
-    "Mod_Name": "Ime moda",
+    "Mod_Name": "Naziv moda",
     "Order": "Redoslijed",
     "Rename": "Preimenuj",
     "Duplicate": "Dupliciraj",
-    "Overlay_Rename_Message": "Pričekajte dok se izvrši preimenovanje...",
-    "Overlay_Duplicate_Message": "Pričekajte dok se izvrši dupliciranje...",
+    "Overlay_Rename_Message": "Pričekaj, mijenjam naziv...",
+    "Overlay_Duplicate_Message": "Pričekaj, dupliciram...",
     "ExportToClipboard": "Kopiraj kolekciju u međuspremnik",
-    "ExportToClipboardFull": "Kopiraj kolekciju u međuspremnik s metapodacima",
+    "ExportToClipboardFull": "Kopiraj kolekciju s metapodacima u međuspremnik",
     "Undo": "Poništi",
     "Redo": "Ponovi",
     "DeleteMerge": {
-      "DeleteTitle": "Želiš li izbrisati spojeni mod?",
+      "DeleteTitle": "Izbrisati spojeni mod?",
       "DeleteHeader": "Potvrdi brisanje spojenog moda",
-      "DeleteMessage": "Otkriveno je postojanje spojenog moda, želite li ga također obrisati?"
+      "DeleteMessage": "Postoji i spojeni mod. Želiš li i njega izbrisati?"
     },
     "ImportFromClipboard": {
-      "Title": "Uvezi mod redoslijed iz međuspremnika",
-      "PromptTitle": "Prebriši redoslijed modova?",
-      "PromptMessage": "Ovo će prebrisati redoslijed i odabir modova. Nastaviti?"
+      "Title": "Uvezi redoslijed modova iz međuspremnika",
+      "PromptTitle": "Zamijeniti redoslijed modova?",
+      "PromptMessage": "Ovo će zamijeniti redoslijed i odabir modova u kolekciji. Nastaviti?"
     },
     "FileHash": {
-      "ExportCollection": "Izvoz hashova kolekcije",
-      "ExportGame": "Izvoz hasheva igre",
-      "Import": "Provjeri hashove",
-      "DialogTitleExport": "Odaberite mjesto za izvoz izvješća",
-      "DialogTitleImport": "Odaberite json izvješće za uvoz",
-      "ExportOverlay": "Pričekajte dok se izvozi...",
-      "ImportOverlay": "Pričekajte dok se verificira...",
+      "ExportCollection": "Izvezi hasheve kolekcije",
+      "ExportGame": "Izvezi hasheve igre",
+      "Import": "Provjeri hasheve",
+      "DialogTitleExport": "Odaberi gdje ćeš spremiti izvještaj",
+      "DialogTitleImport": "Odaberi JSON izvještaj za uvoz",
+      "ExportOverlay": "Pričekaj, izvozim...",
+      "ImportOverlay": "Pričekaj, provjeravam...",
       "ProgressExport": "{Progress}",
       "ProgressImport": "Korak {Count}/{TotalCount}: {Progress}",
       "Export": "Izvoz",
       "Close": "Zatvori"
     },
     "JumpOnDragAndDrop": {
-      "Title": "Auto fokus: {State}",
+      "Title": "Automatski fokus: {State}",
       "On": "Uključen",
       "Off": "Isključen"
     },
     "ImportPrompt": {
-      "Title": "Kolekcija postoji",
-      "Message": "Kolekcija postoji i bit će prebrisana, želite li nastaviti?"
+      "Title": "Kolekcija već postoji",
+      "Message": "Kolekcija već postoji i bit će zamijenjena. Želiš li nastaviti?"
     },
     "ImportNonExistingMods": {
       "Title": "Modovi koji nedostaju",
-      "Message": "Sljedeći modovi trenutačno nisu instalirani. Njihove stavke uvezene su i sačuvane u kolekciji kao onemogućene zamjenske stavke:{NewLine}{Mods}"
+      "Message": "Ovi modovi trenutačno nisu instalirani. Uvezeni su i ostaju u kolekciji kao isključene stavke bez moda:{NewLine}{Mods}"
     },
     "ImportOther": {
       "Title": "...",
-      "Paradoxos": "Uvezi iz Paradoxos",
+      "Paradoxos": "Uvezi iz Paradoxosa",
       "Paradox": "Uvezi iz igre",
-      "ParadoxLauncher": "Uvezi iz Paradox Launcher",
-      "ParadoxLauncherBeta": "Uvezi iz Paradox Launcher Bete",
-      "ParadoxLauncherJson": "Uvezi iz JSON-a programa Paradox Launcher",
+      "ParadoxLauncher": "Uvezi iz Paradox Launchera",
+      "ParadoxLauncherBeta": "Uvezi iz Paradox Launchera Beta",
+      "ParadoxLauncherJson": "Uvezi iz JSON-a za Paradox Launcher",
       "Close": "Zatvori"
     },
     "ExportOther": {
       "Title": "...",
-      "OrderOnly": "Izvezi redoslijed",
+      "OrderOnly": "Izvezi samo redoslijed",
       "WholeCollection": "Izvezi cijelu kolekciju",
-      "ParadoxLauncherJson": "Izvezi u JSON programa Paradox Launcher (<2021.10)",
-      "ParadoxLauncherJson202110": "Izvezi u JSON programa Paradox Launcher (>=2021.10)",
+      "ParadoxLauncherJson": "Izvezi u JSON za Paradox Launcher (<2021.10)",
+      "ParadoxLauncherJson202110": "Izvezi u JSON za Paradox Launcher (>=2021.10)",
       "Close": "Zatvori"
     },
     "MergeCollection": {
@@ -369,107 +369,107 @@
       "MergedCollectionPrefix": "(Spojeno)",
       "MergeCompressModPrefix": "(Spojeno {Name})",
       "Overlay_Progress": "Korak {Count}/{TotalCount}: {PercentDone}",
-      "DiskInfoOverlay": "Provjera dostupnog prostora na disku...",
+      "DiskInfoOverlay": "Provjeravam slobodan prostor na disku...",
       "Options": {
         "Title": "Odaberi način",
         "Basic": "Osnovno",
-        "Compress": "Kompresiraj",
+        "Compress": "Komprimirano",
         "Close": "Zatvori"
       },
       "Basic": {
-        "Overlay_Gathering_Mod_Info": "Pričekaj dok se skupljaju mod informacije...",
-        "Overlay_Writing_Files": "Pričekaj dok se spaja kolekcija..."
+        "Overlay_Gathering_Mod_Info": "Pričekaj, skupljam podatke o modovima...",
+        "Overlay_Writing_Files": "Pričekaj, spajam kolekciju..."
       },
       "Compress": {
-        "Overlay_Gathering_Mod_Info": "Pričekaj dok se skupljaju mod informacije...",
-        "Overlay_Compressing_Files": "Pričekaj dok se spaja kolekcija..."
+        "Overlay_Gathering_Mod_Info": "Pričekaj, skupljam podatke o modovima...",
+        "Overlay_Compressing_Files": "Pričekaj, spajam kolekciju..."
       },
       "MissingModsPrompt": {
         "Title": "Spojiti bez nedostupnih modova?",
-        "Message": "Neki modovi u ovoj kolekciji nisu dostupni i neće biti uključeni u spajanje:{NewLine}{NewLine}{Mods}{NewLine}{NewLine}Nastaviti spajanje dostupnih modova?"
+        "Message": "Neki modovi u ovoj kolekciji nisu dostupni i neće biti uključeni u spajanje:{NewLine}{NewLine}{Mods}{NewLine}{NewLine}Želiš li spojiti dostupne modove?"
       },
       "OverwritePrompt": {
-        "Title": "Prebriši postojeću kolekciju?",
-        "Message": "Spojena kolekcija već postoji. Želite li je prebrisati?"
+        "Title": "Zamijeniti postojeću kolekciju?",
+        "Message": "Spojena kolekcija s tim nazivom već postoji. Želiš li je zamijeniti?"
       }
     },
     "PatchMod": {
-      "Title": "Mod zakrpe: {Status}",
-      "Enabled": "Omogućeno",
-      "Disabled": "Onemogućeno",
-      "NotAvailable": "Nije dostupno",
+      "Title": "Patch mod: {Status}",
+      "Enabled": "Uključen",
+      "Disabled": "Isključen",
+      "NotAvailable": "Nije dostupan",
       "DeletePrompt": {
         "Title": "Potvrdi brisanje",
-        "Message": "Jeste li sigurni da želite izbrisati mod zakrpe?"
+        "Message": "Želiš li stvarno izbrisati patch mod?"
       },
       "Actions": {
-        "Enable": "Omogući",
-        "Disable": "Onemogući",
-        "Delete": "Obriši",
+        "Enable": "Uključi",
+        "Disable": "Isključi",
+        "Delete": "Izbriši",
         "Close": "Zatvori"
       }
     },
     "Prompts": {
-      "ModsMissingTitle": "Modovi nedostaju",
-      "ModsMissingMessage": "Neki modovi nedostaju. Ostaju u kolekciji kao onemogućene zamjenske stavke:{NewLine}{NewLine}{Mods}"
+      "ModsMissingTitle": "Neki modovi nedostaju",
+      "ModsMissingMessage": "Neki modovi nedostaju. U kolekciji ostaju kao isključene stavke bez moda:{NewLine}{NewLine}{Mods}"
     }
 
   },
   "Mod_Actions": {
-    "Started": "Postupak pokretanja igre je započeo",
-    "Loss": "Osvježavanje prije pokretanja obrisat će ove deskriptore bez zamjene. Nastaviti?",
-    "Written": "Zapisane datoteke pokretača",
-    "Partial": "Neke su datoteke možda promijenjene. Provjerite datoteke pokretača i osvježite prije novog pokušaja.",
-    "Failed": "Provjerite mapu igre, vlasništvo zakrpe i baze pokretača. Zatvorite pokretač pa pokušajte ponovno.",
+    "Started": "Igra je pokrenuta",
+    "Loss": "Osvježavanje prije pokretanja izbrisat će ove deskriptore, a zamjene za njih nema. Nastaviti?",
+    "Written": "Zapisane datoteke launchera:",
+    "Partial": "Neke su datoteke možda promijenjene. Provjeri datoteke launchera i osvježi prije novog pokušaja.",
+    "Failed": "Provjeri mapu igre, baze launchera i pripada li patch ovoj kolekciji. Zatvori launcher i pokušaj ponovno.",
     "Arguments": "Argumenti pokretanja",
-    "Writing": "Zapisivanje datoteka pokretača…",
-    "NoActive": "Nema aktivne kolekcije. Koristit će se trenutni redoslijed iz pokretača.",
-    "Apply": "Primjeni",
-    "Overlay_Apply_Message": "Pričekajte dok se primjenjuje kolekcija...",
+    "Writing": "Zapisujem datoteke launchera…",
+    "NoActive": "Nijedna kolekcija nije aktivna. Koristit će se trenutačni redoslijed iz launchera.",
+    "Apply": "Primijeni",
+    "Overlay_Apply_Message": "Pričekaj, primjenjujem kolekciju...",
     "ConflictSolver": {
       "Conflict": "Rješavanje sukoba",
-      "Overlay_Conflict_Solver_Indexing_Game": "Pričekajte dok se indeksiraju definicije igre...",
-      "Overlay_Conflict_Solver_Loading_Game_Definitions": "Pričekajte dok se učitavaju definicije igre...",
-      "Overlay_Conflict_Solver_Loading_Definitions": "Pričekajte dok se učitavaju definicije modova...",
-      "Overlay_Conflict_Solver_Analyzing_Conflicts": "Pričekajte dok se analiziraju sukobi definicija...",
-      "Overlay_Conflict_Solver_Filtering_Equivalent_Conflicts": "Filtriranje ekvivalentnih sukoba...",
-      "Overlay_Conflict_Solver_Analyzing_Resolved_Conflicts": "Pričekajte dok se analiziraju riješeni sukobi...",
-      "Overlay_Conflict_Solver_Replacing_Definitions": "Pričekajte dok se zamjenjuju definicije...",
+      "Overlay_Conflict_Solver_Indexing_Game": "Pričekaj, indeksiram definicije igre...",
+      "Overlay_Conflict_Solver_Loading_Game_Definitions": "Pričekaj, učitavam definicije igre...",
+      "Overlay_Conflict_Solver_Loading_Definitions": "Pričekaj, učitavam definicije modova...",
+      "Overlay_Conflict_Solver_Analyzing_Conflicts": "Pričekaj, tražim sukobe među definicijama...",
+      "Overlay_Conflict_Solver_Filtering_Equivalent_Conflicts": "Izdvajam istovjetne sukobe...",
+      "Overlay_Conflict_Solver_Analyzing_Resolved_Conflicts": "Pričekaj, analiziram riješene definicije...",
+      "Overlay_Conflict_Solver_Replacing_Definitions": "Pričekaj, zamjenjujem definicije...",
       "Overlay_Conflict_Solver_Progress": "Korak {Count}/{TotalCount}: {PercentDone}",
       "FirstUsePrompt": {
-        "Title": "Pažnja",
-        "Message": "Rješavač sukoba nije za svakoga. Zahtijeva znanje i iskustvo s izradom zakrpa za kod. Korisnici malih kolekcija modova trebali bi ga zanemariti; korisnici većih kolekcija trebali bi razmotriti smanjenje kolekcije ili proučiti izradu zakrpa za kod. Ako nastavite, podrška nije dostupna."
+        "Title": "Upozorenje",
+        "Message": "Rješavanje sukoba nije za svakoga. Traži znanje i iskustvo u patchanju koda. Ako imaš malu kolekciju modova, preskoči ga. Ako imaš veću, razmisli o tome da je smanjiš ili prouči kako se patcha kod. Ako nastaviš, ne možemo ti pružiti podršku."
       },
       "GameExecutableNotSetPrompt": {
         "Title": "Izvršna datoteka igre nije postavljena",
-        "Message": "Izvršna datoteka igre nije postavljena u opcijama. Ova kolekcija modova prethodno je u svoju analizu uključivala datoteke igre. Rješivač sukoba neće moći analizirati datoteke igre i neke će se rezolucije možda resetirati. Želite li nastaviti?"
+        "Message": "Izvršna datoteka igre nije postavljena u Opcijama. Prijašnja analiza ove kolekcije uključivala je i datoteke igre. Bez toga ih Irony ne može analizirati, a neka rješenja sukoba mogla bi se poništiti. Želiš li nastaviti?"
       },
       "TooLargePrompt": {
-        "Title": "Prevelik",
-        "Message": "Otkriven je mod s velikim izvornim datotekama. To može uzrokovati ponestanak memorije u Ironyju, a igra možda neće moći obraditi tako velike izvorne datoteke."
+        "Title": "Prevelike datoteke",
+        "Message": "Pronađen je mod s velikim izvornim datotekama. Ironyju bi moglo ponestati memorije, a igra takve datoteke možda neće moći obraditi."
       }
     },
     "LaunchGame": {
       "Launch": "Pokreni igru",
       "Resume": "Nastavi igru",
-      "Overlay": "Pokretanje igre, pričekajte...",
+      "Overlay": "Pokrećem igru, pričekaj...",
       "LaunchError": {
-        "Title": "Nije moguće pokrenuti igru",
+        "Title": "Igra se ne može pokrenuti",
         "Message": "Pokretanje igre nije uspjelo."
       },
       "ExecutableNotFound": {
         "Title": "Izvršna datoteka igre nije pronađena",
-        "Message": "Izvršna datoteka igre nije pronađena. Provjerite postavljenu putanju do izvršne datoteke igre."
+        "Message": "Irony nije pronašao izvršnu datoteku igre. Provjeri postavljenu putanju do nje."
       },
       "NotSet": {
         "Title": "Igra nije postavljena",
-        "Message": "Igra nije automatski otkrivena, koristite prozor opcija da bi ručno postavili izvršnu datoteku igre."
+        "Message": "Irony nije sam pronašao igru. Postavi putanju do njezine izvršne datoteke u Opcijama."
       }
     }
   },
   "Conflict_Solver": {
-    "Back": "Nazad",
-    "ConflictedObjects": "Sukobi",
+    "Back": "Natrag",
+    "ConflictedObjects": "Objekti u sukobu",
     "LeftSide": "Lijeva strana",
     "RightSide": "Desna strana",
     "BinaryFile": "Binarni sadržaj",
@@ -477,13 +477,13 @@
     "TakeLeft": "Uzmi lijevo",
     "TakeRight": "Uzmi desno",
     "OK": "U redu",
-    "Cancel": "Otkaži",
+    "Cancel": "Odustani",
     "Resolve": "Riješi",
-    "Ignore": "Ignoriraj",
-    "IgnoreRules": "Pravila ignoriranja",
-    "OverlayResolve": "Pričekajte dok se riješavaju sukobi...",
-    "NextConflict": "Slijedeći sukob",
-    "PrevConflict": "Prijašnji sukob",
+    "Ignore": "Zanemari",
+    "IgnoreRules": "Pravila zanemarivanja",
+    "OverlayResolve": "Pričekaj, rješavam sukob...",
+    "NextConflict": "Sljedeći sukob",
+    "PrevConflict": "Prethodni sukob",
     "ConflictCount": "Broj sukoba: {Count}",
     "PriorityReason": {
       "FIOS": "(FIOS)",
@@ -492,45 +492,45 @@
       "Override": "(Nadjačavanje)"
     },
     "InvalidConflicts": {
-      "Name": "Nevažeći",
-      "Error": "Pogreška u retku: {Line} stupac: {Column} datoteka: {File}.{NewLine}Prijavite ovu pogrešku autoru mod-a: {ModName}.{NewLine}{NewLine}Poruka o pogrešci kaže:{NewLine}{NewLine}{Message}",
-      "ErrorNoLine": "Pogreška u datoteci: {File}.{NewLine}Prijavite ovu pogrešku autoru moda: {ModName}.{NewLine}{NewLine}Poruka o pogrešci glasi:{NewLine}{NewLine}{Message}",
+      "Name": "Neispravno",
+      "Error": "Greška u retku: {Line}, stupac: {Column}, datoteka: {File}.{NewLine}Prijavi ovu grešku autoru moda: {ModName}.{NewLine}{NewLine}Poruka o grešci:{NewLine}{NewLine}{Message}",
+      "ErrorNoLine": "Greška u datoteci: {File}.{NewLine}Prijavi ovu grešku autoru moda: {ModName}.{NewLine}{NewLine}Poruka o grešci:{NewLine}{NewLine}{Message}",
       "ContextMenu": {
         "OpenFile": "Otvori datoteku",
-        "OpenDirectory": "Otvori direktorij",
-        "CustomPatch": "Kopiraj u prilagođenu zakrpu"
+        "OpenDirectory": "Otvori mapu",
+        "CustomPatch": "Kopiraj u vlastiti patch"
       }
     },
     "CompareSelectorContextMenu": {
       "OpenFile": "Otvori datoteku",
-      "OpenDirectory": "Otvori direktorij"
+      "OpenDirectory": "Otvori mapu"
     },
     "ContextMenu": {
       "CopyAll": "Kopiraj sve",
-      "CopyThis": "Kopiraj odabrano",
-      "CopyThisAfterLine": "Kopiraj odabrano poslije linije",
-      "CopyThisBeforeLine": "Kopiraj odabrano prije linije",
+      "CopyThis": "Kopiraj ovo",
+      "CopyThisAfterLine": "Kopiraj ovo iza retka",
+      "CopyThisBeforeLine": "Kopiraj ovo ispred retka",
       "MoveUp": "Pomakni gore",
       "MoveDown": "Pomakni dolje",
       "Edit": "Uredi",
       "EditHere": "Uredi ovdje",
-      "CopyText": "Kopiraj Tekst",
-      "Delete": "Obriši",
+      "CopyText": "Kopiraj tekst",
+      "Delete": "Izbriši",
       "Undo": "Poništi",
       "Redo": "Ponovi",
-      "Editor": "Vanjsko spajanje",
-      "ReadonlyEditor": "Vanjska usporedba",
-      "ToggleCompare": "Promjeni način usporedbe razlika"
+      "Editor": "Spoji u vanjskom uređivaču",
+      "ReadonlyEditor": "Usporedi u vanjskom uređivaču",
+      "ToggleCompare": "Promijeni način usporedbe"
     },
     "EditorContextMenu": {
       "Copy": "Kopiraj",
       "Cut": "Izreži",
-      "Delete": "Obriši",
+      "Delete": "Izbriši",
       "Paste": "Zalijepi",
       "Undo": "Poništi",
       "Redo": "Ponovi",
       "SelectAll": "Odaberi sve",
-      "Find": "Pronađi",
+      "Find": "Traži",
       "Replace": "Zamijeni"
     },
     "EditorResources": {
@@ -539,35 +539,35 @@
       "SearchFindNextText": "Traži sljedeće (F3)",
       "SearchFindPreviousText": "Traži prethodno (Shift+F3)",
       "SearchLabel": "Traži...",
-      "SearchMatchCaseText": "Slučaj podudaranja",
-      "SearchMatchWholeWordsText": "Podudaranje cijele riječi",
+      "SearchMatchCaseText": "Razlikuj velika i mala slova",
+      "SearchMatchWholeWordsText": "Samo cijele riječi",
       "SearchNoMatchesFoundText": "Nema rezultata!",
       "SearchReplaceAll": "Zamijeni sve (Alt+A)",
-      "SearchReplaceNext": "Zamijeni slijedeće (Alt+R)",
-      "SearchToggleReplace": "Prebacivanje između načina pronalaska i zamjene",
-      "SearchUseRegexText": "Koristi regularni izraz"
+      "SearchReplaceNext": "Zamijeni sljedeće (Alt+R)",
+      "SearchToggleReplace": "Prebaci između traženja i zamjene",
+      "SearchUseRegexText": "Koristi regularne izraze"
     },
     "Modes": {
-      "Title": "Odaberi način rada",
+      "Title": "Odaberi način",
       "Default": "Zadano",
       "Advanced": "Napredno",
-      "Analyze": "Samo analiziraj",
-      "AnalyzeWithoutLocalization": "Analiziraj samo bez lokalizacije",
-      "DefaultWithoutLocalization": "Zadano bez lokalizacije",
-      "AdvancedWithoutLocalization": "Napredno bez lokalizacije",
+      "Analyze": "Samo analiza",
+      "AnalyzeWithoutLocalization": "Samo analiza, bez lokalizacije",
+      "DefaultWithoutLocalization": "Zadano, bez lokalizacije",
+      "AdvancedWithoutLocalization": "Napredno, bez lokalizacije",
       "Close": "Zatvori"
     },
     "ModFilter": {
-      "Title": "Mod Filter",
-      "IgnoreGameConflicts": "Zanemari sukobe igre",
-      "ShowSelfConflicts": "Pokaži sukobe sa samim sobom",
-      "ShowResetConflicts": "Pokaži samo resetirane sukobe",
+      "Title": "Filtar modova",
+      "IgnoreGameConflicts": "Zanemari sukobe s igrom",
+      "ShowSelfConflicts": "Prikaži sukobe moda sa samim sobom",
+      "ShowResetConflicts": "Prikaži samo poništene sukobe",
       "Close": "Zatvori"
     },
     "ExactModSet": {
-      "Title": "Zanemari točan skup modova",
+      "Title": "Zanemari točno ovaj skup modova",
       "ExistingRules": "Postojeća pravila za točne skupove modova",
-      "AvailableMods": "Odaberite modove u točnom skupu",
+      "AvailableMods": "Odaberi modove u tom skupu",
       "PreviewOnly": "Samo pregled",
       "Add": "Dodaj",
       "Delete": "Izbriši",
@@ -579,59 +579,59 @@
       "Title": "Poništi sukobe",
       "Resolved": "Riješeni",
       "Ignored": "Zanemareni",
-      "Custom": "Prilagođen",
+      "Custom": "Vlastiti",
       "Close": "Zatvori",
       "Reset": "Poništi",
-      "Overlay": "Pričekajte dok se poništavaju sukobi..."
+      "Overlay": "Pričekaj, poništavam sukobe..."
     },
     "DBSearch": {
       "Title": "Pretraživanje baze podataka",
-      "Watermark": "Unesi pojam",
+      "Watermark": "Upiši pojam",
       "Close": "Zatvori",
       "Clear": "X",
       "Searching": "Tražim..."
     },
     "CustomPatch": {
-      "Title": "Prilagođena zakrpa",
+      "Title": "Vlastiti patch",
       "Load": "Učitaj",
-      "Path": "Direktorij",
-      "Save": "Snimi",
+      "Path": "Putanja",
+      "Save": "Spremi",
       "Close": "Zatvori"
     },
     "Editor": {
-      "Title": "Vanjsko spajanje",
-      "Message": "Pritisnite potvrdi nakon što ste zadovoljni s vanjskim spajanjem."
+      "Title": "Spajanje u vanjskom uređivaču",
+      "Message": "Kad završiš sa spajanjem u vanjskom uređivaču, pritisni Potvrdi."
     },
     "ReadonlyEditor": {
-      "Title": "Vanjska usporedba",
-      "Message": "Pritisnite U redu nakon što završite s usporedbom."
+      "Title": "Usporedba u vanjskom uređivaču",
+      "Message": "Kad završiš s usporedbom, pritisni U redu."
     },
     "ResolutionSaveError": {
-      "Title": "Provjera valjanosti virtualne definicije nije uspjela",
-      "MessageLine": "Virtualna definicija nije se mogla koristiti za rješavanje sukoba. Virtualna definicija nije uspjela provjeriti validaciju.{NewLine}{NewLine}{ErrorMessage}{NewLine}Pogreška u retku: {Line} stupac: {Column}",
-      "MessageNoLine": "Virtualna definicija nije se mogla koristiti za rješavanje sukoba. Virtualna definicija nije uspjela provjeriti validaciju.{NewLine}{NewLine}{ErrorMessage}"
+      "Title": "Virtualna definicija nije prošla provjeru",
+      "MessageLine": "Ovom virtualnom definicijom sukob se ne može riješiti jer nije prošla provjeru.{NewLine}{NewLine}{ErrorMessage}{NewLine}Greška u retku: {Line}, stupac: {Column}",
+      "MessageNoLine": "Ovom virtualnom definicijom sukob se ne može riješiti jer nije prošla provjeru.{NewLine}{NewLine}{ErrorMessage}"
     },
     "BracketMismatchError": {
-      "Message": "Nepodudaranje broja zagrada! Otvorena zagrada: {OpenBracketCount} Zatvori zagrada: {CloseBracketCount}"
+      "Message": "Broj zagrada se ne podudara! Otvorene: {OpenBracketCount} Zatvorene: {CloseBracketCount}"
     },
     "ResetWarning": {
-      "Title": "Sukobi Resetirani",
-      "AnalyzeModeAll": "Neki sukobi će se resetirati ako se rješavač sukoba pokrene zbog promjena u modu. Ovo su riješeni sukobi koji će se resetirati:{NewLine}{NewLine}{ListOfConflictsResolved}{NewLine}Ovo su zanemareni sukobi koji će se resetirati:{NewLine}{NewLine}{ListOfConflictsIgnored}",
-      "AnalyzeModeResolvedOnly": "Neki sukobi će se resetirati ako se rješavač sukoba pokrene zbog promjena u modu. Ovo su riješeni sukobi koji će se resetirati:{NewLine}{NewLine}{ListOfConflictsResolved}",
-      "AnalyzeModeIgnoredOnly": "Neki sukobi će se resetirati ako se rješavač sukoba pokrene zbog promjena u modu. Ovo su zanemareni sukobi koji će se resetirati:{NewLine}{NewLine}{ListOfConflictsIgnored}",
-      "RegularModeAll": "Neki sukobi su resetirali zbog promjena u modu. Ovo su resetirani riješeni sukobi:{NewLine}{NewLine}{ListOfConflictsResolved}{NewLine}Ovo su resetirani zanemareni sukobi:{NewLine}{NewLine}{ListOfConflictsIgnored}",
-      "RegularModeResolvedOnly": "Neki sukobi su resetirali zbog promjena u modu. Ovo su resetirani riješeni sukobi:{NewLine}{NewLine}{ListOfConflictsResolved}",
-      "RegularModeIgnoredOnly": "Neki sukobi su resetirali zbog promjena u modu. Ovo su resetirani zanemareni sukobi:{NewLine}{NewLine}{ListOfConflictsIgnored}",
+      "Title": "Neki su sukobi ponovno neriješeni",
+      "AnalyzeModeAll": "Neki su se modovi promijenili. Ako pokreneš rješavanje sukoba, neki će sukobi ponovno biti neriješeni. To su ovi dosad riješeni sukobi:{NewLine}{NewLine}{ListOfConflictsResolved}{NewLine}To su i ovi dosad zanemareni sukobi:{NewLine}{NewLine}{ListOfConflictsIgnored}",
+      "AnalyzeModeResolvedOnly": "Neki su se modovi promijenili. Ako pokreneš rješavanje sukoba, neki će sukobi ponovno biti neriješeni. To su ovi dosad riješeni sukobi:{NewLine}{NewLine}{ListOfConflictsResolved}",
+      "AnalyzeModeIgnoredOnly": "Neki su se modovi promijenili. Ako pokreneš rješavanje sukoba, neki će sukobi ponovno biti neriješeni. To su ovi dosad zanemareni sukobi:{NewLine}{NewLine}{ListOfConflictsIgnored}",
+      "RegularModeAll": "Neki su se modovi promijenili, pa su neki sukobi ponovno neriješeni. To su ovi dosad riješeni sukobi:{NewLine}{NewLine}{ListOfConflictsResolved}{NewLine}To su i ovi dosad zanemareni sukobi:{NewLine}{NewLine}{ListOfConflictsIgnored}",
+      "RegularModeResolvedOnly": "Neki su se modovi promijenili, pa su neki sukobi ponovno neriješeni. To su ovi dosad riješeni sukobi:{NewLine}{NewLine}{ListOfConflictsResolved}",
+      "RegularModeIgnoredOnly": "Neki su se modovi promijenili, pa su neki sukobi ponovno neriješeni. To su ovi dosad zanemareni sukobi:{NewLine}{NewLine}{ListOfConflictsIgnored}",
       "ListOfConflictsFormat": "{ParentDirectory}: {Name}"
     },
     "Tooltips": {
-      "DefinitionInfo": "Datoteka:{File} modificirano:{DateTime}"
+      "DefinitionInfo": "Datoteka: {File} Promijenjeno: {DateTime}"
     }
   },
   "ConflictIgnore": {
     "Save": "Spremi",
-    "Cancel": "Otkaži",
-    "Watermark": "Koristite # za komentare. Novi redak je novo pravilo."
+    "Cancel": "Odustani",
+    "Watermark": "Za komentare koristi #. Svaki novi redak je novo pravilo."
   },
   "Options": {
     "Name": "Opcije",
@@ -643,7 +643,7 @@
       "Game": "Igra"
     },
     "AppOptions": {
-      "Title": "Mogućnosti aplikacije",
+      "Title": "Opcije aplikacije",
       "NotificationPosition": "Pozicija obavijesti"
     },
     "Editor": {
@@ -651,7 +651,7 @@
       "EditorExecutable": "Izvršna datoteka",
       "EditorArgs": "Argumenti",
       "EditorArgsPlaceholder": "Primjer: leftFile:{Left} rightFile:{Right}",
-      "Test": "Ispitivanje konfiguracije",
+      "Test": "Isprobaj postavke",
       "TestLeft": "faucibus purus in massa tempor, nec feugiat nisl pretium fusce",
       "TestRight": "faucibus purus in massa tempor nec feugiat nisl pretium fusce"
     },
@@ -659,60 +659,60 @@
       "Title": "Opcije igre",
       "GameExecutable": "Izvršna datoteka",
       "UserDirectory": "Mapa s podacima igre",
-      "GameArgs": "Argumenti",
+      "GameArgs": "Argumenti pokretanja",
       "RefreshMods": "Osvježi deskriptore prije pokretanja igre",
       "CloseAfterLaunch": "Zatvori nakon pokretanja igre",
-      "AutoConfigure": "Konfiguriraj sve...",
+      "AutoConfigure": "Postavi sve...",
       "CustomModPath": "Vlastita mapa za modove"
     },
     "ConflictSolver": {
       "Title": "Rješavanje sukoba",
       "AllowedLanguages": "Dopušteni jezici",
-      "Colors": "Nove boje preglednika razlika",
-      "ConflictSolverDeletedLineColor": "Izbrisana linija",
-      "ConflictSolverImaginaryLineColor": "Imaginarna linija",
+      "Colors": "Boje novog preglednika razlika",
+      "ConflictSolverDeletedLineColor": "Izbrisani redak",
+      "ConflictSolverImaginaryLineColor": "Redak za poravnanje",
       "ConflictSolverInsertedLineColor": "Umetnuti redak",
-      "ConflictSolverModifiedLineColor": "Modificirana linija"
+      "ConflictSolverModifiedLineColor": "Promijenjeni redak"
     },
     "Updates": {
-      "Title": "Mogućnosti ažuriranja",
+      "Title": "Opcije ažuriranja",
       "UpdateInfoTitle": "Informacije o novoj verziji",
-      "AutoUpdates": "Provjeri ima li ažuriranja pri pokretanju",
-      "CheckPrerelease": "Uključi alpha\\beta\\rc azužiranja",
-      "CheckForUpdates": "Provjeri ima li ažuriranja",
+      "AutoUpdates": "Provjeri ažuriranja pri pokretanju",
+      "CheckPrerelease": "Uključi alfa, beta i RC verzije",
+      "CheckForUpdates": "Provjeri ažuriranja",
       "Install": "Instaliraj ažuriranja",
       "OpenReleasePage": "Otvori stranicu izdanja",
       "Version": "Verzija: {Version}",
       "Skip": "Zanemari ažuriranje",
       "Overlay": {
-        "UpdateDownloading": "Preuzimanje ažuriranja...",
+        "UpdateDownloading": "Preuzimam ažuriranja...",
         "UpdateDownloadProgress": "{Progress}",
-        "UpdateInstalling": "Raspakiravanje ažuriranja i priprema za pokretanje instalacijskog programa..."
+        "UpdateInstalling": "Raspakiravam ažuriranja i pripremam instalaciju..."
       },
       "Errors": {
-        "DownloadErrorTitle": "Pogreška pri ažuriranju",
-        "DownloadErrorMessage": "Došlo je do pogreške prilikom preuzimanja ažuriranja, pogledajte detalje u zapisniku pogrešaka."
+        "DownloadErrorTitle": "Greška pri ažuriranju",
+        "DownloadErrorMessage": "Preuzimanje ažuriranja nije uspjelo. Detalje pogledaj u logu grešaka."
       },
       "AutoUpdatePrompts": {
         "Title": "Automatski provjeri ažuriranja",
-        "Message": "Irony želi vaše dopuštenje da provjeri ima li ažuriranja prilikom pokretanja. Želite li da vas Irony automatski obavještava o novostima?"
+        "Message": "Želiš li da Irony pri pokretanju provjerava ažuriranja i javi ti kad ih ima?"
       },
       "UpdateNotification": {
-        "Title": "UAžuriranje otkriveno",
-        "Message": "Pogledajte detalje o ažuriranju na zaslonu opcija ili kliknite ovu poruku."
+        "Title": "Dostupno je ažuriranje",
+        "Message": "Detalje o ažuriranju pogledaj u Opcijama ili klikni ovu poruku."
       }
     },
     "Dialog": {
-      "ExeTitle": "Nađi izvršnu datoteku igre",
-      "GameRootTitle": "Pronađite osnovni direktorij igre",
-      "UserDirTitle": "Pronađite direktorij podataka o igri",
-      "EditorTitle": "Nađi izvršnu dateoteku editora",
-      "CustomModPathTitle": "Pronađite prilagođeni mod direktorij"
+      "ExeTitle": "Pronađi izvršnu datoteku igre",
+      "GameRootTitle": "Pronađi glavnu mapu igre",
+      "UserDirTitle": "Pronađi mapu s podacima igre",
+      "EditorTitle": "Pronađi izvršnu datoteku uređivača",
+      "CustomModPathTitle": "Pronađi vlastitu mapu za modove"
     },
     "Prompts": {
       "CustomModDirectory": {
-        "Title": "Nije prazno",
-        "Message": "Prilagođeni direktorij modova nije prazan ako ga promijenite sada možete izgubiti neke modove. Jeste li sigurni da ga želite promijeniti?"
+        "Title": "Mapa nije prazna",
+        "Message": "Vlastita mapa za modove nije prazna. Ako je sada promijeniš, možeš izgubiti neke modove. Želiš li je stvarno promijeniti?"
       }
     },
     "ModMerge": {
@@ -726,63 +726,63 @@
     }
   },
   "DLC": {
-    "Reading": "Učitavanje DLC-ova…",
-    "Stale": "DLC ili postavke pokretača su promijenjeni. Osvježi popis.",
-    "Empty": "Nema vidljivih DLC-ova.",
-    "Unavailable": "Provjeri izvršnu datoteku igre i mapu DLC-a.",
-    "Invalid": "Nije moguće pročitati popis DLC-ova ili postavke pokretača.",
-    "Failed": "Spremanje DLC postavki nije uspjelo. Provjeri prava pisanja i osvježi.",
-    "Saved": "DLC postavke su spremljene.",
-    "Hint": "Zatvaranje sprema promjene. Uključi/isključi DLC sprema odmah.",
+    "Reading": "Čitam DLC-ove…",
+    "Stale": "DLC-ovi ili postavke launchera su se promijenili. Osvježi popis.",
+    "Empty": "Nema DLC-ova za prikaz.",
+    "Unavailable": "Provjeri izvršnu datoteku igre i mapu s DLC-ovima.",
+    "Invalid": "Irony ne može pročitati popis DLC-ova ili postavke launchera.",
+    "Failed": "Postavke DLC-ova nisu spremljene. Provjeri prava pisanja i osvježi.",
+    "Saved": "Postavke DLC-ova su spremljene.",
+    "Hint": "Gumb Zatvori sprema promjene. Uključi/isključi DLC sprema ih odmah.",
     "Toggle": "Uključi/isključi DLC"
   },
   "Notifications": {
     "CollectionCreated": {
-      "Title": "Kolekcija kreirana",
-      "Message": "{CollectionName} je kreirana."
+      "Title": "Kolekcija je stvorena",
+      "Message": "Kolekcija {CollectionName} je stvorena."
     },
     "CollectionDeleted": {
-      "Title": "Kolekcija obrisana",
-      "Message": "{CollectionName} je obrisana."
+      "Title": "Kolekcija je izbrisana",
+      "Message": "Kolekcija {CollectionName} je izbrisana."
     },
     "CollectionAndModDeleted": {
-      "Title": "Kolekcija i spojeni modovi obrisani",
-      "Message": "{CollectionName} i spojeni modovi su obrisani."
+      "Title": "Kolekcija i spojeni modovi su izbrisani",
+      "Message": "Kolekcija {CollectionName} i spojeni modovi su izbrisani."
     },
     "CollectionExists": {
-      "Title": "Kolekcija postoji",
-      "Message": "{CollectionName} več postoji."
+      "Title": "Kolekcija već postoji",
+      "Message": "Kolekcija {CollectionName} već postoji."
     },
     "CollectionExported": {
-      "Title": "Kolekcija izvezena",
-      "Message": "{CollectionName} je izvezena."
+      "Title": "Kolekcija je izvezena",
+      "Message": "Kolekcija {CollectionName} je izvezena."
     },
     "CollectionImported": {
-      "Title": "Collection uvezena",
-      "Message": "{CollectionName} je uvezena."
+      "Title": "Kolekcija je uvezena",
+      "Message": "Kolekcija {CollectionName} je uvezena."
     },
     "CollectionApplied": {
-      "Title": "Kolekcija primjenjena",
-      "Message": "{CollectionName} je primjenjena."
+      "Title": "Kolekcija je primijenjena",
+      "Message": "Kolekcija {CollectionName} je primijenjena."
     },
     "CollectionAppliedMissingMods": {
-      "Title": "Modovi koji nedostaju su preskočeni",
-      "Message": "Kolekcija sadrži modove koji nedostaju. Nedostajući unosi preskočeni su pri primjeni i ostaju u kolekciji."
+      "Title": "Preskočeni su modovi koji nedostaju",
+      "Message": "U kolekciji ima modova koji nedostaju. Pri primjeni su preskočeni, ali ostaju u kolekciji."
     },
     "CollectionNotApplied": {
-      "Title": "Kolekcija nije primjenjena",
-      "Message": "{CollectionName} nije primjenjena."
+      "Title": "Kolekcija nije primijenjena",
+      "Message": "Kolekcija {CollectionName} nije primijenjena."
     },
     "DescriptorsRefreshed": {
-      "Title": "Deskriptori osvježeni",
+      "Title": "Deskriptori su osvježeni",
       "Message": "Deskriptori su osvježeni."
     },
     "DescriptorsLocked": {
-      "Title": "Deskriptori zaključani",
+      "Title": "Deskriptori su zaključani",
       "Message": "Deskriptori su zaključani."
     },
     "DescriptorsUnlocked": {
-      "Title": "Deskriptori otključani",
+      "Title": "Deskriptori su otključani",
       "Message": "Deskriptori su otključani."
     },
     "NewDescriptorsChecked": {
@@ -790,70 +790,70 @@
       "Message": "Provjera novih modova je dovršena."
     },
     "CollectionRenamed": {
-      "Title": "Kolekcija preimenovana",
+      "Title": "Kolekcija je preimenovana",
       "Message": "Kolekcija je preimenovana."
     },
     "CollectionDuplicated": {
-      "Title": "Kolekcija duplicirana",
+      "Title": "Kolekcija je duplicirana",
       "Message": "Kolekcija je duplicirana."
     },
     "CollectionMerged": {
-      "Title": "Kolekcija spojena",
+      "Title": "Kolekcija je spojena",
       "Message": "Kolekcija je spojena."
     },
     "ConflictSolverUpdate": {
-      "Title": "Ažuriranja za rješavanje konflikata",
-      "Message": "Redoslijed učitavanja ili neki modovi su ažurirani. U slučaju da nema sukoba, samo se vrati natrag. Primjenjuju se neki automatski popravci."
+      "Title": "Promjene za rješavanje sukoba",
+      "Message": "Redoslijed učitavanja ili neki modovi su se promijenili. Ako nema sukoba, samo se vrati natrag. Neki su popravci primijenjeni automatski."
     },
     "NoUpdatesAvailable": {
       "Title": "Nema ažuriranja",
       "Message": "Čini se da nema dostupnih ažuriranja."
     },
     "ReportExported": {
-      "Title": "Izvješće izvezeno",
-      "Message": "Izvješće je izvezeno."
+      "Title": "Izvještaj je izvezen",
+      "Message": "Izvještaj je izvezen."
     },
     "ReportValid": {
-      "Title": "Hashevi dateoteka se podudaraju",
-      "Message": "Svi hashevi se podudaraju."
+      "Title": "Hashevi se podudaraju",
+      "Message": "Čini se da se svi hashevi datoteka podudaraju."
     },
     "CustomPatchRerunConflictSolver": {
-      "Title": "Osvježi rješenje za rješavanje sukoba",
-      "Message": "Rješavač sukoba treba osvježiti kako bi se uzele u obzir nove prilagođene zakrpe. Ponovite postupak rješavanja sukoba."
+      "Title": "Osvježi rješavanje sukoba",
+      "Message": "Dodani su novi vlastiti patchevi. Ponovno pokreni rješavanje sukoba da ih uzme u obzir."
     },
     "CollectionMergeNotEnoughSpace": {
       "Title": "Nema dovoljno slobodnog prostora",
       "Message": "Nema dovoljno slobodnog prostora za spajanje kolekcije."
     },
     "CollectionMergeFailed": {
-      "Title": "Nije moguće spojiti kolekciju",
-      "Message": "Kolekciju nije moguće spojiti. Provjerite sadrži li dostupne modove i da ne uključuje rezultat spajanja."
+      "Title": "Kolekcija se ne može spojiti",
+      "Message": "Kolekcija se ne može spojiti. Provjeri ima li u njoj dostupnih modova i ne sadrži li već rezultat spajanja."
     },
     "CollectionMergeArchiveUnavailable": {
-      "Title": "Arhiva spajanja nije dostupna",
-      "Message": "Izlazne arhive komprimiranog spajanja ne mogu se prepisati i možda su otvorene u drugom programu: {Archives}"
+      "Title": "Arhiva spojenog moda nije dostupna",
+      "Message": "Arhive spojenog moda ne mogu se zamijeniti. Možda su otvorene u drugom programu: {Archives}"
     },
     "ParadoxLauncherRunning": {
-      "Title": "Paradox Launcher Aktivan",
-      "Message": "Paradox Launcher je pokrenut molimo zatvorite ga prije nego pokušate ovu akciju."
+      "Title": "Paradox Launcher je pokrenut",
+      "Message": "Paradox Launcher je pokrenut. Zatvori ga prije ove radnje."
     },
     "ConflictSolverRerunGlobalVars": {
-      "Title": "Osvježi rješenje za rješavanje sukoba",
-      "Message": "Rješavač sukoba treba osvježiti kako bi se uzele u obzir nove prilagođene globalne zakrpe. Ponovite postupak rješavanja sukoba."
+      "Title": "Osvježi rješavanje sukoba",
+      "Message": "Dodani su novi patchevi za globalne varijable. Ponovno pokreni rješavanje sukoba da ih uzme u obzir."
     },
     "FileSystemSafetyLock": {
-      "Title": "Stanje igre zaključano radi sigurnosti",
-      "Message": "Irony ne može vjerovati trenutačnom stanju datotečnog sustava ili modova za ovu igru. Izmjene su onemogućene radi sigurnosti. Ispravite pružatelja ili dozvole i ponovno pokrenite Irony ili odaberite drugu korisničku ili prilagođenu mapu modova. Nova mapa provjerit će se prije nastavka rada."
+      "Title": "Igra je zaključana radi sigurnosti",
+      "Message": "Irony se ne može pouzdati u trenutačno stanje mapa ili modova ove igre. Izmjene su zato onemogućene. Vrati pristup mapi ili ispravi prava pristupa i ponovno pokreni Irony, ili odaberi drugu mapu s podacima igre ili vlastitu mapu za modove. Irony će novu mapu provjeriti prije nastavka rada."
     }
   },
   "Mod_Alias": {
-    "TooLong": "Alias je predug. Skratite ga za spremanje.",
-    "Title": "Nadimak moda",
-    "Alias": "Nadimak",
+    "TooLong": "Alias je predug. Skrati ga da ga možeš spremiti.",
+    "Title": "Alias moda",
+    "Alias": "Alias",
     "OriginalName": "Izvorni naziv",
-    "Set": "Postavi nadimak",
-    "Edit": "Uredi nadimak",
-    "Clear": "Ukloni nadimak",
+    "Set": "Postavi alias",
+    "Edit": "Uredi alias",
+    "Clear": "Ukloni alias",
     "Save": "Spremi",
     "Cancel": "Odustani"
   },
@@ -861,48 +861,48 @@
     "Actions": "Radnje moda",
     "Copied": "Kopirano",
     "CopyFailed": "Kopiranje u međuspremnik nije uspjelo.",
-    "PathFailed": "Otvaranje moda nije uspjelo. Provjeri pridruženu aplikaciju.",
-    "SteamFailed": "Steam se ne može otvoriti. Provjeri registraciju.",
+    "PathFailed": "Mod se nije mogao otvoriti. Provjeri s kojom je aplikacijom povezana ta vrsta datoteke.",
+    "SteamFailed": "Steam se ne može otvoriti. Provjeri je li ispravno instaliran.",
     "BrowserFailed": "Preglednik se ne može otvoriti.",
-    "Changed": "Cilj je nedostupan ili izmijenjen. Ponovno otvori izbornik.",
+    "Changed": "Odabrana stavka nije dostupna ili se promijenila. Ponovno otvori izbornik.",
     "NoModActions": "Nema dostupnih radnji za ovaj mod.",
     "SavedPath": "Kopiraj spremljenu putanju",
-    "Unconfirmed": "Slanje nije potvrđeno. Provjeri prije ponavljanja.",
-    "OpenInSteam": "Otvori u steamu",
-    "Open": "Otvori adresu moda",
-    "Copy": "Kopiraj adresu moda",
+    "Unconfirmed": "Irony ne zna je li radnja uspjela. Provjeri prije novog pokušaja.",
+    "OpenInSteam": "Otvori u Steamu",
+    "Open": "Otvori web-stranicu moda",
+    "Copy": "Kopiraj web-adresu moda",
     "CopyPath": "Kopiraj putanju moda",
-    "OpenInAssociatedApp": "Otvorite Mod mapu/datoteku"
+    "OpenInAssociatedApp": "Otvori mapu ili datoteku moda"
   },
   "Descriptor_Actions": {
-    "Planning": "Provjera izvora descriptora…",
-    "Deleting": "Brisanje descriptora…",
-    "Installing": "Instalacija descriptora…",
-    "Reconciling": "Osvježavanje radnog prostora…",
-    "DeleteCount": "Descriptori za brisanje",
-    "FilterScope": "Cijeli trenutačni filtar",
+    "Planning": "Provjeravam izvore deskriptora…",
+    "Deleting": "Brišem deskriptore…",
+    "Installing": "Instaliram deskriptore…",
+    "Reconciling": "Osvježavam radni prostor…",
+    "DeleteCount": "Deskriptori za brisanje",
+    "FilterScope": "Svi modovi u trenutačnom filtru",
     "GameWide": "Instalacija za cijelu igru",
-    "Create": "Stvoriti",
-    "Update": "Ažurirati",
+    "Create": "Za stvaranje",
+    "Update": "Za ažuriranje",
     "NoSource": "Bez zamjene",
-    "Warning": "Datoteke modova ostaju netaknute. Instalacija može ažurirati descriptore i izvan filtra. Obrisani descriptori mogu ostati neobnovljeni.",
-    "Deleted": "Obrisano",
+    "Warning": "Datoteke modova se ne mijenjaju. Instalacija može ažurirati i deskriptore izvan ovog filtra. Neki izbrisani deskriptori možda se neće vratiti.",
+    "Deleted": "Izbrisano",
     "Created": "Stvoreno",
     "Updated": "Ažurirano",
     "Completed": "Dovršeno",
-    "ReadOnly": "Atribut descriptora samo za čitanje",
-    "Updating": "Ažuriranje descriptora…",
+    "ReadOnly": "Deskriptor je samo za čitanje",
+    "Updating": "Ažuriram deskriptore…",
     "Changed": "Promijenjeno",
     "Unchanged": "Bez promjene",
-    "Ineligible": "Izuzeto",
+    "Ineligible": "Izostavljeno",
     "Missing": "Nedostaje",
     "Refused": "Odbijeno",
     "Failed": "Neuspjelo",
     "Cancelled": "Otkazano",
     "Uncertain": "Nepotvrđeno",
     "Refresh": "Osvježi popis modova",
-    "CheckNew": "Provjerite nove modove",
-    "Delete": "Obriši i ponovno učitaj",
+    "CheckNew": "Provjeri nove modove",
+    "Delete": "Izbriši i ponovno učitaj",
     "Delete_All": "Izbriši sve i ponovno učitaj",
     "Lock": "Zaključaj",
     "Lock_All": "Zaključaj sve",
@@ -910,13 +910,13 @@
     "Unlock_All": "Otključaj sve"
   },
   "Achievements": {
-    "AchievementCompatible": "Mod je kompatibilan s achievementima.",
-    "NotAchievementCompatible": "Mod nije kompatibilan s achievementima."
+    "AchievementCompatible": "Mod je kompatibilan s postignućima.",
+    "NotAchievementCompatible": "Mod nije kompatibilan s postignućima."
   },
   "ModSource": {
-    "Paradox": "Paradox Interactive Mod",
-    "Steam": "Steam Mod",
-    "Local": "Lokalni Mod"
+    "Paradox": "Izvor moda: Paradox Interactive",
+    "Steam": "Izvor moda: Steam",
+    "Local": "Izvor moda: lokalna mapa"
   },
   "Sorting": {
     "Sort_A_Z": "↑",
@@ -928,7 +928,7 @@
     "DownArrow": "▼",
     "Advanced": {
       "Title": "Napredni filtar",
-      "Name": "Naziv / Alias / Udaljeni ID",
+      "Name": "Naziv / Alias / Remote ID",
       "Source": "Izvor",
       "Steam": "Steam",
       "Paradox": "Paradox",
@@ -949,9 +949,9 @@
       "ClearSearch": "Očisti pretragu",
       "PreviousMatch": "Prethodni pogodak",
       "NextMatch": "Sljedeći pogodak",
-      "SaveFailed": "Pretragu nije moguće spremiti.",
-      "TooLong": "Upit je predugačak.",
-      "CustomQuery": "Ovaj prilagođeni upit nije moguće potpuno prikazati. Ostat će nepromijenjen osim ako primijenite ili poništite ovaj filtar."
+      "SaveFailed": "Pretraga nije spremljena.",
+      "TooLong": "Pretraga je preduga.",
+      "CustomQuery": "Ovaj vlastiti upit ne može se prikazati u cijelosti. Ostat će nepromijenjen dok ovaj filtar ne primijeniš ili ne poništiš."
     }
   },
   "FilterCommands": {
@@ -975,20 +975,20 @@
   },
   "GameSetup": {
     "Choose": "Odaberi igru",
-    "Reset": "Vrati zadane vrijednosti",
+    "Reset": "Vrati zadano",
     "Browse": "Pregledaj…",
     "Recheck": "Ponovno provjeri",
-    "Saving": "Spremanje…",
+    "Saving": "Spremam…",
     "Changed": "Spremljeno",
     "Unchanged": "Bez promjena",
     "Failed": "Spremanje nije uspjelo. Pokušaj ponovno.",
-    "Invalid": "Provjeri putanje i opcije pokretanja. Unesi apsolutne putanje i odredi izvršnu datoteku za vlastite argumente.",
+    "Invalid": "Provjeri putanje i argumente pokretanja. Koristi apsolutne putanje, a za vlastite argumente odredi i izvršnu datoteku.",
     "Stale": "Postavke igre su se promijenile. Ništa nije spremljeno. Pokušaj ponovno.",
     "Unconfirmed": "Spremanje nije potvrđeno. Prije promjena ponovno provjeri stanje.",
     "Readback": "Učitane su trenutačne postavke iz enginea. Provjeri ih prije ponovnog pokušaja.",
     "Automatic": "Automatski",
-    "CustomWarning": "Promjena mape neće premjestiti modove. Nastaviti?",
-    "Cancelled": "Spremanje otkazano"
+    "CustomWarning": "Promjena vlastite mape neće premjestiti modove. Nastaviti?",
+    "Cancelled": "Spremanje je otkazano"
   },
   "Recovery": {
     "NotSaved": "Nije spremljeno. Prethodna postavka i dalje vrijedi.",
@@ -1046,7 +1046,7 @@
     "NoAccess": "Irony im nema pristup.",
     "FilesInUse": "Koristi ih drugi program.",
     "UsedOrDenied": "Možda ih koristi drugi program ili im Irony nema pristup.",
-    "OrderKept": "Redoslijed nije promijenjen. Neki unosi u ovoj kolekciji imaju nepotpune podatke i ovaj bi ih pomak pomiješao.",
+    "OrderKept": "Redoslijed nije promijenjen. Neke stavke u ovoj kolekciji imaju nepotpune podatke i ovaj bi ih pomak pomiješao.",
     "NameUnusable": "Ovaj naziv ima znakove koji se ne mogu koristiti. Upiši drugi.",
     "NameTaken": "Druga kolekcija već ima ovaj naziv. Upiši drugi.",
     "NotSupported": "Ova verzija enginea to ne može napraviti.",
@@ -1126,8 +1126,8 @@
     "Access": "Irony ga ne može čitati ili pisati. Provjeri prava pristupa i zatvori programe koji ga koriste."
   },
   "InstalledBrowser": {
-    "DuplicateNames": "Ista imena",
-    "NameWarning": "Registrirani modovi imaju isto izvorno ime. Igra može preskočiti mod čak i kad drugi nije aktivan. Nadimci ne mijenjaju izvorno ime.",
+    "DuplicateNames": "Isti nazivi",
+    "NameWarning": "Neki registrirani modovi imaju isti izvorni naziv. Igra može preskočiti mod čak i kad drugi nije aktivan. Alias ne mijenja izvorni naziv.",
     "CloseNames": "Zatvori",
     "Search": "Pretraži naziv, alias ili ID",
     "Sort": "Sortiraj po",
@@ -1139,27 +1139,27 @@
     "NoMatch": "Nema odgovarajućih modova.",
     "Descriptor": "Deskriptor",
     "Unknown": "Nepoznato",
-    "Ambiguous": "Višeznačan deskriptor",
+    "Ambiguous": "Nejasan deskriptor",
     "Unavailable": "Datoteke moda nisu dostupne",
-    "Membership": "Ovaj filtar zahtijeva kolekciju.",
+    "Membership": "Ovaj filtar treba kolekciju.",
     "Optional": "Neobavezno · nije postavljeno",
     "Automatic": "Nije otkriveno",
-    "Remote": "Udaljeni ID",
+    "Remote": "Remote ID",
     "Retry": "Ponovi pretragu"
   },
   "Workspace": {
-    "Census": "Provjera datoteka modova",
-    "CensusFailed": "Neke popise datoteka modova nije moguće provjeriti.",
-    "CacheFailed": "Nije moguće spremiti predmemoriju popisa datoteka.",
+    "Census": "Provjeravam datoteke modova",
+    "CensusFailed": "Neki se popisi datoteka modova ne mogu provjeriti.",
+    "CacheFailed": "Popis datoteka modova nije spremljen.",
     "InspectGame": "Pregled igre",
     "Configuration": "Konfiguracija",
     "Sources": "Izvori modova",
-    "PreviewTitle": "Pretpregled",
+    "PreviewTitle": "Pregled",
     "PreviewCount": "Prikazano {Shown} od {Total}",
     "Title": "Radni prostor igre",
     "Active": "Aktivna igra",
-    "Inspect": "Pregledajte igru bez promjene aktivne igre.",
-    "Choose": "Odaberite igru za pregled",
+    "Inspect": "Pregledaj igru bez promjene aktivne igre.",
+    "Choose": "Odaberi igru za pregled",
     "Unknown": "Spremljena igra nije registrirana",
     "Unset": "Nije postavljeno",
     "Invalid": "Neispravna putanja",
@@ -1170,110 +1170,110 @@
     "Settings": "Spremljene postavke igre",
     "Yes": "Da",
     "No": "Ne",
-    "Override": "Izvor podataka promijenjen za ovu sesiju",
+    "Override": "Izvor podataka promijenjen je samo za ovu sesiju",
     "Executable": "Izvršna datoteka igre",
-    "Installation": "Instalacijska mapa",
-    "Arguments": "Postavljeni argumenti pokretanja",
-    "Data": "Korisnički podaci",
+    "Installation": "Mapa instalacije",
+    "Arguments": "Argumenti pokretanja su postavljeni",
+    "Data": "Mapa s podacima igre",
     "Descriptors": "Deskriptori modova",
-    "LocalMods": "Lokalna mapa modova",
-    "Workshop": "Steam radionica",
-    "Custom": "Prilagođena mapa modova",
-    "Loading": "Čitanje podataka o igri…",
-    "Failed": "Nije moguće učitati radni prostor. Pokušajte ponovno.",
+    "LocalMods": "Lokalna mapa za modove",
+    "Workshop": "Steam Workshop",
+    "Custom": "Vlastita mapa za modove",
+    "Loading": "Čitam podatke o igri…",
+    "Failed": "Radni prostor se ne može učitati. Pokušaj ponovno.",
     "Refresh": "Osvježi",
     "Cancel": "Odustani",
     "Cancelled": "Pregled je otkazan.",
-    "NotScanned": "Modovi još nisu provjereni u ovom prikazu.",
-    "CheckPaths": "Provjerite postavljene mape podataka i modova.",
-    "Preview": "Prikazan je pregled. Ukupno modova",
+    "NotScanned": "Modovi u ovom prikazu još nisu provjereni.",
+    "CheckPaths": "Provjeri postavljene mape s podacima igre i modovima.",
+    "Preview": "Prikazan je samo dio. Ukupno modova",
     "Restricted": "Promjene su zaključane. Osvježavanje ne može otključati igru."
   },
   "Desktop": {
     "DevelopmentBuild": "Razvojna verzija",
     "VersionedBuild": "Razvojna verzija {Version}",
-    "Engine": "Pogon",
-    "Unavailable": "Pogon nije dostupan",
-    "Connecting": "Povezivanje s pogonom",
-    "Connected": "Pogon je povezan",
-    "Incompatible": "Pogon nije kompatibilan",
-    "Disconnected": "Veza s pogonom je prekinuta",
-    "StartupFailed": "Pokretanje pogona nije uspjelo",
-    "LoadingStatus": "Učitavanje statusa pogona…",
+    "Engine": "Engine",
+    "Unavailable": "Engine nije dostupan",
+    "Connecting": "Povezivanje s engineom",
+    "Connected": "Engine je povezan",
+    "Incompatible": "Engine nije kompatibilan",
+    "Disconnected": "Veza s engineom je prekinuta",
+    "StartupFailed": "Engine se nije pokrenuo",
+    "LoadingStatus": "Učitavam status enginea…",
     "BridgeFailed": "Sučelje aplikacije nije odgovorilo.",
     "Version": "Verzija",
-    "Runtime": "Izvršno okruženje",
+    "Runtime": "Runtime",
     "Protocol": "Protokol",
-    "Retry": "Ponovno poveži pogon",
+    "Retry": "Ponovno poveži engine",
     "InstalledMods": "Instalirani modovi",
-    "NoGames": "Pogon nije prijavio nijednu podržanu igru.",
+    "NoGames": "Engine nije našao nijednu podržanu igru.",
     "DiscoverMods": "Pronađi modove",
-    "Discovering": "Traženje modova…",
+    "Discovering": "Tražim modove…",
     "DiscoveryFailed": "Sučelje aplikacije nije moglo zatražiti pretragu modova.",
     "Discovery": "Pretraga modova",
-    "Authoritative": "Provjeren rezultat",
-    "NonAuthoritative": "Neprovjeren rezultat",
+    "Authoritative": "Popis je provjeren",
+    "NonAuthoritative": "Popis nije provjeren",
     "SafetyLock": "Sigurnosno zaključavanje",
     "Locked": "Zaključano",
     "Unlocked": "Otključano",
-    "CachedMods": "Prikazuju se posljednji poznati modovi.",
+    "CachedMods": "Prikazujem zadnje poznate modove.",
     "NoMods": "Nisu pronađeni instalirani modovi.",
-    "NoCachedMods": "Pogon nije mogao provjeriti instalirane modove, a spremljenih rezultata nema.",
+    "NoCachedMods": "Engine nije mogao provjeriti instalirane modove, a ranije spremljenog popisa nema.",
     "LocaleSaveFailed": "Jezik aplikacije nije spremljen.",
-    "LocaleUnconfirmed": "Irony nije mogao potvrditi promjenu jezika. Ponovno pokrenite aplikaciju da biste provjerili spremljeni jezik.",
+    "LocaleUnconfirmed": "Irony nije mogao potvrditi promjenu jezika. Ponovno pokreni aplikaciju da provjeriš spremljeni jezik.",
     "RestartIrony": "Ponovno pokreni Irony",
     "NotNow": "Ne sada",
-    "RestartFailed": "Irony se nije mogao sigurno ponovno pokrenuti. Zatvorite Irony i prije ponovnog otvaranja provjerite je li se engine zaustavio.",
-    "LocaleReadFailed": "Irony nije uspio očitati trenutačni jezik.",
+    "RestartFailed": "Irony se nije mogao sigurno ponovno pokrenuti. Zatvori Irony i prije ponovnog otvaranja provjeri je li se engine zaustavio.",
+    "LocaleReadFailed": "Irony nije mogao pročitati trenutačni jezik.",
     "CheckLanguage": "Ponovno provjeri jezik",
-    "LocaleDifferent": "Trenutačni jezik razlikuje se od odabranog. Možete ponovno odabrati jezik.",
-    "LocaleUnavailable": "Za odabir jezika potreban je povezan i kompatibilan pogon."
+    "LocaleDifferent": "Trenutačni jezik razlikuje se od odabranog. Možeš ga ponovno odabrati.",
+    "LocaleUnavailable": "Jezik možeš odabrati kad je povezan kompatibilan engine."
   },
   "Onboarding": {
     "CloseLegacy": "Zatraži zatvaranje Ironyja v1",
-    "ActiveLegacy": "Zatvori sve prozore Ironyja v1 ovog računa. Potvrdi zatvaranje u svakom prozoru ili ga zatvori ručno.",
+    "ActiveLegacy": "Zatvori sve prozore Ironyja v1 na ovom korisničkom računu. Potvrdi zatvaranje u svakom prozoru ili ih zatvori ručno.",
     "CheckLegacy": "Nakon zatvaranja v1 ponovi provjeru i pregledaj spremljene podatke.",
     "CloseDeclined": "Zatvaranje je odbijeno ili otkazano.",
     "CloseUnavailable": "Zatvaranje ili spremanje nije potvrđeno. Provjeri v1 i pokušaj ponovno.",
-    "OneWay": "Pregled nakon zatvaranja · Fizičke zakrpe: {Count}. Migracija je jednosmjerna. Irony v1 više ne može upravljati prenesenim kolekcijama i zakrpama.",
-    "OwnershipRecovery": "Potreban je oporavak migracije. Sačuvaj profil i zakrpe, spoji izvorne diskove i pokušaj ponovno.",
-    "Welcome": "Postavite Irony Mod Manager",
-    "FreshIntro": "Za početak odaberite jezik i izgled.",
-    "InvalidIdentity": "Uvoz profila v1 nije moguć. U retku {Row} nedostaje {Field}. Zatvorite Irony i pokušajte ponovno s valjanom sigurnosnom kopijom profila v1 ili ispravljenom kopijom.",
-    "RecoveryRequired": "Otvaranje profila nije moguće. U retku {Row} nedostaje {Field}. Sačuvajte izvornik. Zatvorite Irony i u zasebnoj mapi profila vratite valjanu sigurnosnu kopiju ili uvezite ispravljenu kopiju profila v1.",
+    "OneWay": "Pregled nakon zatvaranja · Patchevi na disku: {Count}. Migracija je jednosmjerna. Irony v1 više ne može upravljati prenesenim kolekcijama i patchevima.",
+    "OwnershipRecovery": "Migraciju treba oporaviti. Sačuvaj profil i datoteke patcheva, spoji izvorne diskove i pokušaj ponovno.",
+    "Welcome": "Postavi Irony Mod Manager",
+    "FreshIntro": "Za početak odaberi jezik i izgled.",
+    "InvalidIdentity": "Uvoz profila v1 nije moguć. U retku {Row} nedostaje {Field}. Zatvori Irony i pokušaj ponovno s ispravnom sigurnosnom kopijom profila v1 ili ispravljenom kopijom.",
+    "RecoveryRequired": "Otvaranje profila nije moguće. U retku {Row} nedostaje {Field}. Sačuvaj izvornik. Zatvori Irony pa u zasebnoj mapi profila vrati ispravnu sigurnosnu kopiju ili uvezi ispravljenu kopiju profila v1.",
     "DestinationConflict": "Postavljanje nije spremljeno. Odredište je već bilo zauzeto.",
-    "OtherProfile": "Dostupan je drugi profil. Ako ga otvorite, odbacit ćete odabire iz postavljanja i koristiti njegove spremljene postavke.",
+    "OtherProfile": "Dostupan je drugi profil. Ako ga otvoriš, odbacit ćeš odabire iz postavljanja i koristiti njegove spremljene postavke.",
     "OpenExisting": "Otvori postojeći profil umjesto toga",
     "Reinspect": "Provjeri ponovno",
-    "Occupied": "Odredište je zauzeto ili nepotpuno. Sačuvajte njegov sadržaj i upotrijebite zasebnu praznu mapu profila.",
-    "UnreadableProfile": "Irony ne može pročitati profil. Sačuvajte izvornik i vratite valjanu sigurnosnu kopiju u zasebnu mapu profila.",
-    "LockedProfile": "Profil je u upotrebi. Zatvorite drugu instancu i pokušajte ponovno.",
-    "Unconfirmed": "Irony nije mogao potvrditi postavljanje. Provjerite odredište prije nastavka.",
-    "MatchingEngine": "Za sigurnu provjeru profila koristite usklađene verzije pogona i aplikacije Irony.",
-    "LegacyIntro": "Pregledajte profil iz Ironyja v1 prije uvoza u v2.",
-    "Unavailable": "Irony je pronašao profil iz v1 koji ne može pročitati. Možete krenuti ispočetka ili zatvoriti Irony i provjeriti izvor.",
+    "Occupied": "Odredište je zauzeto ili nepotpuno. Sačuvaj njegov sadržaj i koristi zasebnu praznu mapu profila.",
+    "UnreadableProfile": "Irony ne može pročitati ovaj profil. Sačuvaj izvornik i vrati ispravnu sigurnosnu kopiju u zasebnu mapu profila.",
+    "LockedProfile": "Profil se već koristi. Zatvori drugi Irony i pokušaj ponovno.",
+    "Unconfirmed": "Irony nije mogao potvrditi postavljanje. Provjeri odredište prije nastavka.",
+    "MatchingEngine": "Za sigurnu provjeru ovog profila treba ti engine koji odgovara ovoj verziji Ironyja.",
+    "LegacyIntro": "Pregledaj profil iz Ironyja v1 prije uvoza u v2.",
+    "Unavailable": "Irony je pronašao profil iz v1 koji ne može pročitati. Možeš krenuti ispočetka ili zatvoriti Irony i provjeriti izvor.",
     "Summary": "Pregled uvoza",
     "Collections": "Kolekcije: {Count}",
     "Entries": "Stavke redoslijeda učitavanja: {Count}",
     "Games": "Postavke igara: {Count}",
-    "Aliases": "Pseudonimi modova: {Count}",
-    "Fields": "Irony čuva spremljene kolekcije i redoslijed modova. Datoteke igara i datoteke rješavača sukoba ostaju na mjestu. Stare postavke sučelja se preskaču.",
+    "Aliases": "Aliasi modova: {Count}",
+    "Fields": "Irony čuva spremljene kolekcije i redoslijed modova. Datoteke igara i datoteke rješavanja sukoba ostaju na mjestu. Stare postavke aplikacije se ne prenose.",
     "Original": "Izvorni Irony v1 profil ostaje neizmijenjen.",
-    "Review": "Irony je pronašao probleme u izvornoj snimci profila. Prije nastavka provjerite broj stavki i predložene postavke.",
+    "Review": "Irony je pronašao probleme u kopiji profila iz v1. Prije nastavka provjeri broj stavki i predložene postavke.",
     "LegacyChoice": "Uvezi moj profil iz v1",
     "FreshChoice": "Započni s praznim profilom",
     "Personalize": "Prilagodba",
     "Language": "Jezik aplikacije",
     "Appearance": "Izgled",
-    "Light": "Svijetlo",
-    "Dark": "Tamno",
-    "System": "Sustav",
-    "ChooseAppearance": "Za nastavak odaberite izgled. Sustav prati postavku operacijskog sustava.",
+    "Light": "Svijetli",
+    "Dark": "Tamni",
+    "System": "Kao u sustavu",
+    "ChooseAppearance": "Za nastavak odaberi izgled. „Kao u sustavu” prati postavku operacijskog sustava.",
     "Back": "Natrag",
     "Finish": "Dovrši postavljanje",
-    "Working": "Provjera i spremanje profila…",
-    "Failure": "Irony nije mogao spremiti profil. Provjerite odredište i pokušajte ponovno.",
-    "Changed": "Snimka profila iz v1 se promijenila. Prije uvoza provjerite osvježeni pregled.",
+    "Working": "Provjeravam i spremam profil…",
+    "Failure": "Irony nije mogao spremiti profil. Provjeri odredište i pokušaj ponovno.",
+    "Changed": "Kopija profila iz v1 se promijenila. Prije uvoza provjeri osvježeni pregled.",
     "LanguageMissing": "U v1 nije spremljen jezik. Postavljanje počinje na engleskom.",
     "LanguageUnsupported": "Jezik spremljen u v1 nije dostupan. Postavljanje počinje na engleskom.",
     "AppearanceMissing": "U v1 nije spremljen izgled.",
