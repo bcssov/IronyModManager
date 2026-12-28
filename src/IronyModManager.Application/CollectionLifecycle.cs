@@ -38,7 +38,9 @@ public sealed record MembershipChange(
     [property: JsonRequired] int[] Positions);
 
 public sealed record CollectionEditResult(CollectionEdit Command, string Status, Guid? Revision = null,
-    string ActiveId = null, string TargetId = null);
+    string ActiveId = null, string TargetId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string Reason = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string Detail = null);
 
 public sealed partial class GameWorkspace
 {
@@ -123,7 +125,7 @@ public sealed partial class GameWorkspace
             () => Context(root, out _).Stamp == command.Stamp && library?.Revision == command.Revision,
             beginCommit, token);
         recoveryRequired = result.RecoveryRequired;
-        if (result.Rows == null) return new(command, result.Status);
+        if (result.Rows == null) return new(command, result.Status, Reason: result.Reason, Detail: result.Detail);
 
         projection = null;
         history.Clear();

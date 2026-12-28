@@ -1317,7 +1317,11 @@ public sealed partial class GameWorkspaceProfileTests : IDisposable
             var game = container.GetInstance<IGameService>().GetSelected();
             var safety = container.GetInstance<IGameStateSafetyService>();
             safety.Lock(game, GameStateLockReason.ConfigurationChanged, "fixture");
-            if (physical) Assert.Equal("blocked", Edit(Intent("delete", copy.CollectionId)).Status);
+            if (physical)
+            {
+                var refused = Edit(Intent("delete", copy.CollectionId));
+                Assert.Equal(("blocked", "locked"), (refused.Status, refused.Reason));
+            }
             var create = Intent("create", copy.CollectionId, "  Clean  ");
             using var late = new System.Threading.CancellationTokenSource();
             var added = Edit(create, late.Cancel);
@@ -1388,6 +1392,7 @@ public sealed partial class GameWorkspaceProfileTests : IDisposable
             null, page.Choices.Single().Id, "delete", null);
         var result = ws.EditCollection(request, null, profile.FullName, () => Assert.False(shared), default);
         Assert.Equal(shared ? "blocked" : "changed", result.Status);
+        Assert.Equal(shared ? ("shared", "Frontier") : default, (result.Reason, result.Detail));
         Assert.Equal(shared, File.Exists(sentinel));
         if (shared) Assert.Equal(before, File.ReadAllBytes(StoreFile));
         else Assert.Equal("empty", ws.BrowseCollections(query, null, default).Selection);
@@ -1792,7 +1797,7 @@ public sealed partial class GameWorkspaceProfileTests : IDisposable
             var game = container.GetInstance<IGameService>().GetSelected();
             var safety = container.GetInstance<IGameStateSafetyService>();
             safety.Lock(game, GameStateLockReason.ConfigurationChanged, "fixture");
-            Assert.Equal("blocked", Edit(ClearHeader()).Status);
+            Assert.Equal(("blocked", "locked"), (Edit(ClearHeader()).Status, Edit(ClearHeader()).Reason));
             Assert.Equal("blocked", Edit(Sort("sortAsc")).Status);
             Assert.Equal("blocked", Edit(Intent([], 1)).Status);
             Assert.Equal("blocked", Edit(Move(2, 1)).Status);

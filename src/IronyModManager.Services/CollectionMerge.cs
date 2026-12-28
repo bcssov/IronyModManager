@@ -35,7 +35,8 @@ public partial class ModCollectionService
     {
         var value = template?.Contains("{Name}") == true && template.Contains("{Merged}")
             ? IronyFormatter.Format(template,new { Name = name, Merged = prefix }) : $"{prefix} {name}";
-        if (string.IsNullOrWhiteSpace(value) || value.Length > 256 || value.Any(char.IsControl)) throw new InvalidDataException();
+        if (string.IsNullOrWhiteSpace(value) || value.Length > 256 || value.Any(char.IsControl))
+            throw new InvalidDataException().Because("name");
         return value;
     }
 
@@ -83,7 +84,8 @@ public partial class ModCollectionService
         var delete = mode == "purgeMerge";
         // Merged archives need descriptor files. Games without them load folders only.
         if (compress && !game.HasDescriptorFiles) throw new InvalidOperationException();
-        if (!source.IsSelected || source.Game != game.Type || gameStateSafetyService.IsLocked(game) ||
+        if (gameStateSafetyService.IsLocked(game)) throw new InvalidOperationException().Because("locked");
+        if (!source.IsSelected || source.Game != game.Type ||
             members.Length != source.Members.Count || members.Length > 50000 ||
             mode is not ("merge" or "compress" or "purgeMerge") ||
             !game.SupportedMergeTypes.HasFlag(compress ? SupportedMergeTypes.Zip : SupportedMergeTypes.Basic))
@@ -91,7 +93,7 @@ public partial class ModCollectionService
         var templates = Templates();
         var name = delete ? source.Name : FormatMergeName(templates[0],prefix,source.Name);
         var old = rows.SingleOrDefault(r=>StringComparer.OrdinalIgnoreCase.Equals(r.Name.Trim(),name.Trim()));
-        if (!delete && old?.CollectionId == source.CollectionId) throw new IOException();
+        if (!delete && old?.CollectionId == source.CollectionId) throw new IOException().Because("sameName", source.Name);
         var row = Create();
         row.CollectionId = old?.CollectionId ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         row.OwnershipId = old?.OwnershipId ?? Guid.NewGuid();
@@ -102,11 +104,12 @@ public partial class ModCollectionService
         row.PatchModEnabled = !compress || source.PatchModEnabled;
         row.IsSelected = true;
         var leaf = delete ? source.MergedFolderName : row.Name.GenerateValidFileName();
-        if (string.IsNullOrEmpty(leaf) || rows.Any(r=>r.CollectionId != row.CollectionId &&
-            string.Equals(r.MergedFolderName,leaf,StringComparison.OrdinalIgnoreCase))) throw new IOException();
+        if (string.IsNullOrEmpty(leaf)) throw new IOException();
+        if (rows.FirstOrDefault(r=>r.CollectionId != row.CollectionId &&
+            string.Equals(r.MergedFolderName,leaf,StringComparison.OrdinalIgnoreCase)) is { } taken) throw new IOException().Because("taken",taken.Name);
         var work = new CollectionPatchWork(profile);
         using var held = work.Lock(game);
-        if (work.Pending) throw new IOException();
+        if (work.Pending) throw new IOException().Because("pending");
         var inputs = new List<MergeInput>();
         var products = new List<Product>();
         var slots = new List<StoredMember>();
@@ -116,14 +119,16 @@ public partial class ModCollectionService
         var copyPatch = compress && patch != null;
         var physical = work.InspectImport(game,row,copyPatch || previousPatch != null,false,Guid.NewGuid(),token);
         var root = physical.Root.Path;
-        if (physical.Key != null && !ExclusivePatch(game,row.CollectionId,physical.Key,Path.Combine(root,physical.Key))) throw new IOException();
+        if (physical.Key != null && !IsExclusivePatch(game,row.CollectionId,physical.Key,Path.Combine(root,physical.Key),out var shared))
+            throw shared == null ? new IOException() : new IOException().Because("shared",shared);
         var folder = Path.Combine(root,leaf);
         // For games without descriptor files this is only the prefix of the member key.
         var registry = game.HasDescriptorFiles ? "mod" : Shared.Constants.JsonModDirectory;
         var ext = registry == "mod" ? ".mod" : ".json";
         var sources = delete ? new List<IMod>() : members.Where(mod=> !mod.IsVirtual).ToList();
-        if (!delete && (sources.Count == 0 || sources.Any(mod=> !mod.IsValid || string.IsNullOrEmpty(mod.FullPath))))
-            throw new InvalidOperationException("sources");
+        if (!delete && sources.Count == 0) throw new InvalidOperationException("sources").Because("empty");
+        if (!delete && sources.Find(mod=> !mod.IsValid || string.IsNullOrEmpty(mod.FullPath)) is { } unusable)
+            throw new InvalidOperationException("sources").Because("mod",unusable.Name);
         // A source that cannot be read is reported as such. Only the output side blames the destination.
         T ReadSources<T>(Func<T> read)
         {
@@ -135,9 +140,16 @@ public partial class ModCollectionService
             foreach (var mod in sources)
             {
                 token.ThrowIfCancellationRequested();
-                new PatchCompatibility().CheckReportRoot(mod.FullPath,false);
-                using var content = Directory.Exists(mod.FullPath) ? Directory.EnumerateFileSystemEntries(mod.FullPath).GetEnumerator() : null;
-                content?.MoveNext();
+                try
+                {
+                    new PatchCompatibility().CheckReportRoot(mod.FullPath,false);
+                    using var content = Directory.Exists(mod.FullPath) ? Directory.EnumerateFileSystemEntries(mod.FullPath).GetEnumerator() : null;
+                    content?.MoveNext();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    throw new InvalidOperationException("sources",ex).Because(ex.SaveProblem() ?? "mod",mod.Name);
+                }
             }
             return true;
         });
@@ -264,16 +276,21 @@ public partial class ModCollectionService
         var keys = new ModKeys();
         bool Replaced(IMod mod) => game.HasDescriptorFiles ? oldFiles.Contains(mod.DescriptorFile) :
             physical.Merge.Old != null && Real(mod) is { } real && keys.SameFolder(real,output);
-        if (inputs.Any(i=>Overlap(PatchCompatibility.Physical(i.Path))) || installed.Any(i=>Overlap(Real(i)) && !Replaced(i)))
-            throw new IOException();
+        if (inputs.Any(i=>Overlap(PatchCompatibility.Physical(i.Path)))) throw new IOException();
+        if (installed.FirstOrDefault(i=>Overlap(Real(i)) && !Replaced(i)) is { } occupant)
+            throw new IOException().Because("occupied",occupant.Name);
         phase("reading");
         var evidence = ReadSources(() => ((IMergePayload)Files).Generate(inputs.ToArray(),game.GameFolders.ToArray(),null,token));
         var patchProof = copyPatch ? work.TreeDigest(patch,token) : null;
         var patchBytes = copyPatch ? Directory.EnumerateFiles(patch,"*",SearchOption.AllDirectories).Sum(p=>new FileInfo(p).Length) : 0;
         // A disk mounted into a folder has no drive letter to ask.
         var drive = Path.GetPathRoot(output);
-        if (!delete && !drive.StartsWith(@"\\?\",StringComparison.Ordinal) && new DriveInfo(drive).AvailableFreeSpace < evidence.Bytes + patchBytes + products.Sum(x=>(long)x.Body.Length+x.Inner.Length))
-            throw new InvalidOperationException("space");
+        if (!delete && !drive.StartsWith(@"\\?\",StringComparison.Ordinal))
+        {
+            var needed = evidence.Bytes + patchBytes + products.Sum(x=>(long)x.Body.Length+x.Inner.Length);
+            var free = new DriveInfo(drive).AvailableFreeSpace;
+            if (free < needed) throw new MergeSpaceException(drive,needed,free);
+        }
         row.Members = slots;
         row.MergedFolderName = leaf;
         var review = new FileReview(mode,source.Name,game.Type,game.Type,row.Name,members.Length,sources.Count,

@@ -499,9 +499,73 @@ public sealed partial class GameWorkspaceProfileTests
         using var linked = new LinkedGame(this, ModDescriptorType.DescriptorMod);
         await linked.Game.Healthy();
         using (Break(linked.Zulu, "denied"))
-            Assert.Equal("sources", Assert.Throws<InvalidOperationException>(() => ReviewMerge(linked.Game)).Message);
+        {
+            var refused = Assert.Throws<InvalidOperationException>(() => ReviewMerge(linked.Game));
+            Assert.Equal("sources", refused.Message);
+            Assert.Equal(("denied", "Zulu"), refused.Cause());
+        }
         Directory.CreateDirectory(Path.Combine(linked.Game.Custom, "Merged_Order"));
-        Assert.ThrowsAny<IOException>(() => ReviewMerge(linked.Game));
+        Assert.Equal(default, Assert.ThrowsAny<IOException>(() => ReviewMerge(linked.Game)).Cause());
+    }
+
+    [Fact]
+    public async Task A_refused_merge_names_the_collection_that_uses_the_folder()
+    {
+        using var linked = new LinkedGame(this, ModDescriptorType.DescriptorMod);
+        var game = linked.Game;
+        var other = game.Get<IModCollection>();
+        other.Game = game.Storage.GetModCollections().Single(c => c.IsSelected).Game;
+        other.Name = "Other";
+        other.MergedFolderName = "Merged_Order";
+        Assert.True(game.Storage.SetModCollections([.. game.Storage.GetModCollections(), other]));
+        await game.Healthy();
+        Assert.Equal(("taken", "Other"), Assert.ThrowsAny<IOException>(() => ReviewMerge(game)).Cause());
+    }
+
+    [Fact]
+    public async Task An_import_separates_the_file_from_the_patch_folder()
+    {
+        using var linked = new LinkedGame(this, ModDescriptorType.DescriptorMod);
+        var game = linked.Game;
+        await game.Healthy();
+        var row = game.Storage.GetModCollections().Single(c => c.IsSelected);
+        PatchOf(game, row);
+        row.PatchModEnabled = true;
+        Assert.True(game.Storage.SetModCollections([row]));
+        game.Restart();
+        await game.Healthy();
+        var file = Path.Combine(profile.FullName, "patch.zip");
+        using (var output = File.Create(file))
+            Assert.True(game.Workspace.ReviewFile(Scope(game), null, profile.FullName, "native", null, null, output, default).Review.Patch);
+        (string, string) Import(string path) => Assert.ThrowsAny<Exception>(() =>
+            game.Workspace.ReviewFile(Scope(game), null, profile.FullName, null, path, row.Name, null, default)).Cause();
+
+        Assert.Equal(("missing", null), Import(Path.Combine(profile.FullName, "gone.zip")));
+        var bad = Path.Combine(profile.FullName, "bad.zip");
+        File.WriteAllText(bad, "not a collection");
+        Assert.Equal(("format", null), Import(bad));
+        using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Equal((OperatingSystem.IsWindows() ? "inUse" : "file", null), Import(file));
+
+        var other = game.Get<IModCollection>();
+        other.Game = row.Game;
+        other.Name = "Other";
+        other.PatchDirectoryName = row.PatchDirectoryName;
+        Assert.True(game.Storage.SetModCollections([.. game.Storage.GetModCollections(), other]));
+        game.Restart();
+        await game.Healthy();
+        Assert.Equal(("shared", "Other"), Import(file));
+    }
+
+    [Fact]
+    public void A_cause_keeps_the_exception_and_falls_back_to_the_system_error()
+    {
+        Assert.Equal(("shared", "Other"), new IOException().Because("shared", "Other").Cause());
+        Assert.Equal(("denied", null), new InvalidOperationException("sources", new UnauthorizedAccessException()).Cause());
+        Assert.Equal(default, new IOException().Cause());
+        Assert.Equal(("inUse", null), new IOException("", unchecked((int)0x80070020)).Cause());
+        var space = new MergeSpaceException("C:", 3, 2);
+        Assert.Equal(("space", "C:", 3L, 2L), (space.Message, space.Disk, space.Needed, space.Free));
     }
 
     [Theory]

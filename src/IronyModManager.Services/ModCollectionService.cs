@@ -709,8 +709,12 @@ namespace IronyModManager.Services
             work.Recover(game, GetAll(), (id, key, path) => ExclusivePatch(game, id, key, path));
         }
 
-        private bool ExclusivePatch(IGame game, string id, string key, string path)
+        private bool ExclusivePatch(IGame game, string id, string key, string path) => IsExclusivePatch(game, id, key, path, out _);
+
+        // Names the other collection only when both certainly use the same folder.
+        private bool IsExclusivePatch(IGame game, string id, string key, string path, out string shared)
         {
+            shared = null;
             var owners = StorageProvider.CollectionLinks().Where(c =>
                 (c.Id != id || c.Game != game.Type) && string.Equals(c.Patch, key, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(c.Merge, key, StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -718,7 +722,12 @@ namespace IronyModManager.Services
             var catalog = GameService.GetWorkspaceGames();
             foreach (var owner in owners)
             {
-                if (owner.Game == game.Type) return false;
+                var name = owner.Id == id ? null : owner.Name;
+                if (owner.Game == game.Type)
+                {
+                    shared = name;
+                    return false;
+                }
                 var other = catalog.Games.FirstOrDefault(e => e.Game.Type == owner.Game)?.Game;
                 if (other == null || string.IsNullOrEmpty(other.UserDirectory)) return false;
                 var parent = PatchCompatibility.Physical(Path.GetDirectoryName(path));
@@ -732,7 +741,10 @@ namespace IronyModManager.Services
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { real = root; }
                     var directory = new DirectoryInfo(real);
                     if (string.Equals(Path.TrimEndingDirectorySeparator(directory.FullName), parent, StringComparison.OrdinalIgnoreCase))
+                    {
+                        shared = name;
                         return false;
+                    }
                     for (var current = directory; current != null; current = current.Parent)
                         if (current.LinkTarget != null) return false;
                 }
@@ -756,7 +768,8 @@ namespace IronyModManager.Services
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
             {
-                result = new(work.Admitted ? "failed" : ex is PatchMismatchException ? "mismatch" : "unavailable");
+                var (reason, detail) = ex.Cause();
+                result = new(work.Admitted ? "failed" : ex is PatchMismatchException ? "mismatch" : "unavailable", Reason: reason, Detail: detail);
             }
             catch (OperationCanceledException)
             {
@@ -821,24 +834,25 @@ namespace IronyModManager.Services
                 string location = null;
                 if (operation != "rename" && !diagnosticRoot)
                     lease = work.Lock(game, operation == "create");
-                bool CanModify() => gameStateSafetyService?.IsLocked(game) == false &&
-                    ExclusivePatch(game, source.CollectionId, checkedKey, location);
+                CollectionEditOutcome Refusal() => gameStateSafetyService?.IsLocked(game) != false ? new("blocked", Reason: "locked") :
+                    IsExclusivePatch(game, source.CollectionId, checkedKey, location, out var shared) ? null :
+                    new("blocked", Reason: shared == null ? null : "shared", Detail: shared);
                 if (operation is "duplicate" or "delete")
                 {
                     checkedKey = CollectionPatch.Leaf(source);
-                    if (catalog.Any(row => row != source && string.Equals(CollectionPatch.Leaf(row), checkedKey,
-                        StringComparison.OrdinalIgnoreCase))) return new("blocked");
+                    if (catalog.FirstOrDefault(row => row != source && string.Equals(CollectionPatch.Leaf(row), checkedKey,
+                        StringComparison.OrdinalIgnoreCase)) is { } sharing) return new("blocked", Reason: "shared", Detail: sharing.Name);
                     if (diagnosticRoot) return new("unavailable");
                     location = work.Find(game, checkedKey);
                     if (location != null)
                     {
-                        if (!CanModify()) return new("blocked");
+                        if (Refusal() is { } refused) return refused;
                         work.Prepare(game, source, newOwner, location, newPatch, newId ?? source.CollectionId, token);
                     }
                     else if (source.OwnershipRoot != null)
                     {
                         // As in v1, a collection can be deleted after its patch folder. An unavailable disk is not a deleted folder.
-                        if (gameStateSafetyService?.IsLocked(game) != false) return new("blocked");
+                        if (gameStateSafetyService?.IsLocked(game) != false) return new("blocked", Reason: "locked");
                         if (operation != "delete" || !work.RootReadable(game, source.OwnershipRoot)) return new("mismatch");
                     }
                 }
@@ -863,7 +877,7 @@ namespace IronyModManager.Services
                 var next = all.Where(c => c.Game == game.Type).OrderBy(c => c.Name, comparer).ToArray();
                 token.ThrowIfCancellationRequested();
                 if (!isCurrent()) return new("stale");
-                if (checkedKey != null && work.Find(game, checkedKey) != location || work.Prepared && !CanModify())
+                if (checkedKey != null && work.Find(game, checkedKey) != location || work.Prepared && Refusal() != null)
                     return new("unavailable");
                 beginCommit();
                 work.Publish();

@@ -53,8 +53,9 @@ public sealed partial class GameWorkspace
         if (command.CollectionId != library.Active?.Info.Id || library.Root != root ||
             scan != null && ((dataset?.Revision ?? 0) != scan || dataset != null && (!dataset.IsGame(game.Abrv) || dataset.Root != root)))
             return new(command, "stale");
-        if (safety.IsLocked(game) || scan != null && dataset is ({ Authoritative: false } or { LockReason: not null }))
-            return new(command, "blocked");
+        if (safety.IsLocked(game) || scan != null && dataset is { LockReason: not null })
+            return new(command, "blocked", Reason: "locked");
+        if (scan != null && dataset is { Authoritative: false }) return new(command, "blocked", Reason: "unchecked");
 
         bool Current()
         {
@@ -74,7 +75,7 @@ public sealed partial class GameWorkspace
             // Resolve builds canonical rows before filtering. Never expand to equivalent siblings.
             var row = projection.Rows[position - 1];
             if (row.Position != position || row.Availability != "missing" || !row.Mod.IsVirtual || row.Id != null)
-                return new(command, "blocked");
+                return new(command, "blocked", Reason: "mod");
         }
         var additions = new List<(IMod Mod, bool Included)>();
         var positions = change?.Positions ?? command.Move?.Positions ?? [];
@@ -108,14 +109,14 @@ public sealed partial class GameWorkspace
             var matches = dataset?.Reviewed(filter, command.Revision, token);
             if (matches == null || scan == null) return new(command, "stale");
             var bulk = command.Operation == "toggleAll";
-            if (bulk && matches.Any(m => m.Id == null)) return new(command, "blocked");
+            if (bulk && matches.Any(m => m.Id == null)) return new(command, "blocked", Reason: "ambiguous");
             if (!bulk)
             {
                 var byId = matches.Where(m => m.Id != null).ToDictionary(m => m.Id);
                 if (change.InstalledIds.Any(id => !byId.ContainsKey(id))) return new(command, "stale");
                 matches = change.InstalledIds.Select(id => byId[id]).ToArray();
             }
-            if (matches.Any(m => m.Mod.Game != game.Type)) return new(command, "blocked");
+            if (matches.Any(m => m.Mod.Game != game.Type)) return new(command, "blocked", Reason: "mod");
             var remove = bulk ? matches.All(m => projection.Included.Contains(m.Id)) : command.Operation == "uncheck";
             if (remove)
             {
@@ -136,12 +137,13 @@ public sealed partial class GameWorkspace
                 token.ThrowIfCancellationRequested();
                 if (string.IsNullOrWhiteSpace(mod.DescriptorFile)) continue;
                 var id = DescriptorId(game.Type, mod.DescriptorFile);
-                if (wanted.Contains(id) && !resolved.TryAdd(id, mod)) return new(command, "blocked");
+                if (wanted.Contains(id) && !resolved.TryAdd(id, mod)) return new(command, "blocked", Reason: "ambiguous");
             }
             foreach (var id in change.InstalledIds)
             {
                 if (!resolved.TryGetValue(id, out var mod)) return new(command, "stale");
-                if (!mod.IsValid || mod.IsVirtual || mod.Game != game.Type) return new(command, "blocked");
+                if (!mod.IsValid || mod.IsVirtual || mod.Game != game.Type)
+                    return new(command, "blocked", Reason: "mod", Detail: mod.Name);
                 additions.Add((mod, projection.Included.Contains(id)));
             }
         }
@@ -159,6 +161,6 @@ public sealed partial class GameWorkspace
         }
         return result.Status is "changed" or "unchanged"
             ? new(command, result.Status, library.Revision, command.ActiveId, command.CollectionId)
-            : new(command, result.Status);
+            : new(command, result.Status, Reason: result.Reason, Detail: result.Detail);
     }
 }
