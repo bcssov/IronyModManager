@@ -13,7 +13,7 @@
     "Order": "Irony v2 · Order and member data only",
     "Standard": "Irony v2 · Order and patch if present",
     "Whole": "Irony v2 · Order, patch if present and mod files",
-    "External": "Launcher JSON includes remote mods in order. Local files, patch and history are omitted.",
+    "External": "The launcher JSON contains the Steam and Paradox mods in order. Local files, the patch and the history are not included.",
     "Replace": "Replace and activate",
     "Resolved": "Resolved",
     "Install": "Install local mods and descriptors",
@@ -173,7 +173,7 @@
   },
   "FatalError": {
     "Message": "Unhandled error occurred. App will close automatically.",
-    "MessageWithLastError": "Unhandled error occurred. Please use this information to file a bug report:{NewLine}{NewLine}{Message}",
+    "MessageWithLastError": "An unexpected error occurred. Include this information in your bug report:{NewLine}{NewLine}{Message}",
     "Title": "Error",
     "Header": "Fatal Error"
   },
@@ -319,7 +319,7 @@
     "ImportFromClipboard": {
       "Title": "Import Mod Order From Clipboard",
       "PromptTitle": "Overwrite Mod Order?",
-      "PromptMessage": "This will overwrite your mod collection mod order and mod selection. Proceed?"
+      "PromptMessage": "This will replace the mod order and the selected mods in your collection. Continue?"
     },
     "FileHash": {
       "ExportCollection": "Export Collection Hashes",
@@ -418,7 +418,7 @@
   "Mod_Actions": {
     "Started": "Game process started",
     "Loss": "Refreshing before launch will delete these descriptors without a replacement. Continue?",
-    "Written": "Launcher files written",
+    "Written": "Launcher files written:",
     "Partial": "Some files may have changed. Check the launcher files and refresh before retrying.",
     "Failed": "Check the game folder, patch ownership and launcher databases. Close the launcher and try again.",
     "Arguments": "Launch arguments",
@@ -520,7 +520,7 @@
       "Redo": "Redo",
       "Editor": "External Merge",
       "ReadonlyEditor": "External Compare",
-      "ToggleCompare": "Toggle Diff Compare Mode"
+      "ToggleCompare": "Change the comparison mode"
     },
     "EditorContextMenu": {
       "Copy": "Copy",
@@ -616,9 +616,9 @@
     },
     "ResetWarning": {
       "Title": "Conflicts Reset",
-      "AnalyzeModeAll": "Some conflicts will be reset if Conflict Solver is run due to mod changes. These are resolved conflicts which will be reset:{NewLine}{NewLine}{ListOfConflictsResolved}{NewLine}These are ignored conflicts which will be reset:{NewLine}{NewLine}{ListOfConflictsIgnored}",
-      "AnalyzeModeResolvedOnly": "Some conflicts will be reset if Conflict Solver is run due to mod changes. These are resolved conflicts which will be reset:{NewLine}{NewLine}{ListOfConflictsResolved}",
-      "AnalyzeModeIgnoredOnly": "Some conflicts will be reset if Conflict Solver is run due to mod changes. These are ignored conflicts which will be reset:{NewLine}{NewLine}{ListOfConflictsIgnored}",
+      "AnalyzeModeAll": "Some mods changed. If you run the Conflict Solver, some conflicts will be reset. These are resolved conflicts which will be reset:{NewLine}{NewLine}{ListOfConflictsResolved}{NewLine}These are ignored conflicts which will be reset:{NewLine}{NewLine}{ListOfConflictsIgnored}",
+      "AnalyzeModeResolvedOnly": "Some mods changed. If you run the Conflict Solver, some conflicts will be reset. These are resolved conflicts which will be reset:{NewLine}{NewLine}{ListOfConflictsResolved}",
+      "AnalyzeModeIgnoredOnly": "Some mods changed. If you run the Conflict Solver, some conflicts will be reset. These are ignored conflicts which will be reset:{NewLine}{NewLine}{ListOfConflictsIgnored}",
       "RegularModeAll": "Some conflicts were reset due to mod changes. These were reset resolved conflicts:{NewLine}{NewLine}{ListOfConflictsResolved}{NewLine}These were reset ignored conflicts:{NewLine}{NewLine}{ListOfConflictsIgnored}",
       "RegularModeResolvedOnly": "Some conflicts were reset due to mod changes. These were reset resolved conflicts:{NewLine}{NewLine}{ListOfConflictsResolved}",
       "RegularModeIgnoredOnly": "Some conflicts were reset due to mod changes. These were reset ignored conflicts:{NewLine}{NewLine}{ListOfConflictsIgnored}",
@@ -651,7 +651,7 @@
       "EditorExecutable": "Editor Executable",
       "EditorArgs": "Editor Args",
       "EditorArgsPlaceholder": "Example: leftFile:{Left} rightFile:{Right}",
-      "Test": "Test Configuration",
+      "Test": "Test the settings",
       "TestLeft": "faucibus purus in massa tempor, nec feugiat nisl pretium fusce",
       "TestRight": "faucibus purus in massa tempor nec feugiat nisl pretium fusce"
     },
@@ -670,7 +670,7 @@
       "AllowedLanguages": "Allowed Languages",
       "Colors": "New Diff Viewer Colors",
       "ConflictSolverDeletedLineColor": "Deleted Line",
-      "ConflictSolverImaginaryLineColor": "Imaginary Line",
+      "ConflictSolverImaginaryLineColor": "Filler line",
       "ConflictSolverInsertedLineColor": "Inserted Line",
       "ConflictSolverModifiedLineColor": "Modified Line"
     },
@@ -803,7 +803,7 @@
     },
     "ConflictSolverUpdate": {
       "Title": "Conflict Solver Updates",
-      "Message": "Load order or some mods have been updated. In case of no conflicts just navigate back. Some automatic fixes are applied."
+      "Message": "The load order or some mods changed. If there are no conflicts, go back. Some automatic fixes are applied."
     },
     "NoUpdatesAvailable": {
       "Title": "No Updates",
@@ -843,7 +843,7 @@
     },
     "FileSystemSafetyLock": {
       "Title": "Game state locked for safety",
-      "Message": "Irony cannot trust the current filesystem or mod state for this game. Modifying operations are disabled for safety. Fix the unavailable provider or permissions and restart Irony, or choose a different user/custom mod directory. A changed directory is validated before operations resume."
+      "Message": "Irony cannot trust the current filesystem or mod state for this game. Modifying operations are disabled for safety. Make the folder available again or correct its permissions and restart Irony, or choose a different user/custom mod directory. A changed directory is validated before operations resume."
     }
   },
   "Mod_Alias": {
@@ -867,7 +867,7 @@
     "Changed": "Target unavailable or changed. Reopen the menu.",
     "NoModActions": "No actions available for this mod.",
     "SavedPath": "Copy saved path",
-    "Unconfirmed": "Dispatch unconfirmed. Check before trying again.",
+    "Unconfirmed": "Irony does not know if the action succeeded. Check before trying again.",
     "OpenInSteam": "Open In Steam",
     "Open": "Open Mod Url",
     "Copy": "Copy Mod Url",
@@ -914,9 +914,9 @@
     "NotAchievementCompatible": "Mod is not achievement compatible."
   },
   "ModSource": {
-    "Paradox": "Mod source is from Paradox Interactive",
-    "Steam": "Mod source is from Steam",
-    "Local": "Mod source is Local"
+    "Paradox": "Mod source: Paradox Interactive",
+    "Steam": "Mod source: Steam",
+    "Local": "Mod source: Local"
   },
   "Sorting": {
     "Sort_A_Z": "↑",
