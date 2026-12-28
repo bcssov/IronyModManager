@@ -1113,6 +1113,7 @@
     "ChangeFolder": "Promijeni mapu",
     "Unlocked": "Provjera mapa je dovršena. Igra je otključana.",
     "NotAdded": "Igra je otključana, ali Irony nije mogao sam dodati sve nove modove.",
+    "SomeNotAdded": "Irony nije mogao sam dodati sve nove modove.",
     "Checking": "Irony provjerava novu mapu i njezine modove. Ostale postavke možeš mijenjati kad provjera završi."
   },
   "Install_Notes": {

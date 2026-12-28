@@ -1113,6 +1113,7 @@
     "ChangeFolder": "Changer de dossier",
     "Unlocked": "La vérification des dossiers est terminée. Le jeu est déverrouillé.",
     "NotAdded": "Le jeu est déverrouillé, mais Irony n’a pas pu ajouter lui-même tous les nouveaux mods.",
+    "SomeNotAdded": "Irony n’a pas pu ajouter lui-même tous les nouveaux mods.",
     "Checking": "Irony vérifie le nouveau dossier et ses mods. Vous pourrez modifier les autres paramètres une fois la vérification terminée."
   },
   "Install_Notes": {

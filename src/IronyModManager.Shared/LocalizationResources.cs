@@ -1379,6 +1379,7 @@ namespace IronyModManager.Shared
             public const string ChangeFolder = Prefix + "ChangeFolder";
             public const string Unlocked = Prefix + "Unlocked";
             public const string NotAdded = Prefix + "NotAdded";
+            public const string SomeNotAdded = Prefix + "SomeNotAdded";
             public const string Checking = Prefix + "Checking";
         }
         public static class Install_Notes

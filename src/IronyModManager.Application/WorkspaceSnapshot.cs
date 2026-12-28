@@ -12,7 +12,7 @@ namespace IronyModManager.Application;
 public sealed record WorkspaceSnapshot(Guid WorkspaceId, long Revision, string ActiveGameId, string Selection,
     string GameId, WorkspaceConfiguration Configuration, string LockReason, WorkspaceDiscovery Discovery,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string LockFolder = null,
-    // The game is unlocked, but its new or changed mods could not be registered automatically.
+    // The game is not locked, but its new or changed mods could not be registered automatically.
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool InstallRefused = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InstallNote InstallNote = null);
 
@@ -72,6 +72,9 @@ public sealed partial class GameWorkspace
         if (configurationLock != null && safety.IsCurrentRevalidation(game, configurationLock))
             recheck = true;
         var check = beginCommit != null && refresh && eligible ? TakeFolderCheck(game, configurationLock) : null;
+        // The start, another game and Refresh add new mods first, as in v1. A locked game writes nothing.
+        var register = check != null || beginCommit != null && refresh && eligible && configurationLock == null &&
+            catalogProfile != null && game.HasDescriptorFiles;
         var refused = false;
         InstallNote note = null;
 
@@ -119,9 +122,9 @@ public sealed partial class GameWorkspace
         if (refresh && eligible)
         {
             PrepareDiscovery(game);
-            if (check != null)
-                (scanned, refused, note) = await CheckFoldersAsync(game, root, check, generation, preparationStamp, beginCommit, token);
-            var result = scanned = check != null ? scanned : catalogProfile != null
+            if (register)
+                (scanned, refused, note) = await RegisterModsAsync(game, root, check, generation, preparationStamp, beginCommit, token);
+            var result = scanned = register ? scanned : catalogProfile != null
                 ? await mods.InspectCatalogAsync(game, catalogProfile, recheck, token)
                 : recheck ? await mods.RecheckSourcesAsync(game) : await mods.RefreshInstalledModsReadOnlyAsync(game);
             token.ThrowIfCancellationRequested();

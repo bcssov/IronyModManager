@@ -1112,6 +1112,7 @@
     "ChangeFolder": "更改目录",
     "Unlocked": "目录检查已完成。游戏已解锁。",
     "NotAdded": "游戏已解锁，但 Irony 无法自行添加所有新模组。",
+    "SomeNotAdded": "Irony 无法自行添加所有新模组。",
     "Checking": "Irony 正在检查新文件夹及其模组。检查完成后即可更改其他设置。"
   },
   "Install_Notes": {

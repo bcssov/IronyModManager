@@ -1113,6 +1113,7 @@
     "ChangeFolder": "Ordner ändern",
     "Unlocked": "Die Prüfung der Ordner ist abgeschlossen. Das Spiel ist entsperrt.",
     "NotAdded": "Das Spiel ist entsperrt, aber Irony konnte nicht alle neuen Mods selbst hinzufügen.",
+    "SomeNotAdded": "Irony konnte nicht alle neuen Mods selbst hinzufügen.",
     "Checking": "Irony prüft den neuen Ordner und seine Mods. Andere Einstellungen kannst du danach ändern."
   },
   "Install_Notes": {

@@ -34,9 +34,18 @@ public partial class ModService
         string subject = null, reason = null;
         var duplicates = new List<DuplicateMod>();
         var skipped = new List<string>();
-        InstallNote Note() => reason == null && skipped.Count == 0 && duplicates.Count == 0 ? null :
-            new(reason != null ? Short(subject) : skipped.Count > 0 ? Short(string.Join(", ", skipped)) : null,
-                reason ?? (skipped.Count > 0 ? "protected" : null), duplicates.Take(50).ToArray(), duplicates.Count);
+        // Only an installation that deletes nothing and has no folder to release goes on after a mod that fails.
+        var eachMod = delete.Length == 0 && package == null && revalidationLock == null;
+        var left = new List<SkippedMod>();
+        var invalid = new List<string>();
+        InstallNote Note()
+        {
+            if (reason == null && skipped.Count == 0 && duplicates.Count == 0 && left.Count == 0 && invalid.Count == 0) return null;
+            return new(reason != null ? Short(subject) : skipped.Count > 0 ? Short(string.Join(", ", skipped)) : null,
+                reason ?? (skipped.Count > 0 ? "protected" : null), duplicates.Take(50).ToArray(), duplicates.Count,
+                left.Count == 0 ? null : left.Take(50).ToArray(), left.Count,
+                invalid.Count == 0 ? null : invalid.Take(50).ToArray(), invalid.Count);
+        }
         static string Short(string text) => text is { Length: > 512 } ? text[..512] : text;
         if (scan is not SourceCensus census) return report with { Note = new(Reason: "changed") };
         if (delete.FirstOrDefault(m => m.IsVirtual || IsPatchModInternal(m)) is { } fixture) return report with { Note = new(Short(fixture.Name), "protected") };
@@ -52,7 +61,26 @@ public partial class ModService
             Require(current() && (revalidationLock == null ? !gameStateSafetyService.IsLocked(game) :
                 gameStateSafetyService.IsCurrentRevalidation(game, revalidationLock)) && census.RootsCurrent(game));
         }
+        // Names the mod and goes on, unless the whole installation has lost its basis.
+        bool Leave(Exception error, string name)
+        {
+            if (!eachMod || error is OutOfMemoryException || token.IsCancellationRequested) return false;
+            var why = reason ?? (IsAccess(error) ? "access" : "blocked");
+            try
+            {
+                reason = null;
+                Check();
+            }
+            catch (PatchCompatibilityException) { return false; }
+            logger.Error(error);
+            left.Add(new(Short(name), why));
+            return true;
+        }
+        bool IsAccess(Exception error) => fileSystemStateProbe.IsFileSystemAccessFailure(
+            error is PatchCompatibilityException ? error.InnerException : error);
 
+        // The mods that wait to be written. A refusal of the whole installation concerns each of them.
+        var waiting = new List<string>();
         try
         {
             using var mutex = modReadLock.Lock(token);
@@ -67,7 +95,15 @@ public partial class ModService
                 IsProton = !string.IsNullOrWhiteSpace(game.LinuxProtonVersion), SteamAppId = game.SteamAppId };
             var roots = new[] { directory, Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory), GetModDirectoryRootPath(game) }
                 .Distinct(comparer).Select(x => new PatchTarget(x, null, GameData: game.UserDirectory)).ToArray();
-            using var scope = guard.Acquire(roots);
+            IDisposable held = null;
+            Exception refused = null;
+            try { held = guard.Acquire(roots); }
+            catch (Exception ex) when (eachMod && ex is not (OutOfMemoryException or OperationCanceledException))
+            {
+                // Without the guard nothing is written. The read still finds out whether a mod is new, and which one.
+                refused = ex;
+            }
+            using var scope = held;
             var sources = new List<IModInstallationResult>();
             var discovered = new HashSet<string>(StringComparer.Ordinal);
             void Discover(string root, ModSource kind)
@@ -78,9 +114,9 @@ public partial class ModService
                 Require(probe.Present);
                 // Two names of one folder hold the same mods.
                 if (!discovered.Add(probe.Identity)) return;
-                guard.VerifyDescriptorSource(root);
+                if (refused == null) guard.VerifyDescriptorSource(root);
                 // The folders are read in parallel. Sorted, the first one found is always the same.
-                sources.AddRange(GetAllModDescriptors(root, kind, game.ModDescriptorType, game.Type, args, true).OrderBy(x => x.Path, StringComparer.Ordinal));
+                sources.AddRange(GetAllModDescriptors(root, kind, game.ModDescriptorType, game.Type, args, !eachMod, eachMod).OrderBy(x => x.Path, StringComparer.Ordinal));
                 Require(sources.Count <= 50000, "blocked");
             }
             Discover(Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory), ModSource.Local);
@@ -92,6 +128,10 @@ public partial class ModService
                 sources.RemoveAll(x => x.Mod == null || !wanted.Contains(PatchCompatibility.Physical(x.Mod.FullPath)));
                 Require(sources.Count == package.Length && wanted.SetEquals(sources.Select(x => PatchCompatibility.Physical(x.Mod.FullPath))));
             }
+
+            // A folder that went away during the read looks like many damaged mods.
+            if (eachMod) Check();
+            invalid.AddRange(sources.Where(x => x.Invalid).Select(x => x.Path).Distinct(comparer).Order(StringComparer.Ordinal));
 
             string PathOf(IMod mod)
             {
@@ -122,13 +162,25 @@ public partial class ModService
             bool OfPatch(IFileInfo file) =>
                 IsPatchModInternal(ModParser.Parse(file.Content, MapDescriptorModType(game.ModDescriptorType), args).Name);
 
+            var failed = false;
             var writes = new Dictionary<string, IMod>(comparer);
             var unchanged = 0;
-            foreach (var group in sources.GroupBy(x => x.ParentDirectory)
-                .SelectMany(g => g.Where(x => !x.IsFile || g.All(y => y.IsFile)))
-                .Where(x => x.Mod != null).GroupBy(x => PathOf(x.Mod), comparer))
+            var found = new List<(IModInstallationResult Source, string Path)>();
+            foreach (var source in sources.GroupBy(x => x.ParentDirectory)
+                .SelectMany(g => g.Where(x => !x.IsFile || g.All(y => y.IsFile))).Where(x => x.Mod != null))
+            {
+                try { found.Add((source, PathOf(source.Mod))); }
+                catch (Exception ex) when (Leave(ex, Subject(source.Mod))) { }
+            }
+            foreach (var group in found.GroupBy(x => x.Path, x => x.Source, comparer))
             {
                 token.ThrowIfCancellationRequested();
+                try { Choose(group); }
+                catch (Exception ex) when (Leave(ex, Subject(group.First().Mod))) { }
+            }
+
+            void Choose(IGrouping<string, IModInstallationResult> group)
+            {
                 var path = group.Key;
                 old.TryGetValue(path, out var before);
                 if (package != null) Require(before == null && !live.ContainsKey(path));
@@ -146,22 +198,45 @@ public partial class ModService
                 // found. In v1 the choice could change with every check. Here a valid descriptor keeps its copy.
                 var copies = group.Select(x => x.Mod).ToArray();
                 var registered = before is { IsValid: true } ? before.FullPath : null;
+                // The copy in use cannot be read now. That is no reason to change to another one.
+                if (eachMod && registered != null && invalid.Any(x => Same(registered, x))) return;
                 var candidate = (registered == null ? null : copies.FirstOrDefault(m => Same(registered, m.FullPath))) ??
                     group.FirstOrDefault(x => workshop.Length > 0 && x.Path.StartsWith(
                         Path.TrimEndingDirectorySeparator(workshop[0]) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))?.Mod ?? copies[0];
-                if (IsPatchModInternal(candidate)) continue;
+                if (IsPatchModInternal(candidate)) return;
                 subject = Subject(candidate);
                 var ignored = copies.Select(m => m.FullPath).Append(registered).Where(x => x != null && !Same(x, candidate.FullPath))
                     .Distinct(comparer).ToArray();
                 if (ignored.Length > 0) duplicates.Add(new(Short(subject), candidate.FullPath, ignored.Take(8).ToArray()));
-                if (AreModDefinitionsEquivalent(existing, candidate)) { unchanged++; continue; }
+                if (AreModDefinitionsEquivalent(existing, candidate)) { unchanged++; return; }
                 // The file belongs to a patch of Irony. Only this mod stays out.
-                if (before != null ? IsPatchModInternal(before) : live.TryGetValue(path, out var file) && OfPatch(file)) { skipped.Add(subject); continue; }
+                if (before != null ? IsPatchModInternal(before) : live.TryGetValue(path, out var file) && OfPatch(file))
+                {
+                    skipped.Add(subject);
+                    if (eachMod) left.Add(new(Short(subject), "protected"));
+                    return;
+                }
                 writes.Add(path, candidate);
             }
 
             if (package != null) Require(writes.Count == package.Length);
+            void Unprotected(params IMod[] mods) => Require(!GetDescriptorPatchTargets(game, mods).Any(t => t.RequireAbsent), "protected");
+            if (eachMod)
+            {
+                try { Unprotected([.. writes.Values]); }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    reason = null;
+                    foreach (var (path, mod) in writes.ToArray())
+                    {
+                        try { Unprotected(mod); }
+                        catch (Exception error) when (Leave(error, Subject(mod))) { writes.Remove(path); }
+                    }
+                }
+            }
+            waiting.AddRange(writes.Values.Select(Subject));
             subject = directory;
+            if (refused != null && writes.Count > 0) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(refused);
             var affected = delete.Concat(writes.Values).Concat(writes.Keys.Where(old.ContainsKey).Select(k => old[k])).ToArray();
             var targets = GetDescriptorPatchTargets(game, affected).ToList();
             if (json)
@@ -181,6 +256,12 @@ public partial class ModService
             foreach (var path in remove.Union(writes.Keys, comparer).Order(StringComparer.Ordinal))
             {
                 token.ThrowIfCancellationRequested();
+                try { Prepare(path); }
+                catch (Exception ex) when (Leave(ex, subject)) { waiting.Remove(subject); }
+            }
+
+            void Prepare(string path)
+            {
                 old.TryGetValue(path, out var before);
                 writes.TryGetValue(path, out var after);
                 subject = Subject(after ?? before);
@@ -208,9 +289,16 @@ public partial class ModService
                     {
                         Mod = after, DescriptorType = MapDescriptorType(game.ModDescriptorType)
                     }, buffer).GetAwaiter().GetResult(), "blocked");
-                    bytes += buffer.Length;
-                    Require(buffer.Length is > 0 and <= 4194304 && bytes <= 67108864, "blocked");
+                    Require(buffer.Length is > 0 and <= 4194304 && bytes + buffer.Length <= 67108864, "blocked");
                     content = buffer.ToArray();
+                    // Some descriptors never read back as they were written. The same bytes need no write.
+                    if (eachMod && proof?.Digest == Convert.ToHexString(SHA256.HashData(content)))
+                    {
+                        unchanged++;
+                        waiting.Remove(subject);
+                        return;
+                    }
+                    bytes += buffer.Length;
                 }
                 files.Add(new(path, before, after, remove.Contains(path), proof, flags, content,
                     flags.HasFlag(FileAttributes.ReadOnly) || after != null && CheckIfModShouldBeLocked(game, after), source));
@@ -223,7 +311,7 @@ public partial class ModService
                 Output = f.Bytes == null ? null : Convert.ToHexString(SHA256.HashData(f.Bytes))
             }))));
             var create = files.Count(f => f.After != null && (f.Before == null || f.Delete));
-            report = new("planned", evidence, remove.Count, create, writes.Count - create,
+            report = new("planned", evidence, remove.Count, create, files.Count(f => f.After != null) - create,
                 files.Count(f => f.Delete && f.After == null), Unchanged: unchanged,
                 Losses: files.Where(f => f.Delete && f.After == null).Select(f => Path.GetFileName(f.Path)).ToArray(), Note: Note());
             if (confirmation == null) return report;
@@ -260,14 +348,21 @@ public partial class ModService
             progress("installing");
             foreach (var file in files.Where(f => f.After != null))
             {
-                Validate(file);
-                attempted = true;
-                var prior = file.Delete ? null : file.Proof;
-                DescriptorPin.Publish(file.Path, prior, file.Flags, file.Bytes, file.Locked);
-                report = prior == null ? report with { Created = report.Created + 1 } : report with { Updated = report.Updated + 1 };
+                try
+                {
+                    Validate(file);
+                    attempted = true;
+                    var prior = file.Delete ? null : file.Proof;
+                    DescriptorPin.Publish(file.Path, prior, file.Flags, file.Bytes, file.Locked);
+                    report = prior == null ? report with { Created = report.Created + 1 } : report with { Updated = report.Updated + 1 };
+                }
+                catch (Exception ex) when (Leave(ex, subject)) { failed = true; }
                 attempted = false;
+                waiting.Remove(subject);
             }
-            return report with { Status = report.WithoutReplacement == 0 ? "complete" : "missing" };
+            // The planned note does not know the mods that failed while they were written.
+            if (failed) report = report with { Note = Note() };
+            return report with { Status = failed ? "failed" : report.WithoutReplacement == 0 ? "complete" : "missing" };
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -283,6 +378,7 @@ public partial class ModService
                 report.Status == "planned" ? GameStateLockReason.WriteAccessFailure : GameStateLockReason.DiscoveryUnavailable;
             var access = AccessFailure(ex);
             reason ??= access != null || ex is IOException and not PatchCompatibilityException or UnauthorizedAccessException ? "access" : "blocked";
+            if (eachMod) left.AddRange(waiting.Select(name => new SkippedMod(Short(name), reason)));
             return report with { Status = attempted ? "uncertain" : report.Status == "planned" ? "failed" : "refused",
                 Problem = problem, Note = Note(), AccessFailure = access };
         }

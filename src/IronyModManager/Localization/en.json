@@ -1113,6 +1113,7 @@
     "ChangeFolder": "Change folder",
     "Unlocked": "The folder check is complete. The game is unlocked.",
     "NotAdded": "The game is unlocked, but Irony could not add all new mods by itself.",
+    "SomeNotAdded": "Irony could not add all new mods by itself.",
     "Checking": "Irony is checking the new folder and its mods. You can change other settings when this is finished."
   },
   "Install_Notes": {
