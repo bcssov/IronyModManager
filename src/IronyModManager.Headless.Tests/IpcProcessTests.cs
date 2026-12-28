@@ -1510,8 +1510,12 @@ public sealed class IpcSessionTests : EngineProcess
             var answer = await Result("collections.edit", edit);
             Assert.Equal("changed", answer.GetProperty("status").GetString());
             Assert.Equal(answer.GetRawText(), (await Result("collections.result", edit)).GetRawText());
-            for (var i = 0; i < 100 && !File.Exists(path); i++) await Task.Delay(5);
-            journal = File.ReadAllBytes(path);
+            // The engine can still write the file when it appears.
+            for (var i = 0; ; i++)
+            {
+                try { journal = File.ReadAllBytes(path); break; }
+                catch (IOException) when (i < 400) { await Task.Delay(5); }
+            }
             Assert.Equal(prior, File.ReadAllBytes(StoreFile));
             // IpcChild.DisposeAsync kills this owned process without shutdown.
         }
