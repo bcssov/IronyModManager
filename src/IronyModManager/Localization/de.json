@@ -4,23 +4,23 @@
     "ReplaceFiles": "Diese Dateien werden ersetzt. Dies lässt sich in der Sammlung nicht rückgängig machen.",
     "RemoveFiles": "Diese Dateien und die Sammlung werden gelöscht. Dies lässt sich in der Sammlung nicht rückgängig machen.",
     "Validate": "Erzeugte Dateien werden geprüft…",
-    "Ownership": "Ziel oder Eigentümer nicht verifizierbar. Prüfe gleiche Namen, geänderte Dateien und geöffnete Archive.",
-    "Mismatch": "Der Ordner des Patches oder des zusammengeführten Mods fehlt oder passt nicht zu dieser Sammlung. Stelle den zugehörigen Ordner wieder her oder importiere einen früheren Export als neue Sammlung.",
+    "Ownership": "Irony kann das Ziel oder seine Zugehörigkeit nicht prüfen. Prüfe gleiche Namen, geänderte Dateien und geöffnete Archive.",
+    "Mismatch": "Der Ordner des Patches oder der zusammengeführten Mod fehlt oder passt nicht zu dieser Sammlung. Stelle den zugehörigen Ordner wieder her oder importiere einen früheren Export als neue Sammlung.",
     "NotPacked": "Ohne die Dateien nicht verfügbarer Mods gespeichert. Diese Mods bleiben in der Sammlungsliste:",
     "NoSources": "Keine lesbaren Mods. Prüfe die Quelldateien und aktualisiere die Ansicht.",
     "Compressing": "Mods werden komprimiert…",
     "Files": "Sammlungsdatei",
-    "Order": "Irony v2 · Nur Reihenfolge und Mitgliedsdaten",
+    "Order": "Irony v2 · Nur Reihenfolge und Mod-Daten",
     "Standard": "Irony v2 · Reihenfolge und ggf. Patch",
-    "Whole": "Irony v2 · Reihenfolge, ggf. Patch und Moddateien",
-    "External": "Launcher-JSON enthält die Reihenfolge der Online-Mods. Lokale Dateien, Patch und historische Daten entfallen.",
+    "Whole": "Irony v2 · Reihenfolge, ggf. Patch und Mod-Dateien",
+    "External": "Die JSON-Datei des Launchers enthält die Steam- und Paradox-Mods in ihrer Reihenfolge. Lokale Dateien, Patch und Verlauf sind nicht enthalten.",
     "Replace": "Ersetzen und aktivieren",
     "Resolved": "Zugeordnet",
     "Install": "Lokale Mods und Deskriptoren installieren",
     "NoPatch": "Kein Patch im Archiv",
     "Wrong": "Die Quelle gehört zu einem anderen Spiel.",
-    "Failed": "Format, Berechtigungen, Ziel und Patch-Zuordnung prüfen.",
-    "Partial": "Sammlung gespeichert. Deskriptoren unvollständig installiert. Aktualisieren und installierte Mods prüfen.",
+    "Failed": "Prüfe Format, Berechtigungen, Ziel und ob der Patch zu dieser Sammlung gehört.",
+    "Partial": "Sammlung gespeichert, aber nicht alle Deskriptoren wurden installiert. Aktualisiere und prüfe die installierten Mods.",
     "Done": "Sammlung gespeichert und aktiviert",
     "Omitted": "Ausgelassen",
     "Target": "Zielname (optional)",
@@ -34,10 +34,10 @@
     "Ambiguous": "Mehrdeutiger Vergleich",
     "Invalid": "Ungültiger oder nicht unterstützter Bericht",
     "Failed": "Berichtsvorgang fehlgeschlagen",
-    "Scope": "Quellen prüfen",
-    "Hashing": "Inhalte hashen",
-    "Comparing": "Berichte vergleichen",
-    "Writing": "Bericht vorbereiten",
+    "Scope": "Quellen werden geprüft",
+    "Hashing": "Hashes der Inhalte werden berechnet",
+    "Comparing": "Berichte werden verglichen",
+    "Writing": "Bericht wird vorbereitet",
     "Groups": "Gruppen",
     "Files": "Dateien",
     "Excluded": "Ausgelassene Platzhalter",
@@ -53,18 +53,18 @@
     "TooLarge": "Text zu groß für die Zwischenablage"
   },
   "ClipboardOrder": {
-    "Replace": "Sammlung in dieser Reihenfolge ersetzen? Ausgelassene Einträge werden entfernt. Es werden keine Deskriptoren installiert.",
+    "Replace": "Sammlung durch diese Reihenfolge ersetzen? Ausgelassene Mods werden entfernt. Es werden keine Deskriptoren installiert.",
     "Entries": "Einträge",
     "Added": "Hinzugefügt",
     "Removed": "Entfernt",
     "Moved": "Position geändert",
-    "Historical": "Historisch",
+    "Historical": "Aus dem Verlauf",
     "Repeated": "Wiederholt",
     "Unknown": "Unbekannt oder nicht verfügbar",
     "Ambiguous": "Mehrdeutig",
-    "Resolve": "Unbekannte oder mehrdeutige Einträge bleiben als deaktivierte Platzhalter nur mit Namen erhalten. Ihnen wird kein installierter Mod zugeordnet.",
-    "Invalid": "Dieses Zwischenablageformat oder diese Sammlung kann nicht verwendet werden. Namen, Metadaten und Größe prüfen.",
-    "Failed": "Zwischenablage nicht verfügbar.",
+    "Resolve": "Unbekannte oder mehrdeutige Einträge bleiben als deaktivierte Platzhalter nur mit Namen erhalten. Ihnen wird keine installierte Mod zugeordnet.",
+    "Invalid": "Irony kann dieses Format oder diese Sammlung aus der Zwischenablage nicht verwenden. Prüfe Namen, Metadaten und Größe.",
+    "Failed": "Aktion mit der Zwischenablage fehlgeschlagen.",
     "Imported": "Reihenfolge importiert."
   },
   "CollectionBrowser": {
@@ -74,26 +74,26 @@
     "InvalidPosition": "Gib eine gültige Position in der Ladereihenfolge ein.",
     "PickMember": "Zum Entfernen oder Verschieben auswählen",
     "SortAndSave": "Gesamte Sammlung nach Mod-Namen sortieren und speichern",
-    "CustomOrder": "Benutzerdefiniert",
-    "Working": "Änderungen im Speicher",
+    "CustomOrder": "Eigene",
+    "Working": "Änderungen im Arbeitsspeicher",
     "Checkpoint": "Wiederherstellungskopie bereit",
-    "RetrySave": "Speichern fehlgeschlagen. Änderungen sind im Speicher. Erneut speichern.",
+    "RetrySave": "Speichern fehlgeschlagen. Die Änderungen bleiben im Arbeitsspeicher. Versuche es erneut.",
     "OrderUnchanged": "Reihenfolge unverändert.",
     "SortDescendingHint": "Umschalt + Klick für absteigende Sortierung",
-    "BlockStart": "Erste Position der ausgewählten Gruppe",
-    "SelectionLimit": "Bis zu 80 Zeilen gleichzeitig auswählen.",
-    "DeselectAll": "Alle nicht virtuellen Mods der gesamten Sammlung abwählen",
+    "BlockStart": "Erste Position der ausgewählten Mods",
+    "SelectionLimit": "Wähle höchstens 80 Zeilen gleichzeitig aus.",
+    "DeselectAll": "Alle Mods der gesamten Sammlung abwählen, außer Platzhaltern",
     "ToggleMatches": "Alle passenden Mods umschalten",
-    "Membership": "Sammlungszugehörigkeit",
+    "Membership": "In der Sammlung",
     "RemoveMember": "Aus Sammlung entfernen",
-    "Evaluating": "Prüfung…",
+    "Evaluating": "Wird geprüft…",
     "AddSelected": "Auswahl hinzufügen",
     "RemoveSelected": "Auswahl entfernen",
     "PickAdd": "Zum Hinzufügen auswählen",
     "PickRemove": "Zum Entfernen auswählen",
     "UpdatedMembers": "Sammlung aktualisiert.",
     "AlreadyIncluded": "Bereits in der Sammlung.",
-    "MembershipBlocked": "Bearbeitung nicht verfügbar. Prüfe die Spielsperre und aktualisiere den Arbeitsbereich.",
+    "MembershipBlocked": "Die Mods der Sammlung können nicht geändert werden. Prüfe die Spielsperre und aktualisiere den Arbeitsbereich.",
     "Actions": "Sammlungen",
     "Create": "Erstellen",
     "Rename": "Umbenennen",
@@ -107,29 +107,29 @@
     "Deleted": "Sammlung gelöscht.",
     "InvalidName": "Gib einen gültigen Sammlungsnamen ein.",
     "Collision": "Dieser Name ist bereits vergeben.",
-    "Blocked": "Der Patch ist gesperrt oder wird gemeinsam genutzt. Prüfe Spiel und Sammlung vor einem neuen Versuch.",
-    "Unavailable": "Patch-Dateien nicht prüfbar. Prüfe Spielordner und Zugriffsrechte.",
+    "Blocked": "Der Patch ist gesperrt oder wird auch von einer anderen Sammlung verwendet. Prüfe Spiel und Sammlung und versuche es erneut.",
+    "Unavailable": "Irony kann die Patch-Dateien nicht prüfen. Prüfe die Spielordner und die Zugriffsrechte.",
     "SaveFailed": "Sammlung konnte nicht gespeichert werden. Versuche es erneut.",
-    "Uncertain": "Ergebnis unbestätigt. Starte Irony vor einem neuen Versuch neu.",
-    "Recovery": "Wiederherstellung ausstehend. Stelle den Zugriff auf die ursprünglichen Spielordner wieder her und starte Irony neu.",
+    "Uncertain": "Ergebnis unbestätigt. Starte Irony vor einem neuen Versuch neu, um es zu prüfen.",
+    "Recovery": "Wiederherstellung der Sammlung ausstehend. Stelle den Zugriff auf die ursprünglichen Spielordner wieder her und starte Irony neu.",
     "Upgrade": "Profil aktualisieren",
     "UpgradeDetails": "Irony muss dieses Profil vor dem Öffnen aktualisieren. Eine Sicherung wird aufbewahrt. Bestehende Patch-Ordner bleiben am selben Ort.",
     "EditCancelled": "Änderung abgebrochen.",
     "Recovered": "Ergebnis der Änderung wiederhergestellt.",
     "Activate": "Aktivieren",
-    "Activating": "Aktivierung…",
+    "Activating": "Wird aktiviert…",
     "Activated": "Sammlung aktiviert.",
     "AlreadyActive": "Bereits aktiv.",
-    "ActivationFailed": "Auswahl fehlgeschlagen. Erneut versuchen.",
+    "ActivationFailed": "Auswahl fehlgeschlagen. Versuche es erneut.",
     "ActivationCancelled": "Auswahl abgebrochen.",
-    "ActivationUnconfirmed": "Auswahl unbestätigt. Irony zur Prüfung neu starten.",
+    "ActivationUnconfirmed": "Auswahl unbestätigt. Starte Irony neu, um sie zu prüfen.",
     "Rechecked": "Aktive Sammlung erneut geprüft.",
     "Title": "Sammlung",
     "Active": "Aktive Sammlung",
     "Inspect": "Sammlung ansehen",
     "Inspected": "Angezeigte Sammlung",
-    "Checking": "Zugehörigkeit wird geprüft…",
-    "MembershipUnavailable": "Zugehörigkeit nicht verfügbar",
+    "Checking": "Sammlung wird geprüft…",
+    "MembershipUnavailable": "Unbekannt, ob in der Sammlung",
     "None": "Keine Sammlungen für dieses Spiel.",
     "Unset": "Keine aktive Sammlung",
     "Ambiguous": "Mehrdeutig",
@@ -143,7 +143,7 @@
     "Member": "In angezeigter Sammlung",
     "ReadOnly": "Nur lesen",
     "Failed": "Sammlung konnte nicht gelesen werden.",
-    "Stale": "Sammlungskontext geändert. Arbeitsbereich aktualisieren.",
+    "Stale": "Die Sammlung hat sich inzwischen geändert. Aktualisiere den Arbeitsbereich.",
     "Patch": "Patch aktiv",
     "Count": "Sammlungen: {Count}",
     "Choose": "Sammlung wählen",
@@ -156,12 +156,12 @@
     "FontFamily": "Noto Sans",
     "SupportedNameBlock": "",
     "Title": "Irony Mod Manager: v{AppVersion}",
-    "BackgroundOperationMessage": "Bitte warten Sie, bis eine Hintergrundoperation ausgeführt wird. Anwendung wird heruntergefahren, sobald dies abgeschlossen ist...",
-    "WaitBackgroundOperationMessage": "Bitte warten Sie, bis eine Hintergrundoperation ausgeführt wird.",
+    "BackgroundOperationMessage": "Bitte warte, bis eine Aktion im Hintergrund abgeschlossen ist. Die Anwendung wird danach geschlossen...",
+    "WaitBackgroundOperationMessage": "Bitte warte, bis eine Aktion im Hintergrund abgeschlossen ist.",
     "Actions": {
       "Name": "Aktionen",
       "Wiki": "Wiki",
-      "Logs": "Log Dateien",
+      "Logs": "Protokolle",
       "ErrorLog": "Error.log",
       "Close": "Schließen",
       "DLC": "DLC"
@@ -169,25 +169,25 @@
   },
   "JokeError": {
     "Title": "Unbehandelte Ei-Container-Speicherverletzung",
-    "Message": "Drücken Sie OK und tun Sie so, als wäre nichts passiert :)"
+    "Message": "Drück auf OK und tu so, als wäre nichts passiert :)"
   },
   "FatalError": {
-    "Message": "Ein nicht behandelter Fehler ist aufgetreten. Anwendung wird automatisch geschlossen.",
-    "MessageWithLastError": "Ein nicht behandelter Fehler ist aufgetreten. Bitte verwenden Sie diese Informationen, um einen Fehlerbericht einzulegen:{NewLine}{NewLine}{Message}",
+    "Message": "Ein unerwarteter Fehler ist aufgetreten. Die Anwendung wird automatisch geschlossen.",
+    "MessageWithLastError": "Ein unerwarteter Fehler ist aufgetreten. Bitte gib diese Informationen an, wenn du den Fehler meldest:{NewLine}{NewLine}{Message}",
     "Title": "Fehler",
     "Header": "Schwerwiegender Fehler"
   },
   "SavingError": {
-    "Title": "Fehler speichern",
-    "Message": "Etwas scheint Ironys Fähigkeit zu blockieren, in Mod-Dateien zu schreiben. Bitte melden Sie dies im GitHub Issue Tracker und veröffentlichen Sie das Fehlerprotokoll."
+    "Title": "Fehler beim Speichern",
+    "Message": "Etwas scheint Irony daran zu hindern, in Mod-Dateien zu schreiben. Bitte melde dies auf GitHub und füge das Fehlerprotokoll bei."
   },
   "UnableToWriteError": {
     "Title": "Anwendung blockiert",
-    "Message": "Die Anwendung scheint durch Antivirus oder Berechtigungen blockiert zu sein und kann nicht in das Benutzerdokumentenverzeichnis schreiben:{NewLine}{Paths}"
+    "Message": "Die Anwendung scheint durch ein Antivirenprogramm oder fehlende Berechtigungen blockiert zu sein und kann nicht in den Ordner mit den Benutzerdokumenten schreiben:{NewLine}{Paths}"
   },
   "InvalidModsDetected": {
-    "Title": "Ungültige Mods erkannt",
-    "Message": "Die folgenden Mod-Speicherorte konnten aufgrund ungültiger Archive oder gesperrter Dateien nicht analysiert werden:{NewLine}{Mods}"
+    "Title": "Ungültige Mods gefunden",
+    "Message": "Irony konnte die Mods an diesen Speicherorten nicht lesen, weil die Archive ungültig oder die Dateien gesperrt sind:{NewLine}{Mods}"
   },
   "Prompt": {
     "OK": "OK",
@@ -198,12 +198,12 @@
   },
   "FileDialog": {
     "FileName": "Dateiname",
-    "ShowHiddenFiles": "Versteckte Dateien anzeigen",
-    "Volume": "{Size} Volumen",
+    "ShowHiddenFiles": "Ausgeblendete Dateien anzeigen",
+    "Volume": "Datenträger: {Size}",
     "OK": "OK",
     "Cancel": "Abbrechen",
     "Name": "Name",
-    "DateModified": "Datum geändert",
+    "DateModified": "Änderungsdatum",
     "Type": "Typ",
     "Size": "Größe",
     "Folders": {
@@ -219,7 +219,7 @@
     "Copy": "Kopieren",
     "Cut": "Ausschneiden",
     "Paste": "Einfügen",
-    "SelectAll": "Alle Auswählen"
+    "SelectAll": "Alle auswählen"
   },
   "Languages": {
     "Name": "Sprache"
@@ -228,13 +228,13 @@
     "Name": "Theme",
     "Light": "Hell",
     "Dark": "Dunkel",
-    "FluentLight": "Hell - Fließend",
-    "FluentDark": "Dunkel - Fließend",
-    "MaterialDark": "Dunkel - Material",
-    "MaterialLight": "Hell - Material",
-    "Restart_Title": "Neustart Notwendig",
-    "Restart_Header": "Anwendung Muss Neu Gestartet Werden",
-    "Restart_Message": "Die Anwendung muss neu gestartet werden, damit das neue Design ordnungsgemäß angewendet wird. Möchten Sie die Anwendung neu starten?"
+    "FluentLight": "Fluent Hell",
+    "FluentDark": "Fluent Dunkel",
+    "MaterialDark": "Material Dunkel",
+    "MaterialLight": "Material Hell",
+    "Restart_Title": "Neustart notwendig",
+    "Restart_Header": "Die Anwendung muss neu gestartet werden",
+    "Restart_Message": "Das neue Design wird erst nach einem Neustart richtig angezeigt. Möchtest du die Anwendung jetzt neu starten?"
   },
   "NotificationPosition": {
     "BottomRight": "Unten rechts",
@@ -260,7 +260,7 @@
     "l_german": "Deutsch",
     "l_polish": "Polnisch",
     "l_russian": "Russisch",
-    "l_simp_chinese": "Einfaches Chinesisch",
+    "l_simp_chinese": "Vereinfachtes Chinesisch",
     "l_spanish": "Spanisch",
     "l_chinese": "Chinesisch",
     "l_traditional_chinese": "Traditionelles Chinesisch",
@@ -269,66 +269,66 @@
   },
   "Installed_Mods": {
     "Name": "Installierte Mods",
-    "Filter": "Mods Filtern",
+    "Filter": "Mods filtern",
     "Selected": "Ausgewählt",
-    "Mod_Name": "Mod Name",
+    "Mod_Name": "Mod-Name",
     "Supported_Version": "Unterstützte Version",
-    "LoadingMods": "Bitte warten Sie, während die Mods geladen werden...",
-    "RefreshingModList": "Bitte warten Sie, während die Mod-Liste aktualisiert wird...",
+    "LoadingMods": "Mods werden geladen. Bitte warten...",
+    "RefreshingModList": "Mod-Liste wird aktualisiert. Bitte warten...",
     "InvalidMods": {
-      "Title": "Ungültige Mods erkannt",
-      "Message": "Folgende Mods fehlen:{NewLine}{Mods}.{NewLine}{NewLine}Möchten Sie die Deskriptoren löschen?"
+      "Title": "Ungültige Mods gefunden",
+      "Message": "Diese Mods fehlen:{NewLine}{Mods}.{NewLine}{NewLine}Möchtest du ihre Deskriptoren löschen?"
     }
   },
   "Collection_Mods": {
-    "Name": "Mod Kollektion",
+    "Name": "Mods der Sammlung",
     "Remove": "-",
     "RemoveFromCollection": "Aus Sammlung entfernen",
     "Create": "+",
     "OK": "OK",
     "Cancel": "Abbrechen",
-    "Watermark": "Geben Sie den Namen der neuen Kollektion ein",
-    "Delete_Title": "Kollektion löschen?",
-    "Delete_Header": "Bestätigen Sie das Löschen der Kollektion",
-    "Delete_Message": "Möchten Sie die {CollectionName}-Kollektion wirklich löschen?",
-    "Deleting_Message": "Bitte warten Sie, während Sie die Mod-Kollektion löschen...",
+    "Watermark": "Name der neuen Sammlung eingeben",
+    "Delete_Title": "Sammlung löschen?",
+    "Delete_Header": "Löschen der Sammlung bestätigen",
+    "Delete_Message": "Möchtest du die Sammlung {CollectionName} wirklich löschen?",
+    "Deleting_Message": "Sammlung wird gelöscht. Bitte warten...",
     "Export": "Exportieren",
     "Import": "Importieren",
-    "Export_Dialog_Title": "Kollektion Exportieren",
-    "Import_Dialog_Title": "Kollektion Importieren",
-    "Overlay_Exporting_Message": "Bitte warten Sie, während die Mod-Kollektion exportiert wird...",
-    "Overlay_Importing_Message": "Bitte warten Sie, während die Mod-Kollektion importiert wird...",
+    "Export_Dialog_Title": "Sammlung exportieren",
+    "Import_Dialog_Title": "Sammlung importieren",
+    "Overlay_Exporting_Message": "Sammlung wird exportiert. Bitte warten...",
+    "Overlay_Importing_Message": "Sammlung wird importiert. Bitte warten...",
     "Overlay_Import_Export_Progress": "{PercentDone}",
     "Filter": "Mods durchsuchen",
     "Selected": "Ausgewählt",
-    "Mod_Name": "Mod Name",
+    "Mod_Name": "Mod-Name",
     "Order": "Reihenfolge",
     "Rename": "Umbenennen",
     "Duplicate": "Duplizieren",
-    "Overlay_Rename_Message": "Bitte warten Sie, während der Umbenennung...",
-    "Overlay_Duplicate_Message": "Bitte warten Sie, während der Verdopplung...",
-    "ExportToClipboard": "Kollektion in Zwischenablage kopieren",
+    "Overlay_Rename_Message": "Sammlung wird umbenannt. Bitte warten...",
+    "Overlay_Duplicate_Message": "Sammlung wird dupliziert. Bitte warten...",
+    "ExportToClipboard": "Sammlung in die Zwischenablage kopieren",
     "ExportToClipboardFull": "Sammlung mit Metadaten in die Zwischenablage kopieren",
-    "Undo": "Rückgängig Machen",
+    "Undo": "Rückgängig machen",
     "Redo": "Wiederholen",
     "DeleteMerge": {
-      "DeleteTitle": "Zusammengeführten Mod löschen?",
-      "DeleteHeader": "Bestätigen Sie das Löschen des Merge-Mods",
-      "DeleteMessage": "Das Vorhandensein eines zusammengeführten Mods wurde erkannt. Möchten Sie diesen auch löschen?"
+      "DeleteTitle": "Zusammengeführte Mod löschen?",
+      "DeleteHeader": "Löschen der zusammengeführten Mod bestätigen",
+      "DeleteMessage": "Es gibt auch eine zusammengeführte Mod. Möchtest du sie ebenfalls löschen?"
     },
     "ImportFromClipboard": {
       "Title": "Mod-Reihenfolge aus der Zwischenablage importieren",
       "PromptTitle": "Mod-Reihenfolge überschreiben?",
-      "PromptMessage": "Dies überschreibt deine Mod-Kollektions-Mod-Reihenfolge und Mod-Auswahl. Vorgehen?"
+      "PromptMessage": "Dies überschreibt die Mod-Reihenfolge und die Mod-Auswahl deiner Sammlung. Fortfahren?"
     },
     "FileHash": {
-      "ExportCollection": "Kollektions Hashes Exportieren",
-      "ExportGame": "Spiel Hashes Exportieren",
-      "Import": "Hashes Verifizieren",
-      "DialogTitleExport": "Wählen Sie aus, wohin der Bericht exportiert werden soll",
-      "DialogTitleImport": "Wählen Sie den zu importierenden JSON-Bericht aus",
-      "ExportOverlay": "Bitte warten Sie während des Exportiervorgangs...",
-      "ImportOverlay": "Bitte warten Sie während des Überprüfungsvorgangs...",
+      "ExportCollection": "Hashes der Sammlung exportieren",
+      "ExportGame": "Hashes des Spiels exportieren",
+      "Import": "Hashes prüfen",
+      "DialogTitleExport": "Wähle, wo der Bericht gespeichert werden soll",
+      "DialogTitleImport": "Wähle den JSON-Bericht für den Import",
+      "ExportOverlay": "Export läuft. Bitte warten...",
+      "ImportOverlay": "Prüfung läuft. Bitte warten...",
       "ProgressExport": "{Progress}",
       "ProgressImport": "Schritt {Count}/{TotalCount}: {Progress}",
       "Export": "Exportieren",
@@ -336,32 +336,32 @@
     },
     "JumpOnDragAndDrop": {
       "Title": "Autofokus: {State}",
-      "On": "Auf",
+      "On": "Ein",
       "Off": "Aus"
     },
     "ImportPrompt": {
-      "Title": "Kollektion existiert",
-      "Message": "Die kollektion ist bereits vorhanden und wird überschrieben. Möchten Sie fortfahren?"
+      "Title": "Sammlung existiert bereits",
+      "Message": "Die Sammlung existiert bereits und wird überschrieben. Möchtest du fortfahren?"
     },
     "ImportNonExistingMods": {
-      "Title": "Nicht existierende Mods",
+      "Title": "Fehlende Mods",
       "Message": "Die folgenden Mods sind derzeit nicht installiert. Ihre Sammlungseinträge wurden importiert und als deaktivierte Platzhalter beibehalten:{NewLine}{Mods}"
     },
     "ImportOther": {
       "Title": "...",
-      "Paradoxos": "Aus Paradoxos Importieren",
-      "Paradox": "Aus Dem Spiel Importieren",
-      "ParadoxLauncher": "Aus Paradox Launcher Importieren",
-      "ParadoxLauncherBeta": "Import von Paradox Launcher Beta",
-      "ParadoxLauncherJson": "Aus Paradox Launcher JSON importieren",
+      "Paradoxos": "Aus Paradoxos importieren",
+      "Paradox": "Aus dem Spiel importieren",
+      "ParadoxLauncher": "Aus dem Paradox Launcher importieren",
+      "ParadoxLauncherBeta": "Aus der Beta des Paradox Launchers importieren",
+      "ParadoxLauncherJson": "Aus JSON des Paradox Launchers importieren",
       "Close": "Schließen"
     },
     "ExportOther": {
       "Title": "...",
-      "OrderOnly": "Nur Reihenfolge Exportieren",
-      "WholeCollection": "Export ganzer Sammlung",
-      "ParadoxLauncherJson": "In Paradox Launcher JSON exportieren (<2021.10)",
-      "ParadoxLauncherJson202110": "In Paradox Launcher JSON exportieren (>=2021.10)",
+      "OrderOnly": "Nur Reihenfolge exportieren",
+      "WholeCollection": "Ganze Sammlung exportieren",
+      "ParadoxLauncherJson": "In JSON des Paradox Launchers exportieren (<2021.10)",
+      "ParadoxLauncherJson202110": "In JSON des Paradox Launchers exportieren (>=2021.10)",
       "Close": "Schließen"
     },
     "MergeCollection": {
@@ -369,38 +369,38 @@
       "MergedCollectionPrefix": "(Zusammengeführt)",
       "MergeCompressModPrefix": "(Zusammengeführt {Name})",
       "Overlay_Progress": "Schritt {Count}/{TotalCount}: {PercentDone}",
-      "DiskInfoOverlay": "Überprüfen des verfügbaren Speicherplatzes...",
+      "DiskInfoOverlay": "Verfügbarer Speicherplatz wird geprüft...",
       "Options": {
-        "Title": "Auswahlmodus",
+        "Title": "Modus auswählen",
         "Basic": "Einfach",
         "Compress": "Komprimieren",
         "Close": "Schließen"
       },
       "Basic": {
-        "Overlay_Gathering_Mod_Info": "Bitte warten Sie, während Sie Mod-Informationen gesammelt werden...",
-        "Overlay_Writing_Files": "Bitte warten Sie, während die Mod-Kollektionen zusammengeführt werden..."
+        "Overlay_Gathering_Mod_Info": "Mod-Informationen werden gesammelt. Bitte warten...",
+        "Overlay_Writing_Files": "Sammlung wird zusammengeführt. Bitte warten..."
       },
       "Compress": {
-        "Overlay_Gathering_Mod_Info": "Bitte warten Sie, während Sie Mod-Informationen gesammelt werden...",
-        "Overlay_Compressing_Files": "Bitte warten Sie, während die Mod-Kollektionen zusammengeführt werden..."
+        "Overlay_Gathering_Mod_Info": "Mod-Informationen werden gesammelt. Bitte warten...",
+        "Overlay_Compressing_Files": "Sammlung wird zusammengeführt. Bitte warten..."
       },
       "MissingModsPrompt": {
         "Title": "Ohne nicht verfügbare Mods zusammenführen?",
         "Message": "Einige Mods dieser Sammlung sind nicht verfügbar und werden nicht zusammengeführt:{NewLine}{NewLine}{Mods}{NewLine}{NewLine}Mit den verfügbaren Mods fortfahren?"
       },
       "OverwritePrompt": {
-        "Title": "Bestehende Kollektion überschreiben?",
-        "Message": "Eine zusammengeführte Kollektion mit dem angegebenen Namen ist bereits vorhanden. Möchten Sie diese überschreiben?"
+        "Title": "Bestehende Sammlung überschreiben?",
+        "Message": "Eine zusammengeführte Sammlung mit diesem Namen existiert bereits. Möchtest du sie überschreiben?"
       }
     },
     "PatchMod": {
-      "Title": "Patch Mod: {Status}",
+      "Title": "Patch-Mod: {Status}",
       "Enabled": "Aktiviert",
-      "Disabled": "Behindert",
+      "Disabled": "Deaktiviert",
       "NotAvailable": "Nicht verfügbar",
       "DeletePrompt": {
         "Title": "Löschen bestätigen",
-        "Message": "Sind Sie sicher, dass Sie den Patch Mod löschen wollen?"
+        "Message": "Möchtest du die Patch-Mod wirklich löschen?"
       },
       "Actions": {
         "Enable": "Aktivieren",
@@ -416,54 +416,54 @@
 
   },
   "Mod_Actions": {
-    "Started": "Spielprozess gestartet",
+    "Started": "Das Spiel wurde gestartet",
     "Loss": "Die Aktualisierung vor dem Start löscht diese Deskriptoren ersatzlos. Fortfahren?",
-    "Written": "Geschriebene Launcher-Dateien",
-    "Partial": "Einige Dateien wurden möglicherweise geändert. Prüfen Sie die Launcher-Dateien und aktualisieren Sie vor dem nächsten Versuch.",
-    "Failed": "Prüfen Sie Spielordner, Patch-Zuordnung und Launcher-Datenbanken. Schließen Sie den Launcher und versuchen Sie es erneut.",
+    "Written": "Geschriebene Launcher-Dateien:",
+    "Partial": "Einige Dateien wurden möglicherweise geändert. Prüfe die Launcher-Dateien und aktualisiere vor dem nächsten Versuch.",
+    "Failed": "Prüfe den Spielordner, die Launcher-Datenbanken und ob der Patch zu dieser Sammlung gehört. Schließe den Launcher und versuche es erneut.",
     "Arguments": "Startargumente",
     "Writing": "Launcher-Dateien werden geschrieben…",
     "NoActive": "Keine aktive Sammlung. Die aktuelle Launcher-Reihenfolge wird verwendet.",
     "Apply": "Anwenden",
-    "Overlay_Apply_Message": "Bitte warten Sie, während die Mod-Kollektion angewendet wird...",
+    "Overlay_Apply_Message": "Sammlung wird angewendet. Bitte warten...",
     "ConflictSolver": {
       "Conflict": "Konfliktlöser",
-      "Overlay_Conflict_Solver_Indexing_Game": "Bitte warten Sie, während Sie die Spieldefinitionen indexieren...",
-      "Overlay_Conflict_Solver_Loading_Game_Definitions": "Bitte warten Sie beim Laden der Spieldefinitionen...",
-      "Overlay_Conflict_Solver_Loading_Definitions": "Bitte warten Sie, während die Mod-Definitionen geladen werden...",
-      "Overlay_Conflict_Solver_Analyzing_Conflicts": "Bitte warten Sie, während die Definitionen für Konflikte analysiert werden...",
-      "Overlay_Conflict_Solver_Filtering_Equivalent_Conflicts": "Äquivalente Konflikte werden gefiltert...",
-      "Overlay_Conflict_Solver_Analyzing_Resolved_Conflicts": "Bitte warten Sie, während die geklärten Definitionen analysiert werden...",
-      "Overlay_Conflict_Solver_Replacing_Definitions": "Bitte warten Sie, während die Definitionen ersetzt werden...",
+      "Overlay_Conflict_Solver_Indexing_Game": "Spieldefinitionen werden indexiert. Bitte warten...",
+      "Overlay_Conflict_Solver_Loading_Game_Definitions": "Spieldefinitionen werden geladen. Bitte warten...",
+      "Overlay_Conflict_Solver_Loading_Definitions": "Mod-Definitionen werden geladen. Bitte warten...",
+      "Overlay_Conflict_Solver_Analyzing_Conflicts": "Definitionen werden auf Konflikte geprüft. Bitte warten...",
+      "Overlay_Conflict_Solver_Filtering_Equivalent_Conflicts": "Gleichwertige Konflikte werden herausgefiltert...",
+      "Overlay_Conflict_Solver_Analyzing_Resolved_Conflicts": "Gelöste Definitionen werden analysiert. Bitte warten...",
+      "Overlay_Conflict_Solver_Replacing_Definitions": "Definitionen werden ersetzt. Bitte warten...",
       "Overlay_Conflict_Solver_Progress": "Schritt {Count}/{TotalCount}: {PercentDone}",
       "FirstUsePrompt": {
         "Title": "Achtung",
-        "Message": "Der Konfliktlöser ist nichts für Anfänger. Er erfordert Kenntnisse und Erfahrungen mit Coding. Benutzer von kleinen Mod-Kollektionen sollten ihn ignorieren. Benutzer von größeren Mod-Kollektionen sollten hingegen in Betracht ziehen, ihre Mod-Kollektionen zu minimieren oder Coding zu erlernen. Support kann nicht bereitgestellt werden, wenn Sie fortfahren!"
+        "Message": "Der Konfliktlöser ist nichts für schwache Nerven. Er erfordert Wissen und Erfahrung mit dem Patchen von Code. Bei kleinen Sammlungen solltest du ihn ignorieren. Bei größeren Sammlungen solltest du sie verkleinern oder dich in das Patchen von Code einarbeiten. Wenn du fortfährst, können wir keinen Support leisten."
       },
       "GameExecutableNotSetPrompt": {
-        "Title": "Spielausführbare Datei nicht festgelegt",
-        "Message": "Die ausführbare Spieldatei wurde in den Optionen nicht festgelegt. Diese Mod-Sammlung hat zuvor Spieledateien in ihre Analyse einbezogen. Der Konfliktlöser kann keine Spieledateien analysieren und einige Auflösungen werden möglicherweise zurückgesetzt. Möchten Sie fortfahren?"
+        "Title": "Programmdatei des Spiels nicht festgelegt",
+        "Message": "Die Programmdatei des Spiels wurde in den Optionen nicht festgelegt. Die frühere Analyse dieser Sammlung umfasste auch Spieldateien. Der Konfliktlöser kann sie nun nicht analysieren, und einige Lösungen werden möglicherweise zurückgesetzt. Möchtest du fortfahren?"
       },
       "TooLargePrompt": {
         "Title": "Zu groß",
-        "Message": "Es wurde ein Mod mit großem Quellcode entdeckt, der möglicherweise zu einem Absturz von Irony führen kann. Das Spiel wird möglicherweise auch nicht in der Lage sein, solche großen Quelldateien zu verarbeiten."
+        "Message": "Es wurde eine Mod mit großen Quelldateien gefunden. Irony könnte dadurch der Arbeitsspeicher ausgehen, und das Spiel kann so große Dateien möglicherweise nicht verarbeiten."
       }
     },
     "LaunchGame": {
-      "Launch": "Spiel Starten",
-      "Resume": "Spiel Fortsetzen",
+      "Launch": "Spiel starten",
+      "Resume": "Spiel fortsetzen",
       "Overlay": "Spiel wird gestartet, bitte warten...",
       "LaunchError": {
         "Title": "Spiel kann nicht gestartet werden",
         "Message": "Das Spiel konnte nicht gestartet werden."
       },
       "ExecutableNotFound": {
-        "Title": "Spielprogramm nicht gefunden",
-        "Message": "Die ausführbare Spieldatei wurde nicht gefunden. Überprüfe den eingestellten Pfad zur ausführbaren Spieldatei."
+        "Title": "Programmdatei des Spiels nicht gefunden",
+        "Message": "Die Programmdatei des Spiels wurde nicht gefunden. Prüfe den eingestellten Pfad."
       },
       "NotSet": {
-        "Title": "Spiel Nicht Eingestellt",
-        "Message": "Das Spiel wurde nicht automatisch erkannt. Verwenden Sie das Optionsfenster, um den Dateipfad manuell festzulegen."
+        "Title": "Spiel nicht eingerichtet",
+        "Message": "Das Spiel wurde nicht automatisch erkannt. Lege den Pfad zur Programmdatei in den Optionen fest."
       }
     }
   },
@@ -474,94 +474,94 @@
     "RightSide": "Rechte Seite",
     "BinaryFile": "Binärer Inhalt",
     "ImageInfo": "Breite: {Width} Höhe: {Height}",
-    "TakeLeft": "Links Übernehmen",
-    "TakeRight": "Rechts Übernehmen",
+    "TakeLeft": "Links übernehmen",
+    "TakeRight": "Rechts übernehmen",
     "OK": "OK",
     "Cancel": "Abbrechen",
-    "Resolve": "Beseitigen",
+    "Resolve": "Lösen",
     "Ignore": "Ignorieren",
-    "IgnoreRules": "Regeln ignorieren",
-    "OverlayResolve": "Bitte warten Sie, während der Konflikt beseitigt wird...",
+    "IgnoreRules": "Ignorierregeln",
+    "OverlayResolve": "Konflikt wird gelöst. Bitte warten...",
     "NextConflict": "Nächster Konflikt",
     "PrevConflict": "Vorheriger Konflikt",
-    "ConflictCount": "Konflikt Zahl: {Count}",
+    "ConflictCount": "Anzahl der Konflikte: {Count}",
     "PriorityReason": {
       "FIOS": "(FIOS)",
       "LIOS": "(LIOS)",
       "Order": "(Ladereihenfolge)",
-      "Override": "(Überschreiben)"
+      "Override": "(Überschreibung)"
     },
     "InvalidConflicts": {
       "Name": "Ungültig",
-      "Error": "Fehler in Zeile: {Line} Spalte: {Column} Datei: {File}.{NewLine}Bitte melde diesen Fehler dem Autor des Mods: {ModName}.{NewLine}{NewLine}Fehlermeldung lautet:{NewLine}{NewLine}{Message}",
-      "ErrorNoLine": "Fehler in der Datei: {File}.{NewLine}Bitte melde diesen Fehler dem Autor des Mods: {ModName}.{NewLine}{NewLine}Die Fehlermeldung lautet:{NewLine}{NewLine}{Message}",
+      "Error": "Fehler in Zeile: {Line} Spalte: {Column} Datei: {File}.{NewLine}Bitte melde diesen Fehler dem Autor der Mod: {ModName}.{NewLine}{NewLine}Die Fehlermeldung lautet:{NewLine}{NewLine}{Message}",
+      "ErrorNoLine": "Fehler in der Datei: {File}.{NewLine}Bitte melde diesen Fehler dem Autor der Mod: {ModName}.{NewLine}{NewLine}Die Fehlermeldung lautet:{NewLine}{NewLine}{Message}",
       "ContextMenu": {
-        "OpenFile": "Datei Öffnen",
-        "OpenDirectory": "Verzeichnis Öffnen",
-        "CustomPatch": "In benutzerdefinierten Patch kopieren"
+        "OpenFile": "Datei öffnen",
+        "OpenDirectory": "Ordner öffnen",
+        "CustomPatch": "In eigenen Patch kopieren"
       }
     },
     "CompareSelectorContextMenu": {
-      "OpenFile": "Datei Öffnen",
-      "OpenDirectory": "Verzeichnis Öffnen"
+      "OpenFile": "Datei öffnen",
+      "OpenDirectory": "Ordner öffnen"
     },
     "ContextMenu": {
-      "CopyAll": "Alles Kopieren",
-      "CopyThis": "Das Kopieren",
-      "CopyThisAfterLine": "Das nach dieser Zeile kopieren",
-      "CopyThisBeforeLine": "Das nach dieser Zeile kopieren",
-      "MoveUp": "Nach Oben",
-      "MoveDown": "Nach Uten",
+      "CopyAll": "Alles kopieren",
+      "CopyThis": "Dies kopieren",
+      "CopyThisAfterLine": "Dies nach der Zeile kopieren",
+      "CopyThisBeforeLine": "Dies vor der Zeile kopieren",
+      "MoveUp": "Nach oben",
+      "MoveDown": "Nach unten",
       "Edit": "Bearbeiten",
       "EditHere": "Hier bearbeiten",
-      "CopyText": "Text Kopieren",
+      "CopyText": "Text kopieren",
       "Delete": "Löschen",
-      "Undo": "Rückgängig Machen",
+      "Undo": "Rückgängig machen",
       "Redo": "Wiederholen",
-      "Editor": "Externe Zusammenführung",
-      "ReadonlyEditor": "Externer Vergleich",
-      "ToggleCompare": "Umschalten des Diff-Vergleichsmodus"
+      "Editor": "Extern zusammenführen",
+      "ReadonlyEditor": "Extern vergleichen",
+      "ToggleCompare": "Vergleichsmodus wechseln"
     },
     "EditorContextMenu": {
       "Copy": "Kopieren",
       "Cut": "Ausschneiden",
       "Delete": "Löschen",
       "Paste": "Einfügen",
-      "Undo": "Rückgängig Machen",
+      "Undo": "Rückgängig machen",
       "Redo": "Wiederholen",
-      "SelectAll": "Alle Auswählen",
-      "Find": "Finden",
+      "SelectAll": "Alle auswählen",
+      "Find": "Suchen",
       "Replace": "Ersetzen"
     },
     "EditorResources": {
       "ReplaceLabel": "Ersetzen...",
       "SearchErrorText": "Fehler: ",
-      "SearchFindNextText": "Weiter suchen (F3)",
-      "SearchFindPreviousText": "Vorherige Suche (Umschalt+F3)",
-      "SearchLabel": "Finden Sie...",
-      "SearchMatchCaseText": "Match-Fall",
-      "SearchMatchWholeWordsText": "Ganze Worte zuordnen",
+      "SearchFindNextText": "Weitersuchen (F3)",
+      "SearchFindPreviousText": "Rückwärts suchen (Umschalt+F3)",
+      "SearchLabel": "Suchen...",
+      "SearchMatchCaseText": "Groß-/Kleinschreibung beachten",
+      "SearchMatchWholeWordsText": "Nur ganze Wörter",
       "SearchNoMatchesFoundText": "Keine Ergebnisse gefunden!",
       "SearchReplaceAll": "Alles ersetzen (Alt+A)",
-      "SearchReplaceNext": "Nächste Ersetzung (Alt+R)",
-      "SearchToggleReplace": "Umschalten zwischen den Modi Suchen und Ersetzen",
+      "SearchReplaceNext": "Nächstes ersetzen (Alt+R)",
+      "SearchToggleReplace": "Zwischen Suchen und Ersetzen wechseln",
       "SearchUseRegexText": "Reguläre Ausdrücke verwenden"
     },
     "Modes": {
-      "Title": "Auswahlmodus",
+      "Title": "Modus auswählen",
       "Default": "Standard",
       "Advanced": "Erweitert",
       "Analyze": "Nur analysieren",
-      "AnalyzeWithoutLocalization": "Nur ohne Lokalisierung analysieren",
-      "DefaultWithoutLocalization": "Standard ohne Lokalisierung",
-      "AdvancedWithoutLocalization": "Fortgeschrittene ohne Lokalisierung",
+      "AnalyzeWithoutLocalization": "Nur analysieren, ohne Lokalisierung",
+      "DefaultWithoutLocalization": "Standard, ohne Lokalisierung",
+      "AdvancedWithoutLocalization": "Erweitert, ohne Lokalisierung",
       "Close": "Schließen"
     },
     "ModFilter": {
-      "Title": "Mod Filter",
-      "IgnoreGameConflicts": "Spielkonflikte ignorieren",
-      "ShowSelfConflicts": "Selbstkonflikte anzeigen",
-      "ShowResetConflicts": "Show nur Zurücksetzen von Konflikten",
+      "Title": "Mod-Filter",
+      "IgnoreGameConflicts": "Konflikte mit dem Spiel ignorieren",
+      "ShowSelfConflicts": "Konflikte innerhalb einer Mod anzeigen",
+      "ShowResetConflicts": "Nur zurückgesetzte Konflikte anzeigen",
       "Close": "Schließen"
     },
     "ExactModSet": {
@@ -576,62 +576,62 @@
       "Close": "Schließen"
     },
     "ResetConflicts": {
-      "Title": "Konflikte Zurücksetzen",
-      "Resolved": "Aufgelöst",
+      "Title": "Konflikte zurücksetzen",
+      "Resolved": "Gelöst",
       "Ignored": "Ignoriert",
-      "Custom": "Benutzerdefiniert",
+      "Custom": "Eigene",
       "Close": "Schließen",
       "Reset": "Zurücksetzen",
-      "Overlay": "Bitte warten Sie, während die Konflikte rückgängig gemacht werden..."
+      "Overlay": "Konflikte werden zurückgesetzt. Bitte warten..."
     },
     "DBSearch": {
       "Title": "Datenbanksuche",
       "Watermark": "Suchbegriff eingeben",
       "Close": "Schließen",
       "Clear": "X",
-      "Searching": "Ich suche..."
+      "Searching": "Suche läuft..."
     },
     "CustomPatch": {
-      "Title": "Benutzerdefinierter Patch",
+      "Title": "Eigener Patch",
       "Load": "Laden",
-      "Path": "Verzeichnis",
+      "Path": "Pfad",
       "Save": "Speichern",
       "Close": "Schließen"
     },
     "Editor": {
       "Title": "Externe Zusammenführung",
-      "Message": "Drücken Sie auf Bestätigen, sobald Sie mit der externen Zusammenführung zufrieden sind."
+      "Message": "Drücke auf Bestätigen, wenn du mit der externen Zusammenführung zufrieden bist."
     },
     "ReadonlyEditor": {
       "Title": "Externer Vergleich",
-      "Message": "Drücken Sie OK, wenn Sie den Vergleich abgeschlossen haben."
+      "Message": "Drücke auf OK, wenn du mit dem Vergleich fertig bist."
     },
     "ResolutionSaveError": {
-      "Title": "Validierung der virtuellen Definition fehlgeschlagen",
-      "MessageLine": "Die virtuelle Definition konnte nicht zum Auflösen des Konflikts verwendet werden. Die Validierung der virtuellen Definition ist fehlgeschlagen.{NewLine}{NewLine}{ErrorMessage}{NewLine}Fehler in Zeile: {Line} Spalte: {Column}",
-      "MessageNoLine": "Die virtuelle Definition konnte nicht zum Auflösen des Konflikts verwendet werden. Die Validierung der virtuellen Definition ist fehlgeschlagen.{NewLine}{NewLine}{ErrorMessage}"
+      "Title": "Prüfung der virtuellen Definition fehlgeschlagen",
+      "MessageLine": "Mit der virtuellen Definition kann der Konflikt nicht gelöst werden. Sie hat die Prüfung nicht bestanden.{NewLine}{NewLine}{ErrorMessage}{NewLine}Fehler in Zeile: {Line} Spalte: {Column}",
+      "MessageNoLine": "Mit der virtuellen Definition kann der Konflikt nicht gelöst werden. Sie hat die Prüfung nicht bestanden.{NewLine}{NewLine}{ErrorMessage}"
     },
     "BracketMismatchError": {
-      "Message": "Klammeranzahl stimmt nicht überein! Klammer öffnen: {OpenBracketCount} Klammer schließen: {CloseBracketCount}"
+      "Message": "Die Anzahl der Klammern stimmt nicht überein! Geöffnet: {OpenBracketCount} Geschlossen: {CloseBracketCount}"
     },
     "ResetWarning": {
-      "Title": "Konflikte zurücksetzen",
-      "AnalyzeModeAll": "Einige Konflikte werden zurückgesetzt, wenn der Konfliktlöser aufgrund von Mod-Änderungen ausgeführt wird. Diese sind aufgelöste Konflikte, die zurückgesetzt werden:{NewLine}{NewLine}{ListOfConflictsResolved}{NewLine}Diese sind ignorierte Konflikte, die zurückgesetzt werden:{NewLine}{NewLine}{ListOfConflictsIgnored}",
-      "AnalyzeModeResolvedOnly": "Einige Konflikte werden zurückgesetzt, wenn der Konfliktlöser aufgrund von Mod-Änderungen ausgeführt wird. Diese sind aufgelöste Konflikte, die zurückgesetzt werden:{NewLine}{NewLine}{ListOfConflictsResolved}",
-      "AnalyzeModeIgnoredOnly": "Einige Konflikte werden zurückgesetzt, wenn der Konfliktlöser aufgrund von Mod-Änderungen ausgeführt wird. Diese sind ignorierte Konflikte, die zurückgesetzt werden:{NewLine}{NewLine}{ListOfConflictsIgnored}",
-      "RegularModeAll": "Einige Konflikte wurden aufgrund von Mod-Änderungen zurückgesetzt. Diese wurden zurückgesetzt. Aufgelöste Konflikte:{NewLine}{NewLine}{ListOfConflictsResolved}{NewLine}Diese wurden ignorierte Konflikte zurückgesetzt:{NewLine}{NewLine}{ListOfConflictsIgnored}",
-      "RegularModeResolvedOnly": "Einige Konflikte wurden aufgrund von Mod-Änderungen zurückgesetzt. Diese wurden zurückgesetzt. Aufgelöste Konflikte:{NewLine}{NewLine}{ListOfConflictsResolved}",
-      "RegularModeIgnoredOnly": "Einige Konflikte wurden aufgrund von Mod-Änderungen zurückgesetzt. Diese wurden ignorierte Konflikte zurückgesetzt:{NewLine}{NewLine}{ListOfConflictsIgnored}",
+      "Title": "Konflikte zurückgesetzt",
+      "AnalyzeModeAll": "Mods haben sich geändert. Wenn der Konfliktlöser ausgeführt wird, werden deshalb einige Konflikte zurückgesetzt. Diese gelösten Konflikte werden zurückgesetzt:{NewLine}{NewLine}{ListOfConflictsResolved}{NewLine}Diese ignorierten Konflikte werden zurückgesetzt:{NewLine}{NewLine}{ListOfConflictsIgnored}",
+      "AnalyzeModeResolvedOnly": "Mods haben sich geändert. Wenn der Konfliktlöser ausgeführt wird, werden deshalb einige Konflikte zurückgesetzt. Diese gelösten Konflikte werden zurückgesetzt:{NewLine}{NewLine}{ListOfConflictsResolved}",
+      "AnalyzeModeIgnoredOnly": "Mods haben sich geändert. Wenn der Konfliktlöser ausgeführt wird, werden deshalb einige Konflikte zurückgesetzt. Diese ignorierten Konflikte werden zurückgesetzt:{NewLine}{NewLine}{ListOfConflictsIgnored}",
+      "RegularModeAll": "Mods haben sich geändert. Deshalb wurden einige Konflikte zurückgesetzt. Diese gelösten Konflikte wurden zurückgesetzt:{NewLine}{NewLine}{ListOfConflictsResolved}{NewLine}Diese ignorierten Konflikte wurden zurückgesetzt:{NewLine}{NewLine}{ListOfConflictsIgnored}",
+      "RegularModeResolvedOnly": "Mods haben sich geändert. Deshalb wurden einige Konflikte zurückgesetzt. Diese gelösten Konflikte wurden zurückgesetzt:{NewLine}{NewLine}{ListOfConflictsResolved}",
+      "RegularModeIgnoredOnly": "Mods haben sich geändert. Deshalb wurden einige Konflikte zurückgesetzt. Diese ignorierten Konflikte wurden zurückgesetzt:{NewLine}{NewLine}{ListOfConflictsIgnored}",
       "ListOfConflictsFormat": "{ParentDirectory}: {Name}"
     },
     "Tooltips": {
-      "DefinitionInfo": "Datei:{File} geändert:{DateTime}"
+      "DefinitionInfo": "Datei: {File} Geändert: {DateTime}"
     }
   },
   "ConflictIgnore": {
     "Save": "Speichern",
     "Cancel": "Abbrechen",
-    "Watermark": "Verwenden Sie # für Kommentare. Jede neue Zeile ist eine neue Regel."
+    "Watermark": "Verwende # für Kommentare. Jede neue Zeile ist eine neue Regel."
   },
   "Options": {
     "Name": "Optionen",
@@ -644,133 +644,133 @@
     },
     "AppOptions": {
       "Title": "Anwendungsoptionen",
-      "NotificationPosition": "Benachrichtigungsposition"
+      "NotificationPosition": "Position der Benachrichtigungen"
     },
     "Editor": {
-      "Title": "Externe Editoroptionen",
-      "EditorExecutable": "Editor Programmdatei",
-      "EditorArgs": "Editor Args",
+      "Title": "Optionen des externen Editors",
+      "EditorExecutable": "Programmdatei des Editors",
+      "EditorArgs": "Argumente des Editors",
       "EditorArgsPlaceholder": "Beispiel: leftFile:{Left} rightFile:{Right}",
-      "Test": "Testkonfiguration",
+      "Test": "Konfiguration testen",
       "TestLeft": "faucibus purus in massa tempor, nec feugiat nisl pretium fusce",
       "TestRight": "faucibus purus in massa tempor nec feugiat nisl pretium fusce"
     },
     "Game": {
-      "Title": "Spieleinstellungen",
-      "GameExecutable": "Spiel Programmdatei",
-      "UserDirectory": "Datenverzeichnis",
-      "GameArgs": "Spiel Startoptionen",
-      "RefreshMods": "Deskriptoren vor dem Spielen aktualisieren",
+      "Title": "Spieloptionen",
+      "GameExecutable": "Programmdatei des Spiels",
+      "UserDirectory": "Ordner mit Spieldaten",
+      "GameArgs": "Startargumente",
+      "RefreshMods": "Deskriptoren vor dem Spielstart aktualisieren",
       "CloseAfterLaunch": "Nach dem Start des Spiels schließen",
-      "AutoConfigure": "Alle konfigurieren...",
-      "CustomModPath": "Benutzerdefiniertes Mod-Verzeichnis"
+      "AutoConfigure": "Alles konfigurieren...",
+      "CustomModPath": "Eigener Mod-Ordner"
     },
     "ConflictSolver": {
       "Title": "Konfliktlöser",
       "AllowedLanguages": "Erlaubte Sprachen",
-      "Colors": "Neue Farben des Diff Viewers",
-      "ConflictSolverDeletedLineColor": "Gelöschte Linie",
-      "ConflictSolverImaginaryLineColor": "Imaginäre Linie",
-      "ConflictSolverInsertedLineColor": "Eingefügte Linie",
-      "ConflictSolverModifiedLineColor": "Geänderte Linie"
+      "Colors": "Farben der neuen Vergleichsansicht",
+      "ConflictSolverDeletedLineColor": "Gelöschte Zeile",
+      "ConflictSolverImaginaryLineColor": "Füllzeile",
+      "ConflictSolverInsertedLineColor": "Eingefügte Zeile",
+      "ConflictSolverModifiedLineColor": "Geänderte Zeile"
     },
     "Updates": {
-      "Title": "Aktualisierungsoptionen",
-      "UpdateInfoTitle": "Versionsinformationen aktualisieren",
+      "Title": "Update-Optionen",
+      "UpdateInfoTitle": "Informationen zum Update",
       "AutoUpdates": "Beim Start nach Updates suchen",
-      "CheckPrerelease": "Update auf unveröffentlichte Vorabversionen",
-      "CheckForUpdates": "Nach Updates Suchen",
-      "Install": "Updates Installieren",
+      "CheckPrerelease": "Auch Vorabversionen installieren",
+      "CheckForUpdates": "Nach Updates suchen",
+      "Install": "Updates installieren",
       "OpenReleasePage": "Veröffentlichungsseite öffnen",
       "Version": "Version: {Version}",
       "Skip": "Update ignorieren",
       "Overlay": {
-        "UpdateDownloading": "Updates herunterladen...",
+        "UpdateDownloading": "Updates werden heruntergeladen...",
         "UpdateDownloadProgress": "{Progress}",
-        "UpdateInstalling": "Updates entpacken und Installationsprogramm vorbereiten..."
+        "UpdateInstalling": "Updates werden entpackt und die Installation wird vorbereitet..."
       },
       "Errors": {
-        "DownloadErrorTitle": "Aktualisierungsfehler",
-        "DownloadErrorMessage": "Beim Herunterladen von Updates ist ein Fehler aufgetreten. Weitere Informationen finden Sie im Fehlerprotokoll."
+        "DownloadErrorTitle": "Update-Fehler",
+        "DownloadErrorMessage": "Beim Herunterladen der Updates ist ein Fehler aufgetreten. Einzelheiten stehen im Fehlerprotokoll."
       },
       "AutoUpdatePrompts": {
-        "Title": "Automatisch nach Aktualisierungen suchen",
-        "Message": "Irony möchte, beim Starten nach Updates suchen. Möchten Sie, dass Irony Sie automatisch über Updates informiert?"
+        "Title": "Automatisch nach Updates suchen",
+        "Message": "Soll Irony beim Start nach Updates suchen und dich automatisch darüber informieren?"
       },
       "UpdateNotification": {
-        "Title": "Update erkannt",
-        "Message": "Überprüfen Sie den Optionsbildschirm auf Aktualisierungsdetails oder klicken Sie auf diese Nachricht."
+        "Title": "Update gefunden",
+        "Message": "Einzelheiten zum Update findest du in den Optionen, oder klicke auf diese Nachricht."
       }
     },
     "Dialog": {
-      "ExeTitle": "Finde eine Spiel-Programmdatei",
-      "GameRootTitle": "Finde das Stammverzeichnis des Spiels",
-      "UserDirTitle": "Spieldatenverzeichnis suchen",
-      "EditorTitle": "Suchen Sie die Programmdatei Editor-Datei",
-      "CustomModPathTitle": "Finde ein benutzerdefiniertes Mod-Verzeichnis"
+      "ExeTitle": "Programmdatei des Spiels suchen",
+      "GameRootTitle": "Hauptordner des Spiels suchen",
+      "UserDirTitle": "Ordner mit Spieldaten suchen",
+      "EditorTitle": "Programmdatei des Editors suchen",
+      "CustomModPathTitle": "Eigenen Mod-Ordner suchen"
     },
     "Prompts": {
       "CustomModDirectory": {
         "Title": "Nicht leer",
-        "Message": "Benutzerdefiniertes Mod-Verzeichnis ist nicht leer, wenn Sie es jetzt ändern, verlieren Sie möglicherweise einige Mods. Sind Sie sicher, dass Sie es ändern wollen?"
+        "Message": "Der eigene Mod-Ordner ist nicht leer. Wenn du ihn jetzt änderst, verlierst du möglicherweise einige Mods. Möchtest du ihn wirklich ändern?"
       }
     },
     "ModMerge": {
-      "Title": "Optionen für das Zusammenführen",
+      "Title": "Optionen für das Zusammenführen von Mods",
       "ModMergeTemplate": "Vorlage für Mods",
-      "CollectionMergeTemplate": "Vorlage für Kollektionen",
+      "CollectionMergeTemplate": "Vorlage für Sammlungen",
       "Hint": "Diese Namen gelten für alle Spiele. {Merged} steht für den Text, den Irony hinzufügt, und {Name} für den ursprünglichen Namen.",
-      "SampleCollection": "Meine Kollektion",
-      "SampleMod": "Mein Mod",
+      "SampleCollection": "Meine Sammlung",
+      "SampleMod": "Meine Mod",
       "Standard": "Standard: {Name}"
     }
   },
   "DLC": {
     "Reading": "DLCs werden gelesen…",
-    "Stale": "DLCs oder Launcher-Einstellungen geändert. Liste aktualisieren.",
+    "Stale": "DLCs oder Launcher-Einstellungen haben sich geändert. Aktualisiere die Liste.",
     "Empty": "Keine sichtbaren DLCs gefunden.",
-    "Unavailable": "Spielprogramm und DLC-Ordner prüfen.",
-    "Invalid": "DLC-Liste oder Launcher-Einstellungen nicht lesbar.",
-    "Failed": "DLC-Einstellungen nicht gespeichert. Schreibrechte prüfen und aktualisieren.",
+    "Unavailable": "Prüfe die Programmdatei des Spiels und den DLC-Ordner.",
+    "Invalid": "Irony kann die DLC-Liste oder die Launcher-Einstellungen nicht lesen.",
+    "Failed": "DLC-Einstellungen nicht gespeichert. Prüfe die Schreibrechte und aktualisiere.",
     "Saved": "DLC-Einstellungen gespeichert.",
-    "Hint": "Schließen speichert Änderungen. DLC umschalten speichert sofort.",
+    "Hint": "„Schließen“ speichert Änderungen. „DLC umschalten“ speichert sofort.",
     "Toggle": "DLC umschalten"
   },
   "Notifications": {
     "CollectionCreated": {
-      "Title": "Kollektion erstellt",
+      "Title": "Sammlung erstellt",
       "Message": "{CollectionName} wurde erstellt."
     },
     "CollectionDeleted": {
-      "Title": "Kollektion gelöscht",
+      "Title": "Sammlung gelöscht",
       "Message": "{CollectionName} wurde gelöscht."
     },
     "CollectionAndModDeleted": {
-      "Title": "Kollektion und zusammengeführte Mods gelöscht",
+      "Title": "Sammlung und zusammengeführte Mods gelöscht",
       "Message": "{CollectionName} und zusammengeführte Mods wurden gelöscht."
     },
     "CollectionExists": {
-      "Title": "Kollektion existiert",
+      "Title": "Sammlung existiert bereits",
       "Message": "{CollectionName} existiert bereits."
     },
     "CollectionExported": {
-      "Title": "Kollektion exportiert",
+      "Title": "Sammlung exportiert",
       "Message": "{CollectionName} wurde exportiert."
     },
     "CollectionImported": {
-      "Title": "Kollektion importiert",
+      "Title": "Sammlung importiert",
       "Message": "{CollectionName} wurde importiert."
     },
     "CollectionApplied": {
-      "Title": "Kollektion angewendet",
+      "Title": "Sammlung angewendet",
       "Message": "{CollectionName} wurde angewendet."
     },
     "CollectionAppliedMissingMods": {
       "Title": "Fehlende Mods übersprungen",
-      "Message": "Die Kollektion enthält fehlende Mods. Fehlende Einträge wurden beim Anwenden übersprungen und bleiben in der Kollektion erhalten."
+      "Message": "Die Sammlung enthält fehlende Mods. Sie wurden beim Anwenden übersprungen und bleiben in der Sammlung."
     },
     "CollectionNotApplied": {
-      "Title": "Kollektion nicht angewendet",
+      "Title": "Sammlung nicht angewendet",
       "Message": "{CollectionName} wurde nicht angewendet."
     },
     "DescriptorsRefreshed": {
@@ -782,31 +782,31 @@
       "Message": "Deskriptoren wurden gesperrt."
     },
     "DescriptorsUnlocked": {
-      "Title": "Descriptors unlocked",
-      "Message": "Deskriptoren wurden freigeschaltet."
+      "Title": "Deskriptoren entsperrt",
+      "Message": "Deskriptoren wurden entsperrt."
     },
     "NewDescriptorsChecked": {
-      "Title": "Neue Mods überprüft",
-      "Message": "Die Überprüfung auf neue Mods ist abgeschlossen."
+      "Title": "Neue Mods geprüft",
+      "Message": "Die Prüfung auf neue Mods ist abgeschlossen."
     },
     "CollectionRenamed": {
-      "Title": "Kollektion umbenannt",
-      "Message": "Kollektion wurde umbenannt."
+      "Title": "Sammlung umbenannt",
+      "Message": "Sammlung wurde umbenannt."
     },
     "CollectionDuplicated": {
-      "Title": "Kollektion dupliziert",
-      "Message": "Kollektion wurde dupliziert."
+      "Title": "Sammlung dupliziert",
+      "Message": "Sammlung wurde dupliziert."
     },
     "CollectionMerged": {
-      "Title": "Kollektion zusammengeführt",
-      "Message": "Kollektion wurde zusammengeführt."
+      "Title": "Sammlung zusammengeführt",
+      "Message": "Sammlung wurde zusammengeführt."
     },
     "ConflictSolverUpdate": {
-      "Title": "Conflict Solver-Updates",
-      "Message": "Ladereihenfolge oder einige Mods wurden aktualisiert. Wenn keine Konflikte vorliegen, navigieren Sie einfach zurück. Einige automatische Korrekturen werden angewendet."
+      "Title": "Änderungen für den Konfliktlöser",
+      "Message": "Die Ladereihenfolge oder einige Mods haben sich geändert. Wenn es keine Konflikte gibt, geh einfach zurück. Einige Korrekturen wurden automatisch angewendet."
     },
     "NoUpdatesAvailable": {
-      "Title": "Keine Aktualisierungen",
+      "Title": "Keine Updates",
       "Message": "Es scheinen keine Updates verfügbar zu sein."
     },
     "ReportExported": {
@@ -814,46 +814,46 @@
       "Message": "Bericht wurde exportiert."
     },
     "ReportValid": {
-      "Title": "Datei-Hash-Übereinstimmung",
+      "Title": "Datei-Hashes stimmen überein",
       "Message": "Alle Datei-Hashes scheinen übereinzustimmen."
     },
     "CustomPatchRerunConflictSolver": {
       "Title": "Konfliktlöser aktualisieren",
-      "Message": "Konfliktlöser muss aktualisiert werden, um neue benutzerdefinierte Patches zu berücksichtigen. Bitte führen Sie den Konfliktlöser erneut aus."
+      "Message": "Neue eigene Patches wurden hinzugefügt. Starte den Konfliktlöser erneut, damit er sie berücksichtigt."
     },
     "CollectionMergeNotEnoughSpace": {
       "Title": "Nicht genügend freier Speicherplatz",
-      "Message": "Es ist nicht genügend freier Speicherplatz, um den Zusammenführungsvorgang durchzuführen."
+      "Message": "Zum Zusammenführen ist nicht genügend Speicherplatz frei."
     },
     "CollectionMergeFailed": {
       "Title": "Sammlung kann nicht zusammengeführt werden",
-      "Message": "Die Sammlung kann nicht zusammengeführt werden. Prüfe, ob sie verfügbare Mods enthält und nicht die Ausgabe der Zusammenführung."
+      "Message": "Die Sammlung kann nicht zusammengeführt werden. Prüfe, ob sie verfügbare Mods enthält und nicht das Ergebnis der Zusammenführung."
     },
     "CollectionMergeArchiveUnavailable": {
-      "Title": "Merge-Archiv nicht verfügbar",
-      "Message": "Die Ausgabearchive der komprimierten Zusammenführung können nicht überschrieben werden und sind möglicherweise in einem anderen Programm geöffnet: {Archives}"
+      "Title": "Archiv der zusammengeführten Mod nicht verfügbar",
+      "Message": "Die Archive der zusammengeführten Mod können nicht überschrieben werden und sind möglicherweise in einem anderen Programm geöffnet: {Archives}"
     },
     "ParadoxLauncherRunning": {
-      "Title": "Paradox Launcher Active",
-      "Message": "Paradox Launcher läuft, bitte schließen Sie ihn, bevor Sie diese Aktion versuchen."
+      "Title": "Paradox Launcher läuft",
+      "Message": "Der Paradox Launcher läuft. Schließe ihn vor dieser Aktion."
     },
     "ConflictSolverRerunGlobalVars": {
       "Title": "Konfliktlöser aktualisieren",
-      "Message": "Der Conflict Solver muss aktualisiert werden, um die neu hinzugefügten globalen Variablenpatches zu berücksichtigen. Bitte führen Sie den Konfliktlöser erneut aus."
+      "Message": "Neue Patches für globale Variablen wurden hinzugefügt. Starte den Konfliktlöser erneut, damit er sie berücksichtigt."
     },
     "FileSystemSafetyLock": {
-      "Title": "Spielstatus aus Sicherheitsgründen gesperrt",
-      "Message": "Irony kann dem aktuellen Dateisystem- oder Mod-Status dieses Spiels nicht vertrauen. Änderungsoperationen sind aus Sicherheitsgründen deaktiviert. Beheben Sie den nicht verfügbaren Anbieter oder die Berechtigungen und starten Sie Irony neu, oder wählen Sie ein anderes Benutzer- bzw. benutzerdefiniertes Mod-Verzeichnis. Ein geändertes Verzeichnis wird geprüft, bevor Vorgänge fortgesetzt werden."
+      "Title": "Spiel aus Sicherheitsgründen gesperrt",
+      "Message": "Irony kann dem aktuellen Zustand der Ordner oder Mods dieses Spiels nicht vertrauen. Änderungen sind deshalb deaktiviert. Mach den Ordner wieder verfügbar oder korrigiere die Berechtigungen und starte Irony neu, oder wähle einen anderen Ordner mit Spieldaten oder einen anderen eigenen Mod-Ordner. Irony prüft den neuen Ordner, bevor es weitergeht."
     }
   },
   "Mod_Alias": {
-    "TooLong": "Der Alias ist zu lang. Kürzen Sie ihn zum Speichern.",
+    "TooLong": "Der Alias ist zu lang. Kürze ihn, um ihn zu speichern.",
     "Title": "Mod-Alias",
     "Alias": "Alias",
     "OriginalName": "Originalname",
     "Set": "Alias festlegen",
     "Edit": "Alias bearbeiten",
-    "Clear": "Alias löschen",
+    "Clear": "Alias entfernen",
     "Save": "Speichern",
     "Cancel": "Abbrechen"
   },
@@ -861,18 +861,18 @@
     "Actions": "Mod-Aktionen",
     "Copied": "Kopiert",
     "CopyFailed": "Kopieren in die Zwischenablage fehlgeschlagen.",
-    "PathFailed": "Mod konnte nicht geöffnet werden. Dateizuordnung prüfen.",
-    "SteamFailed": "Steam konnte nicht geöffnet werden. Registrierung prüfen.",
+    "PathFailed": "Die Mod konnte nicht geöffnet werden. Prüfe, mit welchem Programm die Datei verknüpft ist.",
+    "SteamFailed": "Steam konnte nicht geöffnet werden. Prüfe, ob es richtig installiert ist.",
     "BrowserFailed": "Browser konnte nicht geöffnet werden.",
-    "Changed": "Ziel fehlt oder wurde geändert. Menü erneut öffnen.",
+    "Changed": "Das Ziel ist nicht mehr verfügbar oder wurde geändert. Öffne das Menü erneut.",
     "NoModActions": "Für diese Mod sind keine Aktionen verfügbar.",
     "SavedPath": "Gespeicherten Pfad kopieren",
-    "Unconfirmed": "Aufruf unbestätigt. Vor dem Wiederholen prüfen.",
-    "OpenInSteam": "In Steam Öffnen",
-    "Open": "Mod-URL Öffnen",
-    "Copy": "Mod-URL Kopieren",
+    "Unconfirmed": "Irony weiß nicht, ob die Aktion erfolgreich war. Prüfe das vor einem neuen Versuch.",
+    "OpenInSteam": "In Steam öffnen",
+    "Open": "Mod-URL öffnen",
+    "Copy": "Mod-URL kopieren",
     "CopyPath": "Mod-Pfad kopieren",
-    "OpenInAssociatedApp": "Mod-Ordner/Mod-Datei Öffnen"
+    "OpenInAssociatedApp": "Mod-Ordner/-Datei öffnen"
   },
   "Descriptor_Actions": {
     "Planning": "Deskriptorquellen werden geprüft…",
@@ -885,12 +885,12 @@
     "Create": "Erstellen",
     "Update": "Aktualisieren",
     "NoSource": "Kein Ersatz gefunden",
-    "Warning": "Moddateien bleiben erhalten. Die Installation kann auch Deskriptoren außerhalb des Filters aktualisieren. Gelöschte Deskriptoren können fehlen.",
+    "Warning": "Die Mod-Dateien bleiben unverändert. Die Installation kann auch Deskriptoren außerhalb dieses Filters aktualisieren. Gelöschte Deskriptoren fehlen danach möglicherweise.",
     "Deleted": "Gelöscht",
     "Created": "Erstellt",
     "Updated": "Aktualisiert",
     "Completed": "Abgeschlossen",
-    "ReadOnly": "Deskriptor-Schreibschutz",
+    "ReadOnly": "Deskriptor ist schreibgeschützt",
     "Updating": "Deskriptoren werden aktualisiert…",
     "Changed": "Geändert",
     "Unchanged": "Unverändert",
@@ -900,23 +900,23 @@
     "Failed": "Fehlgeschlagen",
     "Cancelled": "Abgebrochen",
     "Uncertain": "Unbestätigt",
-    "Refresh": "Modliste Aktualisieren",
-    "CheckNew": "Neue Mods Suchen",
-    "Delete": "Löschen u. Neu Laden",
-    "Delete_All": "Alle Löschen u. Neu Laden",
+    "Refresh": "Mod-Liste aktualisieren",
+    "CheckNew": "Nach neuen Mods suchen",
+    "Delete": "Löschen und neu laden",
+    "Delete_All": "Alle löschen und neu laden",
     "Lock": "Sperren",
-    "Lock_All": "Alle Sperren",
-    "Unlock": "Freischalten",
-    "Unlock_All": "Alle Freischalten"
+    "Lock_All": "Alle sperren",
+    "Unlock": "Entsperren",
+    "Unlock_All": "Alle entsperren"
   },
   "Achievements": {
-    "AchievementCompatible": "Mod ist kompatibel mit Errungenschaften.",
-    "NotAchievementCompatible": "Mod ist nicht kompatibel mit Errungenschaften."
+    "AchievementCompatible": "Die Mod ist mit Errungenschaften kompatibel.",
+    "NotAchievementCompatible": "Die Mod ist nicht mit Errungenschaften kompatibel."
   },
   "ModSource": {
-    "Paradox": "Mod-Quelle ist von Paradox Interaktiv",
-    "Steam": "Mod-Quelle ist von Steam",
-    "Local": "Mod-Quelle ist lokal"
+    "Paradox": "Quelle der Mod: Paradox Interactive",
+    "Steam": "Quelle der Mod: Steam",
+    "Local": "Quelle der Mod: lokal"
   },
   "Sorting": {
     "Sort_A_Z": "↑",
@@ -946,12 +946,12 @@
       "Apply": "Anwenden",
       "Reset": "Zurücksetzen",
       "Cancel": "Abbrechen",
-      "ClearSearch": "Suche löschen",
+      "ClearSearch": "Suche leeren",
       "PreviousMatch": "Vorheriger Treffer",
       "NextMatch": "Nächster Treffer",
       "SaveFailed": "Suche konnte nicht gespeichert werden.",
-      "TooLong": "Suchanfrage zu lang.",
-      "CustomQuery": "Diese benutzerdefinierte Abfrage kann nicht vollständig dargestellt werden. Sie bleibt unverändert, sofern Sie diesen Filter nicht anwenden oder zurücksetzen."
+      "TooLong": "Die Suche ist zu lang.",
+      "CustomQuery": "Diese eigene Abfrage kann nicht vollständig dargestellt werden. Sie bleibt unverändert, sofern du diesen Filter nicht anwendest oder zurücksetzt."
     }
   },
   "FilterCommands": {
@@ -978,16 +978,16 @@
     "Reset": "Standardwerte",
     "Browse": "Durchsuchen…",
     "Recheck": "Erneut prüfen",
-    "Saving": "Speichern…",
+    "Saving": "Wird gespeichert…",
     "Changed": "Gespeichert",
     "Unchanged": "Keine Änderungen",
-    "Failed": "Speichern fehlgeschlagen. Erneut versuchen.",
-    "Invalid": "Pfade und Startoptionen prüfen. Absolute Pfade und für eigene Argumente eine ausführbare Datei angeben.",
+    "Failed": "Speichern fehlgeschlagen. Versuche es erneut.",
+    "Invalid": "Prüfe Pfade und Startargumente. Verwende absolute Pfade und gib für eigene Argumente eine Programmdatei an.",
     "Stale": "Die Spieleinstellungen haben sich geändert. Es wurde nichts gespeichert. Versuche es erneut.",
-    "Unconfirmed": "Speichern unbestätigt. Vor Änderungen erneut prüfen.",
-    "Readback": "Aktuelle Einstellungen vom Dienst geladen. Vor erneutem Versuch prüfen.",
+    "Unconfirmed": "Speichern unbestätigt. Prüfe erneut, bevor du etwas änderst.",
+    "Readback": "Die aktuellen Einstellungen wurden von der Engine geladen. Prüfe sie vor einem neuen Versuch.",
     "Automatic": "Automatisch",
-    "CustomWarning": "Ein Ordnerwechsel verschiebt keine Mods. Fortfahren?",
+    "CustomWarning": "Wenn du den eigenen Ordner änderst, werden deine Mods nicht verschoben. Fortfahren?",
     "Cancelled": "Speichern abgebrochen"
   },
   "Recovery": {
@@ -996,7 +996,7 @@
     "DiskFull": "Der Datenträger ist voll.",
     "InUse": "Ein anderes Programm verwendet das Profil.",
     "Pending": "Auch frühere Änderungen konnten nicht gespeichert werden.",
-    "NeedsExecutable": "Nicht gespeichert. Diese Einstellung benötigt eine gültige ausführbare Spieldatei. Die bisherige Einstellung gilt weiter.",
+    "NeedsExecutable": "Nicht gespeichert. Diese Einstellung benötigt eine gültige Programmdatei des Spiels. Die bisherige Einstellung gilt weiter.",
     "Unconfirmed": "Irony konnte das Speichern nicht bestätigen. Die angezeigte Einstellung ist möglicherweise veraltet. Starte Irony neu, um die gespeicherte zu sehen.",
     "TryAgain": "Erneut versuchen",
     "OpenProfile": "Profilordner öffnen",
@@ -1006,14 +1006,14 @@
     "NoLauncher": "Nicht gespeichert. Irony hat in diesem Ordner keine Launcher-Einstellungen für dieses Spiel gefunden. Die bisherigen Einstellungen gelten weiter. Wähle den Ordner, in dem das Spiel installiert ist.",
     "TemplateMissing": "Nicht gespeichert. Im Text fehlt: {Missing}. Die bisherige Einstellung gilt weiter.",
     "BadTemplate": "Nicht gespeichert. Dieser Text kann nicht als Name verwendet werden. Die bisherige Einstellung gilt weiter.",
-    "StoredTemplate": "Dieser Text kann nicht als Name verwendet werden. Deshalb schlägt jedes Zusammenführen fehl. Korrigieren Sie den Text oder setzen Sie ihn zurück.",
+    "StoredTemplate": "Dieser Text kann nicht als Name verwendet werden. Deshalb schlägt jedes Zusammenführen fehl. Korrigiere den Text oder setze ihn zurück.",
     "UsePrevious": "Bisherige Einstellung verwenden",
     "Closing": "Irony speichert deine Änderungen und wird danach geschlossen.",
     "NotClosed": "Irony wurde nicht geschlossen, weil einige Änderungen noch nicht gespeichert sind. Sie bleiben erhalten, solange Irony geöffnet ist.",
     "KeepOpen": "Geöffnet lassen"
   },
   "Messages": {
-    "Moved": "Die Sammlung oder die Modliste hat sich inzwischen geändert, deshalb hat Irony hier angehalten. Prüfe beides und starte erneut.",
+    "Moved": "Die Sammlung oder die Mod-Liste hat sich inzwischen geändert, deshalb hat Irony hier angehalten. Prüfe beides und starte erneut.",
     "PatchElsewhere": "Der Patch-Ordner dieser Sammlung fehlt oder gehört zu einer anderen Sammlung. Irony hat angehalten, damit nichts überschrieben wird. Lege den richtigen Ordner zurück oder importiere einen früheren Export als neue Sammlung.",
     "Unfinished": "Irony muss zuerst eine unterbrochene Änderung abschließen oder rückgängig machen. Bis dahin ändert es keine Sammlungen. Stelle sicher, dass die Spielordner erreichbar sind, und starte Irony neu.",
     "NotAllChecked": "Keine Treffer, aber Irony konnte nicht alle Mods prüfen.",
@@ -1023,7 +1023,7 @@
     "CloseIrony": "Irony schließen",
     "WindowLost": "Dieses Fenster hat die Verbindung zu Irony verloren und zeigt möglicherweise alte Daten. Schließe Irony und öffne es erneut.",
     "FileListNotStored": "Irony konnte die Liste der Mod-Dateien nicht speichern. Alles funktioniert, aber der nächste Start dauert länger.",
-    "NeedsCollection": "Dieser Filter braucht eine aktive Sammlung. Wähle eine aus oder lösche die Suche.",
+    "NeedsCollection": "Dieser Filter braucht eine aktive Sammlung. Wähle eine aus oder leere die Suche.",
     "ListNotShown": "Irony konnte diese Liste nicht anzeigen. Deine Mods und Sammlungen wurden nicht geändert.",
     "RowAmbiguous": "Irony kann nicht erkennen, zu welcher Mod dieser Deskriptor gehört, und ändert diese Zeile deshalb nicht.",
     "RowUnreadable": "Irony kann die Dateien dieser Mod nicht finden oder lesen. Die Mod bleibt in deinen Sammlungen.",
@@ -1060,7 +1060,7 @@
     "ModsUnreadable": "Irony kann eine der Mods dieser Sammlung nicht lesen.",
     "MergeName": "Der Name der zusammengeführten Sammlung kann nicht verwendet werden. Kürze den Namen dieser Sammlung oder die Vorlage in den Optionen.",
     "NoSpace": "Die zusammengeführte Mod braucht {Needed}, auf dem Datenträger {Disk} sind aber nur {Free} frei. Gib dort Speicherplatz frei.",
-    "TooLittleSpace": "Für die zusammengeführte Mod ist nicht genug Speicherplatz frei. Gib Speicherplatz auf dem Datenträger mit dem Spieldatenordner frei.",
+    "TooLittleSpace": "Für die zusammengeführte Mod ist nicht genug Speicherplatz frei. Gib Speicherplatz auf dem Datenträger mit dem Ordner mit Spieldaten frei.",
     "MergePlace": "Irony kann den Ordner für die zusammengeführte Mod nicht sicher verwenden. Seine Dateien wurden möglicherweise geändert oder ein anderes Programm verwendet sie.",
     "MergeFiles": "Irony konnte die Dateien im Ordner für die zusammengeführte Mod nicht prüfen.",
     "SameName": "Die zusammengeführte Sammlung bekäme denselben Namen wie diese. Ändere die Vorlage in den Optionen.",
@@ -1083,7 +1083,7 @@
     "PatchUnsafe": "Irony kann den Patch-Ordner dieser Sammlung nicht prüfen. Seine Dateien wurden möglicherweise geändert oder ein anderes Programm verwendet sie.",
     "PatchFiles": "Irony konnte die Patch-Dateien dieser Sammlung nicht prüfen.",
     "NotSavedFirst": "Die Ladereihenfolge wurde nicht angewendet, weil die letzten Änderungen der Sammlung nicht gespeichert werden konnten. Sie bleiben erhalten, solange Irony geöffnet ist.",
-    "NoExecutable": "Das Spiel wurde nicht gestartet. Irony findet seine ausführbare Datei nicht.",
+    "NoExecutable": "Das Spiel wurde nicht gestartet. Irony findet seine Programmdatei nicht.",
     "NotCopied": "Nicht kopiert. Möglicherweise verwendet ein anderes Programm die Zwischenablage.",
     "ModNotOpened": "Windows konnte diese Mod nicht öffnen.",
     "ModNotOpenedHere": "Das System konnte diese Mod nicht öffnen.",
@@ -1141,25 +1141,25 @@
     "Unknown": "Unbekannt",
     "Ambiguous": "Mehrdeutiger Deskriptor",
     "Unavailable": "Mod-Dateien nicht verfügbar",
-    "Membership": "Dieser Filter erfordert eine Sammlung.",
+    "Membership": "Dieser Filter braucht eine Sammlung.",
     "Optional": "Optional · nicht festgelegt",
     "Automatic": "Nicht erkannt",
     "Remote": "Externe ID",
     "Retry": "Suche wiederholen"
   },
   "Workspace": {
-    "Census": "Mod-Dateien werden überprüft",
-    "CensusFailed": "Einige Mod-Dateilisten konnten nicht überprüft werden.",
+    "Census": "Mod-Dateien werden geprüft",
+    "CensusFailed": "Einige Mod-Dateilisten konnten nicht geprüft werden.",
     "CacheFailed": "Der Dateilisten-Cache konnte nicht gespeichert werden.",
-    "InspectGame": "Spiel prüfen",
+    "InspectGame": "Spiel ansehen",
     "Configuration": "Konfiguration",
     "Sources": "Mod-Quellen",
     "PreviewTitle": "Vorschau",
     "PreviewCount": "{Shown} von {Total} angezeigt",
-    "Title": "Spielbereich",
+    "Title": "Arbeitsbereich des Spiels",
     "Active": "Aktives Spiel",
-    "Inspect": "Spiel prüfen, ohne das aktive Spiel zu ändern.",
-    "Choose": "Spiel zur Prüfung auswählen",
+    "Inspect": "Sieh dir ein Spiel an, ohne das aktive Spiel zu ändern.",
+    "Choose": "Spiel zum Ansehen auswählen",
     "Unknown": "Gespeichertes Spiel ist nicht registriert",
     "Unset": "Nicht eingerichtet",
     "Invalid": "Ungültiger Pfad",
@@ -1167,25 +1167,25 @@
     "Unavailable": "Nicht zugänglich",
     "Available": "Verfügbar",
     "Steam": "Steam-Start",
-    "Settings": "Gespeicherte Spieleinstellungen",
+    "Settings": "Gespeicherte Spieloptionen",
     "Yes": "Ja",
     "No": "Nein",
-    "Override": "Datenquelle für diese Sitzung überschrieben",
-    "Executable": "Spielprogramm",
+    "Override": "Datenquelle nur für diese Sitzung geändert",
+    "Executable": "Programmdatei des Spiels",
     "Installation": "Installationsordner",
     "Arguments": "Startargumente gesetzt",
-    "Data": "Benutzerdaten",
+    "Data": "Ordner mit Spieldaten",
     "Descriptors": "Mod-Deskriptoren",
     "LocalMods": "Lokaler Mod-Ordner",
     "Workshop": "Steam Workshop",
     "Custom": "Eigener Mod-Ordner",
     "Loading": "Spieldaten werden gelesen…",
-    "Failed": "Spielbereich konnte nicht geladen werden. Erneut versuchen.",
+    "Failed": "Der Arbeitsbereich konnte nicht geladen werden. Versuche es erneut.",
     "Refresh": "Aktualisieren",
     "Cancel": "Abbrechen",
-    "Cancelled": "Prüfung abgebrochen.",
+    "Cancelled": "Ansicht abgebrochen.",
     "NotScanned": "Mods wurden in dieser Ansicht noch nicht geprüft.",
-    "CheckPaths": "Konfigurierte Daten- und Mod-Ordner prüfen.",
+    "CheckPaths": "Prüfe die eingestellten Daten- und Mod-Ordner.",
     "Preview": "Vorschau. Mods insgesamt",
     "Restricted": "Änderungen sind gesperrt. Aktualisieren hebt die Sperre nicht auf."
   },
@@ -1211,55 +1211,55 @@
     "Discovering": "Mods werden gesucht…",
     "DiscoveryFailed": "Die Desktop-Schnittstelle konnte die Mod-Suche nicht anfordern.",
     "Discovery": "Mod-Suche",
-    "Authoritative": "Verifiziertes Ergebnis",
-    "NonAuthoritative": "Nicht verifiziertes Ergebnis",
+    "Authoritative": "Geprüftes Ergebnis",
+    "NonAuthoritative": "Ungeprüftes Ergebnis",
     "SafetyLock": "Sicherheitssperre",
     "Locked": "Gesperrt",
     "Unlocked": "Entsperrt",
     "CachedMods": "Zuletzt bekannte Mods werden angezeigt.",
     "NoMods": "Keine installierten Mods gefunden.",
-    "NoCachedMods": "Die Engine konnte die installierten Mods nicht überprüfen. Es liegen keine zwischengespeicherten Einträge vor.",
+    "NoCachedMods": "Die Engine konnte die installierten Mods nicht prüfen. Es gibt keine zwischengespeicherten Einträge.",
     "LocaleSaveFailed": "Die Anwendungssprache konnte nicht gespeichert werden.",
-    "LocaleUnconfirmed": "Irony konnte die Sprachänderung nicht bestätigen. Starten Sie die Anwendung neu, um die gespeicherte Sprache zu überprüfen.",
+    "LocaleUnconfirmed": "Irony konnte die Sprachänderung nicht bestätigen. Starte die Anwendung neu, um die gespeicherte Sprache zu prüfen.",
     "RestartIrony": "Irony neu starten",
     "NotNow": "Jetzt nicht",
-    "RestartFailed": "Irony konnte nicht sicher neu gestartet werden. Schließen Sie Irony und prüfen Sie vor dem erneuten Öffnen, ob die Engine beendet wurde.",
+    "RestartFailed": "Irony konnte nicht sicher neu gestartet werden. Schließe Irony und prüfe vor dem erneuten Öffnen, ob die Engine beendet wurde.",
     "LocaleReadFailed": "Irony konnte die aktuelle Sprache nicht ermitteln.",
     "CheckLanguage": "Sprache erneut prüfen",
     "LocaleDifferent": "Die aktuelle Sprache weicht von deiner Auswahl ab. Du kannst erneut wählen.",
-    "LocaleUnavailable": "Die Sprachauswahl erfordert eine kompatible, verbundene Engine."
+    "LocaleUnavailable": "Du kannst die Sprache wählen, sobald eine kompatible Engine verbunden ist."
   },
   "Onboarding": {
     "CloseLegacy": "Irony v1 zum Schließen auffordern",
-    "ActiveLegacy": "Alle Irony-v1-Fenster dieses Kontos schließen. In jedem Fenster bestätigen oder manuell schließen.",
-    "CheckLegacy": "Nach dem Schließen erneut prüfen und die gespeicherten Daten kontrollieren.",
+    "ActiveLegacy": "Schließe alle Irony-v1-Fenster dieses Kontos. Bestätige das Schließen in jedem Fenster oder schließe sie selbst.",
+    "CheckLegacy": "Prüfe nach dem Schließen von v1 erneut und sieh dir die gespeicherten Daten an.",
     "CloseDeclined": "Schließen abgelehnt oder abgebrochen.",
-    "CloseUnavailable": "Schließen oder Speichern unbestätigt. Bitte v1 prüfen und erneut versuchen.",
-    "OneWay": "Offline-Prüfung · Physische Patches: {Count}. Die Migration ist endgültig. Irony v1 kann migrierte Sammlungen und Patches nicht mehr verwalten.",
-    "OwnershipRecovery": "Wiederherstellung nötig. Profil und Patches behalten, ursprüngliche Laufwerke verbinden und erneut versuchen.",
+    "CloseUnavailable": "Irony konnte das Schließen oder Speichern nicht bestätigen. Prüfe v1 und versuche es erneut.",
+    "OneWay": "Prüfung nach dem Schließen · Patches auf dem Datenträger: {Count}. Die Migration geht nur in eine Richtung. Irony v1 kann migrierte Sammlungen und Patches nicht mehr verwalten.",
+    "OwnershipRecovery": "Die Migration muss wiederhergestellt werden. Behalte die Profil- und Patch-Dateien, verbinde die ursprünglichen Laufwerke und versuche es erneut.",
     "Welcome": "Irony Mod Manager einrichten",
-    "FreshIntro": "Wählen Sie zum Start Ihre Sprache und das Erscheinungsbild.",
+    "FreshIntro": "Wähle zum Start deine Sprache und das Erscheinungsbild.",
     "InvalidIdentity": "Das v1-Profil kann nicht importiert werden. In Zeile {Row} fehlt {Field}. Schließe Irony und versuche es mit einer gültigen v1-Sicherung oder einer korrigierten Kopie erneut.",
     "RecoveryRequired": "Das Profil kann nicht geöffnet werden. In Zeile {Row} fehlt {Field}. Behalte das Original. Schließe Irony und stelle in einem separaten Profilordner eine gültige Sicherung wieder her oder importiere eine korrigierte v1-Kopie.",
     "DestinationConflict": "Die Einrichtung wurde nicht gespeichert. Das Ziel war bereits belegt.",
-    "OtherProfile": "Ein anderes Profil ist verfügbar. Wenn Sie es öffnen, wird Ihre Auswahl verworfen und die gespeicherten Einstellungen des Profils werden verwendet.",
+    "OtherProfile": "Ein anderes Profil ist verfügbar. Wenn du es öffnest, wird deine Auswahl verworfen und die gespeicherten Einstellungen des Profils werden verwendet.",
     "OpenExisting": "Stattdessen vorhandenes Profil öffnen",
     "Reinspect": "Erneut prüfen",
-    "Occupied": "Das Ziel ist belegt oder unvollständig. Behalten Sie den Inhalt und verwenden Sie einen separaten leeren Profilordner.",
-    "UnreadableProfile": "Irony kann dieses Profil nicht lesen. Behalten Sie das Original und stellen Sie eine gültige Sicherung in einem separaten Profilordner wieder her.",
-    "LockedProfile": "Das Profil wird verwendet. Schließen Sie die andere Instanz und versuchen Sie es erneut.",
-    "Unconfirmed": "Irony konnte die Einrichtung nicht bestätigen. Prüfen Sie das Ziel, bevor Sie fortfahren.",
-    "MatchingEngine": "Verwenden Sie zueinander passende Versionen der Irony-Engine und der Desktop-App, um dieses Profil sicher zu prüfen.",
-    "LegacyIntro": "Prüfen Sie Ihr Irony-v1-Profil, bevor Sie es in v2 übernehmen.",
-    "Unavailable": "Irony hat ein v1-Profil gefunden, das nicht gelesen werden konnte. Sie können neu beginnen oder Irony schließen und die Quelle prüfen.",
+    "Occupied": "Das Ziel ist belegt oder unvollständig. Behalte den Inhalt und verwende einen separaten leeren Profilordner.",
+    "UnreadableProfile": "Irony kann dieses Profil nicht lesen. Behalte das Original und stelle eine gültige Sicherung in einem separaten Profilordner wieder her.",
+    "LockedProfile": "Das Profil wird bereits verwendet. Schließe das andere Irony und versuche es erneut.",
+    "Unconfirmed": "Irony konnte die Einrichtung nicht bestätigen. Prüfe das Ziel, bevor du fortfährst.",
+    "MatchingEngine": "Verwende zueinander passende Versionen der Irony-Engine und der Desktop-App, um dieses Profil sicher zu prüfen.",
+    "LegacyIntro": "Prüfe dein Irony-v1-Profil, bevor du es in v2 übernimmst.",
+    "Unavailable": "Irony hat ein v1-Profil gefunden, das nicht gelesen werden konnte. Du kannst neu beginnen oder Irony schließen und die Quelle prüfen.",
     "Summary": "Importvorschau",
     "Collections": "Sammlungen: {Count}",
     "Entries": "Einträge in der Ladereihenfolge: {Count}",
     "Games": "Spielkonfigurationen: {Count}",
     "Aliases": "Mod-Aliasse: {Count}",
     "Fields": "Irony übernimmt gespeicherte Sammlungen und die Ladereihenfolge. Spieldateien und Dateien des Konfliktlösers bleiben an ihrem Ort. Alte Desktop-Einstellungen werden ausgelassen.",
-    "Original": "Ihr ursprüngliches Irony-v1-Profil bleibt unverändert.",
-    "Review": "Irony hat Probleme im Quellprofil gefunden. Prüfen Sie die Anzahlen und zugeordneten Einstellungen, bevor Sie fortfahren.",
+    "Original": "Dein ursprüngliches Irony-v1-Profil bleibt unverändert.",
+    "Review": "Irony hat Probleme in der Kopie des v1-Profils gefunden. Prüfe die Anzahlen und die zugeordneten Einstellungen, bevor du fortfährst.",
     "LegacyChoice": "Mein v1-Profil importieren",
     "FreshChoice": "Mit einem leeren Profil beginnen",
     "Personalize": "Personalisierung",
@@ -1268,12 +1268,12 @@
     "Light": "Hell",
     "Dark": "Dunkel",
     "System": "System",
-    "ChooseAppearance": "Wählen Sie ein Erscheinungsbild aus. System folgt Ihrem Betriebssystem.",
+    "ChooseAppearance": "Wähle ein Erscheinungsbild, um fortzufahren. „System“ folgt deinem Betriebssystem.",
     "Back": "Zurück",
     "Finish": "Einrichtung abschließen",
     "Working": "Profil wird geprüft und gespeichert …",
-    "Failure": "Irony konnte das Profil nicht speichern. Prüfen Sie den Zielort und versuchen Sie es erneut.",
-    "Changed": "Das v1-Profil hat sich geändert. Prüfen Sie vor dem Import die aktualisierte Vorschau.",
+    "Failure": "Irony konnte das Profil nicht speichern. Prüfe das Ziel und versuche es erneut.",
+    "Changed": "Die Kopie des v1-Profils hat sich geändert. Prüfe vor dem Import die aktualisierte Vorschau.",
     "LanguageMissing": "In v1 wurde keine Sprache gespeichert. Die Einrichtung beginnt auf Englisch.",
     "LanguageUnsupported": "Die in v1 gespeicherte Sprache ist nicht verfügbar. Die Einrichtung beginnt auf Englisch.",
     "AppearanceMissing": "In v1 wurde kein Erscheinungsbild gespeichert.",
