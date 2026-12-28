@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using IronyModManager.Localization;
 using IronyModManager.Services.Common;
 
@@ -126,6 +128,50 @@ public sealed class ApplicationPreferences(IPreferencesService preferences, Appl
 
     private bool HasBothParts(string template) => template?.Contains(Constants.MergeModTemplateFormat) == true &&
         template.Contains(Constants.MergeTemplateFormat);
+
+    /// <summary>Gets only the changed keys by action. An unreadable value counts as unchanged.</summary>
+    public IReadOnlyDictionary<string, string> GetShortcuts() => ReadShortcuts(preferences.Get().Shortcuts);
+
+    // Null returns an action to its default keys. The window knows the actions and which keys it can use.
+    public bool SetShortcuts(IReadOnlyDictionary<string, string> changes, bool reset)
+    {
+        var stored = preferences.Get();
+        var shortcuts = reset ? new SortedDictionary<string, string>(StringComparer.Ordinal) : ReadShortcuts(stored.Shortcuts);
+        foreach (var (action, keys) in changes)
+        {
+            if (keys == null) shortcuts.Remove(action);
+            else shortcuts[action] = keys;
+        }
+        var text = shortcuts.Count == 0 ? null : JsonSerializer.Serialize(shortcuts);
+        if (text == stored.Shortcuts) return true;
+        stored.Shortcuts = text;
+        return preferences.Save(stored);
+    }
+
+    public bool IsShortcut(string action, string keys) => IsShortcutText(action) && (keys == null || IsShortcutText(keys));
+
+    private SortedDictionary<string, string> ReadShortcuts(string text)
+    {
+        var shortcuts = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        if (string.IsNullOrEmpty(text)) return shortcuts;
+        try
+        {
+            using var document = JsonDocument.Parse(text);
+            if (document.RootElement.ValueKind != JsonValueKind.Object) return shortcuts;
+            foreach (var entry in document.RootElement.EnumerateObject())
+            {
+                if (entry.Value.ValueKind == JsonValueKind.String && entry.Value.GetString() is var keys &&
+                    IsShortcutText(entry.Name) && IsShortcutText(keys)) shortcuts[entry.Name] = keys;
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            shortcuts.Clear();
+        }
+        return shortcuts;
+    }
+
+    private bool IsShortcutText(string text) => text is { Length: > 0 and <= 64 } && text.All(c => c is > ' ' and <= '~');
 
     // The string overload also changes MathExpression.Culture. Game expression
     // parsing retains the culture configured by headless startup.

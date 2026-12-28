@@ -144,6 +144,9 @@ namespace IronyModManager.Models.Common
         /// <summary>Gets or sets the v2 appearance preference, independent of the legacy theme.</summary>
         string Appearance { get; set; }
 
+        /// <summary>Gets or sets the changed v2 shortcut keys as a JSON object. Null means only default keys.</summary>
+        string Shortcuts { get; set; }
+
         #endregion Properties
     }
 }

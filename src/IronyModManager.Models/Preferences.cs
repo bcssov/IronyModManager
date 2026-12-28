@@ -144,6 +144,9 @@ namespace IronyModManager.Models
         /// <inheritdoc />
         public virtual string Appearance { get; set; }
 
+        /// <inheritdoc />
+        public virtual string Shortcuts { get; set; }
+
         #endregion Properties
     }
 }

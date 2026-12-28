@@ -640,7 +640,8 @@
     "Reset": "X",
     "Tabs": {
       "Application": "Application",
-      "Game": "Jeu"
+      "Game": "Jeu",
+      "Shortcuts": "Raccourcis"
     },
     "AppOptions": {
       "Title": "Options de l’application",
@@ -1146,6 +1147,31 @@
     "Automatic": "Non détecté",
     "Remote": "ID distant",
     "Retry": "Relancer la recherche"
+  },
+  "Shortcuts": {
+    "MainWindow": "Fenêtre principale",
+    "Hint": "Les raccourcis sont désactivés pendant la saisie de texte et quand une fenêtre ou un menu est ouvert.",
+    "Target": "Irony déplace le mod sous le pointeur. Si vous naviguez au clavier, il déplace le mod encadré.",
+    "MoveUp": "Monter le mod",
+    "MoveDown": "Descendre le mod",
+    "MoveToTop": "Placer le mod au début",
+    "MoveToBottom": "Placer le mod à la fin",
+    "Change": "Modifier",
+    "ResetAll": "Rétablir tous les raccourcis",
+    "Press": "Appuyez sur les nouvelles touches. Échap annule.",
+    "Taken": "{Keys} sert déjà à : {Action}.",
+    "Kept": "Les touches précédentes restent utilisées.",
+    "NeedsCtrl": "{Keys} n’est pas possible, car cette touche sert à écrire ou à naviguer. Ajoutez {Ctrl}.",
+    "TextEditing": "{Keys} n’est pas possible, car il sert à modifier du texte.",
+    "Window": "{Keys} n’est pas possible, car il commande la fenêtre d’Irony.",
+    "System": "{Keys} n’est pas possible, car le système d’exploitation en a besoin.",
+    "Unsupported": "{Keys} n’est pas possible. Utilisez une lettre, un chiffre, une flèche, Page précédente, Page suivante ou une touche F.",
+    "Ctrl": "Ctrl",
+    "Shift": "Maj",
+    "Up": "Flèche haut",
+    "Down": "Flèche bas",
+    "Left": "Flèche gauche",
+    "Right": "Flèche droite"
   },
   "Workspace": {
     "Census": "Vérification des fichiers des mods",

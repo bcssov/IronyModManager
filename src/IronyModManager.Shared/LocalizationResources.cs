@@ -795,6 +795,7 @@ namespace IronyModManager.Shared
                 public const string Prefix = "Options.Tabs.";
                 public const string Application = Prefix + "Application";
                 public const string Game = Prefix + "Game";
+                public const string Shortcuts = Prefix + "Shortcuts";
             }
             public static class AppOptions
             {
@@ -1416,6 +1417,33 @@ namespace IronyModManager.Shared
             public const string Automatic = Prefix + "Automatic";
             public const string Remote = Prefix + "Remote";
             public const string Retry = Prefix + "Retry";
+        }
+        public static class Shortcuts
+        {
+            public const string Prefix = "Shortcuts.";
+            public const string MainWindow = Prefix + "MainWindow";
+            public const string Hint = Prefix + "Hint";
+            public const string Target = Prefix + "Target";
+            public const string MoveUp = Prefix + "MoveUp";
+            public const string MoveDown = Prefix + "MoveDown";
+            public const string MoveToTop = Prefix + "MoveToTop";
+            public const string MoveToBottom = Prefix + "MoveToBottom";
+            public const string Change = Prefix + "Change";
+            public const string ResetAll = Prefix + "ResetAll";
+            public const string Press = Prefix + "Press";
+            public const string Taken = Prefix + "Taken";
+            public const string Kept = Prefix + "Kept";
+            public const string NeedsCtrl = Prefix + "NeedsCtrl";
+            public const string TextEditing = Prefix + "TextEditing";
+            public const string Window = Prefix + "Window";
+            public const string System = Prefix + "System";
+            public const string Unsupported = Prefix + "Unsupported";
+            public const string Ctrl = Prefix + "Ctrl";
+            public const string Shift = Prefix + "Shift";
+            public const string Up = Prefix + "Up";
+            public const string Down = Prefix + "Down";
+            public const string Left = Prefix + "Left";
+            public const string Right = Prefix + "Right";
         }
         public static class Workspace
         {

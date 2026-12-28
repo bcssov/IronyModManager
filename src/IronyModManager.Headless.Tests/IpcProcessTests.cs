@@ -860,6 +860,63 @@ public sealed class IpcCollectionTests : EngineProcess
         await StopIpc(reopened);
     }
 
+    private async Task<string> Shortcuts(IpcChild ipc,object change)
+    {
+        await ipc.SendAsync(JsonSerializer.Serialize(new{jsonrpc="2.0",id=31,method="preferences.shortcuts.v1",@params=change}));
+        return (await ipc.ReceiveAsync()).GetProperty("result").GetProperty("shortcuts").GetRawText();
+    }
+
+    [Fact]
+    public async Task Shortcuts_survive_a_restart_and_a_damaged_value_does_not_block_the_start()
+    {
+        await using (var ipc = StartIpc())
+        {
+            var session = await InitializeIpc(ipc);
+            Assert.Contains("preferences.shortcuts.v1",session.GetProperty("capabilities").EnumerateArray().Select(c=>c.GetString()));
+            Assert.Equal("{}",await Shortcuts(ipc,new{}));
+            await Shortcuts(ipc,new{changes=new Dictionary<string,string>{["undo"]="F6",["redo"]="F7"}});
+            var before = File.ReadAllBytes(StoreFile);
+            foreach (var change in new object[]{new{changes=new Dictionary<string,string>{[""]="F6"}},new{changes=new Dictionary<string,string>{["undo"]=""}},
+                new{changes=new Dictionary<string,string>{["undo"]="F 6"}},new{changes=new Dictionary<string,string>{["undo"]=new string('x',65)}}})
+            {
+                await ipc.SendAsync(JsonSerializer.Serialize(new{jsonrpc="2.0",id=32,method="preferences.shortcuts.v1",@params=change}));
+                AssertError(await ipc.ReceiveAsync(),-32602,32);
+            }
+            Assert.Equal(before,File.ReadAllBytes(StoreFile));
+            if (OperatingSystem.IsWindows())
+            {
+                File.SetAttributes(StoreFile,FileAttributes.ReadOnly);
+                try
+                {
+                    await ipc.SendAsync("""{"jsonrpc":"2.0","id":33,"method":"preferences.shortcuts.v1","params":{"reset":true}}""");
+                    var failed = await ipc.ReceiveAsync();
+                    AssertError(failed,-32014,33);
+                    Assert.Equal("denied",failed.GetProperty("error").GetProperty("data").GetProperty("problem").GetString());
+                }
+                finally { File.SetAttributes(StoreFile,FileAttributes.Normal); }
+            }
+            await StopIpc(ipc);
+        }
+        await using (var reopened = StartIpc())
+        {
+            await InitializeIpc(reopened);
+            Assert.Equal("""{"redo":"F7","undo":"F6"}""",await Shortcuts(reopened,new{}));
+            await StopIpc(reopened);
+        }
+        foreach (var damaged in new[]{"5","{\"undo\":\"F6\"}","[1]","\"no json\"","true"})
+        {
+            var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(StoreFile));
+            var entry = document["items"].AsArray().Single(i=>(string)i["Name"]=="Preferences");
+            entry["Value"]["Shortcuts"] = System.Text.Json.Nodes.JsonNode.Parse(damaged);
+            File.WriteAllText(StoreFile,document.ToJsonString());
+            await using var ipc = StartIpc();
+            await InitializeIpc(ipc);
+            Assert.Equal("{}",await Shortcuts(ipc,new{}));
+            Assert.Equal("""{"undo":"F8"}""",await Shortcuts(ipc,new{changes=new Dictionary<string,string>{["undo"]="F8"}}));
+            await StopIpc(ipc);
+        }
+    }
+
     [Fact]
     public async Task Search_terms_migrate_independently_and_survive_restart_without_rewriting_equal_preferences()
     {
@@ -1453,8 +1510,12 @@ public sealed class IpcSessionTests : EngineProcess
             var answer = await Result("collections.edit", edit);
             Assert.Equal("changed", answer.GetProperty("status").GetString());
             Assert.Equal(answer.GetRawText(), (await Result("collections.result", edit)).GetRawText());
-            for (var i = 0; i < 100 && !File.Exists(path); i++) await Task.Delay(5);
-            journal = File.ReadAllBytes(path);
+            // The engine can still write the file when it appears.
+            for (var i = 0; ; i++)
+            {
+                try { journal = File.ReadAllBytes(path); break; }
+                catch (IOException) when (i < 400) { await Task.Delay(5); }
+            }
             Assert.Equal(prior, File.ReadAllBytes(StoreFile));
             // IpcChild.DisposeAsync kills this owned process without shutdown.
         }

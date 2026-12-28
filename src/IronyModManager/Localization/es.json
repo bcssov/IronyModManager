@@ -640,7 +640,8 @@
     "Reset": "X",
     "Tabs": {
       "Application": "Aplicación",
-      "Game": "Juego"
+      "Game": "Juego",
+      "Shortcuts": "Atajos"
     },
     "AppOptions": {
       "Title": "Opciones de la aplicación",
@@ -1146,6 +1147,31 @@
     "Automatic": "No detectado",
     "Remote": "ID remoto",
     "Retry": "Reintentar búsqueda"
+  },
+  "Shortcuts": {
+    "MainWindow": "Ventana principal",
+    "Hint": "Los atajos no funcionan mientras escribes texto ni con una ventana o un menú abierto.",
+    "Target": "Irony mueve el mod que está bajo el puntero. Si te mueves con el teclado, mueve el mod con el recuadro.",
+    "MoveUp": "Subir el mod",
+    "MoveDown": "Bajar el mod",
+    "MoveToTop": "Mover el mod al principio",
+    "MoveToBottom": "Mover el mod al final",
+    "Change": "Cambiar",
+    "ResetAll": "Restablecer todos los atajos",
+    "Press": "Pulsa las nuevas teclas. Escape cancela.",
+    "Taken": "{Keys} ya se usa para: {Action}.",
+    "Kept": "Se siguen usando las teclas anteriores.",
+    "NeedsCtrl": "{Keys} no se puede usar, porque esa tecla hace falta para escribir o moverse. Añade {Ctrl}.",
+    "TextEditing": "{Keys} no se puede usar, porque hace falta para editar texto.",
+    "Window": "{Keys} no se puede usar, porque controla la ventana de Irony.",
+    "System": "{Keys} no se puede usar, porque lo necesita el sistema operativo.",
+    "Unsupported": "{Keys} no se puede usar. Usa una letra, un número, una flecha, Re Pág, Av Pág o una tecla F.",
+    "Ctrl": "Ctrl",
+    "Shift": "Mayús",
+    "Up": "Flecha arriba",
+    "Down": "Flecha abajo",
+    "Left": "Flecha izquierda",
+    "Right": "Flecha derecha"
   },
   "Workspace": {
     "Census": "Verificando archivos de mods",

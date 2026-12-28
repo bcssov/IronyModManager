@@ -17,6 +17,7 @@ internal sealed record LocaleInfo(string Locale, string[] SupportedLocales, stri
 internal sealed record SetLocaleParameters([property: JsonRequired] string Locale, [property: JsonRequired] string CatalogRevision);
 internal sealed record SetAppearanceParameters([property: JsonRequired] string Appearance);
 internal sealed record MergeTemplateParameters(string Mod = null, string Collection = null);
+internal sealed record ShortcutParameters(System.Collections.Generic.Dictionary<string, string> Changes = null, bool Reset = false);
 internal sealed record GameInfo(string Id, string Name);
 internal sealed record WorkspaceParameters([property: JsonRequired] string GameId, [property: JsonRequired] bool Refresh);
 

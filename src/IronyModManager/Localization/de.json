@@ -640,7 +640,8 @@
     "Reset": "X",
     "Tabs": {
       "Application": "Anwendung",
-      "Game": "Spiel"
+      "Game": "Spiel",
+      "Shortcuts": "Tastenkürzel"
     },
     "AppOptions": {
       "Title": "Anwendungsoptionen",
@@ -1146,6 +1147,31 @@
     "Automatic": "Nicht erkannt",
     "Remote": "Externe ID",
     "Retry": "Suche wiederholen"
+  },
+  "Shortcuts": {
+    "MainWindow": "Hauptfenster",
+    "Hint": "Tastenkürzel sind aus, während du Text eingibst oder ein Fenster oder Menü offen ist.",
+    "Target": "Irony verschiebt den Mod unter dem Mauszeiger. Wenn du mit der Tastatur navigierst, wird der Mod mit dem Rahmen verschoben.",
+    "MoveUp": "Mod nach oben verschieben",
+    "MoveDown": "Mod nach unten verschieben",
+    "MoveToTop": "Mod an den Anfang verschieben",
+    "MoveToBottom": "Mod ans Ende verschieben",
+    "Change": "Ändern",
+    "ResetAll": "Alle Tastenkürzel zurücksetzen",
+    "Press": "Drücke die neuen Tasten. Escape bricht ab.",
+    "Taken": "{Keys} ist schon belegt mit: {Action}.",
+    "Kept": "Die bisherigen Tasten gelten weiter.",
+    "NeedsCtrl": "{Keys} geht nicht, weil diese Taste zum Schreiben oder Navigieren gebraucht wird. Nimm {Ctrl} dazu.",
+    "TextEditing": "{Keys} geht nicht, weil es zum Bearbeiten von Text gebraucht wird.",
+    "Window": "{Keys} geht nicht, weil es das Irony-Fenster steuert.",
+    "System": "{Keys} geht nicht, weil das Betriebssystem es braucht.",
+    "Unsupported": "{Keys} geht nicht. Nimm einen Buchstaben, eine Ziffer, einen Pfeil, Bild auf, Bild ab oder eine F-Taste.",
+    "Ctrl": "Strg",
+    "Shift": "Umschalt",
+    "Up": "Pfeil nach oben",
+    "Down": "Pfeil nach unten",
+    "Left": "Pfeil nach links",
+    "Right": "Pfeil nach rechts"
   },
   "Workspace": {
     "Census": "Mod-Dateien werden geprüft",
