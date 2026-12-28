@@ -96,6 +96,17 @@ Agent-run .NET builds and tests must not leave persistent build, compiler, runne
 
 Every agent-run build or test has a time limit and visible progress. Use the runner's hang detection where it exists. If a run makes no progress for a few minutes, check CPU use and the current test before waiting longer. Treat an idle test process as a hang: record the test and a dump, stop only your own process, and report it. Never explain a run as slow without a measurement.
 
+### Disk space
+
+- Every agent-run build or test uses one temporary folder for the whole task. Set TEMP and TMP (TMPDIR on Linux and macOS) to it for all child processes. Prefer a disk with enough free space over the system disk.
+- Measure the free space on every disk in use before the first run, after each full suite and at the end of the task. Report the difference.
+- Stop and report when a task keeps more than 20 GB or when less than 50 GB is free. Do not start another run before the reason is known.
+- Clean up in every case: success, failure, timeout, cancellation and killed processes. At the start of a task, check for leftovers of your own earlier runs.
+- Prefer small dumps. Keep a full memory dump only when it is needed, at most one per problem, and delete it when the cause is known.
+- Remove your worktrees and their build output when the task is merged.
+- Delete only what you can prove you created. List everything else and ask. Never delete caches, virtual machines, game data or owner files to gain space.
+- Every final report names the space used, what was deleted and what is left.
+
 ### Working tree safety
 
 Never run `git clean`, `git reset --hard`, `git checkout -- .`, `git restore` over untracked work or `git stash` in a checkout you did not create, and never delete untracked or ignored files there. Owner checkouts can hold uncommitted tools and data that Git cannot restore. Do your own work in an isolated worktree, and clean up only what you created.
