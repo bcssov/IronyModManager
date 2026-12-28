@@ -139,7 +139,7 @@
     "State": "Dostupnost",
     "Unknown": "Neprovjereno",
     "Missing": "Nedostaje",
-    "Cached": "Zadnje poznato stanje",
+    "Cached": "Zadnje stanje",
     "Member": "U kolekciji koju gledaš",
     "ReadOnly": "Samo čitanje",
     "Failed": "Čitanje kolekcije nije uspjelo.",
@@ -615,7 +615,7 @@
       "Message": "Broj zagrada se ne podudara! Otvorene: {OpenBracketCount} Zatvorene: {CloseBracketCount}"
     },
     "ResetWarning": {
-      "Title": "Neki su sukobi ponovno neriješeni",
+      "Title": "Sukobi koje treba ponovno riješiti",
       "AnalyzeModeAll": "Neki su se modovi promijenili. Ako pokreneš rješavanje sukoba, neki će sukobi ponovno biti neriješeni. To su ovi dosad riješeni sukobi:{NewLine}{NewLine}{ListOfConflictsResolved}{NewLine}To su i ovi dosad zanemareni sukobi:{NewLine}{NewLine}{ListOfConflictsIgnored}",
       "AnalyzeModeResolvedOnly": "Neki su se modovi promijenili. Ako pokreneš rješavanje sukoba, neki će sukobi ponovno biti neriješeni. To su ovi dosad riješeni sukobi:{NewLine}{NewLine}{ListOfConflictsResolved}",
       "AnalyzeModeIgnoredOnly": "Neki su se modovi promijenili. Ako pokreneš rješavanje sukoba, neki će sukobi ponovno biti neriješeni. To su ovi dosad zanemareni sukobi:{NewLine}{NewLine}{ListOfConflictsIgnored}",
