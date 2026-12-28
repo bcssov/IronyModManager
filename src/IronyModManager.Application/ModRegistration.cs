@@ -65,9 +65,12 @@ public sealed partial class GameWorkspace
         try
         {
             var snapshot = await InspectAsync(command.GameId, true, root, CancellationToken.None, replacing: command.Scan);
-            return new("changed", snapshot.LockReason == null ? note : null);
+            if (snapshot.LockReason != null) return new("changed");
+            if (snapshot.Discovery?.Authoritative == true) return new("changed", note);
         }
-        catch (DiscoveryException) { return new("stale"); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { }
+        // The old list is gone and the new one could not be read. The desktop has to read it again.
+        return new("recovery", note);
     }
 
     private sealed partial class InstalledDataset

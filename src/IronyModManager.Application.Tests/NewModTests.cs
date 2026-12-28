@@ -79,6 +79,36 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.Equal("2", game.Workspace.BrowseInstalled(new(snapshot.WorkspaceId, snapshot.Revision, "test", "", "name", false, 0, 80), default).Rows.Single().Version);
     }
 
+    // Nothing new also means no folder or lock file of the guard.
+    [Fact]
+    public async Task The_first_start_without_new_mods_writes_nothing()
+    {
+        using var game = new SourceGame(this, ModDescriptorType.DescriptorMod);
+        var before = Directory.GetFileSystemEntries(profile.FullName, PatchCompatibility.OwnershipDirectory, SearchOption.AllDirectories);
+        await Begin(game, Never);
+        Assert.Equal(before, Directory.GetFileSystemEntries(profile.FullName, PatchCompatibility.OwnershipDirectory, SearchOption.AllDirectories));
+        Assert.Empty(Directory.GetFileSystemEntries(game.Local));
+        AddUnregistered(game.Data, "fresh");
+        Assert.Equal(["fresh"], Names(game, await Begin(game)));
+    }
+
+    // The mods are added, but the list could not be read again. The desktop learns that and refreshes.
+    [Theory]
+    [InlineData(ModDescriptorType.DescriptorMod)]
+    [InlineData(ModDescriptorType.JsonMetadata)]
+    public async Task A_failed_read_after_the_installation_asks_for_another_one(ModDescriptorType type)
+    {
+        using var game = new SourceGame(this, type);
+        await Begin(game);
+        await game.Healthy();
+        AddUnregistered(game.Data, "fresh");
+        void Fail() => throw new IOException("fixture");
+        game.Workspace.InventoryChanged += Fail;
+        try { Assert.Equal(new RegistrationReport("recovery"), await Register(game)); }
+        finally { game.Workspace.InventoryChanged -= Fail; }
+        Assert.Equal(["fresh"], Names(game, await Begin(game)));
+    }
+
     // Looking at a game, a recheck and a locked game only read.
     [Theory]
     [InlineData("look")]

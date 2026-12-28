@@ -95,9 +95,11 @@ public partial class ModService
                 IsProton = !string.IsNullOrWhiteSpace(game.LinuxProtonVersion), SteamAppId = game.SteamAppId };
             var roots = new[] { directory, Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory), GetModDirectoryRootPath(game) }
                 .Distinct(comparer).Select(x => new PatchTarget(x, null, GameData: game.UserDirectory)).ToArray();
+            // Looking for new mods writes nothing, not even the files of the guard. It is taken when a mod is new.
+            var looking = eachMod && confirmation == null;
             IDisposable held = null;
             Exception refused = null;
-            try { held = guard.Acquire(roots); }
+            try { held = looking ? null : guard.Acquire(roots); }
             catch (Exception ex) when (eachMod && ex is not (OutOfMemoryException or OperationCanceledException))
             {
                 // Without the guard nothing is written. The read still finds out whether a mod is new, and which one.
@@ -114,7 +116,7 @@ public partial class ModService
                 Require(probe.Present);
                 // Two names of one folder hold the same mods.
                 if (!discovered.Add(probe.Identity)) return;
-                if (refused == null) guard.VerifyDescriptorSource(root);
+                if (held != null) guard.VerifyDescriptorSource(root);
                 // The folders are read in parallel. Sorted, the first one found is always the same.
                 sources.AddRange(GetAllModDescriptors(root, kind, game.ModDescriptorType, game.Type, args, !eachMod, eachMod).OrderBy(x => x.Path, StringComparer.Ordinal));
                 Require(sources.Count <= 50000, "blocked");
@@ -237,6 +239,7 @@ public partial class ModService
             waiting.AddRange(writes.Values.Select(Subject));
             subject = directory;
             if (refused != null && writes.Count > 0) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(refused);
+            using var late = looking && writes.Count > 0 ? guard.Acquire(roots) : null;
             var affected = delete.Concat(writes.Values).Concat(writes.Keys.Where(old.ContainsKey).Select(k => old[k])).ToArray();
             var targets = GetDescriptorPatchTargets(game, affected).ToList();
             if (json)
