@@ -478,6 +478,28 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.Equal("keep", File.ReadAllText(Path.Combine(kept, "keep.txt")));
     }
 
+    // The second question of a deletion, as in v1.
+    [Fact]
+    public async Task A_merged_mod_is_only_offered_for_deletion_while_its_folder_exists()
+    {
+        using var linked = new LinkedGame(this, ModDescriptorType.DescriptorMod);
+        var game = linked.Game;
+        await game.Healthy();
+        Assert.False(game.Page().Generated);
+        Assert.Equal("preview", ReviewMerge(game).Status);
+        Assert.Equal("changed", (await ApplyReviewed(game)).Status);
+        await Select(game, "Merged Order");
+        await game.Healthy();
+        Assert.True(game.Page().Generated);
+        var merged = Path.Combine(game.Custom, game.Storage.GetModCollections().Single(c => c.IsSelected).MergedFolderName);
+        if (OperatingSystem.IsWindows())
+            using (Break(merged, "denied"))
+                Assert.True(game.Page().Generated);
+        Directory.Move(merged, Path.Combine(profile.FullName, "gone"));
+        await game.Healthy();
+        Assert.False(game.Page().Generated);
+    }
+
     [Theory]
     [InlineData(ModDescriptorType.DescriptorMod)]
     [InlineData(ModDescriptorType.JsonMetadataV2)]

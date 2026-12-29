@@ -516,6 +516,7 @@ namespace IronyModManager.Shared
             public const string Arguments = Prefix + "Arguments";
             public const string Writing = Prefix + "Writing";
             public const string NoActive = Prefix + "NoActive";
+            public const string ChooseFirst = Prefix + "ChooseFirst";
             public const string Apply = Prefix + "Apply";
             public const string Overlay_Apply_Message = Prefix + "Overlay_Apply_Message";
             public static class ConflictSolver
@@ -1316,10 +1317,21 @@ namespace IronyModManager.Shared
             public const string NameTaken = Prefix + "NameTaken";
             public const string NotSupported = Prefix + "NotSupported";
             public const string StillBusy = Prefix + "StillBusy";
+            public const string NotChosen = Prefix + "NotChosen";
             public const string OldList = Prefix + "OldList";
             public const string NotActive = Prefix + "NotActive";
             public const string NotMerged = Prefix + "NotMerged";
             public const string NotDeleted = Prefix + "NotDeleted";
+            public const string MergedFolder = Prefix + "MergedFolder";
+            public const string DeleteCollectionOnly = Prefix + "DeleteCollectionOnly";
+            public const string MergedGone = Prefix + "MergedGone";
+            public const string MergedOutside = Prefix + "MergedOutside";
+            public const string MergedLink = Prefix + "MergedLink";
+            public const string MergedPatch = Prefix + "MergedPatch";
+            public const string MergedShared = Prefix + "MergedShared";
+            public const string MergedNested = Prefix + "MergedNested";
+            public const string MergedApart = Prefix + "MergedApart";
+            public const string MergedUnsafe = Prefix + "MergedUnsafe";
             public const string NothingToMerge = Prefix + "NothingToMerge";
             public const string ModUnreadable = Prefix + "ModUnreadable";
             public const string ModsUnreadable = Prefix + "ModsUnreadable";
@@ -1344,6 +1356,7 @@ namespace IronyModManager.Shared
             public const string ChooseFile = Prefix + "ChooseFile";
             public const string OpenImport = Prefix + "OpenImport";
             public const string PartlyApplied = Prefix + "PartlyApplied";
+            public const string PartlyAppliedLocked = Prefix + "PartlyAppliedLocked";
             public const string NotApplied = Prefix + "NotApplied";
             public const string PatchUnsafe = Prefix + "PatchUnsafe";
             public const string PatchFiles = Prefix + "PatchFiles";

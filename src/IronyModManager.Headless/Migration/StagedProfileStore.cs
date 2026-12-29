@@ -80,6 +80,13 @@ internal sealed class StagedProfileStore
                 state.CollectionModsSearchTerm = members;
                 if (!storage.SetAppState(state)) throw new InvalidDataException("Navigation preference rejected.");
             }
+            if (profile?.WindowState is { } place)
+            {
+                var window = storage.GetWindowState();
+                (window.Width, window.Height, window.LocationX, window.LocationY, window.IsMaximized) =
+                    (place.Width, place.Height, place.LocationX, place.LocationY, place.IsMaximized);
+                if (!storage.SetWindowState(window)) throw new InvalidDataException("Window state rejected.");
+            }
             expected = SerializeProfile(collections, aliases, games, preferences);
             if (!storage.SetModCollections(collections) || !storage.SetModAliases(aliases) ||
                 !storage.SetGameSettings(games) || !storage.SetPreferences(preferences))
@@ -98,6 +105,12 @@ internal sealed class StagedProfileStore
             presentation.CollectionJumpOnPositionChange != jump || !string.Equals(expected, actual, StringComparison.Ordinal))
         {
             throw new InvalidDataException("The reopened v2 profile differs from the converted data.");
+        }
+        if (profile?.WindowState is { } wanted)
+        {
+            var window = reopened.GetWindowState();
+            if (new LegacyWindowState(window.Width, window.Height, window.LocationX, window.LocationY, window.IsMaximized) != wanted)
+                throw new InvalidDataException("The reopened v2 profile lost the window state.");
         }
         return open.Fingerprint;
     }

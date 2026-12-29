@@ -34,3 +34,11 @@ The blocking dialog reports phases with indeterminate progress. Escape and Cance
 MergePayload streams a single input at a time with a 128 KiB buffer. Archive preflight and legacy entry reading share one guarded file. Output verification opens the staged ZIP after closing its writer. There is no queue retaining one open stream per file. The historical macOS UseFileStreams option (default false) was a workaround for such a queue. Its v1 fallback copied streams to memory. This path keeps bounded handles in either configuration without buffering full payloads or changing the normal reader's OnDemandFileStream settings. Do not expose it as a new merge setting. Name indexes and per-entry digests still grow with file count. Limits include 500,000 entries per input archive, 2 million file entries, 96 million path characters, 16 GiB per eligible file and 512 GiB of logical input. Free-space checks are estimates.
 
 Isolated Windows tests compared file contents, dependency precedence, patch wins, legacy archive paths, inner and outer descriptors, repeated occurrences and recovery. ZIP timestamps and binary container identity are outside this comparison. Process interruption tests do not establish power-loss durability. Cooperating root leases cannot freeze unrelated external writers. Linux, macOS and integrated real installations still require qualification.
+
+## Merges made by v1
+
+V1 stores only the folder name of a merged mod, so there is no `merged-<ownership id>.json`. As in v1, Irony asks about the mod only while its folder exists, and the question shows the full path. The folder is looked up below `<data>/mod` first and then in the custom mod folder.
+
+Before the review and again under the lock right before the deletion, the folder must be a direct child of one of these two folders, not a link, not a patch folder and not named by another collection. Only a descriptor that points to exactly this folder is deleted with it. V1 compares with `Contains`, which can also delete the descriptor of another mod. A registered mod inside the folder stops the deletion. This includes the archives of a compressed v1 merge.
+
+The deletion uses the same transaction as a merge of v2. If a check fails, nothing is deleted. The user sees the reason, can open the folder and can agree to delete the collection alone.

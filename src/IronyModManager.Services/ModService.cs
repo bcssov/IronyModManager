@@ -993,7 +993,7 @@ namespace IronyModManager.Services
                 if (!string.IsNullOrWhiteSpace(game.CustomModDirectory))
                 {
                     // A pending reservation at the effective mod root must also block bootstrap.
-                    targets.Add(new PatchTarget(game.CustomModDirectory, null, GameData: dataDirectory));
+                    targets.Add(new PatchTarget(game.CustomModDirectory, null, GameData: dataDirectory, ReadOnly: true));
                 }
 
                 using var provisioning = new PatchCompatibility().TryAcquireForStandardProvisioning(ownsBootstrap, [.. targets]);
@@ -1065,7 +1065,7 @@ namespace IronyModManager.Services
             var roots = new List<PatchTarget> { new(standardRoot, null, GameData: game.UserDirectory, ProvisionStandard: true) };
             if (!string.IsNullOrWhiteSpace(game.CustomModDirectory))
             {
-                roots.Add(new PatchTarget(game.CustomModDirectory, null, GameData: game.UserDirectory));
+                roots.Add(new PatchTarget(game.CustomModDirectory, null, GameData: game.UserDirectory, ReadOnly: true));
             }
             using var compatibility = new PatchCompatibility().Acquire([.. roots]);
             return await InstallModsInternalAsync(game, statusToRetain, requireDescriptorWrites: true, refreshDeletions: deletions);

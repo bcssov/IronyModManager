@@ -7,7 +7,7 @@ using IronyModManager.Shared;
 
 namespace IronyModManager.IO.Common;
 
-public readonly record struct PatchTarget(string Root, string Leaf, bool OptionalRoot = false, bool InspectTree = false, string GameData = null, bool ProvisionStandard = false, bool RequireAbsent = false, bool Source = false)
+public readonly record struct PatchTarget(string Root, string Leaf, bool OptionalRoot = false, bool InspectTree = false, string GameData = null, bool ProvisionStandard = false, bool RequireAbsent = false, bool Source = false, bool ReadOnly = false)
 {
     public PatchTarget(string directory) : this(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(directory)),
         Path.GetFileName(Path.TrimEndingDirectorySeparator(directory))) { }
@@ -52,6 +52,12 @@ public sealed class PatchCompatibility
                     throw new PatchCompatibilityException();
                 }
                 Recheck(resolved, current.Roots, allowHeldAlias: true, recover: recover);
+                // A folder that is only read can be held without a lock. That never allows a write into it.
+                if (current.Unlocked.Count > 0 && resolved.Any(target => !target.ReadOnly && CheckPath(target.Root, target.OptionalRoot) &&
+                    current.Unlocked.Contains(PatchRootLock.IdentifyDirectory(target.Root))))
+                {
+                    throw new PatchCompatibilityException(new UnauthorizedAccessException());
+                }
                 return current.Borrow();
             }
 
@@ -82,7 +88,7 @@ public sealed class PatchCompatibility
                 // standard R. All locks are nonblocking. Never borrow recovery privileges.
                 if (ownsProvisioning != null && roots.Count != 0)
                 {
-                    LockRoots(roots, OwnershipDirectory, lease);
+                    LockRoots(roots, OwnershipDirectory, lease, readOnly: ReadOnlyRoots(resolved, roots));
                     Recheck(resolved.Where(target => roots.ContainsKey(target.Root)), roots);
                 }
 
@@ -107,7 +113,7 @@ public sealed class PatchCompatibility
                     throw new PatchCompatibilityException();
                 }
                 ValidateOverlap(gameRoots, finalRoots, resolved);
-                LockRoots(finalRoots, OwnershipDirectory, lease, ownsProvisioning == null ? null : roots);
+                LockRoots(finalRoots, OwnershipDirectory, lease, ownsProvisioning == null ? null : roots, ReadOnlyRoots(resolved, finalRoots));
                 if (gameRoots.Any(pair => PatchRootLock.IdentifyDirectory(pair.Key) != pair.Value))
                 {
                     throw new PatchCompatibilityException();
@@ -156,8 +162,15 @@ public sealed class PatchCompatibility
         }
     }
 
+    // One target that writes is enough to need the lock.
+    private static HashSet<PatchRootLock.Identity> ReadOnlyRoots(PatchTarget[] targets, SortedDictionary<string, PatchRootLock.Identity> roots)
+    {
+        var known = targets.Where(target => roots.ContainsKey(target.Root)).ToLookup(target => roots[target.Root], target => target.ReadOnly);
+        return known.Where(group => group.All(readOnly => readOnly)).Select(group => group.Key).ToHashSet();
+    }
+
     private static void LockRoots(SortedDictionary<string, PatchRootLock.Identity> roots, string lockDirectory, Lease lease,
-        SortedDictionary<string, PatchRootLock.Identity> held = null)
+        SortedDictionary<string, PatchRootLock.Identity> held = null, HashSet<PatchRootLock.Identity> readOnly = null)
     {
         foreach (var (root, identity) in roots.GroupBy(pair => pair.Value).Select(group => group.First()))
         {
@@ -167,13 +180,22 @@ public sealed class PatchCompatibility
             }
             if (held?.ContainsValue(identity) == true) continue;
             var control = Path.Combine(root, lockDirectory);
-            if (!CheckPath(control, true))
+            var present = CheckPath(control, true);
+            PatchRootLock.Identity controlIdentity;
+            try
             {
-                Directory.CreateDirectory(control);
+                if (!present) Directory.CreateDirectory(control);
+                CheckPath(control, false);
+                controlIdentity = PatchRootLock.IdentifyDirectory(control);
+                lease.Locks.Add(new PatchRootLock(control));
             }
-            CheckPath(control, false);
-            var controlIdentity = PatchRootLock.IdentifyDirectory(control);
-            lease.Locks.Add(new PatchRootLock(control));
+            catch (Exception ex) when (readOnly?.Contains(identity) == true && ex.IsWriteRefused())
+            {
+                // Irony only reads here and may not write, so it cannot leave its lock file. The evidence of the owner is
+                // still checked, and whoever uses the content reads it again before the result is written elsewhere.
+                lease.Unlocked.Add(identity);
+                continue;
+            }
             if (PatchRootLock.IdentifyDirectory(control) != controlIdentity || PatchRootLock.IdentifyDirectory(root) != identity)
             {
                 throw new PatchCompatibilityException();
@@ -642,8 +664,9 @@ public sealed class PatchCompatibility
         }
     }
 
+    // A folder that is held without a lock can be without the control folder.
     private static bool HasOwnerSlot(string control, string leaf) => Probe(Path.Combine(control, leaf)) != null ||
-        Directory.EnumerateFileSystemEntries(control)
+        Probe(control) != null && Directory.EnumerateFileSystemEntries(control)
             .Any(entry => Path.GetFileName(entry).Equals(leaf, StringComparison.OrdinalIgnoreCase));
 
     private static FileAttributes? Probe(string path)
@@ -667,6 +690,7 @@ public sealed class PatchCompatibility
         internal SortedDictionary<string, PatchRootLock.Identity> GameRoots => gameRoots;
         internal SortedDictionary<string, PatchRootLock.Identity> Roots { get; set; }
         internal List<PatchRootLock> Locks { get; } = [];
+        internal HashSet<PatchRootLock.Identity> Unlocked { get; } = [];
         internal bool Disposed => Volatile.Read(ref references) == 0;
 
         internal IDisposable Borrow()

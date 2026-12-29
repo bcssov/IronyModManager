@@ -115,6 +115,7 @@ public sealed partial class GameWorkspaceProfileTests
         var custom = Copy(game.Custom, "same", "2");
         Copy(game.Local, "alone");
         AddDlc(game);
+        game.Collection();
         var selected = game.Game;
         selected.RefreshDescriptors = true;
         Assert.True(game.Get<IGameService>().Save(selected));

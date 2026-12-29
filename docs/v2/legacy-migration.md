@@ -87,7 +87,8 @@ The command reopens the source before staging and again before publication. It w
 | Per-game configuration | Migrate game key, paths, refresh and close preferences and launch arguments. These are stored as settings. Migration never launches anything and later workflows remain responsible for validating them. |
 | Reusable preferences | Migrate preferred game and locale, Conflict Solver language choices and their explicit-selection flag, and merge naming templates. When the legacy language list is absent, keep the storage provider’s default. |
 | Legacy theme appearance intent | Task 11 supersedes the earlier exclusion. Map `Light`, `FluentLight` and `MaterialLight` to `light`, and `Dark`, `FluentDark` and `MaterialDark` to `dark`. Missing or unsupported identifiers leave Appearance unset. V2 can also persist `system` by explicit choice. |
-| Desktop UI state, window geometry, raw theme identifiers, notification placement, diff colors, onboarding prompt and v1 updater state | Exclude. V2 retains appearance intent through the semantic mapping above. |
+| Window size, position and maximized state | Migrate. The desktop reads them once through `preferences.window.v1` and then keeps its own values. |
+| Other desktop UI state, raw theme identifiers, notification placement, diff colors, onboarding prompt and v1 updater state | Exclude. V2 retains appearance intent through the semantic mapping above. |
 | External editor configuration and unrecognized persisted fields | Defer and report explicitly. External editor configuration requires a v2 workflow and reauthorization. |
 
 The profile commit and external ownership conversion form a recoverable sequence. Leave patch contents and directory names in place. Add the identity marker and sidecar for present patches. See [recovery order](compatibility-reconciliation.md).

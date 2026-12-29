@@ -411,7 +411,7 @@
     },
     "Prompts": {
       "ModsMissingTitle": "Neki modovi nedostaju",
-      "ModsMissingMessage": "Neki modovi nedostaju. U kolekciji ostaju kao isključene stavke bez moda:{NewLine}{NewLine}{Mods}"
+      "ModsMissingMessage": "Neki modovi nedostaju. Ostaju u kolekciji, ali ih Irony preskače:{NewLine}{NewLine}{Mods}"
     }
 
   },
@@ -424,6 +424,7 @@
     "Arguments": "Argumenti pokretanja",
     "Writing": "Zapisujem datoteke launchera…",
     "NoActive": "Nijedna kolekcija nije aktivna. Koristit će se trenutačni redoslijed iz launchera.",
+    "ChooseFirst": "Prvo odaberi kolekciju.",
     "Apply": "Primijeni",
     "Overlay_Apply_Message": "Pričekaj, primjenjujem kolekciju...",
     "ConflictSolver": {
@@ -1052,10 +1053,21 @@
     "NameTaken": "Druga kolekcija već ima ovaj naziv. Upiši drugi.",
     "NotSupported": "Ova verzija enginea to ne može napraviti.",
     "StillBusy": "Ovo nije napravljeno jer Irony još dovršava prethodnu radnju.",
+    "NotChosen": "Kolekcija nije promijenjena. Aktivna je i dalje prijašnja.",
     "OldList": "Ovaj je popis od zadnjeg pokretanja i još se provjerava.",
     "NotActive": "Ovo nije aktivna kolekcija.",
     "NotMerged": "Ništa nije spojeno.",
     "NotDeleted": "Ništa nije izbrisano.",
+    "MergedFolder": "Mapa spojenog moda",
+    "DeleteCollectionOnly": "Izbriši samo kolekciju",
+    "MergedGone": "Mapa spojenog moda više ne postoji.",
+    "MergedOutside": "Spremljeni naziv ne vodi do mape koja je izravno u mapi s modovima.",
+    "MergedLink": "Ova je mapa poveznica na drugo mjesto.",
+    "MergedPatch": "Ovo je mapa patcha.",
+    "MergedShared": "Kolekcija „{Name}” koristi isti spojeni mod.",
+    "MergedNested": "U ovoj je mapi i mod „{Name}”.",
+    "MergedApart": "Patch ove kolekcije nalazi se u drugoj mapi s modovima.",
+    "MergedUnsafe": "Irony nije mogao potvrditi da se ova mapa može sigurno izbrisati.",
     "NothingToMerge": "Ova kolekcija nema nijedan mod koji Irony može spojiti.",
     "ModUnreadable": "Irony ne može pročitati datoteke moda „{Name}”.",
     "ModsUnreadable": "Irony ne može pročitati jedan od modova u ovoj kolekciji.",
@@ -1080,6 +1092,7 @@
     "ChooseFile": "Odaberi drugu datoteku",
     "OpenImport": "Uvezi…",
     "PartlyApplied": "Irony nije mogao zapisati sve datoteke za igru. Neke su već promijenjene pa igra možda nema prave modove. Tvoja kolekcija nije promijenjena. Osvježi, a zatim ponovno primijeni kolekciju.",
+    "PartlyAppliedLocked": "Irony nije mogao zapisati sve datoteke za igru. Neke su već promijenjene pa igra možda nema prave modove. Tvoja kolekcija nije promijenjena, a igra je sada zaključana.",
     "NotApplied": "Redoslijed nije primijenjen.",
     "PatchUnsafe": "Irony ne može provjeriti mapu patcha ove kolekcije. Njezine su datoteke možda promijenjene ili ih koristi drugi program.",
     "PatchFiles": "Irony nije mogao provjeriti datoteke patcha ove kolekcije.",

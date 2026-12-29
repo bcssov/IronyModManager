@@ -49,7 +49,8 @@ public sealed record CollectionPage(Guid WorkspaceId, string Stamp, string GameI
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string NameOrder, bool CanUndo = false, bool CanRedo = false, bool CanDeselectAll = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string Coverage = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? Inspection = null,
-    bool HashCollection = false, bool HashGame = false, int MergeModes = 0, bool Generated = false);
+    bool HashCollection = false, bool HashGame = false, int MergeModes = 0, bool Generated = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string MergedFolder = null);
 
 public sealed partial class GameWorkspace
 {
@@ -181,6 +182,11 @@ public sealed partial class GameWorkspace
             var nameOrder = target != null && target == library.Active && authority == "current" && restriction == null
                 ? projection.RecognizeOrder(token) : null;
             token.ThrowIfCancellationRequested();
+            // As in v1, a merged mod whose folder is gone needs no question. Only merges of v2 have a record.
+            var folder = target != null && target == library.Active ? collections.FindMergedFolder(game, target.Model) : null;
+            var merged = folder != null;
+            var recorded = merged && catalogProfile != null &&
+                File.Exists(Path.Combine(catalogProfile,"merged-" + target.Model.OwnershipId.ToString("N") + ".json"));
             return new(workspaceId, query.Stamp, query.GameId, query.Scan, library.Revision, library.Selection,
                 Detail(library.Active), Detail(target), start, entries.Length, entries.Skip(start).Take(80).Select(e => e.Info).ToArray(),
                 offset, ordered.Length, rows, included, authority, restriction, nameOrder,
@@ -195,8 +201,7 @@ public sealed partial class GameWorkspace
                 System.IO.File.Exists(game.ExecutableLocation),
             target != null && target == library.Active && authority == "current" && restriction == null &&
             projection.Rows.Any(r=>!r.Mod.IsVirtual) ? (int)game.SupportedMergeTypes : 0,
-            target != null && target == library.Active && target.Model.MergedFolderName != null &&
-            catalogProfile != null && File.Exists(Path.Combine(catalogProfile,"merged-" + target.Model.OwnershipId.ToString("N") + ".json")));
+            merged && recorded, merged && !recorded ? folder : null);
         }
     }
 

@@ -34,9 +34,10 @@ public sealed class PatchOwnership
     private sealed record OwnerRecord(string IronyFormat, int IronyFormatVersion, string State, Guid OwnershipId,
         Guid TransactionId, string PatchDirectoryName);
 
-    public IDisposable Acquire(PhysicalRoot[] roots, bool recovery = false)
+    // A root named here is only read, so the lease does not need permission to write into it.
+    public IDisposable Acquire(PhysicalRoot[] roots, bool recovery = false, string reading = null)
     {
-        var targets = roots.Select(r => r.Target).ToArray();
+        var targets = roots.Select(r => r.Target with { ReadOnly = reading != null && r.Path == reading }).ToArray();
         var locks = new PatchCompatibility();
         var held = recovery ? locks.Coordinate(targets) : locks.Acquire(targets);
         try

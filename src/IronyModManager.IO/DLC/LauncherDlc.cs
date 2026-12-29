@@ -86,6 +86,10 @@ public partial class DLCExporter
         _ => throw new InvalidDataException()
     };
 
+    // As in v1, a program that holds the file for a moment does not stop the save.
+    private (JObject Data, string Digest) ReadPatiently(string root, string name) =>
+        new FileRetry(CancellationToken.None).Run(() => Read(root, name));
+
     private (JObject Data, string Digest) Read(string root, string name)
     {
         var path = Path.Combine(root, name);
@@ -160,7 +164,7 @@ public partial class DLCExporter
         var root = parameters.RootPath;
         var name = Filename(type);
         var target = Path.Combine(root, name);
-        var (original, digest) = Read(root, name);
+        var (original, digest) = ReadPatiently(root, name);
         if (digest != expected || original != null && File.GetAttributes(target).HasFlag(FileAttributes.ReadOnly))
             throw new IOException();
         var stage = Path.Combine(root, ".irony-dlc-" + Guid.NewGuid().ToString("N"));
@@ -198,13 +202,13 @@ public partial class DLCExporter
                 File.WriteAllText(file, original.ToString(Formatting.None));
             }
             var output = Read(stage, name).Digest;
-            if (stageId != PatchCompatibility.DirectoryId(stage) || Read(root, name).Digest != expected ||
+            if (stageId != PatchCompatibility.DirectoryId(stage) || ReadPatiently(root, name).Digest != expected ||
                 Read(stage, name).Digest != output || File.Exists(target) && File.GetAttributes(target).HasFlag(FileAttributes.ReadOnly))
                 throw new IOException();
             commit();
-            if (Read(root, name).Digest != expected) throw new IOException();
-            File.Move(file, target, original != null);
-            if (!Read(root, name).Digest.EndsWith(output[^64..], StringComparison.Ordinal)) throw new IOException();
+            if (ReadPatiently(root, name).Digest != expected) throw new IOException();
+            new FileRetry(CancellationToken.None).Run(() => File.Move(file, target, original != null));
+            if (!ReadPatiently(root, name).Digest.EndsWith(output[^64..], StringComparison.Ordinal)) throw new IOException();
         }
         finally
         {

@@ -117,8 +117,10 @@ public partial class ModService
             var workshop = (game.WorkshopDirectory ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
             var args = new ModParserArgs { BaseSteamDirectory = game.BaseSteamGameDirectory,
                 IsProton = !string.IsNullOrWhiteSpace(game.LinuxProtonVersion), SteamAppId = game.SteamAppId };
-            var roots = new[] { directory, Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory), GetModDirectoryRootPath(game) }
-                .Distinct(comparer).Select(x => new PatchTarget(x, null, GameData: game.UserDirectory)).ToArray();
+            var standard = new[] { directory, Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory) };
+            // As in v1, a custom folder is only read here, so missing write permission in it does not matter.
+            var roots = standard.Append(GetModDirectoryRootPath(game)).Distinct(comparer)
+                .Select(x => new PatchTarget(x, null, GameData: game.UserDirectory, ReadOnly: !standard.Contains(x, comparer))).ToArray();
             // Looking for new mods writes nothing, not even the files of the guard. It is taken when a mod is new.
             var looking = eachMod && confirmation == null;
             IDisposable held = null;

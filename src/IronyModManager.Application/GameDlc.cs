@@ -6,7 +6,8 @@ using IronyModManager.Services.Common;
 namespace IronyModManager.Application;
 
 public sealed record DlcRequest(Guid WorkspaceId, string GameId, long Scan, Guid? Ticket, bool[] Enabled);
-public sealed record DlcResult(string Status, Guid? Ticket = null, DlcRow[] Rows = null);
+public sealed record DlcResult(string Status, Guid? Ticket = null, DlcRow[] Rows = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Locked = false);
 
 public sealed partial class GameWorkspace
 {
@@ -25,7 +26,7 @@ public sealed partial class GameWorkspace
             var expected = request.Enabled == null ? null : dlcReview.Evidence;
             dlcReview = default;
             var review = mods.ReviewDlc(game, profile, expected, request.Enabled, Current, commit, token);
-            if (review.Rows == null) return new(review.Status);
+            if (review.Rows == null) return new(review.Status, Locked: review.Locked);
             dlcReview = (Guid.NewGuid(), review.Evidence, request.Scan);
             return new(review.Status, dlcReview.Id, review.Rows);
         }

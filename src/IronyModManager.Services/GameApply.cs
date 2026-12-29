@@ -34,7 +34,7 @@ public partial class ModService
     public GameRun LaunchFailure(IGame game, IModCollection active, string profile)
     {
         var work = new CollectionPatchWork(profile);
-        using var lease = work.Lock(game);
+        using var lease = work.LockForRun(game);
         if (work.Pending) return new("ownership", Reason: "pending");
         if (active == null) return null;
         var path = GetPatchModDirectory(game, active);
@@ -62,7 +62,7 @@ public partial class ModService
     public bool Dispatch(IGame game, string profile, bool resume, Func<bool> current)
     {
         var work = new CollectionPatchWork(profile);
-        using var lease = work.Lock(game);
+        using var lease = work.LockForRun(game);
         if (work.Pending || !current() || CheckDispatch(game, "launch") != null) return false;
         var settings = GameService.GetLaunchSettings(game, resume);
         var steam = GameService.IsSteamGame(settings);
@@ -70,8 +70,7 @@ public partial class ModService
             DIResolver.Get<IExternalProcessHandlerService>().LaunchSteamAsync(game, GameService.IsFlatpakSteamGame(settings))
                 .GetAwaiter().GetResult();
         if (!current() || LauncherBusy()) return false;
-        return DIResolver.Get<IGameProcess>().Start(game, settings.ExecutableLocation, settings.LaunchArguments,
-            steam && DIResolver.Get<IDomainConfiguration>().GetOptions().Steam.GenerateSteamAppIdFile);
+        return DIResolver.Get<IGameProcess>().Start(game, settings.ExecutableLocation, settings.LaunchArguments);
     }
 
     public GameRun ApplyOrder(IGame game, IModCollection active, IMod[] enabled, IMod[] installed,
@@ -80,9 +79,12 @@ public partial class ModService
         var result = new GameRun("failed");
         var work = new CollectionPatchWork(profile);
         var publishing = false;
+        var retry = new FileRetry(token);
+        var folder = GetModDirectoryRootPath(game);
         try
         {
-            using var lease = work.Lock(game);
+            using var lease = work.LockForRun(game);
+            folder = game.UserDirectory;
             if (work.Pending || !current()) return new("stale");
             var type = MapDescriptorType(game.ModDescriptorType);
             var ids = enabled.Select(m => m.DescriptorFile).ToHashSet(StringComparer.Ordinal);
@@ -126,7 +128,7 @@ public partial class ModService
                         if (Directory.Exists(parent)) VerifyParent();
                         DescriptorProof prior = null;
                         FileAttributes attributes = 0;
-                        if (PatchOwnership.Exists(file, false))
+                        if (PatchOwnership.Exists(file, false)) retry.Run(() =>
                         {
                             using var stream = guard.OpenReportInput(file);
                             if (stream.Length > 4194304) throw new IOException();
@@ -142,12 +144,32 @@ public partial class ModService
                                     Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(parsed.FileName, game.UserDirectory))) != leaf)
                                     throw new IOException();
                             }
+                        });
+                        // Writing into the patch needs the lock of its folder too. The other file lies in the game data.
+                        void Writing(Action write)
+                        {
+                            folder = parent;
+                            using var writing = internalFile ? work.Lock(game) : null;
+                            result = result with { PatchChanged = true };
+                            Exception refused = null;
+                            // Every attempt checks the file again, so a write that already began is never repeated.
+                            try
+                            {
+                                retry.Run(() =>
+                                {
+                                    try { write(); }
+                                    catch (Exception ex) when (ex.IsFileFailure()) { refused ??= ex; throw; }
+                                });
+                            }
+                            catch (Exception ex) when (refused != null && !ex.IsFileFailure())
+                            {
+                                throw new IOException(ex.Message, refused);
+                            }
+                            folder = game.UserDirectory;
                         }
                         if (!include) return () =>
                         {
-                            if (prior == null) return;
-                            result = result with { PatchChanged = true };
-                            DescriptorPin.Remove(file, prior, attributes);
+                            if (prior != null) Writing(() => DescriptorPin.Remove(file, prior, attributes));
                         };
                         using var buffer = new MemoryStream();
                         if (!ModWriter.WriteDescriptorToStreamAsync(new ModWriterParameters { Mod = patch, DescriptorType = type },
@@ -158,15 +180,17 @@ public partial class ModService
                         {
                             if (prior != null)
                             {
-                                using var pin = prior.Pin(file);
+                                using var pin = retry.Run(() => prior.Pin(file));
                                 if (pin.Attributes != attributes) throw new IOException();
                                 if (prior.Digest == Convert.ToHexString(SHA256.HashData(bytes)) &&
                                     locked == attributes.HasFlag(FileAttributes.ReadOnly)) return;
                             }
-                            result = result with { PatchChanged = true };
-                            if (internalFile) Directory.CreateDirectory(parent);
-                            VerifyParent();
-                            DescriptorPin.Publish(file, prior, attributes, bytes, locked);
+                            Writing(() =>
+                            {
+                                if (internalFile) Directory.CreateDirectory(parent);
+                                VerifyParent();
+                                DescriptorPin.Publish(file, prior, attributes, bytes, locked);
+                            });
                         };
                     }
                 }
@@ -186,7 +210,10 @@ public partial class ModService
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             logger.Error(ex);
-            return result with { Status = publishing ? "partial" : "failed" };
+            // As in v1, a file that cannot be written locks the game.
+            var locked = ex.IsFileFailure();
+            if (locked) gameStateSafetyService.Lock(game, GameStateLockReason.WriteAccessFailure, folder, ex);
+            return result with { Status = result.Written > 0 || result.PatchChanged ? "partial" : "failed", Locked = locked };
         }
     }
 }
