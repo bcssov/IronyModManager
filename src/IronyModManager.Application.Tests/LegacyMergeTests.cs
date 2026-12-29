@@ -78,6 +78,69 @@ public sealed partial class GameWorkspaceProfileTests
         return error.Cause();
     }
 
+    private static void Protect(string folder)
+    {
+        foreach (var path in new[] { Path.Combine(folder, "common", "content.txt"), Path.Combine(folder, "common"), folder })
+            File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly);
+    }
+
+    [Theory]
+    [InlineData("install", false)]
+    [InlineData("commit", false)]
+    [InlineData("commit", true)]
+    public async Task An_interrupted_deletion_ends_at_the_next_start(string phase, bool committed)
+    {
+        // Only an open file on Windows can stand in for a crash.
+        if (!OperatingSystem.IsWindows()) return;
+        using var game = await Legacy();
+        var folder = Path.Combine(game.Local, "Merged");
+        Protect(folder);
+        Assert.Equal("preview", ReviewMerge(game, "purgeMerge").Status);
+        await Interrupt(game, phase);
+        // The deletion was stored right before the program ended.
+        if (committed) Assert.True(game.Storage.SetModCollections(game.Storage.GetModCollections().Where(r => r.Name != "Order").ToList()));
+        game.Restart();
+        game.Workspace.RecoverCollectionWork(profile.FullName);
+
+        Assert.False(File.Exists(Journal));
+        Assert.Equal(!committed, File.Exists(Path.Combine(folder, "common", "content.txt")));
+        Assert.Equal(!committed, File.Exists(Path.Combine(game.Local, "Merged.mod")));
+        Assert.Equal(!committed, game.Storage.GetModCollections().Any(r => r.Name == "Order"));
+        Assert.True(File.Exists(Path.Combine(game.Local, "Merged Two", "common", "content.txt")));
+        Assert.DoesNotContain(new DirectoryInfo(game.Local).GetFileSystemInfos(), e => e.Name.StartsWith(".irony-stage-", StringComparison.Ordinal));
+        await game.Healthy();
+        if (committed) return;
+        foreach (var path in Directory.GetFileSystemEntries(folder, "*", SearchOption.AllDirectories).Append(folder)) File.SetAttributes(path, FileAttributes.Normal);
+    }
+
+    [Fact]
+    public async Task Only_the_folder_that_the_question_named_is_deleted()
+    {
+        using var game = await Legacy(custom: true);
+        var shown = game.Page().MergedFolder;
+        Assert.Equal(Path.Combine(game.Custom, "Merged"), shown);
+        FileOperation Review() => game.Workspace.ReviewFile(Scope(game), null, profile.FullName, "purgeMerge", shown, null, null, default, _ => { }, MergeLabel);
+        // A folder with the same name appears in the place that is searched first.
+        var other = Directory.CreateDirectory(Path.Combine(game.Local, "Merged")).FullName;
+        File.WriteAllText(Path.Combine(other, "keep.txt"), "keep");
+        await game.Healthy();
+        Assert.IsType<PatchCompatibilityException>(Record.Exception(() => { Review(); }));
+        // The shown folder is gone, so only the other one is left.
+        var away = Path.Combine(profile.FullName, "away");
+        Directory.Move(shown, away);
+        await game.Healthy();
+        Assert.Equal("stale", Review().Status);
+        Assert.Equal("stale", (await ApplyReviewed(game)).Status);
+        Assert.True(File.Exists(Path.Combine(other, "keep.txt")));
+        Assert.Equal(2, game.Storage.GetModCollections().Count());
+        Directory.Move(away, shown);
+        Directory.Delete(other, true);
+        await game.Healthy();
+        Assert.Equal("preview", Review().Status);
+        Assert.Equal("changed", (await ApplyReviewed(game)).Status);
+        Assert.False(Directory.Exists(shown));
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
@@ -90,7 +153,7 @@ public sealed partial class GameWorkspaceProfileTests
         var page = game.Page();
         Assert.False(page.Generated);
         Assert.Equal(folder, page.MergedFolder);
-        if (readOnly) File.SetAttributes(Path.Combine(folder, "common", "content.txt"), FileAttributes.ReadOnly);
+        if (readOnly) Protect(folder);
 
         var review = ReviewMerge(game, "purgeMerge");
         Assert.Equal(("preview", "purgeLegacy", 1), (review.Status, review.Review.Format, review.Review.PreviousDescriptors));

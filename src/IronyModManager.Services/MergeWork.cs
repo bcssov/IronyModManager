@@ -250,10 +250,7 @@ internal sealed partial class CollectionPatchWork
             if (!Exists(path,true)) return;
             VerifyFolder(path,id);
             CheckTree(path,CancellationToken.None);
-            // Files of v1 can be protected. The collection is gone already, so they must not stop the end of the work.
-            if (plan.Delete)
-                foreach (var file in new DirectoryInfo(path).EnumerateFiles("*",SearchOption.AllDirectories))
-                    if (file.IsReadOnly) file.IsReadOnly = false;
+            if (plan.Delete) Unprotect(new DirectoryInfo(path));
             Directory.Delete(path,true);
         }
         if (committed)

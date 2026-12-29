@@ -92,6 +92,7 @@ public sealed partial class GameWorkspaceProfileTests
     {
         if (!OperatingSystem.IsWindows()) return;
         using var game = new SourceGame(this);
+        MapLauncher(game);
         var local = game.Add(game.Local, "local", "Local");
         var folder = Executable(game);
         game.Collection(("irony-mod/local.json", local));

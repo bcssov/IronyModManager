@@ -36,6 +36,12 @@ public sealed partial class GameWorkspace
                 reviewedFile = service.ReviewMerge(game,format,label("MergedCollectionPrefix"),label("MergeCompressModPrefix"),
                     library.Active.Model,projection.Rows.Select(r=>r.Mod).ToArray(),library.Entries.Select(e=>e.Model).ToArray(),
                     installed.Mods.ToArray(),profile,phase,token);
+                // The user agreed to delete the folder that the question named. The apply checks the reviewed one again.
+                if (format == "purgeMerge" && path != null && path != collections.FindMergedFolder(game,library.Active.Model))
+                {
+                    reviewedFile = null;
+                    return new("stale");
+                }
                 if (!ReportCurrent(scope,root,out _) || !installed.Plan.MatchesCatalog(game,installed.Mods,token)) return new("stale");
                 return new("preview",reviewedFile.Review);
             }

@@ -235,6 +235,15 @@ internal sealed partial class CollectionPatchWork
         FinishImport(done);
     }
 
+    // Windows refuses to delete a read-only file or folder. The change is stored already, so this must not stop its end.
+    private static void Unprotect(DirectoryInfo folder)
+    {
+        folder.Attributes &= ~FileAttributes.ReadOnly;
+        foreach (var item in folder.EnumerateFileSystemInfos())
+            if (item is DirectoryInfo inner) Unprotect(inner);
+            else if (item.Attributes.HasFlag(FileAttributes.ReadOnly)) item.Attributes &= ~FileAttributes.ReadOnly;
+    }
+
     public void FinishImport(bool committed)
     {
         var job = pendingImport;
@@ -251,6 +260,7 @@ internal sealed partial class CollectionPatchWork
             VerifyFolder(path, identity);
             CheckTree(path, CancellationToken.None);
             VerifyFolder(path, identity);
+            if (committed) Unprotect(new DirectoryInfo(path));
             Directory.Delete(path, true);
         }
         void Resolve(string leaf, string suffix, string identity, string previous)
