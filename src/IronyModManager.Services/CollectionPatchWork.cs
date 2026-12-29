@@ -25,8 +25,11 @@ internal sealed partial class CollectionPatchWork(string profile)
 
     public IDisposable Lock(IGame game, bool optional = false) => Lock(game, optional, false);
 
+    // As in v1, a custom folder is only read as long as it holds no patch that changes. Lock again before such a change.
+    public IDisposable LockForRun(IGame game) => Lock(game, false, false, true);
+
     // Only a merge interrupted before direct source discovery still owns artifacts under irony-mod.
-    private IDisposable Lock(IGame game, bool optional, bool registrations)
+    private IDisposable Lock(IGame game, bool optional, bool registrations, bool readCustom = false)
     {
         if (optional && (string.IsNullOrEmpty(game.UserDirectory) || !Directory.Exists(game.UserDirectory))) return null;
         var dataId = PatchCompatibility.RootId(game.UserDirectory);
@@ -40,7 +43,8 @@ internal sealed partial class CollectionPatchWork(string profile)
         if (locked.Length == 0 && !game.HasDescriptorFiles)
             return new PatchCompatibility().Acquire(new PatchTarget(Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory), null,
                 OptionalRoot: true, GameData: game.UserDirectory));
-        return ownership.Acquire(locked);
+        var custom = readCustom && !string.IsNullOrWhiteSpace(game.CustomModDirectory) ? locked[^1].Path : null;
+        return ownership.Acquire(locked, reading: custom);
     }
     private readonly string journal = Path.Combine(profile, "collection-work.json");
     private Plan plan;

@@ -901,8 +901,13 @@ namespace IronyModManager.Services
                     }
                 }
             }
-            // These folders are only read. A linked mod is checked at its real location.
-            return [.. GetPatchTargets(game, false, requireStandardRoot, [.. paths.Distinct()]).Select(target => target with { Source = true })];
+            // These folders are only read. A linked mod is checked at its real location. The descriptors are written into the
+            // standard folder, so only a custom folder can do without permission to write.
+            var written = Path.TrimEndingDirectorySeparator(standardRoot);
+            return [.. GetPatchTargets(game, false, requireStandardRoot, [.. paths.Distinct()]).Select(target => target with
+            {
+                Source = true, ReadOnly = !string.Equals(target.Root, written, comparison)
+            })];
         }
 
         protected IDisposable ProtectPatchLocations(IGame game, params string[] destinations) => ProtectPatchLocations(game, false, destinations);

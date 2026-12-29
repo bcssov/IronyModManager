@@ -34,7 +34,7 @@ public partial class ModService
     public GameRun LaunchFailure(IGame game, IModCollection active, string profile)
     {
         var work = new CollectionPatchWork(profile);
-        using var lease = work.Lock(game);
+        using var lease = work.LockForRun(game);
         if (work.Pending) return new("ownership", Reason: "pending");
         if (active == null) return null;
         var path = GetPatchModDirectory(game, active);
@@ -62,7 +62,7 @@ public partial class ModService
     public bool Dispatch(IGame game, string profile, bool resume, Func<bool> current)
     {
         var work = new CollectionPatchWork(profile);
-        using var lease = work.Lock(game);
+        using var lease = work.LockForRun(game);
         if (work.Pending || !current() || CheckDispatch(game, "launch") != null) return false;
         var settings = GameService.GetLaunchSettings(game, resume);
         var steam = GameService.IsSteamGame(settings);
@@ -81,7 +81,7 @@ public partial class ModService
         var publishing = false;
         try
         {
-            using var lease = work.Lock(game);
+            using var lease = work.LockForRun(game);
             if (work.Pending || !current()) return new("stale");
             var type = MapDescriptorType(game.ModDescriptorType);
             var ids = enabled.Select(m => m.DescriptorFile).ToHashSet(StringComparer.Ordinal);
@@ -142,11 +142,16 @@ public partial class ModService
                                     throw new IOException();
                             }
                         }
+                        // From here on the folder of the patch is written, so its lock is needed too.
+                        void Writing(Action write)
+                        {
+                            using var writing = work.Lock(game);
+                            result = result with { PatchChanged = true };
+                            write();
+                        }
                         if (!include) return () =>
                         {
-                            if (prior == null) return;
-                            result = result with { PatchChanged = true };
-                            DescriptorPin.Remove(file, prior, attributes);
+                            if (prior != null) Writing(() => DescriptorPin.Remove(file, prior, attributes));
                         };
                         using var buffer = new MemoryStream();
                         if (!ModWriter.WriteDescriptorToStreamAsync(new ModWriterParameters { Mod = patch, DescriptorType = type },
@@ -162,10 +167,12 @@ public partial class ModService
                                 if (prior.Digest == Convert.ToHexString(SHA256.HashData(bytes)) &&
                                     locked == attributes.HasFlag(FileAttributes.ReadOnly)) return;
                             }
-                            result = result with { PatchChanged = true };
-                            if (internalFile) Directory.CreateDirectory(parent);
-                            VerifyParent();
-                            DescriptorPin.Publish(file, prior, attributes, bytes, locked);
+                            Writing(() =>
+                            {
+                                if (internalFile) Directory.CreateDirectory(parent);
+                                VerifyParent();
+                                DescriptorPin.Publish(file, prior, attributes, bytes, locked);
+                            });
                         };
                     }
                 }

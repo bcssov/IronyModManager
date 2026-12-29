@@ -13,7 +13,7 @@ GameWorkspace verifies reconciliation, safety, current configuration, catalog an
 
 Launch and Resume optionally run the guarded game-wide descriptor reload. A projected loss requires explicit confirmation with the count and up to 128 filenames. No lease spans the prompt. Confirming rechecks the plan digest and authority. Reconcile physical changes even on cancellation or failure. Manual Check New Mods and the automatic installation at the start remain independent. No path clears a persistent safety lock (#84).
 
-Services use ordered data and mod root leases and require committed ownership for existing patches. A marker alone is not playable content. Observe registration identity and attributes again before publishing the patch descriptors. Launch after Apply requires successful output and any required catalog reconciliation. Descriptor effects can survive a later output failure.
+Services use ordered data and mod root leases and require committed ownership for existing patches. A marker alone is not playable content. Observe registration identity and attributes again before publishing the patch descriptors. Launch after Apply requires successful output and any required catalog reconciliation. Descriptor effects can survive a later output failure. The custom mod folder is only read, so it needs no write permission until a patch in it changes (#131).
 
 ## Launcher outputs
 
