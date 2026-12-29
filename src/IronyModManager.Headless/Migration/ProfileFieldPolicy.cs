@@ -16,7 +16,8 @@ internal sealed class ProfileFieldPolicy
         ["GameSettings"] = ["Type", "UserDirectory", "CustomModDirectory", "ExecutableLocation", "LaunchArguments",
             "RefreshDescriptors", "CloseAppAfterGameLaunch"],
         ["Preferences"] = ["Game", "ConflictSolverLanguages", "ConflictSolverLanguagesSet",
-            "MergedCollectionNameTemplate", "MergeCollectionModNameTemplate"]
+            "MergedCollectionNameTemplate", "MergeCollectionModNameTemplate"],
+        ["WindowState"] = ["Width", "Height", "LocationX", "LocationY", "IsMaximized"]
     };
 
     private readonly HashSet<string> excludedPreferences =
@@ -33,7 +34,6 @@ internal sealed class ProfileFieldPolicy
         "UseNewDiffViewer"
     ];
 
-    private readonly HashSet<string> excludedWindowState = ["Width", "Height", "LocationX", "LocationY", "IsMaximized"];
 
     public IReadOnlyList<FieldDisposition> Describe(LegacyProfile profile, MappedPreferences preferences)
     {
@@ -58,8 +58,7 @@ internal sealed class ProfileFieldPolicy
         }
 
         if (entry == "Preferences" && excludedPreferences.Contains(field) ||
-            entry == "AppState" && excludedAppState.Contains(field) ||
-            entry == "WindowState" && excludedWindowState.Contains(field))
+            entry == "AppState" && excludedAppState.Contains(field))
         {
             return new(entry, field, FieldAction.Exclude, "This belongs to v1 presentation, onboarding or update state.");
         }

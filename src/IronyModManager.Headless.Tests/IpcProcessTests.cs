@@ -963,6 +963,47 @@ public sealed class IpcCollectionTests : EngineProcess
     }
 
     [Fact]
+    public async Task The_window_of_v1_is_taken_over()
+    {
+        var source = NewDirectory("legacy");
+        var data = NewDirectory("data");
+        var file = Path.Combine(source, "Database_1.28.json");
+        WriteExecutionFixture(file, "Keep", "2026-01-01T00:00:00Z", data);
+        var items = JsonNode.Parse(File.ReadAllText(file));
+        items.AsArray().Add(JsonSerializer.SerializeToNode(new { Type = "IronyModManager.Models.WindowState", Name = "WindowState",
+            Value = new { Width = 1300, Height = 820, LocationX = -1900, LocationY = 40, IsMaximized = true } }));
+        File.WriteAllText(file, items.ToJsonString());
+        async Task<string> Window(IpcChild child)
+        {
+            await child.SendAsync("""{"jsonrpc":"2.0","id":19,"method":"preferences.window.v1"}""");
+            return (await child.ReceiveAsync()).GetProperty("result").GetRawText();
+        }
+
+        await using (var ipc = StartIpc(data, legacyRoot: source))
+        {
+            var review = await InspectOnboarding(ipc);
+            Assert.Equal("Completed", await CompleteOnboarding(ipc, review, "migrate", review.GetProperty("token").GetString(), "hr", "light"));
+            var session = await InitializeIpc(ipc);
+            Assert.Contains("preferences.window.v1", session.GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()));
+            await StopIpc(ipc);
+        }
+        await using var reopened = StartIpc(data);
+        await InitializeIpc(reopened);
+        Assert.Equal("""{"width":1300,"height":820,"x":-1900,"y":40,"maximized":true}""", await Window(reopened));
+        await StopIpc(reopened);
+    }
+
+    [Fact]
+    public async Task A_profile_without_a_window_has_no_place_for_it()
+    {
+        await using var ipc = StartIpc();
+        await InitializeIpc(ipc);
+        await ipc.SendAsync("""{"jsonrpc":"2.0","id":19,"method":"preferences.window.v1"}""");
+        Assert.Equal("""{"width":null,"height":null,"x":null,"y":null,"maximized":false}""", (await ipc.ReceiveAsync()).GetProperty("result").GetRawText());
+        await StopIpc(ipc);
+    }
+
+    [Fact]
     public async Task Collection_context_migrates_focus_and_removes_only_one_missing_slot()
     {
         var source = NewDirectory("legacy");
