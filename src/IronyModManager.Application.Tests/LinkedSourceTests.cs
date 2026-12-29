@@ -492,6 +492,9 @@ public sealed partial class GameWorkspaceProfileTests
         await game.Healthy();
         Assert.True(game.Page().Generated);
         var merged = Path.Combine(game.Custom, game.Storage.GetModCollections().Single(c => c.IsSelected).MergedFolderName);
+        if (OperatingSystem.IsWindows())
+            using (Break(merged, "denied"))
+                Assert.True(game.Page().Generated);
         Directory.Move(merged, Path.Combine(profile.FullName, "gone"));
         await game.Healthy();
         Assert.False(game.Page().Generated);

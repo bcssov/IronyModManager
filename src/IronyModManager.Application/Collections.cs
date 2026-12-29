@@ -198,8 +198,15 @@ public sealed partial class GameWorkspace
             target != null && target == library.Active && !string.IsNullOrWhiteSpace(target.Model.MergedFolderName) &&
             catalogProfile != null && File.Exists(Path.Combine(catalogProfile,"merged-" + target.Model.OwnershipId.ToString("N") + ".json")) &&
             // As in v1, a merged mod that is already gone needs no question.
-            mods.ModDirectoryExistsAsync(target.Model.MergedFolderName).GetAwaiter().GetResult());
+            MergedFolderExists(target.Model.MergedFolderName));
         }
+    }
+
+    private bool MergedFolderExists(string folder)
+    {
+        try { return mods.ModDirectoryExistsAsync(folder).GetAwaiter().GetResult(); }
+        // It exists, but it cannot be read now. That must not hide the collection.
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
     }
 
     // Only the two context labels can expand beyond the bounded picker previews.
