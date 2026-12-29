@@ -148,7 +148,7 @@ public partial class ModService
                         void Writing(Action write)
                         {
                             folder = parent;
-                            using var writing = work.Lock(game);
+                            using var writing = internalFile ? work.Lock(game) : null;
                             result = result with { PatchChanged = true };
                             write();
                             folder = game.UserDirectory;

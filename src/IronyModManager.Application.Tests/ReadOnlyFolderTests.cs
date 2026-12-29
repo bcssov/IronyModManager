@@ -38,6 +38,35 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.Null((await game.Read()).LockReason);
     }
 
+    // A patch that is switched off is only taken out of the game data. Nothing is written into its own folder.
+    [Fact]
+    public async Task A_patch_in_a_folder_that_can_only_be_read_can_be_switched_off()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var game = new SourceGame(this, ModDescriptorType.DescriptorMod);
+        AddUnregistered(game.Data, "one");
+        MapLauncher(game);
+        game.Collection();
+        var row = game.Storage.GetModCollections().Single();
+        var patch = Directory.CreateDirectory(Path.Combine(game.Custom, row.PatchDirectoryName)).FullName;
+        OwnFixture(row, game.Data, game.Custom, patch, Guid.NewGuid());
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(patch, "common")).FullName, "fix.txt"), "fix");
+        row.PatchModEnabled = false;
+        Assert.True(game.Storage.SetModCollections([row]));
+        game.Restart();
+        var entry = Path.Combine(game.Local, row.PatchDirectoryName + ".mod");
+        File.WriteAllText(entry, $"name=\"{row.PatchDirectoryName}\"\npath=\"{patch.Replace('\\', '/')}\"\n");
+        var before = Contents(game.Custom);
+        using (ReadOnly(game.Custom))
+        {
+            await Begin(game);
+            await ApplyOrder(game);
+        }
+        Assert.False(File.Exists(entry));
+        Assert.Equal(before, Contents(game.Custom));
+        Assert.Null((await game.Read()).LockReason);
+    }
+
     [Fact]
     public void A_folder_held_without_a_lock_never_allows_a_write()
     {
