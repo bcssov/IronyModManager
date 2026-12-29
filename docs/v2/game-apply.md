@@ -9,11 +9,13 @@
 
 The desktop session negotiates game.run.v1 and game.intent.v1. Main binds a request to the current workspace, game, scan, active inspection and collection revision. The ordered worker arms one attempt. Repeating execution of the last identical ticket returns its outcome. A lost reply triggers readback only. No path, command line, member array or launcher output comes from this request.
 
-GameWorkspace verifies reconciliation, safety, current configuration, catalog and exact working projection and drains profile changes before effects. Browsing an inactive collection does not activate or apply it. Missing virtual occurrences stay in the profile and are counted as omitted. Ambiguous source bindings fail closed. Equal names alone do not block Apply. No collection means direct launch can use existing launcher state. Standalone Apply requires an active collection.
+GameWorkspace verifies reconciliation, safety, current configuration, catalog and exact working projection and drains profile changes before effects. Browsing an inactive collection does not activate or apply it. Missing virtual occurrences stay in the profile and are counted as omitted. Ambiguous source bindings fail closed. Equal names alone do not block Apply. Apply and direct launch both require an active collection.
 
 Launch and Resume optionally run the guarded game-wide descriptor reload. A projected loss requires explicit confirmation with the count and up to 128 filenames. No lease spans the prompt. Confirming rechecks the plan digest and authority. Reconcile physical changes even on cancellation or failure. Manual Check New Mods and the automatic installation at the start remain independent. No path clears a persistent safety lock (#84).
 
 Services use ordered data and mod root leases and require committed ownership for existing patches. A marker alone is not playable content. Observe registration identity and attributes again before publishing the patch descriptors. Launch after Apply requires successful output and any required catalog reconciliation. Descriptor effects can survive a later output failure. The custom mod folder is only read, so it needs no write permission until a patch in it changes (#131).
+
+With `game.run.missing.v1` a launch whose collection has missing members applies first and then returns `missing` with up to 128 names and a ticket. Executing that ticket only starts the game.
 
 ## Launcher outputs
 

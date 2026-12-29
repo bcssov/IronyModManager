@@ -7,7 +7,7 @@ namespace IronyModManager.Headless.Ipc;
 
 internal sealed partial class RpcEngine
 {
-    private sealed record RunRequest(Guid Id, ReportScope Scope, string Operation, string Mode, Guid? Ticket);
+    private sealed record RunRequest(Guid Id, ReportScope Scope, string Operation, string Mode, Guid? Ticket, bool ShowMissing = false);
     private RunRequest armedRun;
     private RunRequest lastRun;
     private GameRun runOutcome;
@@ -38,7 +38,7 @@ internal sealed partial class RpcEngine
         if (request.Operation != "execute" || request.Ticket == null) throw InvalidParameters();
         if (request == lastRun) return runOutcome;
         if (request != armedRun) return new("stale");
-        var confirmation = lastRun?.Id == request.Id && runOutcome?.Status == "warning" ? request.Ticket : null;
+        var confirmation = lastRun?.Id == request.Id && runOutcome?.Status is "warning" or "missing" ? request.Ticket : null;
         armedRun = null;
         lastRun = request;
         runOutcome = new("unconfirmed");
@@ -55,8 +55,8 @@ internal sealed partial class RpcEngine
         try
         {
             runOutcome = await workspace.RunAsync(request.Scope, discoveryRoot, profilePath, request.Mode,
-                confirmation, work.BeginCommit, Phase, work.Token);
-            if (runOutcome.Status == "warning") armedRun = request with { Ticket = runOutcome.Ticket };
+                confirmation, work.BeginCommit, Phase, work.Token, request.ShowMissing);
+            if (runOutcome.Status is "warning" or "missing") armedRun = request with { Ticket = runOutcome.Ticket };
             if (runOutcome.Refresh) Invalidate();
             return runOutcome;
         }

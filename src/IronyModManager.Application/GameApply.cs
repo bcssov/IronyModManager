@@ -37,17 +37,22 @@ public sealed partial class GameWorkspace
     private sealed record LossReview(ReportScope Scope, string Mode, Guid Ticket, string Evidence);
     private LossReview lossReview;
 
+    // The collection is applied and the game waits for the user, who first reads which mods are missing.
+    private sealed record WaitingStart(ReportScope Asked, ReportScope Scope, string Mode, Guid Ticket, GameRun Result);
+    private WaitingStart waitingStart;
+
     public bool CanResume(ReportScope scope, DiscoveryRoot root)
     {
         lock (selectionLock) return ReportCurrent(scope, root, out var game) && games.IsContinueGameAllowed(game);
     }
 
     public async Task<GameRun> RunAsync(ReportScope scope, DiscoveryRoot root, string profile, string mode,
-        Guid? confirmation, Action commit, Action<string> phase, CancellationToken token)
+        Guid? confirmation, Action commit, Action<string> phase, CancellationToken token, bool showMissing = false)
     {
         var result = new GameRun("stale");
         var service = mods;
         var launch = mode is "launch" or "resume";
+        var asked = scope;
         IGame game = null;
         bool Current() => ReportCurrent(scope, root, out game) && installed.Plan?.MatchesCatalog(game, installed.Mods, token) == true;
         async Task<bool> Reconcile()
@@ -66,8 +71,17 @@ public sealed partial class GameWorkspace
                 phase("scope");
                 var previous = lossReview;
                 lossReview = null;
-                if (!Current() || mode is not ("apply" or "launch" or "resume") ||
-                    (library.Active != null) != scope.Inspection.HasValue || library.Active == null && !launch ||
+                var waiting = waitingStart;
+                waitingStart = null;
+                if (confirmation != null && waiting?.Ticket == confirmation)
+                {
+                    if (waiting.Asked != scope || waiting.Mode != mode) return result;
+                    scope = waiting.Scope;
+                    result = waiting.Result;
+                    return Start();
+                }
+                // As in v1, the game starts only with a chosen collection.
+                if (!Current() || mode is not ("apply" or "launch" or "resume") || library.Active == null || !scope.Inspection.HasValue ||
                     projection?.Rows.Any(row => row.Availability == "ambiguous") == true) return result;
                 if (confirmation != null && (previous?.Ticket != confirmation || previous.Scope != scope ||
                     previous.Mode != mode || !launch || !game.RefreshDescriptors || !game.HasDescriptorFiles)) return result;
@@ -90,7 +104,7 @@ public sealed partial class GameWorkspace
                         return new("warning", Ticket: lossReview.Ticket, Missing: plan.WithoutReplacement,
                             Losses: plan.Losses.Take(128).ToArray());
                     }
-                    if (service.LaunchFailure(game, library.Active?.Model, profile) is { } refused) return refused;
+                    if (service.LaunchFailure(game, library.Active.Model, profile) is { } refused) return refused;
                     if (!Current() || service.CheckDispatch(game, mode) != null) return result;
                     reconciling = true;
                     var effects = Reload(plan.Evidence);
@@ -106,34 +120,27 @@ public sealed partial class GameWorkspace
             }
             lock (selectionLock)
             {
-                if (!Current() || projection?.Rows.Any(row => row.Availability == "ambiguous") == true)
+                if (!Current() || library.Active == null || projection?.Rows.Any(row => row.Availability == "ambiguous") != false)
                     return result with { Status = "stale" };
-                if (library.Active != null)
-                {
-                    var members = projection.Rows.Where(r => !r.Mod.IsVirtual).Select(r => r.Mod).ToArray();
-                    var order = service.ApplyOrder(game, library.Active.Model, members, installed.Mods.ToArray(),
-                        profile, Current, commit, phase, token);
-                    result = order with { Deleted = result.Deleted, Installed = result.Installed,
-                        Skipped = projection.Rows.Length - members.Length, Refresh = result.Refresh || order.PatchChanged || order.Locked, Note = result.Note };
-                    if (order.PatchChanged) reconciling = true;
-                }
+                var members = projection.Rows.Where(r => !r.Mod.IsVirtual).Select(r => r.Mod).ToArray();
+                var names = projection.Rows.Where(r => r.Mod.IsVirtual).Take(128).Select(r => MissingName(r.Mod)).ToArray();
+                var order = service.ApplyOrder(game, library.Active.Model, members, installed.Mods.ToArray(),
+                    profile, Current, commit, phase, token);
+                result = order with { Deleted = result.Deleted, Installed = result.Installed,
+                    Skipped = projection.Rows.Length - members.Length, MissingMods = order.Applied && names.Length > 0 ? names : null,
+                    Refresh = result.Refresh || order.PatchChanged || order.Locked, Note = result.Note };
+                if (order.PatchChanged) reconciling = true;
             }
             // The next inspection of a locked game reads nothing and shows the lock.
             if (result.Locked) return result;
             if (result.PatchChanged && !await Reconcile()) return result with { Status = "recovery" };
-            if (!launch || library.Active != null && !result.Applied) return result;
+            if (!launch || !result.Applied) return result;
             lock (selectionLock)
             {
+                if (!showMissing || result.MissingMods == null) return Start();
                 if (!Current()) return result with { Status = "stale" };
-                phase("dispatch");
-                commit();
-                try
-                {
-                    if (service.Dispatch(game, profile, mode == "resume", Current))
-                        return result with { Status = "started", Close = game.CloseAppAfterGameLaunch };
-                }
-                catch (Exception ex) when (ex is not OutOfMemoryException) { }
-                return result with { Status = "launchFailed" };
+                waitingStart = new(asked, scope, mode, Guid.NewGuid(), result);
+                return result with { Status = "missing", Ticket = waitingStart.Ticket };
             }
         }
         catch (OperationCanceledException) { return result with { Status = "cancelled" }; }
@@ -141,5 +148,27 @@ public sealed partial class GameWorkspace
         {
             return result with { Status = reconciling ? "recovery" : "failed" };
         }
+
+        GameRun Start()
+        {
+            if (!Current()) return result with { Status = "stale" };
+            phase("dispatch");
+            commit();
+            try
+            {
+                if (service.Dispatch(game, profile, mode == "resume", Current))
+                    return result with { Status = "started", Close = game.CloseAppAfterGameLaunch };
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { }
+            return result with { Status = "launchFailed" };
+        }
+    }
+
+    // The same text as in v1.
+    private static string MissingName(IMod mod)
+    {
+        var file = mod.DescriptorFile ?? string.Empty;
+        var text = string.IsNullOrWhiteSpace(mod.Name) ? file : $"{mod.Name} ({file})";
+        return text.Length <= 512 ? text : text[..(char.IsHighSurrogate(text[510]) ? 510 : 511)] + "…";
     }
 }
