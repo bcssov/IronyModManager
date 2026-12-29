@@ -70,8 +70,7 @@ public partial class ModService
             DIResolver.Get<IExternalProcessHandlerService>().LaunchSteamAsync(game, GameService.IsFlatpakSteamGame(settings))
                 .GetAwaiter().GetResult();
         if (!current() || LauncherBusy()) return false;
-        return DIResolver.Get<IGameProcess>().Start(game, settings.ExecutableLocation, settings.LaunchArguments,
-            steam && DIResolver.Get<IDomainConfiguration>().GetOptions().Steam.GenerateSteamAppIdFile);
+        return DIResolver.Get<IGameProcess>().Start(game, settings.ExecutableLocation, settings.LaunchArguments);
     }
 
     public GameRun ApplyOrder(IGame game, IModCollection active, IMod[] enabled, IMod[] installed,
