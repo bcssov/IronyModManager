@@ -1393,6 +1393,9 @@ namespace IronyModManager.Shared
             public const string Changed = Prefix + "Changed";
             public const string Protected = Prefix + "Protected";
             public const string Blocked = Prefix + "Blocked";
+            public const string BlockedProtected = Prefix + "BlockedProtected";
+            public const string BlockedLink = Prefix + "BlockedLink";
+            public const string BlockedUnusable = Prefix + "BlockedUnusable";
             public const string Access = Prefix + "Access";
         }
         public static class InstalledBrowser

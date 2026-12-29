@@ -27,6 +27,7 @@ public sealed partial class GameWorkspace
         IGame game;
         InstalledDataset dataset;
         InstallNote note = null;
+        var locked = false;
         bool Current() => installed == dataset && !reconciling && dataset is { Authoritative: true, LockReason: null, Plan: not null };
         lock (selectionLock)
         {
@@ -43,14 +44,15 @@ public sealed partial class GameWorkspace
                 var effects = Install(null, Current);
                 token.ThrowIfCancellationRequested();
                 note = Quiet(effects.Note);
-                if (effects.Status == "planned" && effects.Create + effects.Update == 0) return new("unchanged", note);
-                if (effects.Status == "planned")
+                if (effects.Status == "planned" && effects.Create + effects.Update > 0)
                 {
                     beginCommit();
                     reconciling = true;
                     effects = Install(effects.Evidence, () => installed == dataset);
                     note = effects.Note;
                 }
+                locked = LockRefusingFolder(game, effects);
+                if (!locked && effects.Status == "planned") return new("unchanged", note);
             }
         }
 
@@ -64,7 +66,7 @@ public sealed partial class GameWorkspace
         // Written files need a new scan. So does a refusal, because it may come from a source that is gone.
         try
         {
-            var snapshot = await InspectAsync(command.GameId, true, root, CancellationToken.None, replacing: command.Scan);
+            var snapshot = await InspectAsync(command.GameId, true, root, CancellationToken.None, recheck: locked, replacing: command.Scan);
             if (snapshot.LockReason != null) return new("changed");
             if (snapshot.Discovery?.Authoritative == true) return new("changed", note);
         }

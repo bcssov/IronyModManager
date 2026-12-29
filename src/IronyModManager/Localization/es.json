@@ -1125,6 +1125,9 @@
     "Changed": "Los mods cambiaron durante la comprobación.",
     "Protected": "Un parche de Irony ya usa este descriptor.",
     "Blocked": "La carpeta o el descriptor está protegido, es un enlace o no se puede usar.",
+    "BlockedProtected": "Irony protege esta carpeta o este descriptor.",
+    "BlockedLink": "La carpeta o el descriptor es un enlace que Irony no puede usar.",
+    "BlockedUnusable": "La carpeta o el descriptor no se puede usar.",
     "Access": "Irony no puede leerlo ni escribirlo. Comprueba los permisos y cierra los programas que lo usen."
   },
   "InstalledBrowser": {

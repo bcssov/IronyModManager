@@ -85,6 +85,44 @@ public sealed class NewModProcessTests : EngineProcess
         await StopIpc(ipc);
     }
 
+    // The mod folder of the new game takes no files. It is locked as at the start, and its list stays.
+    [Fact]
+    public async Task Another_game_without_write_permission_is_locked_when_it_is_selected()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var (first, second) = (Data("first"), Data("second"));
+        await using var ipc = StartIpc(null);
+        await InitializeIpc(ipc);
+        await Use(ipc, "Stellaris", first);
+        Add(first, "one");
+        await Prepare(ipc, "Stellaris");
+        await Use(ipc, "HOI4", second);
+        Add(first, "two");
+        var folder = new DirectoryInfo(Path.Combine(first, "mod"));
+        var rule = new System.Security.AccessControl.FileSystemAccessRule(Environment.UserName,
+            System.Security.AccessControl.FileSystemRights.CreateFiles, System.Security.AccessControl.AccessControlType.Deny);
+        var security = folder.GetAccessControl();
+        security.AddAccessRule(rule);
+        folder.SetAccessControl(security);
+        try
+        {
+            await Select(ipc, "Stellaris");
+            var snapshot = await Prepare(ipc, "Stellaris");
+            Assert.Equal("WriteAccessFailure", snapshot.GetProperty("lockReason").GetString());
+            Assert.Equal(1, Total(snapshot));
+            Assert.Equal(["one.mod"], Files(first));
+            // The other game is not concerned.
+            await Select(ipc, "HOI4");
+            Assert.Equal(JsonValueKind.Null, (await Prepare(ipc, "HOI4")).GetProperty("lockReason").ValueKind);
+        }
+        finally
+        {
+            security.RemoveAccessRule(rule);
+            folder.SetAccessControl(security);
+        }
+        await StopIpc(ipc);
+    }
+
     // The process ends while it writes. Each file is complete or missing, and the next start finishes the work.
     [Fact]
     public async Task A_start_after_an_interrupted_installation_adds_the_rest()

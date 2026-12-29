@@ -39,7 +39,7 @@ Empty descriptors continue to be skipped. The scan itself only reads. The prepar
 
 The user gets one result, so an old list is never shown as the current one. This runs at the start, after a game change and with Refresh. After a change of the collection the same installation runs in the background, and the list is read again only when something changed. Nothing is written when no mod is new, when the game is locked, when a source cannot be read, when a game is only inspected or when no profile is set up. Games with JSON descriptors get no files. Their new mods come from the read.
 
-One mod that cannot be added does not stop the others or the start. The snapshot names it with its reason. Missing data never removes collection members. The profile, receipt, collection commit, physical patch ownership, history and flush boundaries do not participate in derived cache publication.
+One mod that cannot be added does not stop the others or the start. The snapshot names it with its reason. If something has to be written and the mod folder itself takes no new file, the game is locked with WriteAccessFailure, as in v1. The list stays visible. When nothing has to be written, nothing is tried. Missing data never removes collection members. The profile, receipt, collection commit, physical patch ownership, history and flush boundaries do not participate in derived cache publication.
 
 ## Phase two
 

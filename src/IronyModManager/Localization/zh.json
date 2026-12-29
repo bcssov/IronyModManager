@@ -1124,6 +1124,9 @@
     "Changed": "检查期间模组发生了变化。",
     "Protected": "Irony 的补丁已在使用此描述文件。",
     "Blocked": "文件夹或描述文件受保护、是链接或无法使用。",
+    "BlockedProtected": "Irony 正在保护此文件夹或描述文件。",
+    "BlockedLink": "文件夹或描述文件是 Irony 无法使用的链接。",
+    "BlockedUnusable": "文件夹或描述文件无法使用。",
     "Access": "Irony 无法读取或写入。请检查访问权限，并关闭正在使用它的程序。"
   },
   "InstalledBrowser": {

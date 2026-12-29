@@ -36,6 +36,7 @@ public sealed partial class GameWorkspace
         if (game.HasDescriptorFiles)
         {
             ReloadEffects effects;
+            var locked = false;
             lock (selectionLock)
             {
                 bool Current() => generation == inspectionGeneration;
@@ -44,13 +45,14 @@ public sealed partial class GameWorkspace
                 ReloadEffects Install(string evidence) => mods.ReloadDescriptors(game, scan.Census, scan.Mods.ToArray(), [], evidence,
                     Current, _ => { }, token, revalidationLock: check);
                 effects = Install(null);
-                if (effects.Status == "planned" && effects.Create + effects.Update == 0)
+                if (effects.Status == "planned" && effects.Create + effects.Update == 0 && effects.AccessFailure == null)
                     return (Finish(scan), false, check == null ? Quiet(effects.Note) : effects.Note);
-                if (effects.Status == "planned")
+                if (effects.Status == "planned" && effects.Create + effects.Update > 0)
                 {
                     beginCommit();
                     effects = Install(effects.Evidence);
                 }
+                locked = check == null && LockRefusingFolder(game, effects);
             }
 
             token.ThrowIfCancellationRequested();
@@ -60,6 +62,10 @@ public sealed partial class GameWorkspace
                     reason == GameStateLockReason.WriteAccessFailure ? game.UserDirectory : "Read mod sources");
                 return (scan, false, null);
             }
+
+            if (locked)
+                return (await mods.InspectCatalogAsync(game, catalogProfile, true, token), false, null);
+            if (effects.Status == "planned") return (Finish(scan), false, Quiet(effects.Note));
 
             // Every other refusal needs a decision of the user, and a restart would unlock the game too.
             refused = effects.Status != "complete";
@@ -76,6 +82,14 @@ public sealed partial class GameWorkspace
                 safety.LockRevalidationFailure(game, check, GameStateLockReason.DiscoveryUnavailable, "Mod sources changed during the check");
             return result;
         }
+    }
+
+    // As in v1, a mod folder that cannot be written locks the game. One descriptor that cannot be written does not.
+    private bool LockRefusingFolder(IGame game, ReloadEffects effects)
+    {
+        if (effects.AccessFailure != GameStateLockReason.WriteAccessFailure || mods.RefusingModFolder(game) is not { } folder) return false;
+        safety.Lock(game, GameStateLockReason.WriteAccessFailure, folder);
+        return true;
     }
 
     // Mods in several folders are no news while nothing was written, or every start would report them again.

@@ -20,6 +20,26 @@ public partial class ModService
     private sealed record ReloadFile(string Path, IMod Before, IMod After, bool Delete, DescriptorProof Proof,
         FileAttributes Flags, byte[] Bytes, bool Locked, PhysicalSource Source);
 
+    // The folder of the descriptors, when it does not even take a new file: no permission or a read-only disk.
+    // Asked only after a write failed, so nothing is tried when there is nothing to write.
+    public string RefusingModFolder(IGame game)
+    {
+        var folder = Path.Combine(game.UserDirectory, game.ModDescriptorType == ModDescriptorType.DescriptorMod ? Shared.Constants.ModDirectory : Shared.Constants.JsonModDirectory);
+        if (!Directory.Exists(folder)) return null;
+        try
+        {
+            using var file = new FileStream(Path.Combine(folder, $".irony-{Guid.NewGuid():N}.tmp"), FileMode.CreateNew, FileAccess.Write,
+                FileShare.None, 1, FileOptions.DeleteOnClose);
+            return null;
+        }
+        catch (DirectoryNotFoundException) { return null; }
+        catch (Exception ex) when (fileSystemStateProbe.IsFileSystemAccessFailure(ex))
+        {
+            logger.Error(ex);
+            return folder;
+        }
+    }
+
     // A review retains only the digest. Repeat discovery and serialization under D/R
     // before comparing the exact effects. No handles survive the confirmation dialog.
     public ReloadEffects ReloadDescriptors(IGame game, ISourceCensus scan, IMod[] installed, IMod[] delete,
@@ -31,7 +51,9 @@ public partial class ModService
         var attempted = false;
         string problem = null;
         // The mod, or else the folder, that a refusal names. A failed guard means that Irony must not change it.
-        string subject = null, reason = null;
+        string subject = null, reason = null, cause = null;
+        // Something has to be written, and the file system refused it.
+        bool writing = false, denied = false;
         var duplicates = new List<DuplicateMod>();
         var skipped = new List<string>();
         // Only an installation that deletes nothing and has no folder to release goes on after a mod that fails.
@@ -44,7 +66,7 @@ public partial class ModService
             return new(reason != null ? Short(subject) : skipped.Count > 0 ? Short(string.Join(", ", skipped)) : null,
                 reason ?? (skipped.Count > 0 ? "protected" : null), duplicates.Take(50).ToArray(), duplicates.Count,
                 left.Count == 0 ? null : left.Take(50).ToArray(), left.Count,
-                invalid.Count == 0 ? null : invalid.Take(50).ToArray(), invalid.Count);
+                invalid.Count == 0 ? null : invalid.Take(50).ToArray(), invalid.Count, reason == "blocked" ? cause : null);
         }
         static string Short(string text) => text is { Length: > 512 } ? text[..512] : text;
         if (scan is not SourceCensus census) return report with { Note = new(Reason: "changed") };
@@ -53,7 +75,7 @@ public partial class ModService
         {
             if (valid) return;
             reason ??= why;
-            throw new PatchCompatibilityException();
+            throw why == "blocked" ? PatchCompatibilityException.Unusable() : new PatchCompatibilityException();
         }
         void Check()
         {
@@ -73,9 +95,11 @@ public partial class ModService
             }
             catch (PatchCompatibilityException) { return false; }
             logger.Error(error);
-            left.Add(new(Short(name), why));
+            denied |= writing && why == "access";
+            left.Add(new(Short(name), why, why == "blocked" ? Cause(error) : null));
             return true;
         }
+        static string Cause(Exception error) => (error as PatchCompatibilityException)?.Cause;
         bool IsAccess(Exception error) => fileSystemStateProbe.IsFileSystemAccessFailure(
             error is PatchCompatibilityException ? error.InnerException : error);
 
@@ -237,14 +261,40 @@ public partial class ModService
                 }
             }
             waiting.AddRange(writes.Values.Select(Subject));
+            writing = writes.Count > 0;
             subject = directory;
             if (refused != null && writes.Count > 0) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(refused);
             using var late = looking && writes.Count > 0 ? guard.Acquire(roots) : null;
-            var affected = delete.Concat(writes.Values).Concat(writes.Keys.Where(old.ContainsKey).Select(k => old[k])).ToArray();
-            var targets = GetDescriptorPatchTargets(game, affected).ToList();
-            if (json)
-                targets.AddRange(GuardStoredPatchLeaves(affected.Select(m => new PatchTarget(directory,
-                    Path.GetFileNameWithoutExtension(m.DescriptorFile), GameData: game.UserDirectory))));
+            IEnumerable<IMod> Written(IEnumerable<string> paths) => paths.Select(p => writes[p]).Concat(paths.Where(old.ContainsKey).Select(p => old[p]));
+            List<PatchTarget> Targets(IMod[] mods)
+            {
+                var result = GetDescriptorPatchTargets(game, mods).ToList();
+                if (json)
+                    result.AddRange(GuardStoredPatchLeaves(mods.Select(m => new PatchTarget(directory,
+                        Path.GetFileNameWithoutExtension(m.DescriptorFile), GameData: game.UserDirectory))));
+                return result;
+            }
+            if (eachMod && writes.Count > 1)
+            {
+                // One folder that Irony must not change stays out alone.
+                try { using var all = guard.AcquireDescriptorRoots(Targets([.. Written(writes.Keys)]), token); }
+                catch (Exception ex) when (ex is not (OutOfMemoryException or OperationCanceledException))
+                {
+                    foreach (var path in writes.Keys.ToArray())
+                    {
+                        var name = Subject(writes[path]);
+                        try { using var one = guard.AcquireDescriptorRoots(Targets([.. Written([path])]), token); }
+                        catch (Exception error) when (Leave(error, name))
+                        {
+                            writes.Remove(path);
+                            waiting.Remove(name);
+                        }
+                    }
+                }
+            }
+            subject = directory;
+            var affected = delete.Concat(Written(writes.Keys)).ToArray();
+            var targets = Targets(affected);
             if (targets.Any(t => t.RequireAbsent))
             {
                 var owner = affected.FirstOrDefault(m => GetDescriptorPatchTargets(game, [m]).Any(t => t.RequireAbsent));
@@ -316,7 +366,8 @@ public partial class ModService
             var create = files.Count(f => f.After != null && (f.Before == null || f.Delete));
             report = new("planned", evidence, remove.Count, create, files.Count(f => f.After != null) - create,
                 files.Count(f => f.Delete && f.After == null), Unchanged: unchanged,
-                Losses: files.Where(f => f.Delete && f.After == null).Select(f => Path.GetFileName(f.Path)).ToArray(), Note: Note());
+                Losses: files.Where(f => f.Delete && f.After == null).Select(f => Path.GetFileName(f.Path)).ToArray(), Note: Note(),
+                AccessFailure: denied ? GameStateLockReason.WriteAccessFailure : null);
             if (confirmation == null) return report;
             if (confirmation != evidence) return new("stale");
 
@@ -364,7 +415,7 @@ public partial class ModService
                 waiting.Remove(subject);
             }
             // The planned note does not know the mods that failed while they were written.
-            if (failed) report = report with { Note = Note() };
+            if (failed) report = report with { Note = Note(), AccessFailure = denied ? GameStateLockReason.WriteAccessFailure : null };
             return report with { Status = failed ? "failed" : report.WithoutReplacement == 0 ? "complete" : "missing" };
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -381,7 +432,8 @@ public partial class ModService
                 report.Status == "planned" ? GameStateLockReason.WriteAccessFailure : GameStateLockReason.DiscoveryUnavailable;
             var access = AccessFailure(ex);
             reason ??= access != null || ex is IOException and not PatchCompatibilityException or UnauthorizedAccessException ? "access" : "blocked";
-            if (eachMod) left.AddRange(waiting.Select(name => new SkippedMod(Short(name), reason)));
+            cause = Cause(ex);
+            if (eachMod) left.AddRange(waiting.Select(name => new SkippedMod(Short(name), reason, reason == "blocked" ? cause : null)));
             return report with { Status = attempted ? "uncertain" : report.Status == "planned" ? "failed" : "refused",
                 Problem = problem, Note = Note(), AccessFailure = access };
         }

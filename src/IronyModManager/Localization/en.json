@@ -1125,6 +1125,9 @@
     "Changed": "The mods changed during the check.",
     "Protected": "An Irony patch already uses this descriptor.",
     "Blocked": "The folder or the descriptor is protected, is a link or cannot be used.",
+    "BlockedProtected": "Irony protects this folder or descriptor.",
+    "BlockedLink": "The folder or the descriptor is a link that Irony cannot use.",
+    "BlockedUnusable": "The folder or the descriptor cannot be used.",
     "Access": "Irony cannot read or write it. Check the access rights and close programs that use it."
   },
   "InstalledBrowser": {

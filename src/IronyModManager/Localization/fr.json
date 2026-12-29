@@ -1125,6 +1125,9 @@
     "Changed": "Les mods ont changé pendant la vérification.",
     "Protected": "Un patch d’Irony utilise déjà ce descripteur.",
     "Blocked": "Le dossier ou le descripteur est protégé, est un lien ou n’est pas utilisable.",
+    "BlockedProtected": "Irony protège ce dossier ou ce descripteur.",
+    "BlockedLink": "Le dossier ou le descripteur est un lien qu’Irony ne peut pas utiliser.",
+    "BlockedUnusable": "Le dossier ou le descripteur n’est pas utilisable.",
     "Access": "Irony ne peut pas le lire ou l’écrire. Vérifiez les droits d’accès et fermez les programmes qui l’utilisent."
   },
   "InstalledBrowser": {

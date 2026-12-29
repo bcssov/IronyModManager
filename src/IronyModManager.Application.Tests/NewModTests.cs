@@ -155,11 +155,97 @@ public sealed partial class GameWorkspaceProfileTests
         Directory.Move(game.Workshop + "-gone", game.Workshop);
     }
 
-    // The start goes on without a lock. The user learns the names and the cause.
+    // As in v1, a mod folder that cannot be written locks the game. The list stays on the screen, and a restart
+    // with the permission back adds the mods. A new game goes the way of Refresh (see NewModProcessTests).
     [Theory]
-    [InlineData("guard")]
-    [InlineData("folder")]
-    public async Task Without_write_permission_the_start_goes_on_and_names_the_mods(string where)
+    [InlineData("start")]
+    [InlineData("refresh")]
+    [InlineData("collection")]
+    public async Task A_mod_folder_without_write_permission_locks_the_game(string trigger)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var game = new SourceGame(this, ModDescriptorType.DescriptorMod);
+        AddUnregistered(game.Data, "old");
+        await Begin(game);
+        await game.Healthy();
+        AddUnregistered(game.Data, "one");
+        AddUnregistered(game.Data, "two");
+        if (trigger == "start") game.Restart();
+        var files = Contents(game.Local);
+        using (DenyNewFiles(game.Local))
+        {
+            WorkspaceSnapshot snapshot;
+            if (trigger == "collection")
+            {
+                Assert.Equal(new RegistrationReport("changed"), await Register(game));
+                snapshot = game.Workspace.Reconciled(game.Workspace.Inventory.Scan);
+            }
+            else snapshot = await Begin(game);
+
+            Assert.Equal((nameof(GameStateLockReason.WriteAccessFailure), game.Local), (snapshot.LockReason, game.Get<IGameStateSafetyService>().GetLock(game.Game).Folder));
+            Assert.Equal((false, null), (snapshot.InstallRefused, snapshot.InstallNote));
+            Assert.True(snapshot.Discovery.Authoritative);
+            Assert.Equal(["old"], Names(game, snapshot));
+            Assert.Equal(files, Contents(game.Local));
+            // Refresh of a locked game only reads, and a restart without the permission locks it again.
+            snapshot = await game.Workspace.InspectAsync("test", true, null, default, recheck: true);
+            Assert.Equal(nameof(GameStateLockReason.WriteAccessFailure), snapshot.LockReason);
+            game.Restart();
+            Assert.Equal(nameof(GameStateLockReason.WriteAccessFailure), (await Begin(game)).LockReason);
+        }
+
+        game.Restart();
+        var next = await Begin(game);
+        Assert.Equal((null, false, null), (next.LockReason, next.InstallRefused, next.InstallNote));
+        Assert.Equal(["old", "one", "two"], Names(game, next));
+    }
+
+    // Another folder that passes its check unlocks the game, as after every other lock.
+    [Fact]
+    public async Task Another_folder_unlocks_a_game_without_write_permission()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var game = new SourceGame(this, ModDescriptorType.DescriptorMod);
+        await Begin(game);
+        AddUnregistered(game.Data, "one");
+        using var denied = DenyNewFiles(game.Local);
+        Assert.Equal(nameof(GameStateLockReason.WriteAccessFailure), (await Begin(game)).LockReason);
+        var other = OtherData("other");
+        AddUnregistered(other, "two");
+        Assert.Equal("changed", Configure(game, draft => draft with { Data = other }).Status);
+        var snapshot = await Check(game);
+        Assert.Null(snapshot.LockReason);
+        Assert.Contains("two", Names(game, snapshot));
+    }
+
+    // Nothing to write means no attempt, so the missing permission is no problem.
+    [Theory]
+    [InlineData(ModDescriptorType.DescriptorMod)]
+    [InlineData(ModDescriptorType.JsonMetadata)]
+    public async Task Without_write_permission_and_without_new_mods_nothing_happens(ModDescriptorType type)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var game = new SourceGame(this, type);
+        AddUnregistered(game.Data, "old");
+        await Begin(game);
+        await game.Healthy();
+        var tree = game.Tree();
+        using (DenyNewFiles(game.Local))
+        {
+            Assert.Equal(new RegistrationReport("unchanged"), await Register(game, Never));
+            var refreshed = await Begin(game);
+            Assert.Equal((null, false, null), (refreshed.LockReason, refreshed.InstallRefused, refreshed.InstallNote));
+            game.Restart();
+            var started = await Begin(game);
+            Assert.Equal((null, false, null), (started.LockReason, started.InstallRefused, started.InstallNote));
+            Assert.Equal(["old"], Names(game, started));
+        }
+        Assert.Equal(tree, game.Tree());
+    }
+
+    // Another Irony holds the folder for a moment. It still takes files, so nothing is locked.
+    [Fact]
+    public async Task A_folder_in_use_by_another_Irony_names_the_mods_and_does_not_lock()
     {
         if (!OperatingSystem.IsWindows()) return;
         using var game = new SourceGame(this, ModDescriptorType.DescriptorMod);
@@ -167,12 +253,10 @@ public sealed partial class GameWorkspaceProfileTests
         await Begin(game);
         AddUnregistered(game.Data, "one");
         AddUnregistered(game.Data, "two");
-        var guard = Path.Combine(game.Local, PatchCompatibility.OwnershipDirectory, "guard.lock");
         WorkspaceSnapshot snapshot;
-        using (where == "guard" ? Break(guard, "in-use") : DenyNewFiles(game.Local)) snapshot = await Begin(game);
+        using (Break(Path.Combine(game.Local, PatchCompatibility.OwnershipDirectory, "guard.lock"), "in-use")) snapshot = await Begin(game);
 
         Assert.Equal((null, true), (snapshot.LockReason, snapshot.InstallRefused));
-        Assert.True(snapshot.InstallNote.Skipped != null, snapshot.InstallNote.ToString());
         Assert.Equal(["old"], Names(game, snapshot));
         Assert.Equal([("one", "access"), ("two", "access")], snapshot.InstallNote.Skipped.Select(s => (s.Name, s.Reason)).Order());
         Assert.Equal(2, snapshot.InstallNote.SkippedCount);
@@ -181,6 +265,74 @@ public sealed partial class GameWorkspaceProfileTests
         snapshot = await Begin(game);
         Assert.Equal((false, null), (snapshot.InstallRefused, snapshot.InstallNote));
         Assert.Equal(["old", "one", "two"], Names(game, snapshot));
+    }
+
+    // One descriptor that refuses the update stays as it is. The folder takes files, so the others are added.
+    [Theory]
+    [InlineData("held")]
+    [InlineData("denied")]
+    public async Task One_descriptor_that_cannot_be_written_is_named_without_a_lock(string problem)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var game = new SourceGame(this, ModDescriptorType.DescriptorMod);
+        AddUnregistered(game.Data, "bad");
+        await Begin(game);
+        await game.Healthy();
+        var file = Path.Combine(game.Local, "bad.mod");
+        File.WriteAllText(Path.Combine(game.Local, "bad", "descriptor.mod"), "name=\"bad\"\nversion=\"9\"\n");
+        AddUnregistered(game.Data, "good");
+        WorkspaceSnapshot snapshot;
+        using (problem == "held" ? new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read) : DenyWrite(file))
+        {
+            snapshot = await Begin(game);
+            Assert.True(File.Exists(Path.Combine(game.Local, "good.mod")));
+            Assert.Empty(Directory.GetFiles(game.Local, "*.tmp"));
+        }
+
+        Assert.Null(snapshot.LockReason);
+        Assert.Equal(new SkippedMod("bad", "access"), Assert.Single(snapshot.InstallNote.Skipped));
+        Assert.Equal(["bad", "good"], Names(game, snapshot));
+        Assert.Null((await Begin(game)).InstallNote);
+        Assert.Contains("version=\"9\"", File.ReadAllText(file));
+    }
+
+    private static IDisposable DenyWrite(string file)
+    {
+        var rule = new System.Security.AccessControl.FileSystemAccessRule(Environment.UserName,
+            System.Security.AccessControl.FileSystemRights.WriteData | System.Security.AccessControl.FileSystemRights.WriteAttributes, System.Security.AccessControl.AccessControlType.Deny);
+        void Change(Action<System.Security.AccessControl.FileSecurity> change)
+        {
+            var info = new FileInfo(file);
+            var security = info.GetAccessControl(System.Security.AccessControl.AccessControlSections.Access);
+            change(security);
+            info.SetAccessControl(security);
+        }
+        Change(s => s.AddAccessRule(rule));
+        return new Undo(() => Change(s => s.RemoveAccessRule(rule)));
+    }
+
+    // The note names the one cause that the engine knows.
+    [Theory]
+    [InlineData("protected")]
+    [InlineData("link")]
+    [InlineData("unusable")]
+    public async Task The_note_names_the_cause_of_a_blocked_mod(string cause)
+    {
+        using var game = new SourceGame(this, ModDescriptorType.DescriptorMod);
+        await Begin(game);
+        AddUnregistered(game.Data, "good");
+        AddUnregistered(game.Data, "bad");
+        var file = Path.Combine(game.Local, "bad.mod");
+        if (cause == "protected") Directory.CreateDirectory(Path.Combine(game.Local, "bad", PatchCompatibility.OwnershipDirectory));
+        else if (cause == "unusable") Directory.CreateDirectory(file);
+        else Link(file, Directory.CreateDirectory(Path.Combine(profile.FullName, "target")).FullName);
+
+        var snapshot = await Begin(game);
+
+        if (cause == "link") Unlink(file);
+        Assert.Null(snapshot.LockReason);
+        Assert.Equal(new SkippedMod("bad", "blocked", cause), Assert.Single(snapshot.InstallNote.Skipped));
+        Assert.True(File.Exists(Path.Combine(game.Local, "good.mod")));
     }
 
     private static IDisposable DenyNewFiles(string folder)

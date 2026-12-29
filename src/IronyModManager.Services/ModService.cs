@@ -1111,7 +1111,7 @@ namespace IronyModManager.Services
                 string.IsNullOrWhiteSpace(parts[1]) || parts[1] is "." or ".." || parts[1].EndsWith(' ') ||
                 parts[1].EndsWith('.') || parts[1].IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             {
-                throw new PatchCompatibilityException();
+                throw PatchCompatibilityException.Unusable();
             }
 
             var path = Path.Combine(game.UserDirectory, descriptor);
@@ -1124,11 +1124,8 @@ namespace IronyModManager.Services
                     // The descriptor folder may be a link, the descriptor itself may not.
                     var location = target == parent && PatchCompatibility.IsLink(new DirectoryInfo(target)) ? PatchCompatibility.Physical(target) : target;
                     var attributes = File.GetAttributes(location);
-                    if (PatchCompatibility.IsLink(new FileInfo(location)) ||
-                        attributes.HasFlag(FileAttributes.Directory) != (target == parent))
-                    {
-                        throw new PatchCompatibilityException();
-                    }
+                    if (PatchCompatibility.IsLink(new FileInfo(location))) throw PatchCompatibilityException.Link();
+                    if (attributes.HasFlag(FileAttributes.Directory) != (target == parent)) throw PatchCompatibilityException.Unusable();
                 }
                 catch (FileNotFoundException) { }
                 catch (DirectoryNotFoundException) { }
