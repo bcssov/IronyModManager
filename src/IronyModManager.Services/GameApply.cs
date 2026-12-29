@@ -79,6 +79,7 @@ public partial class ModService
         var result = new GameRun("failed");
         var work = new CollectionPatchWork(profile);
         var publishing = false;
+        var retry = new FileRetry(token);
         var folder = GetModDirectoryRootPath(game);
         try
         {
@@ -127,7 +128,7 @@ public partial class ModService
                         if (Directory.Exists(parent)) VerifyParent();
                         DescriptorProof prior = null;
                         FileAttributes attributes = 0;
-                        if (PatchOwnership.Exists(file, false))
+                        if (PatchOwnership.Exists(file, false)) retry.Run(() =>
                         {
                             using var stream = guard.OpenReportInput(file);
                             if (stream.Length > 4194304) throw new IOException();
@@ -143,14 +144,27 @@ public partial class ModService
                                     Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(parsed.FileName, game.UserDirectory))) != leaf)
                                     throw new IOException();
                             }
-                        }
-                        // From here on the folder of the patch is written, so its lock is needed too.
+                        });
+                        // Writing into the patch needs the lock of its folder too. The other file lies in the game data.
                         void Writing(Action write)
                         {
                             folder = parent;
                             using var writing = internalFile ? work.Lock(game) : null;
                             result = result with { PatchChanged = true };
-                            write();
+                            Exception refused = null;
+                            // Every attempt checks the file again, so a write that already began is never repeated.
+                            try
+                            {
+                                retry.Run(() =>
+                                {
+                                    try { write(); }
+                                    catch (Exception ex) when (ex.IsFileFailure()) { refused ??= ex; throw; }
+                                });
+                            }
+                            catch (Exception ex) when (refused != null && !ex.IsFileFailure())
+                            {
+                                throw new IOException(ex.Message, refused);
+                            }
                             folder = game.UserDirectory;
                         }
                         if (!include) return () =>
@@ -166,7 +180,7 @@ public partial class ModService
                         {
                             if (prior != null)
                             {
-                                using var pin = prior.Pin(file);
+                                using var pin = retry.Run(() => prior.Pin(file));
                                 if (pin.Attributes != attributes) throw new IOException();
                                 if (prior.Digest == Convert.ToHexString(SHA256.HashData(bytes)) &&
                                     locked == attributes.HasFlag(FileAttributes.ReadOnly)) return;

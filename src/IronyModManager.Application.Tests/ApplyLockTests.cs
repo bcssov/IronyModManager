@@ -86,6 +86,49 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.Equal(before, File.ReadAllBytes(file));
     }
 
+    // V1 waits for the files of the patch in the same way (ModWriter.WriteDescriptorAsync).
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task A_patch_file_that_stays_in_use_locks_and_a_short_use_does_not(bool inside, bool stays)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var moved = new MovedGame(this);
+        var game = moved.Game;
+        var row = moved.Order;
+        row.PatchModEnabled = true;
+        Assert.True(game.Storage.SetModCollections([row]));
+        game.Restart();
+        await ApplyOrder(game);
+        var file = inside ? Path.Combine(moved.Patch, "descriptor.mod") : Path.Combine(game.Local, row.PatchDirectoryName + ".mod");
+        File.SetAttributes(file, FileAttributes.Normal);
+        File.AppendAllText(file, "\n");
+        await game.Healthy();
+        var before = File.ReadAllBytes(file);
+
+        FileStream held = null;
+        void Hold()
+        {
+            held = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            if (!stays) _ = Task.Run(async () => { await Task.Delay(600); held.Dispose(); });
+        }
+        // A registration that is in use before Apply counts as a changed list. Here it is taken when the write begins.
+        if (inside) Hold();
+        GameRun run;
+        try
+        {
+            run = await game.Workspace.RunAsync(Scope(game), null, profile.FullName, "apply", null,
+                () => { if (!inside) Hold(); }, _ => { }, default);
+        }
+        finally { held?.Dispose(); }
+
+        Assert.Equal((stays ? "failed" : "applied", stays), (run.Status, run.Locked));
+        Assert.Equal(stays, before.SequenceEqual(File.ReadAllBytes(file)));
+        Assert.Equal(stays ? nameof(GameStateLockReason.WriteAccessFailure) : null, (await game.Read()).LockReason);
+    }
+
     [Theory]
     [InlineData(FileShare.None)]
     [InlineData(FileShare.Read)]
