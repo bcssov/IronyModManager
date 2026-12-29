@@ -411,7 +411,7 @@
     },
     "Prompts": {
       "ModsMissingTitle": "Neki modovi nedostaju",
-      "ModsMissingMessage": "Neki modovi nedostaju. U kolekciji ostaju kao isključene stavke bez moda:{NewLine}{NewLine}{Mods}"
+      "ModsMissingMessage": "Neki modovi nedostaju. Ostaju u kolekciji, ali ih Irony preskače:{NewLine}{NewLine}{Mods}"
     }
 
   },
@@ -1058,6 +1058,16 @@
     "NotActive": "Ovo nije aktivna kolekcija.",
     "NotMerged": "Ništa nije spojeno.",
     "NotDeleted": "Ništa nije izbrisano.",
+    "MergedFolder": "Mapa spojenog moda",
+    "DeleteCollectionOnly": "Izbriši samo kolekciju",
+    "MergedGone": "Mapa spojenog moda više ne postoji.",
+    "MergedOutside": "Spremljeni naziv ne vodi do mape koja je izravno u mapi s modovima.",
+    "MergedLink": "Ova je mapa poveznica na drugo mjesto.",
+    "MergedPatch": "Ovo je mapa patcha.",
+    "MergedShared": "Kolekcija „{Name}” koristi isti spojeni mod.",
+    "MergedNested": "U ovoj je mapi i mod „{Name}”.",
+    "MergedApart": "Patch ove kolekcije nalazi se u drugoj mapi s modovima.",
+    "MergedUnsafe": "Irony nije mogao potvrditi da se ova mapa može sigurno izbrisati.",
     "NothingToMerge": "Ova kolekcija nema nijedan mod koji Irony može spojiti.",
     "ModUnreadable": "Irony ne može pročitati datoteke moda „{Name}”.",
     "ModsUnreadable": "Irony ne može pročitati jedan od modova u ovoj kolekciji.",

@@ -23,7 +23,7 @@ public partial class ModCollectionService
     private sealed record Product(string File, byte[] Body, byte[] Inner);
     private sealed record MergeOffer(IModCollection Source, IModCollection Draft, CollectionPatchWork.ImportPlan Job,
         MergeInput[] Inputs, Product[] Products, MergeEvidence Evidence, string Patch, string PatchProof,
-        Dictionary<string,string> Names, string[] Templates);
+        Dictionary<string,string> Names, string[] Templates, LegacyMerge Legacy, IMod[] Installed);
 
     private string[] Templates()
     {
@@ -82,13 +82,14 @@ public partial class ModCollectionService
     {
         var compress = mode == "compress";
         var delete = mode == "purgeMerge";
+        var legacy = delete && !File.Exists(Path.Combine(profile,"merged-" + source.OwnershipId.ToString("N") + ".json"));
         // Merged archives need descriptor files. Games without them load folders only.
         if (compress && !game.HasDescriptorFiles) throw new InvalidOperationException();
         if (gameStateSafetyService.IsLocked(game)) throw new InvalidOperationException().Because("locked");
         if (!source.IsSelected || source.Game != game.Type ||
             members.Length != source.Members.Count || members.Length > 50000 ||
             mode is not ("merge" or "compress" or "purgeMerge") ||
-            !game.SupportedMergeTypes.HasFlag(compress ? SupportedMergeTypes.Zip : SupportedMergeTypes.Basic))
+            !legacy && !game.SupportedMergeTypes.HasFlag(compress ? SupportedMergeTypes.Zip : SupportedMergeTypes.Basic))
             throw new InvalidOperationException();
         var templates = Templates();
         var name = delete ? source.Name : FormatMergeName(templates[0],prefix,source.Name);
@@ -103,7 +104,8 @@ public partial class ModCollectionService
         row.MergedFolderName = old?.MergedFolderName;
         row.PatchModEnabled = !compress || source.PatchModEnabled;
         row.IsSelected = true;
-        var leaf = delete ? source.MergedFolderName : row.Name.GenerateValidFileName();
+        var inherited = legacy ? InspectLegacy(game,source,installed) : null;
+        var leaf = legacy ? inherited.Leaf : delete ? source.MergedFolderName : row.Name.GenerateValidFileName();
         if (string.IsNullOrEmpty(leaf)) throw new IOException();
         if (rows.FirstOrDefault(r=>r.CollectionId != row.CollectionId &&
             string.Equals(r.MergedFolderName,leaf,StringComparison.OrdinalIgnoreCase)) is { } taken) throw new IOException().Because("taken",taken.Name);
@@ -117,7 +119,7 @@ public partial class ModCollectionService
         var patch = !delete && (compress || source.PatchModEnabled) ? SourcePatch(game,source) : null;
         var previousPatch = old == null ? null : SourcePatch(game,old);
         var copyPatch = compress && patch != null;
-        var physical = work.InspectImport(game,row,copyPatch || previousPatch != null,false,Guid.NewGuid(),token);
+        var physical = work.InspectImport(game,row,copyPatch || previousPatch != null,false,Guid.NewGuid(),token,inherited?.Root);
         var root = physical.Root.Path;
         if (physical.Key != null && !IsExclusivePatch(game,row.CollectionId,physical.Key,Path.Combine(root,physical.Key),out var shared))
             throw shared == null ? new IOException() : new IOException().Because("shared",shared);
@@ -260,7 +262,7 @@ public partial class ModCollectionService
             if (patch != null) inputs.Add(new(patch,true,null,null,[]));
         }
         physical = work.InspectMerge(game,physical,row,leaf,game.HasDescriptorFiles ? products.Select(p=>p.File).ToArray() : [],
-            delete,previousPatch != null && !copyPatch,token);
+            delete,previousPatch != null && !copyPatch,token,inherited?.Files);
         var oldFiles = physical.Merge.Old?.Registrations.Select(r=>registry+"/"+r.File).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
         var output = PatchCompatibility.Physical(folder);
         bool Overlap(string path)
@@ -293,13 +295,13 @@ public partial class ModCollectionService
         }
         row.Members = slots;
         row.MergedFolderName = leaf;
-        var review = new FileReview(mode,source.Name,game.Type,game.Type,row.Name,members.Length,sources.Count,
+        var review = new FileReview(legacy ? "purgeLegacy" : mode,source.Name,game.Type,game.Type,row.Name,members.Length,sources.Count,
             delete ? 0 : members.Length-sources.Count,0,repeated,row.PatchModEnabled,patch!=null,patchBytes,products.Count,
             evidence.Bytes,old!=null,previousPatch!=null,true,delete?0:members.Length-sources.Count,leaf,
             game.HasDescriptorFiles ? oldFiles.Count : physical.Merge.Old == null ? 0 : 1,
             delete ? [] : members.Where(x=>x.IsVirtual).Take(32).Select(x=>x.Name is {Length:>256} n ? n[..256] : x.Name ?? x.DescriptorFile ?? "—").ToArray(),
             (!game.HasDescriptorFiles ? [leaf] : delete ? oldFiles : products.Select(p=>registry+"/"+p.File)).Take(32).ToArray());
-        return new(review,new MergeOffer(source,row,physical,inputs.ToArray(),products.ToArray(),evidence,patch,patchProof,names,templates),null,[]);
+        return new(review,new MergeOffer(source,row,physical,inputs.ToArray(),products.ToArray(),evidence,patch,patchProof,names,templates,inherited,installed),null,[]);
     }
 
     public CollectionEditOutcome Merge(IGame game,FileProposal offer,IModCollection[] expected,string profile,
@@ -327,8 +329,14 @@ public partial class ModCollectionService
             bool Reviewed()
             {
                 if (!Valid()) return false;
-                var physical = work.InspectImport(game,row,job.Key!=null,false,job.ImportToken,token);
-                var actual = work.InspectMerge(game,physical,old ?? row,plan.Leaf,files,plan.Delete,plan.DropPatch,token);
+                var inherited = proof.Legacy;
+                if (inherited != null)
+                {
+                    var now = InspectLegacy(game,old,proof.Installed);
+                    if (now.Root != inherited.Root || now.Leaf != inherited.Leaf || !now.Files.SequenceEqual(inherited.Files)) return false;
+                }
+                var physical = work.InspectImport(game,row,job.Key!=null,false,job.ImportToken,token,inherited?.Root);
+                var actual = work.InspectMerge(game,physical,old ?? row,plan.Leaf,files,plan.Delete,plan.DropPatch,token,inherited?.Files);
                 return JsonSerializer.Serialize(actual) == JsonSerializer.Serialize(job) &&
                     (job.Key==null || ExclusivePatch(game,row.CollectionId,job.Key,Path.Combine(job.Root.Path,job.Key))) &&
                     (proof.Patch==null || SourcePatch(game,proof.Source)==proof.Patch) &&

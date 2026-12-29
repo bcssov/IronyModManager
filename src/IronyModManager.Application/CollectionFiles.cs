@@ -90,7 +90,7 @@ public sealed partial class GameWorkspace
     {
         var proposal = reviewedFile;
         reviewedFile = null;
-        var merging = proposal?.Review.Format is "merge" or "compress" or "purgeMerge";
+        var merging = proposal?.Review.Format is "merge" or "compress" or "purgeMerge" or "purgeLegacy";
         var installedCount = 0;
         (string Descriptor, string Path)[] generated = null;
         string[] unpacked = null;
@@ -115,6 +115,13 @@ public sealed partial class GameWorkspace
                 result = merging ? ((ICollectionFileService)collections).Merge(game,proposal,library.Entries.Select(e=>e.Model).ToArray(),
                     profile,Current,()=>{ beginCommit(); committed=true; },phase,token,Provided) : ((ICollectionFileService)collections).Import(game, proposal,library.Entries.Select(e => e.Model).ToArray(),
                     profile,Current,() => { beginCommit(); committed = true; phase("commit"); },token,Provided);
+            }
+            catch (Exception ex) when (ex is not (OutOfMemoryException or OperationCanceledException) && proposal.Review.Format == "purgeLegacy" &&
+                !File.Exists(Path.Combine(profile,"collection-work.json")))
+            {
+                // Everything is back in its place. The user hears why and can still delete the collection alone.
+                var (reason, detail) = ex.Cause();
+                return new("destination",Reason: reason,Detail: detail);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {

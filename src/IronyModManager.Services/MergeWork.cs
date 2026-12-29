@@ -55,7 +55,8 @@ internal sealed partial class CollectionPatchWork
     {
         if (item.Game != job.Game || item.Collection != job.Id || item.Owner != job.Owner || item.Root != job.Root ||
             item.Leaf != job.Merge.Leaf || item.RegistryId != registryId || (registry == null) != (registryId == null) ||
-            (registry == null) != (item.Registrations.Length == 0) || item.Registrations.Length > 50000)
+            registry == null && item.Registrations.Length != 0 ||
+            registry != null && item.Registrations.Length == 0 && !job.Merge.Delete || item.Registrations.Length > 50000)
             throw new IOException();
         foreach (var registration in item.Registrations)
         {
@@ -66,7 +67,7 @@ internal sealed partial class CollectionPatchWork
     }
 
     public ImportPlan InspectMerge(IGame game, ImportPlan job, IModCollection model, string leaf,
-        string[] descriptors,bool delete,bool dropPatch,CancellationToken token)
+        string[] descriptors,bool delete,bool dropPatch,CancellationToken token,string[] legacy = null)
     {
         CheckLeaf(leaf);
         var registry = game.HasDescriptorFiles ? "mod" : null;
@@ -108,6 +109,22 @@ internal sealed partial class CollectionPatchWork
                 if (!previous.Add(entry.File) || Observe(directory,entry.File) != entry) throw new IOException();
             }
             plan = plan with { Old = old };
+        }
+        else if (legacy != null)
+        {
+            // V1 left no record. The caller checked the folder, and this proof binds the deletion to what was found there.
+            CheckTree(location,token);
+            // Windows reports an open file as missing access when its folder is renamed. This finds the real cause first.
+            foreach (var file in Directory.EnumerateFiles(location,"*",SearchOption.AllDirectories))
+            {
+                token.ThrowIfCancellationRequested();
+                using var alone = new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.None);
+            }
+            foreach (var file in legacy)
+                if (!previous.Add(file)) throw new IOException();
+            plan = plan with { Old = new(job.Game,job.Id,job.Owner,job.Root,leaf,PatchCompatibility.DirectoryId(location),
+                Fingerprint(location,token),plan.RegistryId,[.. legacy.Select(file => Observe(directory,file))]) };
+            VerifyArtifact(job with { Merge = plan },plan.Old);
         }
         else if (delete || job.Root.Id != null && Exists(location,true) || model.MergedFolderName != null && model.MergedFolderName != leaf) throw new IOException();
         if (registry == null) return job with { Merge = plan };
@@ -233,6 +250,10 @@ internal sealed partial class CollectionPatchWork
             if (!Exists(path,true)) return;
             VerifyFolder(path,id);
             CheckTree(path,CancellationToken.None);
+            // Files of v1 can be protected. The collection is gone already, so they must not stop the end of the work.
+            if (plan.Delete)
+                foreach (var file in new DirectoryInfo(path).EnumerateFiles("*",SearchOption.AllDirectories))
+                    if (file.IsReadOnly) file.IsReadOnly = false;
             Directory.Delete(path,true);
         }
         if (committed)

@@ -8,6 +8,7 @@ using System.Threading;
 using IronyModManager.IO.Common;
 using IronyModManager.IO.Common.Mods;
 using IronyModManager.Models.Common;
+using IronyModManager.Services.Common;
 using IronyModManager.Shared;
 
 namespace IronyModManager.Services;
@@ -19,12 +20,14 @@ internal sealed partial class CollectionPatchWork
     private ImportPlan pendingImport;
 
     // Ordinary mod payloads have a fresh, exclusive destination. Only patches use ownership records.
-    public ImportPlan InspectImport(IGame game, IModCollection model, bool patch, bool mods, Guid transaction, CancellationToken token)
+    public ImportPlan InspectImport(IGame game, IModCollection model, bool patch, bool mods, Guid transaction, CancellationToken token, string location = null)
     {
         var existing = patch ? Find(game, model.PatchDirectoryName) : null;
         // Without descriptor files <data>/mod may be absent. The review then names it without an identity
         // and only a confirmed operation creates it. An unreadable folder fails in Roots.
-        var path = existing != null ? Path.GetDirectoryName(existing) : game.HasDescriptorFiles ? Roots(game).Last() : Roots(game).LastOrDefault();
+        var path = existing != null ? Path.GetDirectoryName(existing) : location ?? (game.HasDescriptorFiles ? Roots(game).Last() : Roots(game).LastOrDefault());
+        // One operation covers one folder. The patch and the merged mod can lie in different ones.
+        if (location != null && PatchCompatibility.RootId(path) != PatchCompatibility.RootId(location)) throw new IOException().Because("apart");
         var root = new PhysicalRoot(game.UserDirectory, PatchCompatibility.RootId(game.UserDirectory),
             path ?? Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory), path == null ? null : PatchCompatibility.RootId(path));
         var key = patch ? model.PatchDirectoryName : null;

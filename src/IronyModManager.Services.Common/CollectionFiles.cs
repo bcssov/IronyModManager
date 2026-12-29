@@ -13,6 +13,8 @@ public sealed record FileProposal(FileReview Review, object Authority, string Bu
 
 public interface ICollectionFileService
 {
+    /// <summary>The full path of the merged mod that the profile names, or null when its folder does not exist.</summary>
+    string FindMergedFolder(IGame game, IModCollection row);
     FileProposal ReviewMerge(IGame game, string mode, string prefix, string modPrefix, IModCollection source,
         IMod[] members, IModCollection[] rows, IMod[] installed, string profile, Action<string> phase, CancellationToken token);
     CollectionEditOutcome Merge(IGame game, FileProposal offer, IModCollection[] expected, string profile,
