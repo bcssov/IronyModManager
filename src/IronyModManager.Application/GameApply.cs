@@ -114,10 +114,12 @@ public sealed partial class GameWorkspace
                     var order = service.ApplyOrder(game, library.Active.Model, members, installed.Mods.ToArray(),
                         profile, Current, commit, phase, token);
                     result = order with { Deleted = result.Deleted, Installed = result.Installed,
-                        Skipped = projection.Rows.Length - members.Length, Refresh = result.Refresh || order.PatchChanged, Note = result.Note };
+                        Skipped = projection.Rows.Length - members.Length, Refresh = result.Refresh || order.PatchChanged || order.Locked, Note = result.Note };
                     if (order.PatchChanged) reconciling = true;
                 }
             }
+            // The next inspection of a locked game reads nothing and shows the lock.
+            if (result.Locked) return result;
             if (result.PatchChanged && !await Reconcile()) return result with { Status = "recovery" };
             if (!launch || library.Active != null && !result.Applied) return result;
             lock (selectionLock)

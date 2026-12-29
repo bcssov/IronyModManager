@@ -19,6 +19,7 @@ public partial class ModService
         Func<bool> current, Action commit, CancellationToken token)
     {
         var publishing = false;
+        var writing = false;
         try
         {
             if (string.IsNullOrWhiteSpace(game.ExecutableLocation) || !Path.IsPathFullyQualified(game.ExecutableLocation))
@@ -70,6 +71,7 @@ public partial class ModService
                 return new("invalid");
             if (LauncherBusy()) return new("launcher");
             parameters.DLC = rows.Where((_, i) => !enabled[i]).ToArray();
+            writing = true;
             io.Publish(parameters, state.Digest, rows.Select(Key).ToArray(), () =>
             {
                 if (DirectoryRoot() != root || io.Discover(root, token).Digest != source.Digest ||
@@ -78,6 +80,7 @@ public partial class ModService
                 commit();
                 publishing = true;
             });
+            writing = false;
             var after = io.Observe(parameters);
             var actual = Project(after);
             if (!enabled.SequenceEqual(actual.Select(x => x.Enabled))) return new("unconfirmed");
@@ -87,7 +90,10 @@ public partial class ModService
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             logger.Error(ex);
-            return new(publishing ? "unconfirmed" : enabled == null ? "invalid" : "failed");
+            // As in v1, a file that cannot be written locks the game.
+            var locked = writing && ex.IsFileFailure();
+            if (locked) gameStateSafetyService.Lock(game, GameStateLockReason.WriteAccessFailure, game.UserDirectory, ex);
+            return new(publishing ? "unconfirmed" : enabled == null ? "invalid" : "failed", Locked: locked);
         }
     }
 }

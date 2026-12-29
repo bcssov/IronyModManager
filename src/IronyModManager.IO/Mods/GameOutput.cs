@@ -28,6 +28,21 @@ public partial class ModWriter
             _ => throw new InvalidDataException()
         };
         var guard = new PatchCompatibility();
+        var retry = new FileRetry(token);
+        // Another program can hold a file for a moment. As in v1, only the database is not tried again.
+        T Patient<T>(string file, Func<T> action)
+        {
+            if (!file.EndsWith(".sqlite", StringComparison.Ordinal)) return retry.Run(action);
+            try { return action(); }
+            catch (Exception ex) when (ex.IsFileFailure() && (!ex.IsWriteRefused() || InUse(file))) { throw new LauncherDatabaseException(ex); }
+        }
+        // Windows refuses to replace a file in use with the same error as a missing permission.
+        bool InUse(string file)
+        {
+            try { using var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ex.IsFileFailure() && !ex.IsWriteRefused() && File.Exists(file); }
+            return false;
+        }
         var root = order.RootDirectory;
         guard.VerifyDescriptorSource(root);
         var identity = PatchCompatibility.RootId(root);
@@ -53,7 +68,7 @@ public partial class ModWriter
                     throw new IOException();
             }
             catch (FileNotFoundException) { return null; }
-            using var input = guard.OpenReportInput(file);
+            using var input = Patient(file, () => guard.OpenReportInput(file));
             if (input.Length > (file.EndsWith(".json", StringComparison.Ordinal) ? 64L << 20 : 2L << 30))
                 throw new InvalidDataException();
             using var target = copy == null ? null : new FileStream(copy, FileMode.CreateNew, FileAccess.Write);
@@ -66,7 +81,7 @@ public partial class ModWriter
                 hash.AppendData(buffer, 0, n);
                 target?.Write(buffer, 0, n);
             }
-            guard.CheckReportInput(input, file);
+            Patient(file, () => { guard.CheckReportInput(input, file); return true; });
             return Convert.ToHexString(hash.GetHashAndReset());
         }
         try
@@ -85,7 +100,7 @@ public partial class ModWriter
                 var file = Path.Combine(stage, name);
                 if (Observe(Path.Combine(root, name)) != inputs[name]) throw new IOException();
                 if (name.EndsWith(".json", StringComparison.Ordinal) && inputs[name] != null)
-                    PreserveFields(Path.Combine(root, name), file, name);
+                    PreserveFields(Path.Combine(root, name), file, name, retry);
                 output[name] = Observe(file) ?? throw new IOException();
             }
             token.ThrowIfCancellationRequested();
@@ -97,9 +112,10 @@ public partial class ModWriter
                 var next = Path.Combine(stage, name);
                 if (Observe(file) != inputs[name] || Observe(next) != output[name]) throw new IOException();
                 var changed = inputs[name] != output[name];
-                if (changed) File.Move(next, file, inputs[name] != null);
-                if (Observe(file) != output[name]) throw new IOException();
+                if (changed) Patient(file, () => { File.Move(next, file, inputs[name] != null); return true; });
+                // Counted before the check, because the file is already changed.
                 completed(changed);
+                if (Observe(file) != output[name]) throw new IOException();
             }
         }
         finally
@@ -116,11 +132,11 @@ public partial class ModWriter
         }
     }
 
-    private void PreserveFields(string source, string destination, string name)
+    private void PreserveFields(string source, string destination, string name, FileRetry retry)
     {
         JObject Read(string path)
         {
-            using var file = new PatchCompatibility().OpenReportInput(path);
+            using var file = retry.Run(() => new PatchCompatibility().OpenReportInput(path));
             using var input = new StreamReader(file);
             using var json = new JsonTextReader(input) { DateParseHandling = DateParseHandling.None };
             return JObject.Load(json, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });

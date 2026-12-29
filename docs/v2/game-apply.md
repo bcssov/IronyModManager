@@ -21,6 +21,8 @@ Stage existing files under a unique game-data directory, run the production writ
 
 Cancellation is cooperative during planning, between reload effects and during staging. The output commit covers patch publication, per-file replacement and mandatory byte readback. Once committed, cancellation cannot undo effects or reliably stop dispatch. Publish the primary order JSON last. Report completed and unchanged counts even on partial failure. There is no cross-file rollback or automatic replay. On interruption inspect live files, close the launcher, refresh and explicitly reapply if required. A process crash may leave a private stage. Never adopt leftover files as authority. Preserve the existing DLC selections. Editing DLC (#66) is separate.
 
+A JSON file that another program holds is tried again for 2.5 seconds. A write that the system still refuses locks the game with `WriteAccessFailure`, for Apply and for the DLC list. A launcher database in use never locks. The checks of Irony itself do not lock either, except for a missing permission.
+
 ## Process boundary
 
 The selected executable must exist and be absolute. No Steam game URI is accepted. Existing Steam installation detection and optional client preparation are distinct from the retired game launch route. IO uses direct process creation, redirects private standard streams and uses the executable directory. Linux Proton uses the existing resolver, argument splitting and compatibility environment. A direct start writes `steam_appid.txt` beside the game if it is absent. A failure is logged and ignored. A process handle proves dispatch only. Main closes through the normal flush and shutdown path only when the confirmed response requests it. No game runtime or non-Windows qualification is implied.

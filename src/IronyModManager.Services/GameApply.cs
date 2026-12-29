@@ -79,9 +79,11 @@ public partial class ModService
         var result = new GameRun("failed");
         var work = new CollectionPatchWork(profile);
         var publishing = false;
+        var folder = GetModDirectoryRootPath(game);
         try
         {
             using var lease = work.LockForRun(game);
+            folder = game.UserDirectory;
             if (work.Pending || !current()) return new("stale");
             var type = MapDescriptorType(game.ModDescriptorType);
             var ids = enabled.Select(m => m.DescriptorFile).ToHashSet(StringComparer.Ordinal);
@@ -145,9 +147,11 @@ public partial class ModService
                         // From here on the folder of the patch is written, so its lock is needed too.
                         void Writing(Action write)
                         {
+                            folder = parent;
                             using var writing = work.Lock(game);
                             result = result with { PatchChanged = true };
                             write();
+                            folder = game.UserDirectory;
                         }
                         if (!include) return () =>
                         {
@@ -192,7 +196,10 @@ public partial class ModService
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             logger.Error(ex);
-            return result with { Status = publishing ? "partial" : "failed" };
+            // As in v1, a file that cannot be written locks the game.
+            var locked = ex.IsFileFailure();
+            if (locked) gameStateSafetyService.Lock(game, GameStateLockReason.WriteAccessFailure, folder, ex);
+            return result with { Status = result.Written > 0 || result.PatchChanged ? "partial" : "failed", Locked = locked };
         }
     }
 }
