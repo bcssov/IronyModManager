@@ -195,8 +195,10 @@ public sealed partial class GameWorkspace
                 System.IO.File.Exists(game.ExecutableLocation),
             target != null && target == library.Active && authority == "current" && restriction == null &&
             projection.Rows.Any(r=>!r.Mod.IsVirtual) ? (int)game.SupportedMergeTypes : 0,
-            target != null && target == library.Active && target.Model.MergedFolderName != null &&
-            catalogProfile != null && File.Exists(Path.Combine(catalogProfile,"merged-" + target.Model.OwnershipId.ToString("N") + ".json")));
+            target != null && target == library.Active && !string.IsNullOrWhiteSpace(target.Model.MergedFolderName) &&
+            catalogProfile != null && File.Exists(Path.Combine(catalogProfile,"merged-" + target.Model.OwnershipId.ToString("N") + ".json")) &&
+            // As in v1, a merged mod that is already gone needs no question.
+            mods.ModDirectoryExistsAsync(target.Model.MergedFolderName).GetAwaiter().GetResult());
         }
     }
 
