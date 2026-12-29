@@ -516,6 +516,7 @@ namespace IronyModManager.Shared
             public const string Arguments = Prefix + "Arguments";
             public const string Writing = Prefix + "Writing";
             public const string NoActive = Prefix + "NoActive";
+            public const string ChooseFirst = Prefix + "ChooseFirst";
             public const string Apply = Prefix + "Apply";
             public const string Overlay_Apply_Message = Prefix + "Overlay_Apply_Message";
             public static class ConflictSolver
@@ -1316,6 +1317,7 @@ namespace IronyModManager.Shared
             public const string NameTaken = Prefix + "NameTaken";
             public const string NotSupported = Prefix + "NotSupported";
             public const string StillBusy = Prefix + "StillBusy";
+            public const string NotChosen = Prefix + "NotChosen";
             public const string OldList = Prefix + "OldList";
             public const string NotActive = Prefix + "NotActive";
             public const string NotMerged = Prefix + "NotMerged";
@@ -1344,6 +1346,7 @@ namespace IronyModManager.Shared
             public const string ChooseFile = Prefix + "ChooseFile";
             public const string OpenImport = Prefix + "OpenImport";
             public const string PartlyApplied = Prefix + "PartlyApplied";
+            public const string PartlyAppliedLocked = Prefix + "PartlyAppliedLocked";
             public const string NotApplied = Prefix + "NotApplied";
             public const string PatchUnsafe = Prefix + "PatchUnsafe";
             public const string PatchFiles = Prefix + "PatchFiles";

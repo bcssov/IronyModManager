@@ -424,6 +424,7 @@
     "Arguments": "Launch arguments",
     "Writing": "Writing launcher files…",
     "NoActive": "No collection is active. The current launcher order will be used.",
+    "ChooseFirst": "Choose a collection first.",
     "Apply": "Apply",
     "Overlay_Apply_Message": "Please wait while applying mod collection...",
     "ConflictSolver": {
@@ -1052,6 +1053,7 @@
     "NameTaken": "Another collection already has this name. Enter a different one.",
     "NotSupported": "This version of the engine cannot do this.",
     "StillBusy": "This was not done, because Irony is still finishing the previous action.",
+    "NotChosen": "The collection could not be changed. The previous one is still active.",
     "OldList": "This list is from the last start and is still being checked.",
     "NotActive": "This is not the active collection.",
     "NotMerged": "Nothing was merged.",
@@ -1080,6 +1082,7 @@
     "ChooseFile": "Choose another file",
     "OpenImport": "Import…",
     "PartlyApplied": "Irony could not write all files for the game. Some of them are already changed, so the game may not have the right mods. Your collection was not changed. Refresh, then apply the collection again.",
+    "PartlyAppliedLocked": "Irony could not write all files for the game. Some of them are already changed, so the game may not have the right mods. Your collection was not changed, and the game is locked now.",
     "NotApplied": "The load order was not applied.",
     "PatchUnsafe": "Irony cannot check the patch folder of this collection. Its files may be changed, or another program is using them.",
     "PatchFiles": "Irony could not check the patch files of this collection.",

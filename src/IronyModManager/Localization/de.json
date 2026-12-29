@@ -424,6 +424,7 @@
     "Arguments": "Startargumente",
     "Writing": "Launcher-Dateien werden geschrieben…",
     "NoActive": "Keine aktive Sammlung. Die aktuelle Launcher-Reihenfolge wird verwendet.",
+    "ChooseFirst": "Wähle zuerst eine Sammlung.",
     "Apply": "Anwenden",
     "Overlay_Apply_Message": "Sammlung wird angewendet. Bitte warten...",
     "ConflictSolver": {
@@ -1052,6 +1053,7 @@
     "NameTaken": "Eine andere Sammlung hat diesen Namen bereits. Gib einen anderen ein.",
     "NotSupported": "Diese Version der Engine kann das nicht.",
     "StillBusy": "Das wurde nicht ausgeführt, weil Irony noch die vorherige Aktion abschließt.",
+    "NotChosen": "Die Sammlung konnte nicht gewechselt werden. Die vorherige ist weiterhin aktiv.",
     "OldList": "Diese Liste stammt vom letzten Start und wird noch geprüft.",
     "NotActive": "Das ist nicht die aktive Sammlung.",
     "NotMerged": "Es wurde nichts zusammengeführt.",
@@ -1080,6 +1082,7 @@
     "ChooseFile": "Andere Datei wählen",
     "OpenImport": "Importieren…",
     "PartlyApplied": "Irony konnte nicht alle Dateien für das Spiel schreiben. Einige sind bereits geändert, daher hat das Spiel möglicherweise nicht die richtigen Mods. Deine Sammlung wurde nicht geändert. Aktualisiere und wende die Sammlung dann erneut an.",
+    "PartlyAppliedLocked": "Irony konnte nicht alle Dateien für das Spiel schreiben. Einige sind bereits geändert, daher hat das Spiel möglicherweise nicht die richtigen Mods. Deine Sammlung wurde nicht geändert, und das Spiel ist jetzt gesperrt.",
     "NotApplied": "Die Ladereihenfolge wurde nicht angewendet.",
     "PatchUnsafe": "Irony kann den Patch-Ordner dieser Sammlung nicht prüfen. Seine Dateien wurden möglicherweise geändert oder ein anderes Programm verwendet sie.",
     "PatchFiles": "Irony konnte die Patch-Dateien dieser Sammlung nicht prüfen.",

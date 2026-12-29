@@ -423,6 +423,7 @@
     "Arguments": "启动参数",
     "Writing": "正在写入启动器文件…",
     "NoActive": "没有启用的合集。将使用启动器当前的顺序。",
+    "ChooseFirst": "请先选择一个合集。",
     "Apply": "加载合集",
     "Overlay_Apply_Message": "正在加载合集……",
     "ConflictSolver": {
@@ -1051,6 +1052,7 @@
     "NameTaken": "其他合集已使用此名称。请输入其他名称。",
     "NotSupported": "此版本的引擎无法执行此操作。",
     "StillBusy": "未执行此操作，因为 Irony 仍在完成上一项操作。",
+    "NotChosen": "无法切换合集。之前的合集仍处于启用状态。",
     "OldList": "此列表来自上次启动，仍在检查中。",
     "NotActive": "这不是启用的合集。",
     "NotMerged": "没有合并任何内容。",
@@ -1079,6 +1081,7 @@
     "ChooseFile": "选择其他文件",
     "OpenImport": "导入…",
     "PartlyApplied": "Irony 无法写入游戏的所有文件。部分文件已更改，因此游戏可能没有正确的模组。您的合集没有更改。请先刷新，然后重新应用合集。",
+    "PartlyAppliedLocked": "Irony 无法写入游戏的所有文件。部分文件已更改，因此游戏可能没有正确的模组。您的合集没有更改，游戏现已锁定。",
     "NotApplied": "加载顺序未应用。",
     "PatchUnsafe": "Irony 无法检查此合集的补丁文件夹。其中的文件可能已更改，或正被其他程序使用。",
     "PatchFiles": "Irony 无法检查此合集的补丁文件。",

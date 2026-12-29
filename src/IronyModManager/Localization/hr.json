@@ -424,6 +424,7 @@
     "Arguments": "Argumenti pokretanja",
     "Writing": "Zapisujem datoteke launchera…",
     "NoActive": "Nijedna kolekcija nije aktivna. Koristit će se trenutačni redoslijed iz launchera.",
+    "ChooseFirst": "Prvo odaberi kolekciju.",
     "Apply": "Primijeni",
     "Overlay_Apply_Message": "Pričekaj, primjenjujem kolekciju...",
     "ConflictSolver": {
@@ -1052,6 +1053,7 @@
     "NameTaken": "Druga kolekcija već ima ovaj naziv. Upiši drugi.",
     "NotSupported": "Ova verzija enginea to ne može napraviti.",
     "StillBusy": "Ovo nije napravljeno jer Irony još dovršava prethodnu radnju.",
+    "NotChosen": "Kolekcija nije promijenjena. Aktivna je i dalje prijašnja.",
     "OldList": "Ovaj je popis od zadnjeg pokretanja i još se provjerava.",
     "NotActive": "Ovo nije aktivna kolekcija.",
     "NotMerged": "Ništa nije spojeno.",
@@ -1080,6 +1082,7 @@
     "ChooseFile": "Odaberi drugu datoteku",
     "OpenImport": "Uvezi…",
     "PartlyApplied": "Irony nije mogao zapisati sve datoteke za igru. Neke su već promijenjene pa igra možda nema prave modove. Tvoja kolekcija nije promijenjena. Osvježi, a zatim ponovno primijeni kolekciju.",
+    "PartlyAppliedLocked": "Irony nije mogao zapisati sve datoteke za igru. Neke su već promijenjene pa igra možda nema prave modove. Tvoja kolekcija nije promijenjena, a igra je sada zaključana.",
     "NotApplied": "Redoslijed nije primijenjen.",
     "PatchUnsafe": "Irony ne može provjeriti mapu patcha ove kolekcije. Njezine su datoteke možda promijenjene ili ih koristi drugi program.",
     "PatchFiles": "Irony nije mogao provjeriti datoteke patcha ove kolekcije.",
