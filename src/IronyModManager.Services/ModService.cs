@@ -1111,7 +1111,7 @@ namespace IronyModManager.Services
                 string.IsNullOrWhiteSpace(parts[1]) || parts[1] is "." or ".." || parts[1].EndsWith(' ') ||
                 parts[1].EndsWith('.') || parts[1].IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             {
-                throw new PatchCompatibilityException();
+                throw PatchCompatibilityException.Unusable();
             }
 
             var path = Path.Combine(game.UserDirectory, descriptor);
@@ -1124,11 +1124,8 @@ namespace IronyModManager.Services
                     // The descriptor folder may be a link, the descriptor itself may not.
                     var location = target == parent && PatchCompatibility.IsLink(new DirectoryInfo(target)) ? PatchCompatibility.Physical(target) : target;
                     var attributes = File.GetAttributes(location);
-                    if (PatchCompatibility.IsLink(new FileInfo(location)) ||
-                        attributes.HasFlag(FileAttributes.Directory) != (target == parent))
-                    {
-                        throw new PatchCompatibilityException();
-                    }
+                    if (PatchCompatibility.IsLink(new FileInfo(location))) throw PatchCompatibilityException.Link();
+                    if (attributes.HasFlag(FileAttributes.Directory) != (target == parent)) throw PatchCompatibilityException.Unusable();
                 }
                 catch (FileNotFoundException) { }
                 catch (DirectoryNotFoundException) { }
@@ -1656,7 +1653,7 @@ namespace IronyModManager.Services
         /// <param name="gameType">Type of the game.</param>
         /// <param name="args">The arguments.</param>
         /// <returns>IEnumerable&lt;IModInstallationResult&gt;.</returns>
-        protected virtual IEnumerable<IModInstallationResult> GetAllModDescriptors(string path, ModSource modSource, ModDescriptorType modDescriptorType, string gameType, ModParserArgs args, bool requireReadableSources = false)
+        protected virtual IEnumerable<IModInstallationResult> GetAllModDescriptors(string path, ModSource modSource, ModDescriptorType modDescriptorType, string gameType, ModParserArgs args, bool requireReadableSources = false, bool eachMod = false)
         {
             static bool IsSubPath(string path, string potentialParent)
             {
@@ -1795,7 +1792,7 @@ namespace IronyModManager.Services
 
                     result.Mod = mod;
                 }
-                catch (Exception ex) when (!requireReadableSources || !fileSystemStateProbe.IsFileSystemAccessFailure(ex))
+                catch (Exception ex) when (eachMod || !requireReadableSources || !fileSystemStateProbe.IsFileSystemAccessFailure(ex))
                 {
                     logger.Error(ex);
                     result.Invalid = true;
@@ -1819,6 +1816,23 @@ namespace IronyModManager.Services
             if (directories.Any())
             {
                 directories.AsParallel().WithDegreeOfParallelism(MaxModsToProcess).ForAll(directory =>
+                {
+                    try
+                    {
+                        parseDirectory(directory);
+                    }
+                    catch (Exception ex) when (eachMod && fileSystemStateProbe.IsFileSystemAccessFailure(ex))
+                    {
+                        // One folder that cannot be read does not hide the mods in the others.
+                        logger.Error(ex);
+                        var result = GetModelInstance<IModInstallationResult>();
+                        result.Invalid = true;
+                        result.Path = result.ParentDirectory = directory;
+                        mods.Add(result);
+                    }
+                });
+
+                void parseDirectory(string directory)
                 {
                     // ReSharper disable once PossibleNullReferenceException
                     var modSourceOverride = directory.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries).LastOrDefault().Contains(Constants.Paradox_mod_id, StringComparison.OrdinalIgnoreCase)
@@ -1850,7 +1864,7 @@ namespace IronyModManager.Services
                             parseModFiles(subdirectory, subDirectoryModSourceOverride, true, modNamePrefix);
                         }
                     }
-                });
+                }
             }
 
             var filtered = mods

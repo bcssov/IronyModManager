@@ -1113,6 +1113,7 @@
     "ChangeFolder": "Promijeni mapu",
     "Unlocked": "Provjera mapa je dovršena. Igra je otključana.",
     "NotAdded": "Igra je otključana, ali Irony nije mogao sam dodati sve nove modove.",
+    "SomeNotAdded": "Irony nije mogao sam dodati sve nove modove.",
     "Checking": "Irony provjerava novu mapu i njezine modove. Ostale postavke možeš mijenjati kad provjera završi."
   },
   "Install_Notes": {
@@ -1124,6 +1125,9 @@
     "Changed": "Modovi su se promijenili tijekom provjere.",
     "Protected": "Taj deskriptor već koristi Ironyjev patch.",
     "Blocked": "Mapa ili deskriptor je zaštićen, poveznica je ili se ne može koristiti.",
+    "BlockedProtected": "Irony štiti tu mapu ili deskriptor.",
+    "BlockedLink": "Mapa ili deskriptor je poveznica koju Irony ne može koristiti.",
+    "BlockedUnusable": "Mapa ili deskriptor ne može se koristiti.",
     "Access": "Irony ga ne može čitati ili pisati. Provjeri prava pristupa i zatvori programe koji ga koriste."
   },
   "InstalledBrowser": {

@@ -154,9 +154,9 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.True(Uses(game, "alone", Path.Combine(game.Local, "alone")));
     }
 
-    // The guard refuses the whole folder while another Irony holds it.
+    // A mod that cannot be added is named, and the others are added (#130).
     [Fact]
-    public async Task A_refused_installation_names_the_mod_and_the_reason()
+    public async Task A_mod_that_cannot_be_added_is_named_and_does_not_stop_the_others()
     {
         using var game = new SourceGame(this, ModDescriptorType.DescriptorMod);
         await game.Healthy();
@@ -165,9 +165,11 @@ public sealed partial class GameWorkspaceProfileTests
         // Its descriptor name is taken by a folder, which must not be replaced.
         Directory.CreateDirectory(Path.Combine(game.Local, "one.mod"));
         var report = await Reload(game);
-        Assert.Equal(("refused", "one"), (report.Status, report.Note.Problem));
-        Assert.Contains(report.Note.Reason, new[] { "blocked", "access" });
-        Assert.False(File.Exists(Path.Combine(game.Local, "linked.mod")));
+        Assert.Equal(("complete", 1), (report.Status, report.Created));
+        var left = Assert.Single(report.Note.Skipped);
+        Assert.Equal("one", left.Name);
+        Assert.Contains(left.Reason, new[] { "blocked", "access" });
+        Assert.True(File.Exists(Path.Combine(game.Local, "linked.mod")));
     }
 
     // As in v1, a damaged descriptor is written again. Only the descriptor of a patch is protected.

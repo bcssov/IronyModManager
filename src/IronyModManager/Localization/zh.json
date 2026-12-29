@@ -1112,6 +1112,7 @@
     "ChangeFolder": "更改目录",
     "Unlocked": "目录检查已完成。游戏已解锁。",
     "NotAdded": "游戏已解锁，但 Irony 无法自行添加所有新模组。",
+    "SomeNotAdded": "Irony 无法自行添加所有新模组。",
     "Checking": "Irony 正在检查新文件夹及其模组。检查完成后即可更改其他设置。"
   },
   "Install_Notes": {
@@ -1123,6 +1124,9 @@
     "Changed": "检查期间模组发生了变化。",
     "Protected": "Irony 的补丁已在使用此描述文件。",
     "Blocked": "文件夹或描述文件受保护、是链接或无法使用。",
+    "BlockedProtected": "Irony 正在保护此文件夹或描述文件。",
+    "BlockedLink": "文件夹或描述文件是 Irony 无法使用的链接。",
+    "BlockedUnusable": "文件夹或描述文件无法使用。",
     "Access": "Irony 无法读取或写入。请检查访问权限，并关闭正在使用它的程序。"
   },
   "InstalledBrowser": {

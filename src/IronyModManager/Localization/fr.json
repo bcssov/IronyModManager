@@ -1113,6 +1113,7 @@
     "ChangeFolder": "Changer de dossier",
     "Unlocked": "La vérification des dossiers est terminée. Le jeu est déverrouillé.",
     "NotAdded": "Le jeu est déverrouillé, mais Irony n’a pas pu ajouter lui-même tous les nouveaux mods.",
+    "SomeNotAdded": "Irony n’a pas pu ajouter lui-même tous les nouveaux mods.",
     "Checking": "Irony vérifie le nouveau dossier et ses mods. Vous pourrez modifier les autres paramètres une fois la vérification terminée."
   },
   "Install_Notes": {
@@ -1124,6 +1125,9 @@
     "Changed": "Les mods ont changé pendant la vérification.",
     "Protected": "Un patch d’Irony utilise déjà ce descripteur.",
     "Blocked": "Le dossier ou le descripteur est protégé, est un lien ou n’est pas utilisable.",
+    "BlockedProtected": "Irony protège ce dossier ou ce descripteur.",
+    "BlockedLink": "Le dossier ou le descripteur est un lien qu’Irony ne peut pas utiliser.",
+    "BlockedUnusable": "Le dossier ou le descripteur n’est pas utilisable.",
     "Access": "Irony ne peut pas le lire ou l’écrire. Vérifiez les droits d’accès et fermez les programmes qui l’utilisent."
   },
   "InstalledBrowser": {

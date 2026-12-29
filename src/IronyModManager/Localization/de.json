@@ -1113,6 +1113,7 @@
     "ChangeFolder": "Ordner ändern",
     "Unlocked": "Die Prüfung der Ordner ist abgeschlossen. Das Spiel ist entsperrt.",
     "NotAdded": "Das Spiel ist entsperrt, aber Irony konnte nicht alle neuen Mods selbst hinzufügen.",
+    "SomeNotAdded": "Irony konnte nicht alle neuen Mods selbst hinzufügen.",
     "Checking": "Irony prüft den neuen Ordner und seine Mods. Andere Einstellungen kannst du danach ändern."
   },
   "Install_Notes": {
@@ -1124,6 +1125,9 @@
     "Changed": "Die Mods haben sich während der Prüfung geändert.",
     "Protected": "Ein Patch von Irony verwendet diesen Deskriptor bereits.",
     "Blocked": "Der Ordner oder der Deskriptor ist geschützt, eine Verknüpfung oder nicht verwendbar.",
+    "BlockedProtected": "Irony schützt diesen Ordner oder Deskriptor.",
+    "BlockedLink": "Der Ordner oder der Deskriptor ist eine Verknüpfung, die Irony nicht verwenden kann.",
+    "BlockedUnusable": "Der Ordner oder der Deskriptor ist nicht verwendbar.",
     "Access": "Irony kann nicht darauf zugreifen. Prüfe die Zugriffsrechte und schließe Programme, die darauf zugreifen."
   },
   "InstalledBrowser": {

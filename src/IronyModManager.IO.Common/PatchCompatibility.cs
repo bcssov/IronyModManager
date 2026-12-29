@@ -347,14 +347,12 @@ public sealed class PatchCompatibility
             // Resolving costs a walk of its own, so it waits for a parent that really is a link.
             // It is resolved once. A path that still leads through a link after that is a loop.
             if (link && !resolved && directory != path) return CheckPath(Locate(path), optional, true);
-            if (link || !entry.Value.HasFlag(FileAttributes.Directory))
-            {
-                throw new PatchCompatibilityException();
-            }
+            if (link) throw PatchCompatibilityException.Link();
+            if (!entry.Value.HasFlag(FileAttributes.Directory)) throw PatchCompatibilityException.Unusable();
         }
         if (attributes == null && !optional)
         {
-            throw new PatchCompatibilityException();
+            throw PatchCompatibilityException.Unusable();
         }
         return attributes.HasValue;
     }
@@ -367,13 +365,13 @@ public sealed class PatchCompatibility
             if (Probe(Path.Combine(parent, EmbeddedFile)) != null ||
                 (parent != target.Root && Probe(Path.Combine(parent, OwnershipDirectory)) != null))
             {
-                throw new PatchCompatibilityException(); // Nested in a protected scope.
+                throw PatchCompatibilityException.Protected(); // Nested in a protected scope.
             }
         }
         if (CheckPath(control, true) &&
             (!recover && Probe(Path.Combine(control, PendingFile)) != null || target.Leaf != null && HasOwnerSlot(control, target.Leaf)))
         {
-            throw new PatchCompatibilityException();
+            throw PatchCompatibilityException.Protected();
         }
         if (target.Leaf == null)
         {
@@ -385,7 +383,7 @@ public sealed class PatchCompatibility
         {
             if (target.RequireAbsent || HasReservedEntry(directory))
             {
-                throw new PatchCompatibilityException();
+                throw PatchCompatibilityException.Protected();
             }
             if (target.InspectTree)
             {
@@ -417,13 +415,16 @@ public sealed class PatchCompatibility
                     continue;
                 }
                 var control = Path.Combine(target.Root, OwnershipDirectory);
-                if (HasOwnerSlot(control, target.Leaf)) throw new PatchCompatibilityException();
+                if (HasOwnerSlot(control, target.Leaf)) throw PatchCompatibilityException.Protected();
                 var directory = Path.Combine(target.Root, target.Leaf);
                 // The root is already real, so only the folder itself can still be a link.
                 if (target.Source && Probe(directory) is { } entry && IsLink(directory, entry)) directory = Physical(directory);
-                if (Probe(directory) is { } attributes &&
-                    (IsLink(directory, attributes) || !attributes.HasFlag(FileAttributes.Directory) ||
-                     HasReservedEntry(directory))) throw new PatchCompatibilityException();
+                if (Probe(directory) is { } attributes)
+                {
+                    if (IsLink(directory, attributes)) throw PatchCompatibilityException.Link();
+                    if (!attributes.HasFlag(FileAttributes.Directory)) throw PatchCompatibilityException.Unusable();
+                    if (HasReservedEntry(directory)) throw PatchCompatibilityException.Protected();
+                }
             }
             Recheck(roots, active.Value.Roots);
             return lease;
@@ -491,10 +492,11 @@ public sealed class PatchCompatibility
         if (active.Value?.Roots?.ContainsKey(root) != true) root = Physical(root);
         var control = Path.Combine(root, OwnershipDirectory);
         if (active.Value?.Roots?.TryGetValue(root, out var identity) != true ||
-            PatchRootLock.IdentifyDirectory(root) != identity || Probe(Path.Combine(control, PendingFile)) != null ||
+            PatchRootLock.IdentifyDirectory(root) != identity) throw new PatchCompatibilityException();
+        if (Probe(Path.Combine(control, PendingFile)) != null ||
             HasOwnerSlot(control, Path.GetFileName(path)) || HasOwnerSlot(control, Path.GetFileNameWithoutExtension(path)) ||
             IsReserved(Path.GetFileName(path)) || Probe(Path.Combine(root, EmbeddedFile)) != null)
-            throw new PatchCompatibilityException();
+            throw PatchCompatibilityException.Protected();
     }
 
     // Metadata changes never read archive contents. Inspect each ancestor up to an
@@ -509,20 +511,21 @@ public sealed class PatchCompatibility
 
     private static void VerifyAttributeName(string path)
     {
-        if (path.Split(Path.DirectorySeparatorChar).Any(IsReserved)) throw new PatchCompatibilityException();
+        if (path.Split(Path.DirectorySeparatorChar).Any(IsReserved)) throw PatchCompatibilityException.Protected();
         var attributes = Probe(path);
         var directory = attributes?.HasFlag(FileAttributes.Directory) == true && !IsLink(path, attributes.Value) ? path : Path.GetDirectoryName(path);
         for (; directory != null; directory = Path.GetDirectoryName(directory))
         {
             var entry = Probe(directory);
             if (entry == null) continue;
-            if (!entry.Value.HasFlag(FileAttributes.Directory) || IsLink(directory, entry.Value) ||
-                Probe(Path.Combine(directory, EmbeddedFile)) != null) throw new PatchCompatibilityException();
+            if (IsLink(directory, entry.Value)) throw PatchCompatibilityException.Link();
+            if (!entry.Value.HasFlag(FileAttributes.Directory)) throw PatchCompatibilityException.Unusable();
+            if (Probe(Path.Combine(directory, EmbeddedFile)) != null) throw PatchCompatibilityException.Protected();
             var control = Path.Combine(directory, OwnershipDirectory);
             if (Probe(control) == null) continue;
             var leaf = Path.GetRelativePath(directory, path).Split(Path.DirectorySeparatorChar)[0];
             if (leaf == "." || active.Value?.Roots?.ContainsValue(PatchRootLock.IdentifyDirectory(directory)) != true || Probe(Path.Combine(control, PendingFile)) != null ||
-                HasOwnerSlot(control, leaf)) throw new PatchCompatibilityException();
+                HasOwnerSlot(control, leaf)) throw PatchCompatibilityException.Protected();
             return;
         }
     }
@@ -559,7 +562,8 @@ public sealed class PatchCompatibility
     private static bool CheckFolder(string path)
     {
         if (Probe(path) is not { } attributes) return false;
-        if (IsLink(path, attributes) || !attributes.HasFlag(FileAttributes.Directory)) throw new PatchCompatibilityException();
+        if (IsLink(path, attributes)) throw PatchCompatibilityException.Link();
+        if (!attributes.HasFlag(FileAttributes.Directory)) throw PatchCompatibilityException.Unusable();
         return true;
     }
 
@@ -567,7 +571,7 @@ public sealed class PatchCompatibility
     {
         if (path.Split(Path.DirectorySeparatorChar).Any(IsReserved))
         {
-            throw new PatchCompatibilityException();
+            throw PatchCompatibilityException.Protected();
         }
         var attributes = Probe(path);
         var linked = attributes.HasValue && IsLink(path, attributes.Value);
@@ -581,7 +585,7 @@ public sealed class PatchCompatibility
 
             if (Probe(Path.Combine(directory, EmbeddedFile)) != null)
             {
-                throw new PatchCompatibilityException();
+                throw PatchCompatibilityException.Protected();
             }
             var control = Path.Combine(directory, OwnershipDirectory);
             if (CheckFolder(control))
@@ -590,7 +594,7 @@ public sealed class PatchCompatibility
                 if (active.Value?.Roots?.ContainsValue(PatchRootLock.IdentifyDirectory(directory)) != true ||
                     Probe(Path.Combine(control, PendingFile)) != null || leaf != "." && HasOwnerSlot(control, leaf))
                 {
-                    throw new PatchCompatibilityException();
+                    throw PatchCompatibilityException.Protected();
                 }
             }
         }
@@ -605,7 +609,7 @@ public sealed class PatchCompatibility
                 using var archive = new System.IO.Compression.ZipArchive(input);
                 if (archive.Entries.Any(entry => entry.FullName.Split('/', '\\').Any(IsReserved)))
                 {
-                    throw new PatchCompatibilityException();
+                    throw PatchCompatibilityException.Protected();
                 }
             }
             catch (Exception exception) when (exception is InvalidDataException || exception is IOException and not PatchCompatibilityException)

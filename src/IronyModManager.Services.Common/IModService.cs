@@ -65,6 +65,9 @@ namespace IronyModManager.Services.Common
             string confirmation, System.Func<bool> current, System.Action<string> progress, System.Threading.CancellationToken token, string[] package = null,
             GameStateLockInfo revalidationLock = null);
 
+        [GameStateSafetyExempt("Tries the mod folder after a refused write. The caller owns the lock.")]
+        string RefusingModFolder(IGame game);
+
         [GameStateSafetyExempt("Descriptor menu policy over scanned rows only.")]
         bool AllowsAttribute(IGame game, IMod mod);
 
