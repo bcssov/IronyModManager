@@ -183,6 +183,49 @@ public sealed partial class GameWorkspaceProfileTests
         await game.Healthy();
     }
 
+    // The replaced collection has a patch in the data folder of the game, but no merged mod yet.
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("install", false)]
+    [InlineData("commit", true)]
+    public async Task A_first_merge_goes_to_the_custom_folder_and_the_replaced_patch_leaves_the_data_folder(string phase, bool committed)
+    {
+        if (phase != null && !OperatingSystem.IsWindows()) return;
+        using var game = await Patched();
+        Assert.Equal("changed", Lifecycle(game, "rename", Merge).Status);
+        var patch = Path.Combine(game.Local, Row(game, Merge).PatchDirectoryName);
+        Assert.Null(Row(game, Merge).MergedFolderName);
+        await game.Healthy();
+        foreach (var root in new[] { game.Local, game.Custom }) File.WriteAllText(Path.Combine(root, "own.txt"), "own");
+        Open(game, "Other");
+        Assert.Equal("preview", ReviewMerge(game).Status);
+        var merged = Path.Combine(game.Custom, "Merged_Other");
+        if (phase == null) Assert.Equal("changed", (await ApplyReviewed(game)).Status);
+        else
+        {
+            await Interrupt(game, phase);
+            var job = JsonNode.Parse(File.ReadAllText(Journal))["Merge"];
+            Assert.NotNull(job["Root"]);
+            Assert.Null(job["Old"]);
+            if (committed)
+            {
+                var rows = game.Storage.GetModCollections().ToList();
+                var row = rows.Single(r => r.Name == Merge);
+                (row.OwnershipRoot, row.MergedFolderName) = (null, (string)job["Leaf"]);
+                Assert.True(game.Storage.SetModCollections(rows));
+            }
+            game.Restart();
+            game.Workspace.RecoverCollectionWork(profile.FullName);
+        }
+        var done = phase == null || committed;
+        Assert.Equal(done, File.Exists(Path.Combine(merged, "descriptor.mod")));
+        Assert.Equal(!done, File.Exists(Fix(patch)));
+        Assert.Equal(!done, Records(game).Contains(Path.GetFileName(patch)));
+        Assert.False(Directory.Exists(Path.Combine(game.Local, "Merged_Other")));
+        Clean(game);
+        await game.Healthy();
+    }
+
     // A foreign folder with the same name in the other mod folder is never touched.
     [Theory]
     [InlineData("custom", "purgeMerge")]
@@ -193,7 +236,7 @@ public sealed partial class GameWorkspaceProfileTests
     {
         var (game, merged, patch) = await Split(place);
         using var _ = game;
-     
+
         var other = Directory.CreateDirectory(Path.Combine(place == "data" ? game.Custom : game.Local, Path.GetFileName(merged))).FullName;
         File.WriteAllText(Path.Combine(other, "keep.txt"), "keep");
         await game.Healthy();

@@ -175,6 +175,8 @@ internal sealed partial class CollectionPatchWork
         var job = pendingImport;
         if (job == null) return;
         job.Root.Verify();
+        // Both folders, before anything moves in one of them.
+        if (job.Merge != null) MergeRoot(job).Verify();
         if (job.Key != null)
         {
             var target = new OwnershipSlot(job.Root, job.Key, job.Owner, null);

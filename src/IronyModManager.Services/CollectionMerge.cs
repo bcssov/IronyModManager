@@ -300,13 +300,17 @@ public partial class ModCollectionService
         var evidence = ReadSources(() => ((IMergePayload)Files).Generate(inputs.ToArray(),game.GameFolders.ToArray(),null,token));
         var patchProof = copyPatch ? work.TreeDigest(patch,token) : null;
         var patchBytes = copyPatch ? Directory.EnumerateFiles(patch,"*",SearchOption.AllDirectories).Sum(p=>new FileInfo(p).Length) : 0;
-        // A disk mounted into a folder has no drive letter to ask.
-        var drive = Path.GetPathRoot(output);
-        if (!delete && !drive.StartsWith(@"\\?\",StringComparison.Ordinal))
+        // The copied patch can lie on another disk than the merged mod.
+        var spaces = new[] { (Path: output, Bytes: evidence.Bytes + products.Sum(x=>(long)x.Body.Length+x.Inner.Length)),
+            (Path: PatchCompatibility.Physical(physical.Root.Path), Bytes: patchBytes) };
+        foreach (var space in delete ? [] : spaces.GroupBy(x=>Path.GetPathRoot(x.Path),StringComparer.OrdinalIgnoreCase))
         {
-            var needed = evidence.Bytes + patchBytes + products.Sum(x=>(long)x.Body.Length+x.Inner.Length);
-            var free = new DriveInfo(drive).AvailableFreeSpace;
-            if (free < needed) throw new MergeSpaceException(drive,needed,free);
+            // A disk mounted into a folder has no drive letter to ask.
+            if (space.Key.StartsWith(@"\\?\",StringComparison.Ordinal)) continue;
+            var needed = space.Sum(x=>x.Bytes);
+            if (needed == 0) continue;
+            var free = new DriveInfo(space.Key).AvailableFreeSpace;
+            if (free < needed) throw new MergeSpaceException(space.Key,needed,free);
         }
         row.Members = slots;
         row.MergedFolderName = leaf;
