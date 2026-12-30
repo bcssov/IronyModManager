@@ -135,6 +135,42 @@ public sealed class PatchOwnership
         if (!Matches(slot.OwnerPath, final)) throw new PatchCompatibilityException();
     }
 
+    // Named by the random owner ID, so only the same collection can continue or remove it.
+    private string Unfinished(OwnershipSlot slot) => Path.Combine(slot.Control, ".commit-" + slot.Owner.ToString("N"));
+
+    // Links a folder that has no owner. The record appears whole or not at all. A record of the same owner stays
+    // as it is, so a link that stopped halfway can simply be repeated.
+    public void Adopt(OwnershipSlot slot, Guid transaction)
+    {
+        CheckSlot(slot, false);
+        if (Exists(slot.Slot, true) && Exists(slot.OwnerPath, false))
+        {
+            VerifyCommitted(slot);
+            return;
+        }
+        Directory.CreateDirectory(slot.Control);
+        var temporary = Unfinished(slot);
+        if (Exists(temporary, false)) File.Delete(temporary);
+        Create(temporary, Record(slot, transaction, false));
+        Directory.CreateDirectory(slot.Slot);
+        File.Move(temporary, slot.OwnerPath);
+        if (VerifyCommitted(slot) != transaction) throw new PatchCompatibilityException();
+    }
+
+    // Removes only what certainly belongs to this owner and this name.
+    public void Forget(OwnershipSlot slot)
+    {
+        if (Exists(slot.Patch, true)) return;
+        CheckSlot(slot, false);
+        var temporary = Unfinished(slot);
+        if (Exists(temporary, false))
+        {
+            if (Exists(slot.Slot, true) && !Directory.EnumerateFileSystemEntries(slot.Slot).Any()) Directory.Delete(slot.Slot);
+            File.Delete(temporary);
+        }
+        if (Exists(slot.Slot, true)) Release(slot, VerifyCommitted(slot), false);
+    }
+
     public Guid VerifyCommitted(OwnershipSlot slot)
     {
         CheckSlot(slot, false);

@@ -1475,6 +1475,14 @@ public sealed class IpcSessionTests : EngineProcess
             var result = await Call("workspace.members.v1", new { query = query with { collectionId = collectionId }, @base = basis });
             return result.GetProperty("result");
         }
+        // More starts than can be prepared at once wait for their turn. A refused read would empty the panel for a moment.
+        for (var id = 100; id < 108; id++)
+            await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id, method = "workspace.members.v1", @params = new { query, @base = (string)null } }));
+        for (var id = 100; id < 108; id++)
+        {
+            var reply = await ipc.ReceiveAsync();
+            Assert.False(reply.TryGetProperty("error", out var refused) && refused.GetProperty("code").GetInt32() == -32003, reply.GetRawText()[..Math.Min(300, reply.GetRawText().Length)]);
+        }
         var first = await Start(null);
         Assert.False(first.GetProperty("complete").GetBoolean());
         var choices = first.GetProperty("header").GetProperty("choices");
@@ -1618,6 +1626,43 @@ public sealed class IpcSessionTests : EngineProcess
         Assert.True(JsonElement.DeepEquals(initialized.GetProperty("engine"), engine));
         Assert.Equal("IronyModManager.Headless", engine.GetProperty("name").GetString());
         Assert.Contains(".NET", engine.GetProperty("runtime").GetString());
+        await StopIpc(ipc);
+    }
+
+    [Fact]
+    public async Task The_error_log_is_named_only_while_it_exists()
+    {
+        await using var ipc = StartIpc();
+        var initialized = await InitializeIpc(ipc);
+        var capabilities = initialized.GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()).ToArray();
+        Assert.Contains("engine.logs.v1", capabilities);
+        Assert.Contains("collections.patch.v1", capabilities);
+        async Task<JsonElement> Call(string method, object parameters = null)
+        {
+            await ipc.SendAsync(parameters == null ? $$"""{"jsonrpc":"2.0","id":7,"method":"{{method}}"}""" :
+                JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 7, method, @params = parameters }));
+            return (await ipc.ReceiveAsync()).GetProperty("result").Clone();
+        }
+        async Task<string> Logs() => (await Call("engine.logs.v1")).GetProperty("errorLog").GetString();
+        var gameId = (await Call("games.list")).EnumerateArray().Single(g => g.GetProperty("name").GetString() == "Stellaris").GetProperty("id").GetString();
+        var context = (await Call("game.context")).GetProperty("context");
+        if (context.GetProperty("activeGameId").GetString() != gameId) await Call("game.select", new { stamp = context.GetProperty("stamp"), gameId });
+        Assert.Null(await Logs());
+        var log = Path.Combine(Directory.CreateDirectory(Path.Combine(root, "fixture-games", "Stellaris", "logs")).FullName, "error.log");
+        File.WriteAllText(log, "text");
+        Assert.Equal(log, await Logs());
+        File.Delete(log);
+        Directory.CreateDirectory(log);
+        Assert.Null(await Logs());
+        // After a change of the game the entry belongs to the new game.
+        var other = Path.Combine(Directory.CreateDirectory(Path.Combine(root, "fixture-games", "Hearts of Iron IV", "logs")).FullName, "error.log");
+        File.WriteAllText(other, "text");
+        Directory.Delete(log);
+        File.WriteAllText(log, "text");
+        Assert.Equal(log, await Logs());
+        context = (await Call("game.context")).GetProperty("context");
+        Assert.Equal("Changed", (await Call("game.select", new { stamp = context.GetProperty("stamp"), gameId = "HOI4" })).GetProperty("status").GetString(), true);
+        Assert.Equal(other, await Logs());
         await StopIpc(ipc);
     }
 

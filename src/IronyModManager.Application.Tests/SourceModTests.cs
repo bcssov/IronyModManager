@@ -44,9 +44,11 @@ public sealed partial class GameWorkspaceProfileTests
         public string Data { get; set; }
         public string Local { get; set; }
         public string Workshop { get; }
-        public string Custom { get; }
+        public string Custom { get; set; }
+        public SupportedMergeTypes Merge { get; set; } = SupportedMergeTypes.Basic;
         // Steam registration lists only Workshop folders that exist at start.
         public bool SteamStart { get; set; }
+        public string Log { get; set; }
         public string[] MoreWorkshops { get; set; } = [];
         public GameWorkspace Workspace { get; set; }
         public IStorageProvider Storage { get; private set; }
@@ -65,7 +67,8 @@ public sealed partial class GameWorkspaceProfileTests
             game.UserDirectory = Data;
             game.WorkshopDirectory = !SteamStart || Directory.Exists(Workshop) ? [Workshop, .. MoreWorkshops] : [];
             game.ModDescriptorType = type;
-            game.SupportedMergeTypes = SupportedMergeTypes.Basic;
+            game.LogLocation = Log;
+            game.SupportedMergeTypes = Merge;
             game.GameFolders = ["common"];
             game.SupportedOperatingSystems = SupportedOperatingSystems.Windows | SupportedOperatingSystems.Linux | SupportedOperatingSystems.OSX;
             Assert.True(Storage.RegisterGame(game));

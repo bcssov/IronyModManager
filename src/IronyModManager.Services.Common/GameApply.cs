@@ -12,7 +12,9 @@ public sealed record GameRun(string Status, int Written = 0, int Unchanged = 0, 
     // A write was refused and the game is locked now.
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Locked = false,
     // Names of the members that are not installed. Skipped counts all of them.
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string[] MissingMods = null);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string[] MissingMods = null,
+    // The folder or the collection that the reason is about.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string Detail = null);
 
 public interface IGameApply
 {

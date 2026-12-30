@@ -184,8 +184,10 @@ public sealed partial class GameWorkspace
                     if (SourceKey(selected) != SourceKey(game)) throw new DiscoveryException("expired", "Sources changed.");
                     // A moved or restored data folder keeps its patches. The saved rows change, so read them again,
                     // but only after pending edits are durable. Members stay the same, and so does their Undo history.
-                    var accepted = scanned.IsAuthoritative && reason == null && root == null && catalogProfile != null &&
-                        !recoveryRequired && Drain() && collections.AcceptMovedPatches(selected, catalogProfile, check);
+                    var settled = scanned.IsAuthoritative && reason == null && root == null && catalogProfile != null &&
+                        !recoveryRequired && Drain();
+                    var accepted = settled && collections.AcceptMovedPatches(selected, catalogProfile, check);
+                    if (settled) LinkPatches(selected, check);
                     if (library?.Stamp != current.Stamp || accepted)
                     {
                         if (accepted)

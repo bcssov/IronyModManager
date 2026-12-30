@@ -164,7 +164,8 @@
       "Logs": "Logs",
       "ErrorLog": "Error.log",
       "Close": "Close",
-      "DLC": "DLC"
+      "DLC": "DLC",
+      "About": "About"
     }
   },
   "JokeError": {
@@ -1118,7 +1119,28 @@
     "ResultUnknown": "Irony could not confirm the result.",
     "NotReport": "This file is not a report that Irony can read. Nothing was compared.",
     "ReportNotFinished": "The report was not finished. Your mods and collections were not changed.",
-    "ReportTooLarge": "Not copied. The report is too large for the clipboard, but you can save it as a file."
+    "ReportTooLarge": "Not copied. The report is too large for the clipboard, but you can save it as a file.",
+    "PatchOn": "The patch is on. The game changes when you apply the collection.",
+    "PatchOff": "The patch is off. The game changes when you apply the collection.",
+    "PatchDeleted": "The patch is deleted. The game changes when you apply the collection.",
+    "PatchGone": "This collection has no patch folder any more.",
+    "PatchNotOwned": "Irony cannot prove that this folder is the patch of this collection, so it does not delete it.",
+    "PatchBack": "The patch folder of “{Name}” is back and belongs to the collection again.",
+    "PatchNoMarker": "The patch folder {Folder} has no valid Irony marker, so Irony does not use it.",
+    "PatchOtherOwner": "The record for the patch folder {Folder} is damaged or names another owner, so Irony does not use the folder.",
+    "PatchTwice": "The patch folder {Folder} exists in more than one mod folder. Keep only one of them.",
+    "PatchOtherName": "The name of the patch folder {Folder} differs in upper and lower case, so Irony does not use it.",
+    "PatchLinks": "The patch folder {Folder} contains links or files that only Irony may use, so Irony does not use it.",
+    "RecordLeft": "The collection is deleted, but this folder stayed: {Folder}. Nothing uses it any more.",
+    "PatchNotUsed": "Irony cannot prove that this folder is the patch of this collection, so it does not use it.",
+    "NoPatchGone": "The result has no patch, because the patch folder of this collection was not found.",
+    "NoPatchEarlier": "The result has no patch. The patch of this collection may still be in the mod folder that was set before.",
+    "PatchLeft": "The patch is deleted, but this file stayed: {File}. Irony tries to remove it again when you apply the collection.",
+    "FolderLeft": "This folder is left: {Folder}",
+    "FileNotOpened": "Could not open the file: {Path}",
+    "LogGone": "The log does not exist any more.",
+    "PatchKept": "The patch was not deleted. All its files are still there.",
+    "LogUnchecked": "Irony could not check the log right now, because its engine did not answer."
   },
   "Lock": {
     "Title": "This game is locked",

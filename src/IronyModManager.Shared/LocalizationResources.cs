@@ -186,6 +186,7 @@ namespace IronyModManager.Shared
                 public const string ErrorLog = Prefix + "ErrorLog";
                 public const string Close = Prefix + "Close";
                 public const string DLC = Prefix + "DLC";
+                public const string About = Prefix + "About";
             }
         }
         public static class JokeError
@@ -1383,6 +1384,27 @@ namespace IronyModManager.Shared
             public const string NotReport = Prefix + "NotReport";
             public const string ReportNotFinished = Prefix + "ReportNotFinished";
             public const string ReportTooLarge = Prefix + "ReportTooLarge";
+            public const string PatchOn = Prefix + "PatchOn";
+            public const string PatchOff = Prefix + "PatchOff";
+            public const string PatchDeleted = Prefix + "PatchDeleted";
+            public const string PatchGone = Prefix + "PatchGone";
+            public const string PatchNotOwned = Prefix + "PatchNotOwned";
+            public const string PatchBack = Prefix + "PatchBack";
+            public const string PatchNoMarker = Prefix + "PatchNoMarker";
+            public const string PatchOtherOwner = Prefix + "PatchOtherOwner";
+            public const string PatchTwice = Prefix + "PatchTwice";
+            public const string PatchOtherName = Prefix + "PatchOtherName";
+            public const string PatchLinks = Prefix + "PatchLinks";
+            public const string RecordLeft = Prefix + "RecordLeft";
+            public const string PatchNotUsed = Prefix + "PatchNotUsed";
+            public const string NoPatchGone = Prefix + "NoPatchGone";
+            public const string NoPatchEarlier = Prefix + "NoPatchEarlier";
+            public const string PatchLeft = Prefix + "PatchLeft";
+            public const string FolderLeft = Prefix + "FolderLeft";
+            public const string FileNotOpened = Prefix + "FileNotOpened";
+            public const string LogGone = Prefix + "LogGone";
+            public const string PatchKept = Prefix + "PatchKept";
+            public const string LogUnchecked = Prefix + "LogUnchecked";
         }
         public static class Lock
         {

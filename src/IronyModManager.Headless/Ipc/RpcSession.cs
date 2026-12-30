@@ -165,7 +165,7 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
             await foreach (var watermark in notices.Reader.ReadAllAsync())
                 if (!disconnected)
                     await frames.WriteAsync(new { jsonrpc = "2.0", method = "workspace.changed.v1",
-                        @params = new { watermark, inventory = engine.Inventory, reload = engine.ReloadPhase, report = engine.ReportPhase } });
+                        @params = new { watermark, inventory = engine.Inventory, reload = engine.ReloadPhase, report = engine.ReportPhase, patches = engine.Patches } });
         }
         void Changed() => notices.Writer.TryWrite(engine.Watermark);
         engine.SourceNotice += Changed;
@@ -207,6 +207,7 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
         RpcEngine.Publication publication = null)
     {
         object result = null;
+        RpcEngine.Publication prepare = null;
         RpcError error = null;
         try
         {
@@ -219,16 +220,9 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
             else
             {
                 result = await engine.InvokeAsync(work);
-                if (result is RpcEngine.Publication prepare)
-                {
-                    if (jobs.Count >= 2)
-                        throw new RpcMethodException(new(-32003, "Publication busy."));
-                    OperationTiming.End("capture", started);
-                    jobs.Add(Task.Run(() => ExecuteAsync(work, null, prepare)));
-                    return;
-                }
+                prepare = result as RpcEngine.Publication;
             }
-            OperationTiming.End("invoke", started);
+            OperationTiming.End(prepare == null ? "invoke" : "capture", started);
         }
         catch (RpcMethodException exception)
         {
@@ -242,6 +236,19 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
         {
             logger.Error(exception, "IPC engine operation failed: " + exception.GetType().Name);
             error = new(-32603, "Internal error.");
+        }
+
+        if (prepare != null)
+        {
+            // A refusal would leave the panel without its rows until the next read.
+            while (jobs.Count >= 2)
+            {
+                var free = await Task.WhenAny(jobs);
+                jobs.Remove(free);
+                await free;
+            }
+            jobs.Add(Task.Run(() => ExecuteAsync(work, null, prepare)));
+            return;
         }
 
         // Only a cooperative checkpoint can cancel work. Never relabel a returned outcome.

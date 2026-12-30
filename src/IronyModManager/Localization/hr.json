@@ -164,7 +164,8 @@
       "Logs": "Logovi",
       "ErrorLog": "Error.log",
       "Close": "Zatvori",
-      "DLC": "DLC"
+      "DLC": "DLC",
+      "About": "O programu"
     }
   },
   "JokeError": {
@@ -1118,7 +1119,28 @@
     "ResultUnknown": "Irony nije mogao potvrditi rezultat.",
     "NotReport": "Ova datoteka nije izvještaj koji Irony može pročitati. Ništa nije uspoređeno.",
     "ReportNotFinished": "Izvještaj nije dovršen. Tvoji modovi i kolekcije nisu promijenjeni.",
-    "ReportTooLarge": "Nije kopirano. Izvještaj je prevelik za međuspremnik, ali ga možeš spremiti kao datoteku."
+    "ReportTooLarge": "Nije kopirano. Izvještaj je prevelik za međuspremnik, ali ga možeš spremiti kao datoteku.",
+    "PatchOn": "Patch je uključen. Igra se mijenja kad primijeniš kolekciju.",
+    "PatchOff": "Patch je isključen. Igra se mijenja kad primijeniš kolekciju.",
+    "PatchDeleted": "Patch je izbrisan. Igra se mijenja kad primijeniš kolekciju.",
+    "PatchGone": "Ova kolekcija više nema mapu patcha.",
+    "PatchNotOwned": "Irony ne može potvrditi da je ova mapa patch ove kolekcije, pa je ne briše.",
+    "PatchBack": "Mapa patcha za „{Name}” ponovno je tu i opet pripada kolekciji.",
+    "PatchNoMarker": "Mapa patcha {Folder} nema ispravnu Ironyjevu oznaku, pa je Irony ne koristi.",
+    "PatchOtherOwner": "Zapis o mapi patcha {Folder} oštećen je ili navodi drugog vlasnika, pa Irony mapu ne koristi.",
+    "PatchTwice": "Mapa patcha {Folder} postoji u više mapa s modovima. Zadrži samo jednu.",
+    "PatchOtherName": "Ime mape patcha {Folder} razlikuje se u velikim i malim slovima, pa je Irony ne koristi.",
+    "PatchLinks": "Mapa patcha {Folder} sadrži poveznice ili datoteke koje smije koristiti samo Irony, pa je Irony ne koristi.",
+    "RecordLeft": "Kolekcija je izbrisana, ali ova je mapa ostala: {Folder}. Više je ništa ne koristi.",
+    "PatchNotUsed": "Irony ne može potvrditi da je ova mapa patch ove kolekcije, pa je ne koristi.",
+    "NoPatchGone": "Rezultat nema patch jer mapa patcha ove kolekcije nije pronađena.",
+    "NoPatchEarlier": "Rezultat nema patch. Patch ove kolekcije možda je još u mapi s modovima koja je prije bila postavljena.",
+    "PatchLeft": "Patch je izbrisan, ali ova je datoteka ostala: {File}. Irony će je ponovno pokušati ukloniti kad primijeniš kolekciju.",
+    "FolderLeft": "Ova je mapa ostala: {Folder}",
+    "FileNotOpened": "Datoteka se nije mogla otvoriti: {Path}",
+    "LogGone": "Log više ne postoji.",
+    "PatchKept": "Patch nije izbrisan. Sve njegove datoteke i dalje postoje.",
+    "LogUnchecked": "Irony trenutačno ne može provjeriti log jer engine ne odgovara."
   },
   "Lock": {
     "Title": "Ova igra je zaključana",

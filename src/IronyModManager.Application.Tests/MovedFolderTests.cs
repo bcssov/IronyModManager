@@ -274,7 +274,6 @@ public sealed partial class GameWorkspaceProfileTests
     [InlineData("link")]
     [InlineData("shared")]
     [InlineData("two-roots")]
-    [InlineData("unbound")]
     public async Task A_moved_patch_without_exact_proof_is_refused_and_nothing_changes(string kind)
     {
         using var moved = new MovedGame(this, custom: kind == "two-roots");
@@ -301,17 +300,12 @@ public sealed partial class GameWorkspaceProfileTests
                 break;
         }
         moved.Open();
-        if (kind is "shared" or "unbound")
+        if (kind == "shared")
         {
             rows = game.Storage.GetModCollections().ToList();
-            if (kind == "shared")
-            {
-                var other = moved.Row("Other", false);
-                other.MergedFolderName = leaf;
-                rows.Add(other);
-            }
-            // The state after importing a v1 profile whose patch was not there. Its later return grants nothing.
-            else rows[0].OwnershipRoot = stored = null;
+            var other = moved.Row("Other", false);
+            other.MergedFolderName = leaf;
+            rows.Add(other);
             Assert.True(game.Storage.SetModCollections(rows));
             game.Restart();
         }
@@ -551,7 +545,8 @@ public sealed partial class GameWorkspaceProfileTests
     [Theory]
     [InlineData("deleted", "delete", "changed")]
     [InlineData("deleted-and-moved", "delete", "changed")]
-    [InlineData("deleted", "duplicate", "mismatch")]
+    [InlineData("deleted", "duplicate", "changed")]
+    [InlineData("custom-missing", "duplicate", "")]
     [InlineData("mod-missing", "delete", "")]
     [InlineData("custom-missing", "delete", "")]
     [InlineData("data-missing", "delete", "")]
@@ -580,7 +575,95 @@ public sealed partial class GameWorkspaceProfileTests
 
         if (expected.Length > 0) Assert.Equal(expected, result);
         else Assert.Contains(result, new[] { "blocked", "unavailable" });
-        Assert.Equal(result != "changed", game.Storage.GetModCollections().Any(r => r.Name == "Order"));
+        Assert.Equal(operation == "duplicate" || result != "changed", game.Storage.GetModCollections().Any(r => r.Name == "Order"));
         if (gone != null) Directory.Move(gone + "-away", gone);
+    }
+
+    // The patch lies in the custom mod folder. The user sets another one, or none.
+    private static MovedGame InCustomFolder(GameWorkspaceProfileTests owner, string change, params string[] more)
+    {
+        var moved = new MovedGame(owner, custom: true);
+        var game = moved.Game;
+        game.Merge = IronyModManager.Models.Common.SupportedMergeTypes.Basic | IronyModManager.Models.Common.SupportedMergeTypes.Zip;
+        Directory.Delete(moved.Patch, true);
+        Directory.Delete(Path.GetDirectoryName(moved.Record)!, true);
+        var rows = game.Storage.GetModCollections().Concat(more.Select(name => moved.Row(name, false))).ToList();
+        foreach (var row in rows.Where(r => more.Length == 0 || more.Contains(r.Name)))
+        {
+            var patch = Directory.CreateDirectory(Path.Combine(game.Custom, row.PatchDirectoryName)).FullName;
+            OwnFixture(row, game.Data, game.Custom, patch, Guid.NewGuid());
+            Directory.CreateDirectory(Path.Combine(patch, "common"));
+            File.WriteAllText(Path.Combine(patch, "common", "fix.txt"), "fix");
+            if (change == "gone") Directory.Delete(patch, true);
+        }
+        if (more.Length > 0) rows[0].OwnershipRoot = null;
+        Assert.True(game.Storage.SetModCollections(rows));
+        if (change == "other") game.Custom = Directory.CreateDirectory(Path.Combine(owner.profile.FullName, "custom-2")).FullName;
+        if (change == "cleared") game.Custom = "";
+        moved.Start();
+        return moved;
+    }
+
+    [Theory]
+    [InlineData("kept", "native")]
+    [InlineData("kept", "merge")]
+    [InlineData("kept", "duplicate")]
+    [InlineData("gone", "native")]
+    [InlineData("gone", "whole")]
+    [InlineData("gone", "merge")]
+    [InlineData("gone", "compress")]
+    [InlineData("gone", "duplicate")]
+    [InlineData("other", "native")]
+    [InlineData("other", "whole")]
+    [InlineData("other", "merge")]
+    [InlineData("other", "compress")]
+    [InlineData("other", "duplicate")]
+    [InlineData("cleared", "native")]
+    [InlineData("cleared", "whole")]
+    [InlineData("cleared", "merge")]
+    [InlineData("cleared", "compress")]
+    [InlineData("cleared", "duplicate")]
+    public async Task Work_without_the_patch_says_so(string change, string action)
+    {
+        using var moved = InCustomFolder(this, change);
+        var game = moved.Game;
+        var old = Path.Combine(profile.FullName, "custom", moved.Order.PatchDirectoryName, "common", "fix.txt");
+        await game.Healthy();
+        var expected = change switch { "kept" => null, "gone" => "gone", _ => "earlier" };
+
+        if (action == "duplicate")
+        {
+            var page = game.Page();
+            var result = game.Workspace.EditCollection(new(Guid.NewGuid(), page.WorkspaceId, page.Stamp, "test", page.Revision, page.Active.Id, page.Active.Id,
+                action, null), null, profile.FullName, () => { }, default);
+            Assert.Equal(("changed", expected), (result.Status, result.Reason));
+            Assert.Equal(change == "kept", game.Storage.GetModCollections().Single(r => r.IsSelected).OwnershipRoot != null);
+        }
+        else if (action is "native" or "whole")
+        {
+            using var output = File.Create(Path.Combine(profile.FullName, "export.bin"));
+            var result = game.Workspace.ReviewFile(Scope(game), null, profile.FullName, action, null, null, output, default);
+            Assert.Equal(("ready", change == "kept", expected), (result.Status, result.Review.Patch, result.Review.PatchMissing));
+        }
+        else
+        {
+            var result = ReviewMerge(game, action);
+            Assert.Equal(("preview", change == "kept", expected), (result.Status, result.Review?.Patch, result.Review?.PatchMissing));
+            var applied = await ApplyReviewed(game);
+            Assert.Equal(("changed", expected), (applied.Status, applied.Review.PatchMissing));
+        }
+        Assert.Equal(change != "gone", File.Exists(old));
+    }
+
+    // The old result is deleted together with its patch. Irony cannot do that in a folder that is not set any more.
+    [Theory]
+    [InlineData("other")]
+    [InlineData("gone")]
+    public async Task A_merge_does_not_leave_the_patch_of_its_old_result_behind(string change)
+    {
+        using var moved = InCustomFolder(this, change, "Merged Order");
+        await moved.Game.Healthy();
+        if (change == "other") Assert.Throws<IronyModManager.Shared.PatchMismatchException>(() => ReviewMerge(moved.Game));
+        else Assert.Equal(("preview", null), (ReviewMerge(moved.Game) is var result ? result.Status : null, result.Review.PatchMissing));
     }
 }

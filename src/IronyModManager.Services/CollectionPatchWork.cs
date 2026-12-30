@@ -17,7 +17,8 @@ namespace IronyModManager.Services;
 internal sealed partial class CollectionPatchWork(string profile)
 {
     private sealed record Plan(Guid Token, string Game, string Root, string Key, string Id, bool Delete,
-        Guid Owner, string RootId, Guid OwnerTransaction, string DirectoryId);
+        // Keep names the deletion of a patch whose collection stays. The collection then loses its binding.
+        Guid Owner, string RootId, Guid OwnerTransaction, string DirectoryId, bool Keep = false);
     private readonly PatchOwnership ownership = new();
     private PhysicalRoot[] locked = [];
     private OwnershipSlot slot;
@@ -140,12 +141,79 @@ internal sealed partial class CollectionPatchWork(string profile)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
+    // Every place where a folder with this name exists now. A link counts too. Nothing is followed or written.
+    public string[] Named(IGame game, string leaf)
+    {
+        if (!CollectionPatch.Valid(leaf) || leaf.Length == CollectionPatch.Prefix.Length || leaf.EndsWith('.')) return [];
+        return Roots(game).DistinctBy(PatchCompatibility.RootId).Select(root => Path.Combine(root, leaf)).Where(path =>
+        {
+            try { return File.GetAttributes(path).HasFlag(FileAttributes.Directory); }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return false; }
+        }).ToArray();
+    }
+
+    // Why a folder without an owner is not linked with the collection that stores its name. Null when nothing is against it.
+    public (string Reason, string Detail)? Refusal(IGame game, IModCollection row, string[] found, out OwnershipSlot target, out string directory)
+    {
+        target = null;
+        directory = null;
+        var path = found[0];
+        var leaf = row.PatchDirectoryName;
+        if (found.Length > 1) return ("places", leaf);
+        if (PatchCompatibility.IsLink(new DirectoryInfo(path))) return ("links", path);
+        var root = Path.GetDirectoryName(path);
+        if (Directory.EnumerateFileSystemEntries(PatchCompatibility.Physical(root)).Select(Path.GetFileName)
+                .FirstOrDefault(name => name != leaf && name.Equals(leaf, StringComparison.OrdinalIgnoreCase)) is { } other)
+            return ("name", other);
+        directory = PatchCompatibility.DirectoryId(path);
+        var own = Path.TrimEndingDirectorySeparator(Path.GetFullPath(profile));
+        if (own.Equals(path, StringComparison.OrdinalIgnoreCase) ||
+            own.StartsWith(path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
+            Untouchable(path, CancellationToken.None)) return ("links", path);
+        target = new OwnershipSlot(new PhysicalRoot(game.UserDirectory, PatchCompatibility.RootId(game.UserDirectory), root,
+            PatchCompatibility.RootId(root)), leaf, row.OwnershipId, null);
+        if (!PatchOwnership.Matches(target.Marker, ownership.Marker)) return ("marker", path);
+        try
+        {
+            ownership.CheckSlot(target, false);
+            if (PatchOwnership.Exists(target.Slot, true) && PatchOwnership.Exists(target.OwnerPath, false)) ownership.VerifyCommitted(target);
+        }
+        catch (PatchCompatibilityException) { return ("owner", path); }
+        return null;
+    }
+
+    // The caller holds the lease and checked everything right before this. The profile is saved after it.
+    public void Link(OwnershipSlot target, string directory)
+    {
+        if (PatchCompatibility.DirectoryId(target.Patch) != directory) throw new IOException("Patch directory was replaced.");
+        ownership.Adopt(target, SequentialGuidGenerator.Shared.Next());
+    }
+
+    // The collection is deleted and its folder was already gone. Its own record goes too, no other.
+    // Returns what could not be removed.
+    public string Forget(string leaf, Guid owner)
+    {
+        string left = null;
+        foreach (var root in locked.DistinctBy(r => r.Id))
+        {
+            var target = new OwnershipSlot(root, leaf, owner, null);
+            try { new FileRetry(CancellationToken.None).Run(() => ownership.Forget(target)); }
+            catch (PatchCompatibilityException) { } // Not proven to be the record of this collection.
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { left ??= target.Slot; }
+        }
+        return left;
+    }
+
     // A deleted patch folder is only certain when the folder that would hold it can be read.
     // Unreadable roots already failed when the lock was taken.
-    public bool RootReadable(IGame game, string stored) => locked.Any(r => r.Id == stored ||
-        r.Path == Path.Combine(Path.TrimEndingDirectorySeparator(Path.GetFullPath(game.UserDirectory)), Shared.Constants.ModDirectory));
+    public bool RootReadable(IGame game, string stored, out bool known)
+    {
+        known = locked.Any(r => r.Id == stored);
+        return known || locked.Any(r =>
+            r.Path == Path.Combine(Path.TrimEndingDirectorySeparator(Path.GetFullPath(game.UserDirectory)), Shared.Constants.ModDirectory));
+    }
 
-    public void Prepare(IGame game, IModCollection model, Guid newOwner, string source, string destinationKey, string id, CancellationToken token)
+    public void Prepare(IGame game, IModCollection model, Guid newOwner, string source, string destinationKey, string id, CancellationToken token, bool keep = false)
     {
         var root = Path.GetDirectoryName(source);
         var binding = locked.First(r => r.Path == root);
@@ -156,7 +224,7 @@ internal sealed partial class CollectionPatchWork(string profile)
         slot = destinationKey == null ? original : new OwnershipSlot(binding, destinationKey, newOwner, null);
         if (destinationKey != null) ownership.CheckSlot(slot, true);
         var pending = new Plan(transaction, game.Type, root, slot.Leaf, id, destinationKey == null,
-            slot.Owner, binding.Id, destinationKey == null ? previous : transaction, null);
+            slot.Owner, binding.Id, destinationKey == null ? previous : transaction, null, keep);
         if (Exists(Path.Combine(root, ".irony-stage-" + pending.Token.ToString("N")), true)) throw new IOException("Occupied staging path.");
         if (Path.GetFullPath(profile).StartsWith(Path.TrimEndingDirectorySeparator(source) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(profile)), source, StringComparison.OrdinalIgnoreCase))
@@ -196,17 +264,22 @@ internal sealed partial class CollectionPatchWork(string profile)
         else CheckTree(source, token);
     }
 
-    private void CheckTree(string root, CancellationToken token, bool top = true)
+    private void CheckTree(string root, CancellationToken token)
+    {
+        if (Untouchable(root, token)) throw new IOException("Linked or protected patch content.");
+    }
+
+    // Links and names that only Irony uses.
+    private bool Untouchable(string root, CancellationToken token, bool top = true)
     {
         foreach (var item in new DirectoryInfo(root).EnumerateFileSystemInfos())
         {
             token.ThrowIfCancellationRequested();
-            if (PatchCompatibility.IsLink(item)) throw new IOException("Linked patch content.");
-            if (PatchCompatibility.IsReserved(item.Name) &&
-                !(top && item is FileInfo && (item.Name == PatchCompatibility.EmbeddedFile || item.Name == Proof)))
-                throw new IOException("Protected child.");
-            if (item is DirectoryInfo) CheckTree(item.FullName, token, false);
+            if (PatchCompatibility.IsLink(item) || PatchCompatibility.IsReserved(item.Name) &&
+                !(top && item is FileInfo && (item.Name == PatchCompatibility.EmbeddedFile || Prepared && item.Name == Proof)) ||
+                item is DirectoryInfo && Untouchable(item.FullName, token, false)) return true;
         }
+        return false;
     }
 
     private Dictionary<string,string> replacements;
@@ -288,6 +361,27 @@ internal sealed partial class CollectionPatchWork(string profile)
             foreach (var child in array) Rebind(child, original, token);
     }
 
+    // The owner, the marker and the content are proven again right before a deletion.
+    public void CheckDeletion()
+    {
+        ownership.VerifyCommitted(slot);
+        CheckTree(Live, CancellationToken.None);
+    }
+
+    // The marker goes last. A deletion that stops halfway can still prove what it left behind.
+    private void DeleteStage()
+    {
+        foreach (var item in new DirectoryInfo(Stage).EnumerateFileSystemInfos().Where(e => e.Name != PatchCompatibility.EmbeddedFile).ToArray())
+        {
+            if (item is DirectoryInfo) DiskOperations.DeleteDirectory(item.FullName, true);
+            else DiskOperations.DeleteFile(item.FullName);
+        }
+        DiskOperations.DeleteDirectory(Stage, true);
+    }
+
+    // What a deletion could not remove.
+    public string Remaining => Prepared && plan.Delete && Directory.Exists(Stage) ? Stage : null;
+
     public void Publish()
     {
         Admitted = true;
@@ -328,19 +422,22 @@ internal sealed partial class CollectionPatchWork(string profile)
         ownership.CheckSlot(slot, false);
         var owners = rows.Where(c => c.CollectionId == plan.Id ||
             string.Equals(c.PatchDirectoryName, plan.Key, StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (owners.Length > 1 || owners.Any(c => c.CollectionId != plan.Id || c.PatchDirectoryName != plan.Key || c.OwnershipId != plan.Owner || c.OwnershipRoot != plan.RootId))
+        if (owners.Length > 1 || owners.Any(c => c.CollectionId != plan.Id || c.PatchDirectoryName != plan.Key || c.OwnershipId != plan.Owner ||
+            c.OwnershipRoot != plan.RootId && !(plan.Keep && c.OwnershipRoot == null)))
             throw new IOException("Changed patch ownership.");
         using var store = JsonDocument.Parse(File.ReadAllBytes(Directory.GetFiles(profile, "irony-v2-*.json").Single()));
         var committed = store.RootElement.TryGetProperty("collectionCommit", out var receipt) &&
             receipt.GetString() == Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(journal)));
-        if (committed != (plan.Delete ? owners.Length == 0 : owners.Length == 1))
+        if (committed != (plan.Keep ? owners is [{ OwnershipRoot: null }] : plan.Delete ? owners.Length == 0 : owners.Length == 1) ||
+            plan.Keep && (!plan.Delete || owners.Length != 1))
             throw new IOException("Collection receipt and ownership disagree.");
         var staged = Exists(Stage, true);
         var live = Exists(Live, true);
         if (live && staged || committed && live == plan.Delete || !committed && plan.Delete && !live && !staged)
             throw new IOException("Uncertain patch location.");
         if (live || staged) VerifyDirectory(live ? Live : Stage);
-        if ((live || staged && plan.Delete) && !PatchOwnership.Matches(Path.Combine(live ? Live : Stage, PatchCompatibility.EmbeddedFile), ownership.Marker))
+        var emptied = staged && plan.Delete && committed && !Directory.EnumerateFileSystemEntries(Stage).Any();
+        if ((live || staged && plan.Delete) && !emptied && !PatchOwnership.Matches(Path.Combine(live ? Live : Stage, PatchCompatibility.EmbeddedFile), ownership.Marker))
             throw new IOException("Patch marker missing.");
         var released = !live && (!staged || !plan.Delete) && plan.Delete == committed && !PatchOwnership.Exists(slot.Slot, true);
         if (!released && !PatchOwnership.Matches(slot.OwnerPath, ownership.Record(slot, plan.OwnerTransaction, false)) &&
@@ -375,7 +472,8 @@ internal sealed partial class CollectionPatchWork(string profile)
             {
                 CheckTree(Stage, CancellationToken.None);
                 VerifyDirectory(Stage);
-                Directory.Delete(Stage, true);
+                // V1 also removes files that are marked as read-only.
+                new FileRetry(CancellationToken.None).Run(DeleteStage);
             }
             if (plan.Delete == committed) ownership.Release(slot, plan.OwnerTransaction, !plan.Delete);
             File.Delete(journal);

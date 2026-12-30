@@ -43,6 +43,8 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
     private sealed record RecoveryScan(long Scan);
     internal event Action SourceNotice;
     internal InventoryUpdate Inventory => operations?.Workspace.Inventory;
+    // Null until a patch folder comes back.
+    internal Services.Common.ReturnedPatch[] Patches => operations?.Workspace.PatchNotes is { Length: > 0 } notes ? notes : null;
     internal bool GateClosed => operations?.Workspace.Reconciling == true;
 
     private void SourceChanged()
@@ -104,6 +106,10 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
                 RequireInitialized();
                 RequireNoParameters(request.Parameters);
                 return DescribeEngine();
+            case "engine.logs.v1":
+                RequireInitialized();
+                if (!HasNoParameters(request.Parameters)) throw InvalidParameters();
+                return new { errorLog = operations.Workspace.FindErrorLog() };
             case "games.list":
                 RequireInitialized();
                 RequireNoParameters(request.Parameters);
@@ -450,7 +456,7 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
         new(Version, DescribeEngine(),
             ["engine.info", "games.list", "game.context", "game.detect", "game.select", "game.configure", "game.folders.v1", "workspace.recheck", "workspace.prepare.v1",
                 "game.dlc.v1", "game.intent.v1", "game.run.v1", "game.run.missing.v1", "collections.files.v1", "reports.v1", "collections.clipboard.v1", "mods.search.v1", "collections.focus.v1", "collections.catalog.v1", "collections.removeVirtual.v1", "mods.names.v1", "workspace.reconciled.v1", "workspace.inventory.v1", "workspace.subscribe.v1", "workspace.members.v1", "workspace.installed.v1", "workspace.credit.v1",
-            "workspace.installed", "workspace.members", "workspace.next", "workspace.working", "workspace.flush", "workspace.inspect", "mods.page", "collections.page", "collections.select", "collections.edit", "collections.result", "collections.membership.v1", "collections.order.v1", "collections.interactive.v1", "collections.deselectAll.v1", "mods.targets.v1", "mods.review.v1", "mods.alias.v1", "mods.alias.result.v1", "mods.reload.review.v1", "mods.reload.plan.v1", "mods.reload.v1", "mods.reload.result.v1", "mods.refresh.v1", "mods.refresh.result.v1", "mods.register.v1", "workspace.descriptorFiles.v1", "mods.attributes.review.v1", "mods.attributes.v1", "mods.attributes.result.v1", "mods.discover", "preferences.locale.get", "preferences.locale.set",
+            "workspace.installed", "workspace.members", "workspace.next", "workspace.working", "workspace.flush", "workspace.inspect", "mods.page", "collections.page", "collections.select", "collections.edit", "collections.result", "collections.membership.v1", "collections.order.v1", "collections.interactive.v1", "collections.deselectAll.v1", "collections.patch.v1", "engine.logs.v1", "mods.targets.v1", "mods.review.v1", "mods.alias.v1", "mods.alias.result.v1", "mods.reload.review.v1", "mods.reload.plan.v1", "mods.reload.v1", "mods.reload.result.v1", "mods.refresh.v1", "mods.refresh.result.v1", "mods.register.v1", "workspace.descriptorFiles.v1", "mods.attributes.review.v1", "mods.attributes.v1", "mods.attributes.result.v1", "mods.discover", "preferences.locale.get", "preferences.locale.set",
                 "preferences.appearance.get", "preferences.appearance.set", "preferences.mergeTemplates.v1", "preferences.shortcuts.v1", "preferences.window.v1", "session.shutdown", "$/cancelRequest", "onboarding.inspect",
                 "onboarding.complete", "profile.lifecycle.v1", "profile.upgrade.v4", "migration.close"],
             RpcFrames.MaximumPayloadBytes, Catalog.Revision);

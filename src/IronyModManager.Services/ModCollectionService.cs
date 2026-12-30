@@ -234,17 +234,20 @@ namespace IronyModManager.Services
                 protectedPaths.AddRange(GetDescriptorPatchTargets(game, parameters.ExportMods));
             }
             using var compatibility = new PatchCompatibility().Acquire([.. protectedPaths]);
-            if (!exportOrderOnly) parameters.ModDirectory = ResolveExportSource(game, modCollection, sources);
+            if (!exportOrderOnly) parameters.ModDirectory = ResolveExportSource(game, modCollection, sources, out _);
             // Privacy
             collection.ModPaths = null;
             return await modCollectionExporter.ExportAsync(parameters);
         }
 
-        private string ResolveExportSource(IGame game, IModCollection model, IReadOnlyCollection<PatchTarget> targets)
+        private string ResolveExportSource(IGame game, IModCollection model, IReadOnlyCollection<PatchTarget> targets, out string absent)
         {
             // The marker is deliberately invisible to ModDirectoryExists. Resolve even
             // an empty patch from its stored physical binding under the whole lease.
             string verified = null;
+            var missing = false;
+            // Why the result has no patch although the collection had one: "gone", or "earlier" when its mod folder is not used any more.
+            absent = model.OwnershipRoot == null ? null : "earlier";
             var ownership = new PatchOwnership();
             foreach (var target in targets)
             {
@@ -252,6 +255,10 @@ namespace IronyModManager.Services
                 var root = new PhysicalRoot(game.UserDirectory, PatchCompatibility.RootId(game.UserDirectory),
                     target.Root, PatchCompatibility.RootId(target.Root));
                 var slot = new OwnershipSlot(root, target.Leaf, model.OwnershipId, null);
+                // As in v1, a collection whose patch folder is gone is exported without it. The folder that would hold it was read.
+                if (model.OwnershipRoot == root.Id) absent = "gone";
+                missing |= model.OwnershipRoot == root.Id || target.Root == Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory);
+                if (model.OwnershipRoot == root.Id && !PatchOwnership.Exists(slot.Patch, true)) continue;
                 if (model.OwnershipRoot != root.Id)
                 {
                     if (PatchOwnership.Exists(slot.Patch, true)) throw new PatchMismatchException();
@@ -261,13 +268,13 @@ namespace IronyModManager.Services
 
                 var rows = StorageProvider.GetModCollections().Where(c => c.CollectionId == model.CollectionId).ToArray();
                 if (rows.Length != 1 || rows[0].Game != game.Type || rows[0].OwnershipId != model.OwnershipId ||
-                    rows[0].OwnershipRoot != root.Id || rows[0].PatchDirectoryName != target.Leaf ||
-                    !PatchOwnership.Exists(slot.Patch, true)) throw new PatchCompatibilityException();
+                    rows[0].OwnershipRoot != root.Id || rows[0].PatchDirectoryName != target.Leaf) throw new PatchCompatibilityException();
                 ownership.VerifyCommitted(slot);
                 verified = slot.Patch;
             }
 
-            if (model.OwnershipRoot != null && verified == null) throw new PatchMismatchException();
+            if (model.OwnershipRoot != null && verified == null && !missing) throw new PatchMismatchException();
+            if (verified != null) absent = null;
             return verified;
         }
 
@@ -787,7 +794,7 @@ namespace IronyModManager.Services
                 if (recovery) return new("recovery", RecoveryRequired: true);
                 throw new OperationCanceledException(token);
             }
-            return recovery ? result with { RecoveryRequired = true } : result;
+            return recovery ? result with { RecoveryRequired = true, Detail = work.Remaining ?? result.Detail } : result;
 
             // Keep the lock in its own method, do not inline it above. Compiler bug dotnet/roslyn#86658: in Release
             // builds the lock's "taken" flag and the exception filter can share one local slot. The filter runs before
@@ -813,7 +820,7 @@ namespace IronyModManager.Services
                 }
 
 
-                if (operation is not ("create" or "duplicate" or "rename" or "delete") ||
+                if (operation is not ("create" or "duplicate" or "rename" or "delete" or "patchOn" or "patchOff" or "patchDelete") ||
                     (operation != "create" && (index < 0 || index >= catalog.Length))) return new("stale");
                 var source = operation == "create" ? null : catalog[index];
                 var newOwner = Guid.Empty;
@@ -832,12 +839,21 @@ namespace IronyModManager.Services
 
                 string checkedKey = null;
                 string location = null;
-                if (operation != "rename" && !diagnosticRoot)
+                string absent = null;
+                if (operation is "patchOn" or "patchOff" or "patchDelete")
+                {
+                    // As in v1, these exist only while the patch of the open collection exists.
+                    if (!source.IsSelected) return new("stale");
+                    if (gameStateSafetyService?.IsLocked(game) != false) return new("blocked", Reason: "locked");
+                    if (diagnosticRoot || work.Pending) return new("unavailable");
+                    if (!PatchExists(game, source)) return new("blocked", Reason: "gone");
+                }
+                if (operation is not ("rename" or "patchOn" or "patchOff") && !diagnosticRoot)
                     lease = work.Lock(game, operation == "create");
                 CollectionEditOutcome Refusal() => gameStateSafetyService?.IsLocked(game) != false ? new("blocked", Reason: "locked") :
                     IsExclusivePatch(game, source.CollectionId, checkedKey, location, out var shared) ? null :
                     new("blocked", Reason: shared == null ? null : "shared", Detail: shared);
-                if (operation is "duplicate" or "delete")
+                if (operation is "duplicate" or "delete" or "patchDelete")
                 {
                     checkedKey = CollectionPatch.Leaf(source);
                     if (catalog.FirstOrDefault(row => row != source && string.Equals(CollectionPatch.Leaf(row), checkedKey,
@@ -847,18 +863,24 @@ namespace IronyModManager.Services
                     if (location != null)
                     {
                         if (Refusal() is { } refused) return refused;
-                        work.Prepare(game, source, newOwner, location, newPatch, newId ?? source.CollectionId, token);
+                        work.Prepare(game, source, newOwner, location, newPatch, newId ?? source.CollectionId, token,
+                            operation == "patchDelete");
                     }
+                    else if (operation == "patchDelete") return new("blocked", Reason: "gone");
                     else if (source.OwnershipRoot != null)
                     {
-                        // As in v1, a collection can be deleted after its patch folder. An unavailable disk is not a deleted folder.
+                        // As in v1, a collection can be deleted or copied without its patch folder. An unavailable disk is not a deleted folder.
                         if (gameStateSafetyService?.IsLocked(game) != false) return new("blocked", Reason: "locked");
-                        if (operation != "delete" || !work.RootReadable(game, source.OwnershipRoot)) return new("mismatch");
+                        if (!work.RootReadable(game, source.OwnershipRoot, out var known)) return new("mismatch");
+                        // The copy has no patch, and the user has to know it.
+                        if (operation == "duplicate") absent = known ? "gone" : "earlier";
                     }
                 }
 
                 if (operation == "delete") all.Remove(catalog[index]);
                 else if (operation == "rename") catalog[index].Name = name;
+                else if (operation is "patchOn" or "patchOff") source.PatchModEnabled = operation == "patchOn";
+                else if (operation == "patchDelete") source.OwnershipRoot = null;
                 else
                 {
                     var created = operation == "duplicate" ? Mapper.Map<IModCollection>(catalog[index]) : Create();
@@ -879,10 +901,14 @@ namespace IronyModManager.Services
                 if (!isCurrent()) return new("stale");
                 if (checkedKey != null && work.Find(game, checkedKey) != location || work.Prepared && Refusal() != null)
                     return new("unavailable");
+                if (operation == "patchDelete") work.CheckDeletion();
                 beginCommit();
                 work.Publish();
                 committed = StorageProvider.SetModCollections(all);
-                return committed ? new("changed", next, newId) : new("stale");
+                if (committed && operation == "patchDelete") return ForgetPatch(game, source, location, next);
+                if (committed && operation == "delete" && location == null && gameStateSafetyService?.IsLocked(game) == false &&
+                    work.Forget(checkedKey, source.OwnershipId) is { } left) return new("changed", next, Reason: "left", Detail: left);
+                return committed ? new("changed", next, newId, Reason: absent) : new("stale");
             }
         }
 

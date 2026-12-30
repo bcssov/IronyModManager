@@ -164,7 +164,8 @@
       "Logs": "Protokolle",
       "ErrorLog": "Error.log",
       "Close": "Schließen",
-      "DLC": "DLC"
+      "DLC": "DLC",
+      "About": "Über"
     }
   },
   "JokeError": {
@@ -1118,7 +1119,28 @@
     "ResultUnknown": "Irony konnte das Ergebnis nicht bestätigen.",
     "NotReport": "Diese Datei ist kein Bericht, den Irony lesen kann. Es wurde nichts verglichen.",
     "ReportNotFinished": "Der Bericht wurde nicht abgeschlossen. Deine Mods und Sammlungen wurden nicht geändert.",
-    "ReportTooLarge": "Nicht kopiert. Der Bericht ist zu groß für die Zwischenablage, aber du kannst ihn als Datei speichern."
+    "ReportTooLarge": "Nicht kopiert. Der Bericht ist zu groß für die Zwischenablage, aber du kannst ihn als Datei speichern.",
+    "PatchOn": "Der Patch ist aktiviert. Das Spiel ändert sich, wenn du die Sammlung anwendest.",
+    "PatchOff": "Der Patch ist deaktiviert. Das Spiel ändert sich, wenn du die Sammlung anwendest.",
+    "PatchDeleted": "Der Patch ist gelöscht. Das Spiel ändert sich, wenn du die Sammlung anwendest.",
+    "PatchGone": "Diese Sammlung hat keinen Patch-Ordner mehr.",
+    "PatchNotOwned": "Irony kann nicht nachweisen, dass dieser Ordner der Patch dieser Sammlung ist, und löscht ihn deshalb nicht.",
+    "PatchBack": "Der Patch-Ordner von „{Name}“ ist wieder da und gehört wieder zur Sammlung.",
+    "PatchNoMarker": "Der Patch-Ordner {Folder} hat keine gültige Irony-Kennung, deshalb verwendet Irony ihn nicht.",
+    "PatchOtherOwner": "Der Eintrag zum Patch-Ordner {Folder} ist beschädigt oder nennt einen anderen Besitzer, deshalb verwendet Irony den Ordner nicht.",
+    "PatchTwice": "Der Patch-Ordner {Folder} ist in mehreren Mod-Ordnern vorhanden. Behalte nur einen davon.",
+    "PatchOtherName": "Der Name des Patch-Ordners {Folder} unterscheidet sich in der Groß- und Kleinschreibung, deshalb verwendet Irony ihn nicht.",
+    "PatchLinks": "Der Patch-Ordner {Folder} enthält Verknüpfungen oder Dateien, die nur Irony verwenden darf, deshalb verwendet Irony ihn nicht.",
+    "RecordLeft": "Die Sammlung ist gelöscht, aber dieser Ordner ist geblieben: {Folder}. Er wird nicht mehr verwendet.",
+    "PatchNotUsed": "Irony kann nicht nachweisen, dass dieser Ordner der Patch dieser Sammlung ist, und verwendet ihn deshalb nicht.",
+    "NoPatchGone": "Das Ergebnis enthält keinen Patch, weil der Patch-Ordner dieser Sammlung nicht gefunden wurde.",
+    "NoPatchEarlier": "Das Ergebnis enthält keinen Patch. Der Patch dieser Sammlung liegt vielleicht noch im früher eingestellten Mod-Ordner.",
+    "PatchLeft": "Der Patch ist gelöscht, aber diese Datei ist geblieben: {File}. Irony versucht erneut, sie zu entfernen, wenn du die Sammlung anwendest.",
+    "FolderLeft": "Dieser Ordner ist übrig: {Folder}",
+    "FileNotOpened": "Die Datei konnte nicht geöffnet werden: {Path}",
+    "LogGone": "Das Protokoll ist nicht mehr vorhanden.",
+    "PatchKept": "Der Patch wurde nicht gelöscht. Alle seine Dateien sind noch vorhanden.",
+    "LogUnchecked": "Irony konnte das Protokoll gerade nicht prüfen, weil die Engine nicht geantwortet hat."
   },
   "Lock": {
     "Title": "Dieses Spiel ist gesperrt",

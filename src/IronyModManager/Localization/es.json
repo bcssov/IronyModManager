@@ -164,7 +164,8 @@
       "Logs": "Registros",
       "ErrorLog": "Error.log",
       "Close": "Cerrar",
-      "DLC": "DLC"
+      "DLC": "DLC",
+      "About": "Acerca de"
     }
   },
   "JokeError": {
@@ -1118,7 +1119,28 @@
     "ResultUnknown": "Irony no pudo confirmar el resultado.",
     "NotReport": "Este archivo no es un informe que Irony pueda leer. No se ha comparado nada.",
     "ReportNotFinished": "El informe no se completó. Tus mods y colecciones no han cambiado.",
-    "ReportTooLarge": "No se ha copiado. El informe es demasiado grande para el portapapeles, pero puedes guardarlo como archivo."
+    "ReportTooLarge": "No se ha copiado. El informe es demasiado grande para el portapapeles, pero puedes guardarlo como archivo.",
+    "PatchOn": "El parche está activado. El juego cambia cuando aplicas la colección.",
+    "PatchOff": "El parche está desactivado. El juego cambia cuando aplicas la colección.",
+    "PatchDeleted": "El parche está eliminado. El juego cambia cuando aplicas la colección.",
+    "PatchGone": "Esta colección ya no tiene carpeta de parche.",
+    "PatchNotOwned": "Irony no puede demostrar que esta carpeta sea el parche de esta colección, así que no la elimina.",
+    "PatchBack": "La carpeta de parche de «{Name}» ha vuelto y pertenece de nuevo a la colección.",
+    "PatchNoMarker": "La carpeta de parche {Folder} no tiene una marca de Irony válida, así que Irony no la usa.",
+    "PatchOtherOwner": "El registro de la carpeta de parche {Folder} está dañado o indica otro propietario, así que Irony no usa la carpeta.",
+    "PatchTwice": "La carpeta de parche {Folder} existe en más de una carpeta de mods. Conserva solo una.",
+    "PatchOtherName": "El nombre de la carpeta de parche {Folder} difiere en mayúsculas y minúsculas, así que Irony no la usa.",
+    "PatchLinks": "La carpeta de parche {Folder} contiene enlaces o archivos que solo Irony puede usar, así que Irony no la usa.",
+    "RecordLeft": "La colección se ha eliminado, pero esta carpeta se ha quedado: {Folder}. Ya nada la usa.",
+    "PatchNotUsed": "Irony no puede demostrar que esta carpeta sea el parche de esta colección, así que no la usa.",
+    "NoPatchGone": "El resultado no tiene parche porque no se ha encontrado la carpeta de parche de esta colección.",
+    "NoPatchEarlier": "El resultado no tiene parche. Puede que el parche de esta colección siga en la carpeta de mods configurada antes.",
+    "PatchLeft": "El parche está eliminado, pero quedó este archivo: {File}. Irony intentará eliminarlo de nuevo cuando apliques la colección.",
+    "FolderLeft": "Quedó esta carpeta: {Folder}",
+    "FileNotOpened": "No se pudo abrir el archivo: {Path}",
+    "LogGone": "Este registro ya no existe.",
+    "PatchKept": "El parche no se eliminó. Todos sus archivos siguen ahí.",
+    "LogUnchecked": "Irony no pudo comprobar el registro en este momento porque su motor no respondió."
   },
   "Lock": {
     "Title": "Este juego está bloqueado",
