@@ -152,6 +152,11 @@ internal sealed partial class CollectionPatchWork(string profile)
         }).ToArray();
     }
 
+    /// <summary>The merged mod lies where merges are written, but the patch does not. One operation covers one folder.</summary>
+    public bool Apart(IGame game, string patch, string merged) => Roots(game).Last() is { } output &&
+        PatchCompatibility.RootId(output) != PatchCompatibility.RootId(Path.GetDirectoryName(patch)) &&
+        Directory.Exists(Path.Combine(output, merged));
+
     // Why a folder without an owner is not linked with the collection that stores its name. Null when nothing is against it.
     public (string Reason, string Detail)? Refusal(IGame game, IModCollection row, string[] found, out OwnershipSlot target, out string directory)
     {
@@ -369,14 +374,16 @@ internal sealed partial class CollectionPatchWork(string profile)
     }
 
     // The marker goes last. A deletion that stops halfway can still prove what it left behind.
-    private void DeleteStage()
+    private void DeleteStage() => DeleteFolder(Stage);
+
+    private void DeleteFolder(string folder)
     {
-        foreach (var item in new DirectoryInfo(Stage).EnumerateFileSystemInfos().Where(e => e.Name != PatchCompatibility.EmbeddedFile).ToArray())
+        foreach (var item in new DirectoryInfo(folder).EnumerateFileSystemInfos().Where(e => e.Name != PatchCompatibility.EmbeddedFile).ToArray())
         {
             if (item is DirectoryInfo) DiskOperations.DeleteDirectory(item.FullName, true);
             else DiskOperations.DeleteFile(item.FullName);
         }
-        DiskOperations.DeleteDirectory(Stage, true);
+        DiskOperations.DeleteDirectory(folder, true);
     }
 
     // What a deletion could not remove.

@@ -23,7 +23,7 @@ public partial class ModCollectionService
     private sealed record Product(string File, byte[] Body, byte[] Inner);
     private sealed record MergeOffer(IModCollection Source, IModCollection Draft, CollectionPatchWork.ImportPlan Job,
         MergeInput[] Inputs, Product[] Products, MergeEvidence Evidence, string Patch, string PatchProof,
-        Dictionary<string,string> Names, string[] Templates, LegacyMerge Legacy, IMod[] Installed);
+        Dictionary<string,string> Names, string[] Templates, LegacyMerge Legacy, IMod[] Installed, string Kept);
 
     private string[] Templates()
     {
@@ -81,6 +81,9 @@ public partial class ModCollectionService
         IMod[] members,IModCollection[] rows,IMod[] installed,string profile,Action<string> phase,CancellationToken token)
     {
         var compress = mode == "compress";
+        // The user deletes the collection and its merged mod, but keeps the patch.
+        var keep = mode == "purgeMergeKeep";
+        if (keep) mode = "purgeMerge";
         var delete = mode == "purgeMerge";
         var legacy = delete && !File.Exists(Path.Combine(profile,"merged-" + source.OwnershipId.ToString("N") + ".json"));
         // Merged archives need descriptor files. Games without them load folders only.
@@ -122,6 +125,16 @@ public partial class ModCollectionService
         var previousPatch = old == null ? null : SourcePatch(game,old,out lost);
         // The patch of the replaced collection is deleted with it, so it must not lie in a folder that is not used any more.
         if (lost == "earlier") throw new PatchMismatchException();
+        var kept = keep ? previousPatch ?? throw new PatchMismatchException() : null;
+        if (keep)
+        {
+            if (!IsExclusivePatch(game,source.CollectionId,source.PatchDirectoryName,kept,out var sharing))
+                throw sharing == null ? new IOException() : new IOException().Because("shared",sharing);
+            // An unreadable list is told before anything begins.
+            new KeptPatchStore(profile).Read();
+            previousPatch = null;
+        }
+        if (delete && !legacy && previousPatch != null && work.Apart(game,previousPatch,leaf)) throw new IOException().Because("apart");
         var copyPatch = compress && patch != null;
         var physical = work.InspectImport(game,row,copyPatch || previousPatch != null,false,Guid.NewGuid(),token,inherited?.Root);
         var root = physical.Root.Path;
@@ -305,7 +318,7 @@ public partial class ModCollectionService
             game.HasDescriptorFiles ? oldFiles.Count : physical.Merge.Old == null ? 0 : 1,
             delete ? [] : members.Where(x=>x.IsVirtual).Take(32).Select(x=>x.Name is {Length:>256} n ? n[..256] : x.Name ?? x.DescriptorFile ?? "—").ToArray(),
             (!game.HasDescriptorFiles ? [leaf] : delete ? oldFiles : products.Select(p=>registry+"/"+p.File)).Take(32).ToArray(),absent);
-        return new(review,new MergeOffer(source,row,physical,inputs.ToArray(),products.ToArray(),evidence,patch,patchProof,names,templates,inherited,installed),null,[]);
+        return new(review,new MergeOffer(source,row,physical,inputs.ToArray(),products.ToArray(),evidence,patch,patchProof,names,templates,inherited,installed,kept),null,[]);
     }
 
     public CollectionEditOutcome Merge(IGame game,FileProposal offer,IModCollection[] expected,string profile,
@@ -344,6 +357,7 @@ public partial class ModCollectionService
                 return JsonSerializer.Serialize(actual) == JsonSerializer.Serialize(job) &&
                     (job.Key==null || ExclusivePatch(game,row.CollectionId,job.Key,Path.Combine(job.Root.Path,job.Key))) &&
                     (proof.Patch==null || SourcePatch(game,proof.Source,out _)==proof.Patch) &&
+                    (proof.Kept==null || SourcePatch(game,old,out _)==proof.Kept && ExclusivePatch(game,old.CollectionId,old.PatchDirectoryName,proof.Kept)) &&
                     (proof.PatchProof==null || work.TreeDigest(proof.Patch,token)==proof.PatchProof);
             }
             if (!Reviewed()) return new("stale");
@@ -388,6 +402,10 @@ public partial class ModCollectionService
                     return new("stale");
                 if (!Valid()) return new("stale");
                 token.ThrowIfCancellationRequested();
+                if (proof.Kept != null) work.CheckKeep(old,proof.Kept);
+                if (plan.Delete) ForgetSolverState(old.Name);
+                // The entry has no effect while the collection exists, so a stop after it changes nothing.
+                if (proof.Kept != null) KeepPatch(profile,old,proof.Kept);
                 beginCommit();
                 phase("install");
                 work.PublishImport();
@@ -403,8 +421,10 @@ public partial class ModCollectionService
                 committed=true;
             }
             finally { work.FinishImport(committed); }
+            // The registration of the patch goes with the collection.
+            var registered = plan.Delete && (proof.Kept != null || plan.DropPatch) ? Unregister(game,old.PatchDirectoryName,proof.Kept) : null;
             return new("changed",all.Where(x=>x.Game==game.Type).OrderBy(x=>x.Name,StringComparer.OrdinalIgnoreCase.WithNaturalSort()).ToArray(),
-                plan.Delete ? null : row.CollectionId);
+                plan.Delete ? null : row.CollectionId, Reason: registered == null ? null : "registered", Detail: registered);
         }
     }
 }

@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using IronyModManager.DI;
 using IronyModManager.IO.Common;
 using IronyModManager.IO.Common.Mods;
 using IronyModManager.IO.Common.Readers;
@@ -25,23 +24,8 @@ public partial class ModCollectionService
     // proven or removed stays and is named. The next Apply tries it again.
     private CollectionEditOutcome ForgetPatch(IGame game, IModCollection row, string folder, IModCollection[] rows)
     {
-        var patches = DIResolver.Get<IModPatchCollectionService>();
-        patches.InvalidatePatchModState(row.Name);
-        patches.ResetPatchStateCache();
+        ForgetSolverState(row.Name);
         var result = new CollectionEditOutcome("changed", rows);
-        if (!game.HasDescriptorFiles) return result;
-        var leaf = Path.GetFileName(folder);
-        var file = Path.GetFullPath(Path.Combine(game.UserDirectory, GeneratePatchModDescriptor([], game, leaf).DescriptorFile));
-        try
-        {
-            if (!PatchOwnership.Exists(file, false)) return result;
-            var proof = ReadPatchRegistration(game, leaf, file, true, out var attributes);
-            new FileRetry(default).Run(() => DescriptorPin.Remove(file, proof, attributes));
-            return result;
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            return result with { Reason = "left", Detail = file };
-        }
+        return Unregister(game, Path.GetFileName(folder), null) is { } file ? result with { Reason = "left", Detail = file } : result;
     }
 }

@@ -1277,6 +1277,52 @@ namespace IronyModManager.Shared
             public const string NotClosed = Prefix + "NotClosed";
             public const string KeepOpen = Prefix + "KeepOpen";
         }
+        public static class DeletedCollections
+        {
+            public const string Prefix = "DeletedCollections.";
+            public const string Title = Prefix + "Title";
+            public const string Question = Prefix + "Question";
+            public const string Permanently = Prefix + "Permanently";
+            public const string Keep = Prefix + "Keep";
+            public const string Kept = Prefix + "Kept";
+            public const string Linked = Prefix + "Linked";
+            public const string LinkTitle = Prefix + "LinkTitle";
+            public const string LinkOne = Prefix + "LinkOne";
+            public const string LinkSeveral = Prefix + "LinkSeveral";
+            public const string LinkEffect = Prefix + "LinkEffect";
+            public const string Choose = Prefix + "Choose";
+            public const string DeletedOn = Prefix + "DeletedOn";
+            public const string Link = Prefix + "Link";
+            public const string DoNotLink = Prefix + "DoNotLink";
+            public const string Explanation = Prefix + "Explanation";
+            public const string Empty = Prefix + "Empty";
+            public const string FolderMissing = Prefix + "FolderMissing";
+            public const string FolderEarlier = Prefix + "FolderEarlier";
+            public const string FolderForeign = Prefix + "FolderForeign";
+            public const string FolderUnknown = Prefix + "FolderUnknown";
+            public const string ConfirmDelete = Prefix + "ConfirmDelete";
+            public const string ConfirmMissing = Prefix + "ConfirmMissing";
+            public const string ConfirmRemove = Prefix + "ConfirmRemove";
+            public const string PatchFolder = Prefix + "PatchFolder";
+            public const string DeleteWhenBack = Prefix + "DeleteWhenBack";
+            public const string Remove = Prefix + "Remove";
+            public const string Removed = Prefix + "Removed";
+            public const string PatchDeleted = Prefix + "PatchDeleted";
+            public const string SomeLeft = Prefix + "SomeLeft";
+            public const string FileLeft = Prefix + "FileLeft";
+            public const string Remaining = Prefix + "Remaining";
+            public const string ListChanged = Prefix + "ListChanged";
+            public const string NotFinished = Prefix + "NotFinished";
+            public const string Unreadable = Prefix + "Unreadable";
+            public const string NotRead = Prefix + "NotRead";
+            public const string ListFile = Prefix + "ListFile";
+            public const string HistoryLocked = Prefix + "HistoryLocked";
+            public const string RegistrationLeft = Prefix + "RegistrationLeft";
+            public const string KeepFirst = Prefix + "KeepFirst";
+            public const string NotLinked = Prefix + "NotLinked";
+            public const string OwnPatch = Prefix + "OwnPatch";
+            public const string KeptGone = Prefix + "KeptGone";
+        }
         public static class Messages
         {
             public const string Prefix = "Messages.";

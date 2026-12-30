@@ -382,7 +382,8 @@ public sealed partial class GameWorkspaceProfileTests
     // Apply protects the registration of the patch, so the test folder could not be removed.
     private static void Unprotect(SourceGame game)
     {
-        if (File.Exists(Registration(game, "Order"))) File.SetAttributes(Registration(game, "Order"), FileAttributes.Normal);
+        foreach (var file in new[] { "Order", "Other" }.Select(name => Registration(game, name)).Where(File.Exists))
+            File.SetAttributes(file, FileAttributes.Normal);
     }
 
     private CollectionEditResult Edit(SourceGame game, string operation)

@@ -121,7 +121,7 @@ internal sealed partial class RpcEngine
             if (request.Operation == "apply") return new FileOperation("unconfirmed");
             var (reason, detail) = ex.Cause();
             if (ex is MergeSpaceException space) return new FileOperation("space", Detail: space.Disk, Needed: space.Needed, Free: space.Free);
-            if (request.Operation == "preview" && request.Format is "merge" or "compress" or "purgeMerge")
+            if (request.Operation == "preview" && request.Format is "merge" or "compress" or "purgeMerge" or "purgeMergeKeep")
                 return new FileOperation(ex is InvalidDataException || ex is InvalidOperationException && ex.Message == "sources" ?
                     "sources" : "destination", Reason: reason, Detail: detail);
             if (request.Operation == "preview" && ex is InvalidDataException) reason ??= "format";

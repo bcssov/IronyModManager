@@ -709,11 +709,16 @@ namespace IronyModManager.Services
         public virtual void RecoverCollectionWork(string profile)
         {
             var work = new CollectionPatchWork(profile);
-            if (!work.Pending) return;
             var game = GameService.GetSelected();
+            if (!work.Pending)
+            {
+                SettleKeptPatches(game, profile);
+                return;
+            }
             if (game == null || gameStateSafetyService?.IsLocked(game) != false)
                 throw new IOException("Collection recovery requires the original game.");
             work.Recover(game, GetAll(), (id, key, path) => ExclusivePatch(game, id, key, path));
+            SettleKeptPatches(game, profile);
         }
 
         private bool ExclusivePatch(IGame game, string id, string key, string path) => IsExclusivePatch(game, id, key, path, out _);
@@ -820,7 +825,7 @@ namespace IronyModManager.Services
                 }
 
 
-                if (operation is not ("create" or "duplicate" or "rename" or "delete" or "patchOn" or "patchOff" or "patchDelete") ||
+                if (operation is not ("create" or "duplicate" or "rename" or "delete" or "deleteKeep" or "patchOn" or "patchOff" or "patchDelete") ||
                     (operation != "create" && (index < 0 || index >= catalog.Length))) return new("stale");
                 var source = operation == "create" ? null : catalog[index];
                 var newOwner = Guid.Empty;
@@ -853,7 +858,7 @@ namespace IronyModManager.Services
                 CollectionEditOutcome Refusal() => gameStateSafetyService?.IsLocked(game) != false ? new("blocked", Reason: "locked") :
                     IsExclusivePatch(game, source.CollectionId, checkedKey, location, out var shared) ? null :
                     new("blocked", Reason: shared == null ? null : "shared", Detail: shared);
-                if (operation is "duplicate" or "delete" or "patchDelete")
+                if (operation is "duplicate" or "delete" or "deleteKeep" or "patchDelete")
                 {
                     checkedKey = CollectionPatch.Leaf(source);
                     if (catalog.FirstOrDefault(row => row != source && string.Equals(CollectionPatch.Leaf(row), checkedKey,
@@ -863,10 +868,11 @@ namespace IronyModManager.Services
                     if (location != null)
                     {
                         if (Refusal() is { } refused) return refused;
-                        work.Prepare(game, source, newOwner, location, newPatch, newId ?? source.CollectionId, token,
+                        if (operation == "deleteKeep") work.CheckKeep(source, location);
+                        else work.Prepare(game, source, newOwner, location, newPatch, newId ?? source.CollectionId, token,
                             operation == "patchDelete");
                     }
-                    else if (operation == "patchDelete") return new("blocked", Reason: "gone");
+                    else if (operation is "patchDelete" or "deleteKeep") return new("blocked", Reason: "gone");
                     else if (source.OwnershipRoot != null)
                     {
                         // As in v1, a collection can be deleted or copied without its patch folder. An unavailable disk is not a deleted folder.
@@ -877,7 +883,7 @@ namespace IronyModManager.Services
                     }
                 }
 
-                if (operation == "delete") all.Remove(catalog[index]);
+                if (operation is "delete" or "deleteKeep") all.Remove(catalog[index]);
                 else if (operation == "rename") catalog[index].Name = name;
                 else if (operation is "patchOn" or "patchOff") source.PatchModEnabled = operation == "patchOn";
                 else if (operation == "patchDelete") source.OwnershipRoot = null;
@@ -899,12 +905,21 @@ namespace IronyModManager.Services
                 var next = all.Where(c => c.Game == game.Type).OrderBy(c => c.Name, comparer).ToArray();
                 token.ThrowIfCancellationRequested();
                 if (!isCurrent()) return new("stale");
-                if (checkedKey != null && work.Find(game, checkedKey) != location || work.Prepared && Refusal() != null)
+                if (checkedKey != null && work.Find(game, checkedKey) != location || (work.Prepared || operation == "deleteKeep") && Refusal() != null)
                     return new("unavailable");
                 if (operation == "patchDelete") work.CheckDeletion();
+                if (operation == "deleteKeep") work.CheckKeep(source, location);
+                if (location != null && operation is "delete" or "deleteKeep") ForgetSolverState(source.Name);
                 beginCommit();
+                // The entry counts only when no collection names the folder. A stop before the profile is saved changes nothing.
+                if (operation == "deleteKeep") KeepPatch(profile, source, location);
                 work.Publish();
                 committed = StorageProvider.SetModCollections(all);
+                if (committed && operation == "deleteKeep")
+                    return Unregister(game, checkedKey, location) is { } kept ? new("changed", next, Reason: "registered", Detail: kept) : new("changed", next);
+                // As in v1, the registration goes together with the patch.
+                if (committed && operation == "delete" && location != null)
+                    return Unregister(game, checkedKey, null) is { } file ? new("changed", next, Reason: "registered", Detail: file) : new("changed", next);
                 if (committed && operation == "patchDelete") return ForgetPatch(game, source, location, next);
                 if (committed && operation == "delete" && location == null && gameStateSafetyService?.IsLocked(game) == false &&
                     work.Forget(checkedKey, source.OwnershipId) is { } left) return new("changed", next, Reason: "left", Detail: left);

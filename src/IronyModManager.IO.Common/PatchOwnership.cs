@@ -157,6 +157,29 @@ public sealed class PatchOwnership
         if (VerifyCommitted(slot) != transaction) throw new PatchCompatibilityException();
     }
 
+    // Gives a folder with a proven owner to another one. The record is replaced as a whole, so one of both is always right.
+    public void HandOver(OwnershipSlot slot, Guid owner, Guid transaction)
+    {
+        var target = slot with { Owner = owner };
+        if (slot.Owner == owner)
+        {
+            VerifyCommitted(slot);
+            return;
+        }
+        var previous = VerifyCommitted(slot);
+        ForgetUnfinished(target);
+        var temporary = Unfinished(target);
+        Create(temporary, Record(target, transaction, false));
+        if (VerifyCommitted(slot) != previous) throw new PatchCompatibilityException();
+        File.Move(temporary, slot.OwnerPath, true);
+        if (VerifyCommitted(target) != transaction) throw new PatchCompatibilityException();
+    }
+
+    public void ForgetUnfinished(OwnershipSlot slot)
+    {
+        if (Exists(Unfinished(slot), false)) File.Delete(Unfinished(slot));
+    }
+
     // Removes only what certainly belongs to this owner and this name.
     public void Forget(OwnershipSlot slot)
     {
