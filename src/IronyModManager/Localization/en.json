@@ -1054,7 +1054,6 @@
     "ListFile": "File with the list",
     "HistoryLocked": "Irony cannot read or save the list of deleted collections, so it cannot keep the patch: {File}",
     "RegistrationLeft": "The collection is deleted, but this file stayed, so the launcher may still show the patch: {File}",
-    "KeepFirst": "Choose “Delete and keep the patch”. Then delete the patch under “Deleted collections”.",
     "NotLinked": "The patch was not linked.",
     "OwnPatch": "This collection already has its own patch.",
     "KeptGone": "The kept patch is not there any more."
@@ -1112,7 +1111,7 @@
     "MergedLink": "This folder is a link to another place.",
     "MergedPatch": "This is a patch folder.",
     "MergedShared": "The collection “{Name}” uses the same merged mod.",
-    "MergedApart": "The patch of this collection is in a different mod folder.",
+    "MergedTwice": "Both mod folders contain a folder named “{Name}”, so Irony cannot tell which one to change. Rename or move the one that does not belong to this merge.",
     "MergedUnsafe": "Irony could not confirm that this folder can be deleted safely.",
     "NothingToMerge": "This collection has no mod that Irony can merge.",
     "ModUnreadable": "Irony cannot read the files of the mod “{Name}”.",

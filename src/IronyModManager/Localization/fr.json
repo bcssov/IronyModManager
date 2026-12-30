@@ -1054,7 +1054,6 @@
     "ListFile": "Fichier de la liste",
     "HistoryLocked": "Irony ne peut pas lire ou enregistrer la liste des collections supprimées et ne peut donc pas garder le patch : {File}",
     "RegistrationLeft": "La collection est supprimée, mais ce fichier est resté. Le lanceur affiche peut-être encore le patch : {File}",
-    "KeepFirst": "Choisissez « Supprimer et garder le patch », puis supprimez le patch dans « Collections supprimées ».",
     "NotLinked": "Le patch n'a pas été lié.",
     "OwnPatch": "Cette collection a déjà son propre patch.",
     "KeptGone": "Le patch gardé n'est plus là."
@@ -1112,7 +1111,7 @@
     "MergedLink": "Ce dossier est un lien vers un autre emplacement.",
     "MergedPatch": "C'est un dossier de patch.",
     "MergedShared": "La collection « {Name} » utilise le même mod fusionné.",
-    "MergedApart": "Le patch de cette collection se trouve dans un autre dossier de mods.",
+    "MergedTwice": "Les deux dossiers de mods contiennent un dossier nommé « {Name} ». Irony ne peut donc pas savoir lequel modifier. Renommez ou déplacez celui qui n’appartient pas à ce mod fusionné.",
     "MergedUnsafe": "Irony n'a pas pu confirmer que ce dossier peut être supprimé sans risque.",
     "NothingToMerge": "Cette collection ne contient aucun mod qu’Irony puisse fusionner.",
     "ModUnreadable": "Irony ne peut pas lire les fichiers du mod « {Name} ».",

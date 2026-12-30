@@ -1054,7 +1054,6 @@
     "ListFile": "Datoteka s popisom",
     "HistoryLocked": "Irony ne može pročitati ili spremiti popis izbrisanih kolekcija, pa ne može zadržati patch: {File}",
     "RegistrationLeft": "Kolekcija je izbrisana, ali ova je datoteka ostala pa launcher možda još prikazuje patch: {File}",
-    "KeepFirst": "Odaberi „Izbriši i zadrži patch”, a zatim izbriši patch pod „Izbrisane kolekcije”.",
     "NotLinked": "Patch nije povezan.",
     "OwnPatch": "Ova kolekcija već ima svoj patch.",
     "KeptGone": "Zadržanog patcha više nema."
@@ -1112,7 +1111,7 @@
     "MergedLink": "Ova je mapa poveznica na drugo mjesto.",
     "MergedPatch": "Ovo je mapa patcha.",
     "MergedShared": "Kolekcija „{Name}” koristi isti spojeni mod.",
-    "MergedApart": "Patch ove kolekcije nalazi se u drugoj mapi s modovima.",
+    "MergedTwice": "U obje mape s modovima postoji mapa „{Name}”, pa Irony ne može znati koju treba promijeniti. Preimenuj ili premjesti onu koja ne pripada ovom spojenom modu.",
     "MergedUnsafe": "Irony nije mogao potvrditi da se ova mapa može sigurno izbrisati.",
     "NothingToMerge": "Ova kolekcija nema nijedan mod koji Irony može spojiti.",
     "ModUnreadable": "Irony ne može pročitati datoteke moda „{Name}”.",

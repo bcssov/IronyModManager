@@ -152,11 +152,6 @@ internal sealed partial class CollectionPatchWork(string profile)
         }).ToArray();
     }
 
-    /// <summary>The merged mod lies where merges are written, but the patch does not. One operation covers one folder.</summary>
-    public bool Apart(IGame game, string patch, string merged) => Roots(game).Last() is { } output &&
-        PatchCompatibility.RootId(output) != PatchCompatibility.RootId(Path.GetDirectoryName(patch)) &&
-        Directory.Exists(Path.Combine(output, merged));
-
     // Why a folder without an owner is not linked with the collection that stores its name. Null when nothing is against it.
     public (string Reason, string Detail)? Refusal(IGame game, IModCollection row, string[] found, out OwnershipSlot target, out string directory)
     {
