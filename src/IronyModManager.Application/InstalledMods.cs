@@ -283,6 +283,16 @@ public sealed partial class GameWorkspace
             }
         }
 
+        /// <summary>The finished result of a check, or nothing. Never starts one.</summary>
+        public AchievementStatus? KnownAchievement(IMod mod)
+        {
+            lock (queryLock)
+            {
+                var status = mod.IsVirtual ? mod.AchievementStatus : achievements.GetValueOrDefault(mod, mod.AchievementStatus);
+                return status is AchievementStatus.Compatible or AchievementStatus.NotCompatible ? status : null;
+            }
+        }
+
         public AchievementStatus Achievement(IMod mod, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();

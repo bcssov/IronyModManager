@@ -47,7 +47,9 @@ public sealed record CatalogPart(Guid Revision, int Offset, int Count, Collectio
 
 public sealed record MemberRow(int Position, string Descriptor, string Name, string Alias, string Version,
     string Source, string RemoteId, string InstalledId, string Availability,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Match = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Match = false,
+    // Only a known result. It is checked in the background and never while a list is read.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string Achievement = null);
 
 public sealed record CollectionPage(Guid WorkspaceId, string Stamp, string GameId, long Scan, Guid Revision,
     string Selection, CollectionInfo Active, CollectionInfo Inspected, int CatalogOffset, int Count, CollectionInfo[] Choices,
@@ -183,7 +185,8 @@ public sealed partial class GameWorkspace
             var mapping = OperationTiming.Start();
             var rows = ordered.Skip(offset).Take(complete ? ordered.Length : query.Limit).Select(o => new MemberRow(o.Position,
                 Display(o.Descriptor, 512), Display(o.Mod.Name), Display(o.Mod.NameOverride), Display(o.Mod.Version, 64),
-                o.Mod.Source.ToString(), o.Mod.RemoteId?.ToString(CultureInfo.InvariantCulture), o.Id, o.Availability, hits?.Contains(o.Position) == true)).ToArray();
+                o.Mod.Source.ToString(), o.Mod.RemoteId?.ToString(CultureInfo.InvariantCulture), o.Id, o.Availability, hits?.Contains(o.Position) == true,
+                restriction == null && dataset?.KnownAchievement(o.Mod) is { } achievement ? achievement.ToString() : null)).ToArray();
             token.ThrowIfCancellationRequested();
             OperationTiming.End("map", mapping, rows.Length);
             var nameOrder = target != null && target == library.Active && authority == "current" && restriction == null
