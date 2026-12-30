@@ -221,8 +221,13 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
                 result = await engine.InvokeAsync(work);
                 if (result is RpcEngine.Publication prepare)
                 {
-                    if (jobs.Count >= 2)
-                        throw new RpcMethodException(new(-32003, "Publication busy."));
+                    // A refusal would leave the panel without its rows until the next read.
+                    while (jobs.Count >= 2)
+                    {
+                        var free = await Task.WhenAny(jobs);
+                        jobs.Remove(free);
+                        await free;
+                    }
                     OperationTiming.End("capture", started);
                     jobs.Add(Task.Run(() => ExecuteAsync(work, null, prepare)));
                     return;
