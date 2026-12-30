@@ -1660,9 +1660,8 @@ public sealed class IpcSessionTests : EngineProcess
         Directory.Delete(log);
         File.WriteAllText(log, "text");
         Assert.Equal(log, await Logs());
-        var second = (await Call("games.list")).EnumerateArray().Single(g => g.GetProperty("name").GetString() == "HeartsofIronIV").GetProperty("id").GetString();
         context = (await Call("game.context")).GetProperty("context");
-        await Call("game.select", new { stamp = context.GetProperty("stamp"), gameId = second });
+        Assert.Equal("Changed", (await Call("game.select", new { stamp = context.GetProperty("stamp"), gameId = "HOI4" })).GetProperty("status").GetString(), true);
         Assert.Equal(other, await Logs());
         await StopIpc(ipc);
     }
