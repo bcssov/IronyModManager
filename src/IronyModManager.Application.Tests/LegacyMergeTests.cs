@@ -318,6 +318,22 @@ public sealed partial class GameWorkspaceProfileTests
     }
 
     [Fact]
+    public async Task A_mod_on_an_unreachable_share_does_not_end_the_count()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var game = await Legacy();
+        var mods = (await game.Get<IModService>().InspectCatalogAsync(game.Game, profile.FullName, false, default)).Mods.ToArray();
+        foreach (var name in new[] { "Plain", "Merged Two" })
+        {
+            var mod = mods.Single(m => m.Name == name);
+            // This computer has no such share. The saved list still calls the mod valid.
+            mod.FullPath = @"\\127.0.0.1\irony-no-such-share\" + name;
+            mod.IsValid = true;
+        }
+        Assert.Equal(1, game.Get<IModCollectionService>().CountMods(Path.Combine(game.Local, "Merged"), mods));
+    }
+
+    [Fact]
     public async Task A_mod_that_joins_the_folder_after_the_review_stops_the_deletion()
     {
         using var game = await Legacy();

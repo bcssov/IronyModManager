@@ -48,7 +48,18 @@ public partial class ModCollectionService
     public int CountMods(string folder, IEnumerable<IMod> installed)
     {
         var real = PatchCompatibility.Physical(folder);
-        return installed.Count(mod => InFolder(mod, real));
+        // The number is for the question only. A mod on a disk that is gone is not counted, and its disk is asked once.
+        var lost = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return installed.Count(mod =>
+        {
+            if (string.IsNullOrEmpty(mod.FullPath) || lost.Contains(Path.GetPathRoot(mod.FullPath) ?? string.Empty)) return false;
+            try { return InFolder(mod, real); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (Path.GetPathRoot(mod.FullPath) is { } root && !Directory.Exists(root)) lost.Add(root);
+                return false;
+            }
+        });
     }
 
     private LegacyMerge InspectLegacy(IGame game, IModCollection source, IMod[] installed)
