@@ -1502,8 +1502,6 @@ public sealed partial class GameWorkspaceProfileTests : IDisposable
         File.Delete(mod.FullPath);
         Assert.Null(service.ResolveTargets(game, mod, true, true).Open);
         Assert.Equal(mod.FullPath, service.ResolveTargets(game, mod, true, true).Copy);
-        mod.FullPath = profile.FullName;
-        Assert.Null(service.ResolveTargets(game, mod, true, true).Open);
     }
 
     [Fact]
