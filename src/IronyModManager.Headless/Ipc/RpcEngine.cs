@@ -367,7 +367,7 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
             case "mods.search.v1":
                 RequireInitialized();
                 var terms = Read<SearchTerms>(request.Parameters);
-                if (terms == null || terms.Installed?.Length > 256 || terms.Members?.Length > 256) throw InvalidParameters();
+                if (terms?.Valid != true) throw InvalidParameters();
                 try { return operations.Search.ReadOrSet(terms, work.BeginCommit); }
                 catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
                 { throw new RpcMethodException(new(-32014, "Could not save search preferences.")); }

@@ -1296,6 +1296,7 @@ namespace IronyModManager.Shared
             public const string MembershipUnknown = Prefix + "MembershipUnknown";
             public const string SearchNotSaved = Prefix + "SearchNotSaved";
             public const string SearchNotRead = Prefix + "SearchNotRead";
+            public const string ViewNotSaved = Prefix + "ViewNotSaved";
             public const string SaveWaits = Prefix + "SaveWaits";
             public const string NotChanged = Prefix + "NotChanged";
             public const string Locked = Prefix + "Locked";
@@ -1323,8 +1324,8 @@ namespace IronyModManager.Shared
             public const string NotMerged = Prefix + "NotMerged";
             public const string NotDeleted = Prefix + "NotDeleted";
             public const string MergedFolder = Prefix + "MergedFolder";
-            public const string DeleteCollectionOnly = Prefix + "DeleteCollectionOnly";
             public const string MergedCount = Prefix + "MergedCount";
+            public const string DeleteCollectionOnly = Prefix + "DeleteCollectionOnly";
             public const string MergedGone = Prefix + "MergedGone";
             public const string MergedOutside = Prefix + "MergedOutside";
             public const string MergedLink = Prefix + "MergedLink";
@@ -1383,9 +1384,9 @@ namespace IronyModManager.Shared
             public const string Title = Prefix + "Title";
             public const string Unchecked = Prefix + "Unchecked";
             public const string Missing = Prefix + "Missing";
-            public const string Unreadable = Prefix + "Unreadable";
             public const string NeverRun = Prefix + "NeverRun";
             public const string RunOnce = Prefix + "RunOnce";
+            public const string Unreadable = Prefix + "Unreadable";
             public const string NoWrite = Prefix + "NoWrite";
             public const string Why = Prefix + "Why";
             public const string Kept = Prefix + "Kept";

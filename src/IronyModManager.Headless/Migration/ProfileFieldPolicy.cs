@@ -11,7 +11,8 @@ internal sealed class ProfileFieldPolicy
     private readonly Dictionary<string, HashSet<string>> migrated = new()
     {
         ["ModCollection"] = ["Name", "Game", "Mods", "ModNames", "ModPaths", "ModIds", "IsSelected", "MergedFolderName", "PatchModEnabled"],
-        ["AppState"] = ["CollectionJumpOnPositionChange", "InstalledModsSearchTerm", "CollectionModsSearchTerm"],
+        ["AppState"] = ["CollectionJumpOnPositionChange", "InstalledModsSearchTerm", "CollectionModsSearchTerm",
+            "InstalledModsSortColumn", "InstalledModsSortMode", "CollectionModsSelectedMod"],
         ["ModAliases"] = ["Game", "DescriptorFile", "NameOverride"],
         ["GameSettings"] = ["Type", "UserDirectory", "CustomModDirectory", "ExecutableLocation", "LaunchArguments",
             "RefreshDescriptors", "CloseAppAfterGameLaunch"],

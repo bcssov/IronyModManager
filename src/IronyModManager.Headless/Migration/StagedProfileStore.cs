@@ -18,6 +18,8 @@ internal sealed class StagedProfileStore
         string expected;
         var installed = profile?.AppState?.InstalledModsSearchTerm;
         var members = profile?.AppState?.CollectionModsSearchTerm;
+        var sort = (profile?.AppState?.InstalledModsSortColumn, profile?.AppState?.InstalledModsSortMode ?? 0);
+        var selected = profile?.AppState?.CollectionModsSelectedMod;
         var jump = profile?.AppState?.CollectionJumpOnPositionChange ?? false;
         using (var host = new EngineHost(stagingPath, null, runPostStartup: false, receipt: plan?.Receipt))
         {
@@ -72,12 +74,14 @@ internal sealed class StagedProfileStore
             if (choices != null && !host.Get<ApplicationPreferences>().ConfigureOnboarding(preferences, choices.Locale, choices.Appearance))
                 throw new InvalidDataException("The selected application preferences are unsupported.");
 
-            if (jump || installed != null || members != null)
+            if (jump || installed != null || members != null || sort != default || selected != null)
             {
                 var state = storage.GetAppState();
                 state.CollectionJumpOnPositionChange = jump;
                 state.InstalledModsSearchTerm = installed;
                 state.CollectionModsSearchTerm = members;
+                (state.InstalledModsSortColumn, state.InstalledModsSortMode) = sort;
+                state.CollectionModsSelectedMod = selected;
                 if (!storage.SetAppState(state)) throw new InvalidDataException("Navigation preference rejected.");
             }
             if (profile?.WindowState is { } place)
@@ -102,6 +106,7 @@ internal sealed class StagedProfileStore
             reopened.GetGameSettings().ToArray(), reopened.GetPreferences());
         var presentation = reopened.GetAppState();
         if (presentation.InstalledModsSearchTerm != installed || presentation.CollectionModsSearchTerm != members ||
+            (presentation.InstalledModsSortColumn, presentation.InstalledModsSortMode) != sort || presentation.CollectionModsSelectedMod != selected ||
             presentation.CollectionJumpOnPositionChange != jump || !string.Equals(expected, actual, StringComparison.Ordinal))
         {
             throw new InvalidDataException("The reopened v2 profile differs from the converted data.");

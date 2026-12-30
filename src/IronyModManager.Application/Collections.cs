@@ -216,9 +216,6 @@ public sealed partial class GameWorkspace
         }
     }
 
-    private (InstalledDataset Mods, string Folder, int Count) mergedMods;
-
-    // Every path is resolved on the disk, so one list is counted once.
     public CatalogPart ReadCatalog(CatalogQuery query, DiscoveryRoot root, CancellationToken token)
     {
         if (query == null || query.WorkspaceId == Guid.Empty || query.Revision == Guid.Empty || !ValidId(query.Stamp) || query.Offset < 0 ||
@@ -233,6 +230,9 @@ public sealed partial class GameWorkspace
         }
     }
 
+    private (InstalledDataset Mods, string Folder, int Count) mergedMods;
+
+    // Every path is resolved on the disk, so one list is counted once.
     private int CountMergedMods(string folder)
     {
         if (installed == null) return 0;
