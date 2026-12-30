@@ -1384,6 +1384,8 @@ namespace IronyModManager.Shared
             public const string Unchecked = Prefix + "Unchecked";
             public const string Missing = Prefix + "Missing";
             public const string Unreadable = Prefix + "Unreadable";
+            public const string NeverRun = Prefix + "NeverRun";
+            public const string RunOnce = Prefix + "RunOnce";
             public const string NoWrite = Prefix + "NoWrite";
             public const string Why = Prefix + "Why";
             public const string Kept = Prefix + "Kept";

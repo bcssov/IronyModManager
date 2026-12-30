@@ -1117,6 +1117,8 @@
     "Unchecked": "Irony 未完成对新目录的检查。",
     "Missing": "Irony 找不到此游戏使用的一个目录。",
     "Unreadable": "Irony 无法读取此游戏使用的一个目录。",
+    "NeverRun": "Irony 找不到此游戏的数据目录。该游戏可能尚未运行过。请先运行一次游戏，然后重新启动 Irony。",
+    "RunOnce": "如果您刚刚安装了游戏或 Windows，请运行一次游戏。",
     "NoWrite": "Irony 无法写入此游戏使用的一个目录。",
     "Why": "Irony 已锁定此游戏，以免目录问题损坏您的合集。",
     "Kept": "没有删除任何内容，但您无法更改或应用合集。",

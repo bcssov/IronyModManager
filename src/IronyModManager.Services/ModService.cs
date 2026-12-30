@@ -929,9 +929,12 @@ namespace IronyModManager.Services
                     continue;
                 }
 
+                // Name the folder that is really gone. Without the data folder its mod folder cannot exist.
+                var folder = result.State == FileSystemPathState.Missing && game.HasDescriptorFiles && source == descriptorDirectory &&
+                             fileSystemStateProbe.CheckDirectory(dataDirectory).State == FileSystemPathState.Missing ? dataDirectory : result.Path;
                 LockFileSystemFailure(game, revalidationLock,
                     result.State == FileSystemPathState.Missing ? GameStateLockReason.ExpectedSourceMissing : GameStateLockReason.DiscoveryUnavailable,
-                    result.Path);
+                    folder);
                 return false;
             }
 

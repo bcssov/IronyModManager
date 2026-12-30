@@ -1118,6 +1118,8 @@
     "Unchecked": "Irony no terminó de comprobar la nueva carpeta.",
     "Missing": "Irony no encuentra una carpeta que usa este juego.",
     "Unreadable": "Irony no puede leer una carpeta que usa este juego.",
+    "NeverRun": "Irony no encuentra la carpeta de datos de este juego. Probablemente el juego aún no se ha ejecutado. Ejecuta el juego una vez y luego reinicia Irony.",
+    "RunOnce": "Si acabas de instalar el juego o Windows, ejecuta el juego una vez.",
     "NoWrite": "Irony no puede escribir en una carpeta que usa este juego.",
     "Why": "Irony ha bloqueado el juego para que un problema con una carpeta no pueda dañar tus colecciones.",
     "Kept": "No se ha eliminado nada, pero no puedes cambiar ni aplicar tus colecciones.",

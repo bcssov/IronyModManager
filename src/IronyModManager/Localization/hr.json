@@ -1118,6 +1118,8 @@
     "Unchecked": "Irony nije dovršio provjeru nove mape.",
     "Missing": "Irony ne može pronaći mapu koju ova igra koristi.",
     "Unreadable": "Irony ne može čitati mapu koju ova igra koristi.",
+    "NeverRun": "Irony ne može pronaći mapu s podacima ove igre. Igra vjerojatno još nije pokretana. Pokreni igru jednom, a zatim ponovno pokreni Irony.",
+    "RunOnce": "Ako su igra ili Windows tek instalirani, pokreni igru jednom.",
     "NoWrite": "Irony ne može pisati u mapu koju ova igra koristi.",
     "Why": "Irony je zaključao igru kako problem s mapom ne bi oštetio tvoje kolekcije.",
     "Kept": "Ništa nije izbrisano, ali ne možeš mijenjati ni primijeniti kolekcije.",
