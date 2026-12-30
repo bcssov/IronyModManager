@@ -1054,7 +1054,6 @@
     "ListFile": "Archivo de la lista",
     "HistoryLocked": "Irony no puede leer o guardar la lista de colecciones eliminadas, así que no puede conservar el parche: {File}",
     "RegistrationLeft": "La colección se ha eliminado, pero este archivo sigue ahí. Puede que el lanzador aún muestre el parche: {File}",
-    "KeepFirst": "Elige «Eliminar y conservar el parche» y después elimina el parche en «Colecciones eliminadas».",
     "NotLinked": "El parche no se ha vinculado.",
     "OwnPatch": "Esta colección ya tiene su propio parche.",
     "KeptGone": "El parche conservado ya no está."
@@ -1112,7 +1111,7 @@
     "MergedLink": "Esta carpeta es un enlace a otro lugar.",
     "MergedPatch": "Es una carpeta de parche.",
     "MergedShared": "La colección «{Name}» usa el mismo mod combinado.",
-    "MergedApart": "El parche de esta colección está en otra carpeta de mods.",
+    "MergedTwice": "Las dos carpetas de mods contienen una carpeta llamada «{Name}», por lo que Irony no puede saber cuál debe cambiar. Cambia el nombre o mueve la que no pertenece a este mod combinado.",
     "MergedUnsafe": "Irony no pudo confirmar que esta carpeta se pueda eliminar de forma segura.",
     "NothingToMerge": "Esta colección no tiene ningún mod que Irony pueda combinar.",
     "ModUnreadable": "Irony no puede leer los archivos del mod «{Name}».",

@@ -1053,7 +1053,6 @@
     "ListFile": "列表文件",
     "HistoryLocked": "Irony 无法读取或保存已删除合集的列表，因此无法保留补丁：{File}",
     "RegistrationLeft": "合集已删除，但此文件仍然存在，因此启动器可能仍会显示该补丁：{File}",
-    "KeepFirst": "请选择“删除并保留补丁”，然后在“已删除的合集”中删除补丁。",
     "NotLinked": "补丁未关联。",
     "OwnPatch": "此合集已有自己的补丁。",
     "KeptGone": "保留的补丁已不存在。"
@@ -1111,7 +1110,7 @@
     "MergedLink": "此文件夹是指向其他位置的链接。",
     "MergedPatch": "这是补丁文件夹。",
     "MergedShared": "合集“{Name}”使用同一个合并模组。",
-    "MergedApart": "此合集的补丁位于另一个模组文件夹中。",
+    "MergedTwice": "两个模组文件夹中都有名为“{Name}”的文件夹，因此 Irony 无法判断应更改哪一个。请重命名或移动不属于此合并模组的文件夹。",
     "MergedUnsafe": "Irony 无法确认可以安全删除此文件夹。",
     "NothingToMerge": "此合集中没有 Irony 可以合并的模组。",
     "ModUnreadable": "Irony 无法读取模组“{Name}”的文件。",

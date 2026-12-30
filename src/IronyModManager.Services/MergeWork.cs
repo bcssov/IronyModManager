@@ -8,6 +8,7 @@ using IronyModManager.IO.Common;
 using IronyModManager.Shared;
 using IronyModManager.IO.Common.Readers;
 using IronyModManager.Models.Common;
+using IronyModManager.Services.Common;
 
 namespace IronyModManager.Services;
 
@@ -17,8 +18,9 @@ internal sealed partial class CollectionPatchWork
     internal sealed record Artifact(string Game, string Collection, Guid Owner, PhysicalRoot Root, string Leaf,
         string Directory, string Digest, string RegistryId, Registration[] Registrations);
     internal sealed record MergePlan(string Leaf, string Registry, string RegistryId, Artifact Old,
-        bool Delete, bool DropPatch, string Stage = null, string NewFiles = null, string SavedFiles = null, Artifact Next = null);
+        bool Delete, bool DropPatch, string Stage = null, string NewFiles = null, string SavedFiles = null, Artifact Next = null, PhysicalRoot Root = null);
 
+    public string MergedFolder(ImportPlan job) => Output(job);
     public string TreeDigest(string folder,CancellationToken token) => Fingerprint(folder,token);
     private string Manifest(ImportPlan job) => Path.Combine(profile, "merged-" + job.Owner.ToString("N") + ".json");
     // Games without descriptor files have no registry. Journals and manifests written before
@@ -30,7 +32,22 @@ internal sealed partial class CollectionPatchWork
     private string Registry(ImportPlan job) => job.Merge.Registry == null ? null : Path.Combine(job.Root.Data,job.Merge.Registry);
     private string Registrations(ImportPlan job,bool saved) => job.Merge.Registry == null ? null : Path.Combine(Registry(job),
         ".irony-stage-" + job.ImportToken.ToString("N") + (saved ? "-prior" : "-new"));
-    private string Output(ImportPlan job) => Path.Combine(job.Root.Path,job.Merge.Leaf);
+    // Null in the plan means the folder of the patch, as in every journal before the two could differ.
+    private PhysicalRoot MergeRoot(ImportPlan job) => job.Merge.Root ?? job.Root;
+    private string Output(ImportPlan job) => Path.Combine(MergeRoot(job).Path,job.Merge.Leaf);
+    // Beside the merged mod, because a move must stay on one disk.
+    private string MergeTemporary(ImportPlan job,string suffix) => Path.Combine(MergeRoot(job).Path,Path.GetFileName(Temporary(job,suffix)));
+
+    /// <summary>As in v1, an existing merged mod keeps its folder, found first in the data folder of the game. A new one goes to the custom folder.</summary>
+    public PhysicalRoot FindMergeRoot(ImportPlan job,string leaf)
+    {
+        CheckLeaf(leaf);
+        // Without a mod folder there is one planned place for everything.
+        if (job.Root.Id == null) return job.Root;
+        var root = locked.FirstOrDefault(r => Exists(Path.Combine(r.Path,leaf),true)) ?? locked[^1];
+        return root.Id == job.Root.Id ? job.Root : root;
+    }
+
     private void CheckLeaf(string leaf)
     {
         if (string.IsNullOrWhiteSpace(leaf) || leaf is "." or ".." || leaf.Length > 255 || leaf.EndsWith('.') ||
@@ -53,7 +70,7 @@ internal sealed partial class CollectionPatchWork
 
     private void VerifyArtifact(ImportPlan job,Artifact item,string registry,string registryId)
     {
-        if (item.Game != job.Game || item.Collection != job.Id || item.Owner != job.Owner || item.Root != job.Root ||
+        if (item.Game != job.Game || item.Collection != job.Id || item.Owner != job.Owner || item.Root != MergeRoot(job) ||
             item.Leaf != job.Merge.Leaf || item.RegistryId != registryId || (registry == null) != (registryId == null) ||
             registry == null && item.Registrations.Length != 0 ||
             registry != null && item.Registrations.Length == 0 && !job.Merge.Delete || item.Registrations.Length > 50000)
@@ -67,7 +84,7 @@ internal sealed partial class CollectionPatchWork
     }
 
     public ImportPlan InspectMerge(IGame game, ImportPlan job, IModCollection model, string leaf,
-        string[] descriptors,bool delete,bool dropPatch,CancellationToken token,string[] legacy = null)
+        string[] descriptors,bool delete,bool dropPatch,CancellationToken token,string[] legacy = null,string shown = null)
     {
         CheckLeaf(leaf);
         var registry = game.HasDescriptorFiles ? "mod" : null;
@@ -75,7 +92,11 @@ internal sealed partial class CollectionPatchWork
         var directory = registry == null ? null : Path.Combine(job.Root.Data,registry);
         var guard = new PatchCompatibility();
         if (directory != null) guard.VerifyDescriptorSource(directory);
-        var plan = new MergePlan(leaf,registry,directory == null ? null : PatchCompatibility.RootId(directory),null,delete,dropPatch);
+        var place = FindMergeRoot(job,leaf);
+        // The folder without a record is the one that the user saw.
+        if (shown != null && PatchCompatibility.RootId(shown) != place.Id) throw new IOException();
+        var plan = new MergePlan(leaf,registry,directory == null ? null : PatchCompatibility.RootId(directory),null,delete,dropPatch,
+            Root: place == job.Root ? null : place);
         job = job with { Merge = plan };
         var location = Output(job);
         var receipt = Manifest(job);
@@ -83,7 +104,9 @@ internal sealed partial class CollectionPatchWork
             || string.Equals(Path.GetFullPath(profile),location,StringComparison.OrdinalIgnoreCase)) throw new IOException();
         foreach (var root in locked.DistinctBy(x=>x.Id))
         {
-            PatchOwnership.CheckRootName(root.Path,leaf,root.Id != job.Root.Id);
+            // Irony never guesses which of two folders belongs to the collection.
+            if (root.Id != place.Id && Exists(Path.Combine(root.Path,leaf),true)) throw new PatchCompatibilityException().Because("twice",leaf);
+            PatchOwnership.CheckRootName(root.Path,leaf,root.Id != place.Id);
             PatchOwnership.CheckName(Path.Combine(root.Path,PatchCompatibility.OwnershipDirectory),leaf,true);
         }
         var previous = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -122,7 +145,7 @@ internal sealed partial class CollectionPatchWork
             }
             foreach (var file in legacy)
                 if (!previous.Add(file)) throw new IOException();
-            plan = plan with { Old = new(job.Game,job.Id,job.Owner,job.Root,leaf,PatchCompatibility.DirectoryId(location),
+            plan = plan with { Old = new(job.Game,job.Id,job.Owner,place,leaf,PatchCompatibility.DirectoryId(location),
                 Fingerprint(location,token),plan.RegistryId,[.. legacy.Select(file => Observe(directory,file))]) };
             VerifyArtifact(job with { Merge = plan },plan.Old);
         }
@@ -152,7 +175,7 @@ internal sealed partial class CollectionPatchWork
         if (!Exists(location,true) || old.Owner != job.Owner || old.Leaf != job.Merge.Leaf) throw new PatchMismatchException();
         return old with
         {
-            Root = job.Root, Directory = PatchCompatibility.DirectoryId(location),
+            Root = MergeRoot(job), Directory = PatchCompatibility.DirectoryId(location),
             RegistryId = directory == null || old.RegistryId == null ? old.RegistryId : job.Merge.RegistryId,
             Registrations = directory == null ? old.Registrations : [.. old.Registrations.Select(item =>
             {
@@ -172,8 +195,10 @@ internal sealed partial class CollectionPatchWork
             Directory.CreateDirectory(path);
             return PatchCompatibility.DirectoryId(path);
         }
+        if (!locked.Contains(MergeRoot(job))) throw new IOException();
+        MergeRoot(job).Verify();
         return job with { Merge = job.Merge with {
-            Stage = job.Merge.Delete ? null : Create(Temporary(job,"-payload")),
+            Stage = job.Merge.Delete ? null : Create(MergeTemporary(job,"-payload")),
             NewFiles = job.Merge.Registry == null ? null : Create(Registrations(job,false)),
             SavedFiles = job.Merge.Registry == null ? null : Create(Registrations(job,true)) } };
     }
@@ -181,13 +206,13 @@ internal sealed partial class CollectionPatchWork
     public void GenerateMerge(Action<string,string> generate,string[] names,CancellationToken token)
     {
         var job = pendingImport;
-        var folder = Temporary(job,"-payload");
+        var folder = MergeTemporary(job,"-payload");
         var files = Registrations(job,false);
         VerifyFolder(folder,job.Merge.Stage);
         if (files != null) VerifyFolder(files,job.Merge.NewFiles);
         generate(folder,files);
         CheckTree(folder,token);
-        var next = new Artifact(job.Game,job.Id,job.Owner,job.Root,job.Merge.Leaf,job.Merge.Stage,
+        var next = new Artifact(job.Game,job.Id,job.Owner,MergeRoot(job),job.Merge.Leaf,job.Merge.Stage,
             Fingerprint(folder,token),job.Merge.RegistryId,names.Select(n => Observe(files,n)).ToArray());
         VerifyArtifact(job,next);
         job = job with { Merge = job.Merge with { Next = next } };
@@ -208,6 +233,7 @@ internal sealed partial class CollectionPatchWork
     {
         var plan = job.Merge;
         var registry = Registry(job);
+        MergeRoot(job).Verify();
         if (registry != null)
         {
             VerifyRegistry(registry,plan.RegistryId);
@@ -218,13 +244,13 @@ internal sealed partial class CollectionPatchWork
         {
             VerifyFolder(Output(job),plan.Old.Directory);
             foreach (var item in plan.Old.Registrations) MoveRegistration(item,registry,Registrations(job,true));
-            Directory.Move(Output(job),Temporary(job,"-old"));
-            if (Fingerprint(Temporary(job,"-old"),CancellationToken.None) != plan.Old.Digest)
+            Directory.Move(Output(job),MergeTemporary(job,"-old"));
+            if (Fingerprint(MergeTemporary(job,"-old"),CancellationToken.None) != plan.Old.Digest)
                 throw new IOException("Merged output changed.");
         }
         if (plan.Delete) return;
-        VerifyFolder(Temporary(job,"-payload"),plan.Stage);
-        Directory.Move(Temporary(job,"-payload"),Output(job));
+        VerifyFolder(MergeTemporary(job,"-payload"),plan.Stage);
+        Directory.Move(MergeTemporary(job,"-payload"),Output(job));
         VerifyFolder(Output(job),plan.Stage);
         foreach (var item in plan.Next.Registrations) MoveRegistration(item,Registrations(job,false),registry);
     }
@@ -233,14 +259,15 @@ internal sealed partial class CollectionPatchWork
     {
         var plan = job.Merge;
         CheckLeaf(plan.Leaf);
+        MergeRoot(job).Verify();
         if (plan.Registry is not (null or "mod" or "irony-mod")) throw new IOException();
         var registry = Registry(job);
         if (registry != null) VerifyRegistry(registry,plan.RegistryId);
         var saved = Registrations(job,true);
         var created = Registrations(job,false);
         var live = Output(job);
-        var previous = Temporary(job,"-old");
-        var stage = Temporary(job,"-payload");
+        var previous = MergeTemporary(job,"-old");
+        var stage = MergeTemporary(job,"-payload");
         if (plan.Old != null) VerifyArtifact(job,plan.Old);
         if (plan.Next != null) VerifyArtifact(job,plan.Next);
         if (saved != null && Exists(saved,true)) VerifyFolder(saved,plan.SavedFiles);

@@ -134,13 +134,11 @@ public partial class ModCollectionService
             new KeptPatchStore(profile).Read();
             previousPatch = null;
         }
-        if (delete && !legacy && previousPatch != null && work.Apart(game,previousPatch,leaf)) throw new IOException().Because("apart");
         var copyPatch = compress && patch != null;
-        var physical = work.InspectImport(game,row,copyPatch || previousPatch != null,false,Guid.NewGuid(),token,inherited?.Root);
-        var root = physical.Root.Path;
-        if (physical.Key != null && !IsExclusivePatch(game,row.CollectionId,physical.Key,Path.Combine(root,physical.Key),out var shared))
+        var physical = work.InspectImport(game,row,copyPatch || previousPatch != null,false,Guid.NewGuid(),token);
+        if (physical.Key != null && !IsExclusivePatch(game,row.CollectionId,physical.Key,Path.Combine(physical.Root.Path,physical.Key),out var shared))
             throw shared == null ? new IOException() : new IOException().Because("shared",shared);
-        var folder = Path.Combine(root,leaf);
+        var folder = Path.Combine(work.FindMergeRoot(physical,leaf).Path,leaf);
         // For games without descriptor files this is only the prefix of the member key.
         var registry = game.HasDescriptorFiles ? "mod" : Shared.Constants.JsonModDirectory;
         var ext = registry == "mod" ? ".mod" : ".json";
@@ -261,7 +259,7 @@ public partial class ModCollectionService
             if (patch != null)
             {
                 names[source.PatchDirectoryName] = row.PatchDirectoryName;
-                names[patch.Replace('\\','/')] = Path.Combine(root,row.PatchDirectoryName).Replace('\\','/');
+                names[patch.Replace('\\','/')] = Path.Combine(physical.Root.Path,row.PatchDirectoryName).Replace('\\','/');
             }
         }
         else if (!delete)
@@ -279,7 +277,7 @@ public partial class ModCollectionService
             if (patch != null) inputs.Add(new(patch,true,null,null,[]));
         }
         physical = work.InspectMerge(game,physical,row,leaf,game.HasDescriptorFiles ? products.Select(p=>p.File).ToArray() : [],
-            delete,previousPatch != null && !copyPatch,token,inherited?.Files);
+            delete,previousPatch != null && !copyPatch,token,inherited?.Files,inherited?.Root);
         var oldFiles = physical.Merge.Old?.Registrations.Select(r=>registry+"/"+r.File).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
         var output = PatchCompatibility.Physical(folder);
         bool Overlap(string path)
@@ -352,8 +350,8 @@ public partial class ModCollectionService
                     var now = InspectLegacy(game,old,proof.Installed);
                     if (now.Root != inherited.Root || now.Leaf != inherited.Leaf || !now.Files.SequenceEqual(inherited.Files)) return false;
                 }
-                var physical = work.InspectImport(game,row,job.Key!=null,false,job.ImportToken,token,inherited?.Root);
-                var actual = work.InspectMerge(game,physical,old ?? row,plan.Leaf,files,plan.Delete,plan.DropPatch,token,inherited?.Files);
+                var physical = work.InspectImport(game,row,job.Key!=null,false,job.ImportToken,token);
+                var actual = work.InspectMerge(game,physical,old ?? row,plan.Leaf,files,plan.Delete,plan.DropPatch,token,inherited?.Files,inherited?.Root);
                 return JsonSerializer.Serialize(actual) == JsonSerializer.Serialize(job) &&
                     (job.Key==null || ExclusivePatch(game,row.CollectionId,job.Key,Path.Combine(job.Root.Path,job.Key))) &&
                     (proof.Patch==null || SourcePatch(game,proof.Source,out _)==proof.Patch) &&
@@ -396,7 +394,7 @@ public partial class ModCollectionService
                 });
                 phase("reading");
                 if (!Valid() || !work.StillReviewed(token) ||
-                    plan.Old != null && work.TreeDigest(Path.Combine(job.Root.Path,plan.Leaf),token) != plan.Old.Digest ||
+                    plan.Old != null && work.TreeDigest(work.MergedFolder(job),token) != plan.Old.Digest ||
                     proof.PatchProof!=null && work.TreeDigest(proof.Patch,token)!=proof.PatchProof ||
                     ((IMergePayload)Files).Generate(proof.Inputs,game.GameFolders.ToArray(),null,token)!=proof.Evidence)
                     return new("stale");

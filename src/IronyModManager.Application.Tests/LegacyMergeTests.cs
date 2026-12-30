@@ -431,7 +431,7 @@ public sealed partial class GameWorkspaceProfileTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task The_patch_goes_with_the_merged_mod_only_from_the_same_folder(bool custom)
+    public async Task The_patch_goes_with_the_merged_mod_from_each_folder(bool custom)
     {
         using var moved = new MovedGame(this, custom: custom);
         var game = moved.Game;
@@ -442,17 +442,10 @@ public sealed partial class GameWorkspaceProfileTests
         moved.Start();
         await game.Healthy();
         var patch = moved.Patch;
-        if (custom)
-        {
-            Assert.Equal(("apart", null), ReviewLegacy(game));
-            Assert.True(Directory.Exists(Path.Combine(game.Custom, "Merged")));
-            Assert.True(Directory.Exists(patch));
-            return;
-        }
         Assert.Equal("preview", ReviewMerge(game, "purgeMerge").Status);
         Assert.Equal("changed", (await ApplyReviewed(game)).Status);
         Assert.False(Directory.Exists(patch));
-        Assert.False(Directory.Exists(Path.Combine(game.Local, "Merged")));
+        Assert.False(Directory.Exists(Path.Combine(custom ? game.Custom : game.Local, "Merged")));
         Assert.Empty(game.Storage.GetModCollections());
     }
 }

@@ -613,33 +613,6 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.True(Directory.Exists(PatchFolder(game, "Other")));
     }
 
-    // The link brings a patch from the data folder to a merge in the custom folder.
-    [Fact]
-    public async Task A_merge_with_its_patch_in_another_folder_says_why_it_stays()
-    {
-        using var game = await Patched();
-        Assert.Equal("changed", Lifecycle(game, "deleteKeep").Status);
-        await game.Healthy();
-        Open(game, "Other");
-        Assert.Equal("preview", ReviewMerge(game).Status);
-        Assert.Equal("changed", (await ApplyReviewed(game)).Status);
-        await game.Healthy();
-        Assert.Equal("changed", Lifecycle(game, "rename", "Order").Status);
-        Assert.Equal("changed", Lifecycle(game, "linkKept", kept: History(game).Single().Id).Status);
-        await game.Healthy();
-        var merged = Path.Combine(game.Custom, Row(game, "Order").MergedFolderName);
-        Assert.Equal(("apart", null), Record.Exception(() => ReviewMerge(game, "purgeMerge")).Cause());
-        Assert.True(Directory.Exists(merged));
-        Assert.True(Directory.Exists(PatchFolder(game, "Order")));
-        // The way that the message names.
-        Assert.Equal("preview", ReviewMerge(game, "purgeMergeKeep").Status);
-        Assert.Equal("changed", (await ApplyReviewed(game)).Status);
-        Assert.False(Directory.Exists(merged));
-        await game.Healthy();
-        Assert.Equal("changed", Purge(game, History(game).Single()).Status);
-        Assert.False(Directory.Exists(PatchFolder(game, "Order")));
-    }
-
     // A merge goes away with its patch, but another program holds the file that shows the patch to the launcher.
     [Theory]
     [InlineData(false)]

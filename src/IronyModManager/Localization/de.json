@@ -1054,7 +1054,6 @@
     "ListFile": "Datei mit der Liste",
     "HistoryLocked": "Irony kann die Liste der gelöschten Sammlungen nicht lesen oder speichern und den Patch deshalb nicht behalten: {File}",
     "RegistrationLeft": "Die Sammlung wurde gelöscht, aber diese Datei ist noch vorhanden. Der Launcher zeigt den Patch deshalb möglicherweise weiter an: {File}",
-    "KeepFirst": "Wähle „Löschen und Patch behalten“. Lösche den Patch danach unter „Gelöschte Sammlungen“.",
     "NotLinked": "Der Patch wurde nicht verknüpft.",
     "OwnPatch": "Diese Sammlung hat bereits einen eigenen Patch.",
     "KeptGone": "Der behaltene Patch ist nicht mehr vorhanden."
@@ -1112,7 +1111,7 @@
     "MergedLink": "Dieser Ordner ist eine Verknüpfung zu einem anderen Ort.",
     "MergedPatch": "Dies ist ein Patch-Ordner.",
     "MergedShared": "Die Sammlung „{Name}“ verwendet dieselbe zusammengeführte Mod.",
-    "MergedApart": "Der Patch dieser Sammlung liegt in einem anderen Mod-Ordner.",
+    "MergedTwice": "In beiden Mod-Ordnern gibt es einen Ordner namens „{Name}“. Irony kann deshalb nicht erkennen, welcher geändert werden soll. Benenne den Ordner um, der nicht zu dieser zusammengeführten Mod gehört, oder verschiebe ihn.",
     "MergedUnsafe": "Irony konnte nicht bestätigen, dass dieser Ordner sicher gelöscht werden kann.",
     "NothingToMerge": "Diese Sammlung enthält keine Mod, die Irony zusammenführen kann.",
     "ModUnreadable": "Irony kann die Dateien der Mod „{Name}“ nicht lesen.",

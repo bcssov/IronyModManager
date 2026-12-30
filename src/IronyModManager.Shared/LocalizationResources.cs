@@ -1318,7 +1318,6 @@ namespace IronyModManager.Shared
             public const string ListFile = Prefix + "ListFile";
             public const string HistoryLocked = Prefix + "HistoryLocked";
             public const string RegistrationLeft = Prefix + "RegistrationLeft";
-            public const string KeepFirst = Prefix + "KeepFirst";
             public const string NotLinked = Prefix + "NotLinked";
             public const string OwnPatch = Prefix + "OwnPatch";
             public const string KeptGone = Prefix + "KeptGone";
@@ -1378,7 +1377,7 @@ namespace IronyModManager.Shared
             public const string MergedLink = Prefix + "MergedLink";
             public const string MergedPatch = Prefix + "MergedPatch";
             public const string MergedShared = Prefix + "MergedShared";
-            public const string MergedApart = Prefix + "MergedApart";
+            public const string MergedTwice = Prefix + "MergedTwice";
             public const string MergedUnsafe = Prefix + "MergedUnsafe";
             public const string NothingToMerge = Prefix + "NothingToMerge";
             public const string ModUnreadable = Prefix + "ModUnreadable";
