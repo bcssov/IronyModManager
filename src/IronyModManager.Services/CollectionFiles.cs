@@ -66,13 +66,14 @@ public partial class ModCollectionService : ICollectionFileService
         var guards = targets.Select(t => t with { Leaf = null }).ToList();
         if (whole) guards.AddRange(GetDescriptorPatchTargets(game, members.Where(m => !m.IsVirtual)));
         using var held = guards.Count == 0 ? null : new PatchCompatibility().Acquire([.. guards]);
-        var folder = patch ? ResolveExportSource(game, model, targets) : null;
+        string absent = null;
+        var folder = patch ? ResolveExportSource(game, model, targets, out absent) : null;
         Files.Write(target, order, folder, sources.Values, token);
-        if (patch && folder != ResolveExportSource(game, model, targets)) throw new IOException();
+        if (patch && folder != ResolveExportSource(game, model, targets, out _)) throw new IOException();
         return new(format, model.Name, game.Type, game.Type, model.Name, output.Count, whole ? output.Count - skipped.Count : members.Count(m => !m.IsVirtual),
             whole ? skipped.Count : members.Count(m => m.IsVirtual), 0, 0, model.PatchModEnabled, folder != null, 0, sources.Count, 0,
             false, false, true, members.Length - output.Count,
-            Skipped: whole ? skipped.Take(32).Select(n => n.Length > 256 ? n[..256] : n).ToArray() : null);
+            Skipped: whole ? skipped.Take(32).Select(n => n.Length > 256 ? n[..256] : n).ToArray() : null, PatchMissing: absent);
     }
 
     // As in v1, a format is offered only where the game or its launcher can use it.

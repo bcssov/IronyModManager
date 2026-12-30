@@ -8,7 +8,9 @@ namespace IronyModManager.Services.Common;
 
 public sealed record FileReview(string Format, string SourceName, string SourceGame, string Game, string Name,
     int Members, int Resolved, int Missing, int Ambiguous, int Repeated, bool Enabled, bool Patch,
-    long PatchBytes, int Bundles, long ModBytes, bool Replace, bool ReplacePatch, bool Compatible, int Omitted = 0, string Artifact = null, int PreviousDescriptors = 0, string[] Skipped = null, string[] Outputs = null);
+    long PatchBytes, int Bundles, long ModBytes, bool Replace, bool ReplacePatch, bool Compatible, int Omitted = 0, string Artifact = null, int PreviousDescriptors = 0, string[] Skipped = null, string[] Outputs = null,
+    // The collection had a patch, but the result has none: "gone", or "earlier" when its mod folder is not used any more.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string PatchMissing = null);
 
 // A file of another game names the game that it belongs to, when Irony knows it.
 public sealed record FileProposal(FileReview Review, object Authority, string Bundle, string[] Assets, string Target = null);

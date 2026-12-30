@@ -74,8 +74,8 @@ public partial class ModCollectionService
         return new(Path.GetFileName(mod.DescriptorFile),Write(false),Write(true));
     }
 
-    private string SourcePatch(IGame game,IModCollection source) =>
-        ResolveExportSource(game,source,GetPatchTargets(game,true,false,GetPatchModDirectory(game,source)));
+    private string SourcePatch(IGame game,IModCollection source,out string absent) =>
+        ResolveExportSource(game,source,GetPatchTargets(game,true,false,GetPatchModDirectory(game,source)),out absent);
 
     public FileProposal ReviewMerge(IGame game,string mode,string prefix,string modPrefix,IModCollection source,
         IMod[] members,IModCollection[] rows,IMod[] installed,string profile,Action<string> phase,CancellationToken token)
@@ -116,8 +116,12 @@ public partial class ModCollectionService
         var products = new List<Product>();
         var slots = new List<StoredMember>();
         var names = new Dictionary<string,string>(StringComparer.Ordinal);
-        var patch = !delete && (compress || source.PatchModEnabled) ? SourcePatch(game,source) : null;
-        var previousPatch = old == null ? null : SourcePatch(game,old);
+        string absent = null;
+        var patch = !delete && (compress || source.PatchModEnabled) ? SourcePatch(game,source,out absent) : null;
+        string lost = null;
+        var previousPatch = old == null ? null : SourcePatch(game,old,out lost);
+        // The patch of the replaced collection is deleted with it, so it must not lie in a folder that is not used any more.
+        if (lost == "earlier") throw new PatchMismatchException();
         var copyPatch = compress && patch != null;
         var physical = work.InspectImport(game,row,copyPatch || previousPatch != null,false,Guid.NewGuid(),token,inherited?.Root);
         var root = physical.Root.Path;
@@ -300,7 +304,7 @@ public partial class ModCollectionService
             evidence.Bytes,old!=null,previousPatch!=null,true,delete?0:members.Length-sources.Count,leaf,
             game.HasDescriptorFiles ? oldFiles.Count : physical.Merge.Old == null ? 0 : 1,
             delete ? [] : members.Where(x=>x.IsVirtual).Take(32).Select(x=>x.Name is {Length:>256} n ? n[..256] : x.Name ?? x.DescriptorFile ?? "—").ToArray(),
-            (!game.HasDescriptorFiles ? [leaf] : delete ? oldFiles : products.Select(p=>registry+"/"+p.File)).Take(32).ToArray());
+            (!game.HasDescriptorFiles ? [leaf] : delete ? oldFiles : products.Select(p=>registry+"/"+p.File)).Take(32).ToArray(),absent);
         return new(review,new MergeOffer(source,row,physical,inputs.ToArray(),products.ToArray(),evidence,patch,patchProof,names,templates,inherited,installed),null,[]);
     }
 
@@ -339,7 +343,7 @@ public partial class ModCollectionService
                 var actual = work.InspectMerge(game,physical,old ?? row,plan.Leaf,files,plan.Delete,plan.DropPatch,token,inherited?.Files);
                 return JsonSerializer.Serialize(actual) == JsonSerializer.Serialize(job) &&
                     (job.Key==null || ExclusivePatch(game,row.CollectionId,job.Key,Path.Combine(job.Root.Path,job.Key))) &&
-                    (proof.Patch==null || SourcePatch(game,proof.Source)==proof.Patch) &&
+                    (proof.Patch==null || SourcePatch(game,proof.Source,out _)==proof.Patch) &&
                     (proof.PatchProof==null || work.TreeDigest(proof.Patch,token)==proof.PatchProof);
             }
             if (!Reviewed()) return new("stale");

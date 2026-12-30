@@ -206,8 +206,12 @@ internal sealed partial class CollectionPatchWork(string profile)
 
     // A deleted patch folder is only certain when the folder that would hold it can be read.
     // Unreadable roots already failed when the lock was taken.
-    public bool RootReadable(IGame game, string stored) => locked.Any(r => r.Id == stored ||
-        r.Path == Path.Combine(Path.TrimEndingDirectorySeparator(Path.GetFullPath(game.UserDirectory)), Shared.Constants.ModDirectory));
+    public bool RootReadable(IGame game, string stored, out bool known)
+    {
+        known = locked.Any(r => r.Id == stored);
+        return known || locked.Any(r =>
+            r.Path == Path.Combine(Path.TrimEndingDirectorySeparator(Path.GetFullPath(game.UserDirectory)), Shared.Constants.ModDirectory));
+    }
 
     public void Prepare(IGame game, IModCollection model, Guid newOwner, string source, string destinationKey, string id, CancellationToken token, bool keep = false)
     {

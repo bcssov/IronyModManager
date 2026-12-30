@@ -52,7 +52,20 @@ public partial class ModCollectionService
             if (answers.Any(a => a.Root != null) && !StorageProvider.SetModCollections(all)) throw new IOException("Collections not saved.");
             return answers;
 
+            // One folder that cannot be read does not stop the others.
             ReturnedPatch Check(IModCollection row, out OwnershipSlot target, out string directory)
+            {
+                try { return Inspect(row, out target, out directory); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    target = null;
+                    directory = null;
+                    var (reason, detail) = ex.Cause();
+                    return new(row.CollectionId, row.Name, null, reason ?? "unchecked", detail);
+                }
+            }
+
+            ReturnedPatch Inspect(IModCollection row, out OwnershipSlot target, out string directory)
             {
                 target = null;
                 directory = null;

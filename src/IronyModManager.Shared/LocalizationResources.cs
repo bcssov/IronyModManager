@@ -1396,6 +1396,9 @@ namespace IronyModManager.Shared
             public const string PatchOtherName = Prefix + "PatchOtherName";
             public const string PatchLinks = Prefix + "PatchLinks";
             public const string RecordLeft = Prefix + "RecordLeft";
+            public const string PatchNotUsed = Prefix + "PatchNotUsed";
+            public const string NoPatchGone = Prefix + "NoPatchGone";
+            public const string NoPatchEarlier = Prefix + "NoPatchEarlier";
             public const string PatchLeft = Prefix + "PatchLeft";
             public const string FolderLeft = Prefix + "FolderLeft";
             public const string FileNotOpened = Prefix + "FileNotOpened";

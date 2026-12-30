@@ -234,18 +234,20 @@ namespace IronyModManager.Services
                 protectedPaths.AddRange(GetDescriptorPatchTargets(game, parameters.ExportMods));
             }
             using var compatibility = new PatchCompatibility().Acquire([.. protectedPaths]);
-            if (!exportOrderOnly) parameters.ModDirectory = ResolveExportSource(game, modCollection, sources);
+            if (!exportOrderOnly) parameters.ModDirectory = ResolveExportSource(game, modCollection, sources, out _);
             // Privacy
             collection.ModPaths = null;
             return await modCollectionExporter.ExportAsync(parameters);
         }
 
-        private string ResolveExportSource(IGame game, IModCollection model, IReadOnlyCollection<PatchTarget> targets)
+        private string ResolveExportSource(IGame game, IModCollection model, IReadOnlyCollection<PatchTarget> targets, out string absent)
         {
             // The marker is deliberately invisible to ModDirectoryExists. Resolve even
             // an empty patch from its stored physical binding under the whole lease.
             string verified = null;
             var missing = false;
+            // Why the result has no patch although the collection had one: "gone", or "earlier" when its mod folder is not used any more.
+            absent = model.OwnershipRoot == null ? null : "earlier";
             var ownership = new PatchOwnership();
             foreach (var target in targets)
             {
@@ -254,6 +256,7 @@ namespace IronyModManager.Services
                     target.Root, PatchCompatibility.RootId(target.Root));
                 var slot = new OwnershipSlot(root, target.Leaf, model.OwnershipId, null);
                 // As in v1, a collection whose patch folder is gone is exported without it. The folder that would hold it was read.
+                if (model.OwnershipRoot == root.Id) absent = "gone";
                 missing |= model.OwnershipRoot == root.Id || target.Root == Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory);
                 if (model.OwnershipRoot == root.Id && !PatchOwnership.Exists(slot.Patch, true)) continue;
                 if (model.OwnershipRoot != root.Id)
@@ -271,6 +274,7 @@ namespace IronyModManager.Services
             }
 
             if (model.OwnershipRoot != null && verified == null && !missing) throw new PatchMismatchException();
+            if (verified != null) absent = null;
             return verified;
         }
 
@@ -835,6 +839,7 @@ namespace IronyModManager.Services
 
                 string checkedKey = null;
                 string location = null;
+                string absent = null;
                 if (operation is "patchOn" or "patchOff" or "patchDelete")
                 {
                     // As in v1, these exist only while the patch of the open collection exists.
@@ -866,7 +871,9 @@ namespace IronyModManager.Services
                     {
                         // As in v1, a collection can be deleted or copied without its patch folder. An unavailable disk is not a deleted folder.
                         if (gameStateSafetyService?.IsLocked(game) != false) return new("blocked", Reason: "locked");
-                        if (!work.RootReadable(game, source.OwnershipRoot)) return new("mismatch");
+                        if (!work.RootReadable(game, source.OwnershipRoot, out var known)) return new("mismatch");
+                        // The copy has no patch, and the user has to know it.
+                        if (operation == "duplicate") absent = known ? "gone" : "earlier";
                     }
                 }
 
@@ -901,7 +908,7 @@ namespace IronyModManager.Services
                 if (committed && operation == "patchDelete") return ForgetPatch(game, source, location, next);
                 if (committed && operation == "delete" && location == null && gameStateSafetyService?.IsLocked(game) == false &&
                     work.Forget(checkedKey, source.OwnershipId) is { } left) return new("changed", next, Reason: "left", Detail: left);
-                return committed ? new("changed", next, newId) : new("stale");
+                return committed ? new("changed", next, newId, Reason: absent) : new("stale");
             }
         }
 
