@@ -127,6 +127,7 @@ public sealed partial class GameWorkspace
             () => Context(root, out _).Stamp == command.Stamp && library?.Revision == command.Revision,
             beginCommit, token);
         recoveryRequired = result.RecoveryRequired;
+        patchAnswer = null;
         if (result.Rows == null) return new(command, result.Status, Reason: result.Reason, Detail: result.Detail);
 
         projection = null;

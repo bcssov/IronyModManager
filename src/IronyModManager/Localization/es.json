@@ -1127,7 +1127,9 @@
     "PatchLeft": "El parche está eliminado, pero quedó este archivo: {File}. Irony intentará eliminarlo de nuevo cuando apliques la colección.",
     "FolderLeft": "Quedó esta carpeta: {Folder}",
     "FileNotOpened": "No se pudo abrir el archivo: {Path}",
-    "LogGone": "Este registro ya no existe."
+    "LogGone": "Este registro ya no existe.",
+    "PatchKept": "El parche no se eliminó. Todos sus archivos siguen ahí.",
+    "LogUnchecked": "Irony no pudo comprobar el registro en este momento porque su motor no respondió."
   },
   "Lock": {
     "Title": "Este juego está bloqueado",

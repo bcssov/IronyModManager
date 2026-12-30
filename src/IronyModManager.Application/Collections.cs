@@ -69,6 +69,16 @@ public sealed partial class GameWorkspace
     private Library library;
     private Projection projection;
     private sealed record Entry(CollectionInfo Info, IModCollection Model);
+    // A folder on a disk that does not answer can take long to look for, and every page needs the answer.
+    // A new scan or a changed collection asks again.
+    private (Guid Revision, long Scan, bool Exists)? patchAnswer;
+    private bool HasPatch(IGame game, IModCollection row, long scan)
+    {
+        if (patchAnswer is not { } known || known.Revision != library.Revision || known.Scan != scan)
+            patchAnswer = known = (library.Revision, scan, collections.PatchExists(game, row));
+        return known.Exists;
+    }
+
     private sealed record Library(Guid Revision, string Stamp, DiscoveryRoot Root, Entry[] Entries, Entry Active, string Selection);
     private sealed record Occurrence(int Position, string Descriptor, IMod Mod, string Id, string Availability);
 
@@ -215,7 +225,7 @@ public sealed partial class GameWorkspace
             projection.Rows.Any(r=>!r.Mod.IsVirtual) ? (int)game.SupportedMergeTypes : 0,
             merged && recorded, merged && !recorded ? folder : null,
             merged && !recorded ? CountMergedMods(folder) : 0,
-            target != null && target == library.Active && collections.PatchExists(game, target.Model));
+            target != null && target == library.Active && HasPatch(game, target.Model, query.Scan));
         }
     }
 

@@ -1392,6 +1392,8 @@ namespace IronyModManager.Shared
             public const string FolderLeft = Prefix + "FolderLeft";
             public const string FileNotOpened = Prefix + "FileNotOpened";
             public const string LogGone = Prefix + "LogGone";
+            public const string PatchKept = Prefix + "PatchKept";
+            public const string LogUnchecked = Prefix + "LogUnchecked";
         }
         public static class Lock
         {

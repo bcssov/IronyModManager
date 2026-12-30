@@ -140,6 +140,18 @@ public sealed partial class GameWorkspaceProfileTests
     }
 
     [Fact]
+    public async Task A_page_looks_for_the_folder_only_once_per_scan()
+    {
+        using var game = await Patched();
+        Assert.True(game.Page().Patch);
+        Directory.Move(PatchFolder(game, "Order"), PatchFolder(game, "Order") + "-away");
+        Assert.True(game.Page().Patch);
+        // The action looks at the disk itself, and its answer corrects the page.
+        Assert.Equal("gone", Change(game, "patchOff").Reason);
+        Assert.False(game.Page().Patch);
+    }
+
+    [Fact]
     public async Task Undo_keeps_its_steps_and_never_touches_the_patch()
     {
         using var game = await Patched();

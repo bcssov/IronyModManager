@@ -1,6 +1,6 @@
 # Headless engine logging
 
-Task 15 ([#58](https://github.com/bcssov/IronyModManager-v2/issues/58)) implements the engine diagnostics portion of [SET-08](functional-parity-matrix.md#set-08). Electron owns its own diagnostics and drains engine stderr without retaining raw output. `engine.logs.v1` names the existing log folder and the existing error log of the active game for the native actions in Electron main.
+Task 15 ([#58](https://github.com/bcssov/IronyModManager-v2/issues/58)) implements the engine diagnostics portion of [SET-08](functional-parity-matrix.md#set-08). Electron owns its own diagnostics and drains engine stderr without retaining raw output. Electron main opens the log folder below without asking the engine, so that it works when the engine does not start. `engine.logs.v1` names the existing error log of the active game.
 
 ## Effective v1 baseline
 

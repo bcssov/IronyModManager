@@ -107,7 +107,7 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
             case "engine.logs.v1":
                 RequireInitialized();
                 if (!HasNoParameters(request.Parameters)) throw InvalidParameters();
-                return new { folder = new EngineLogFolder().Find(), errorLog = operations.Workspace.FindErrorLog() };
+                return new { errorLog = operations.Workspace.FindErrorLog() };
             case "games.list":
                 RequireInitialized();
                 RequireNoParameters(request.Parameters);

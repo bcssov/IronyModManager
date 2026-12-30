@@ -31,7 +31,7 @@ The engine process starts in a waiting state. Call `session.initialize` before e
 | `session.describe` | none | `{ protocolVersion, engine, capabilities, maximumPayloadBytes, catalogRevision }`. Read-only compatibility metadata. |
 | `session.initialize` | `{ "protocolVersion": { "major": 1, "minor": 0 } }` | Same descriptor after successful initialization. |
 | `engine.info` | None | `{ name, version, runtime, platform, architecture }`. Platform is `windows`, `linux`, `macos`, or `other`. |
-| `engine.logs.v1` | None | `{ folder, errorLog }`. The existing folder of the engine's log files and the existing error log of the active game. Each is null when its target does not exist, is a link or, for the error log, does not end in `.log`. Trusted main only. The renderer learns whether each exists, never its path. |
+| `engine.logs.v1` | None | `{ errorLog }`. The existing error log of the active game, or null when it does not exist, is a link or does not end in `.log`. Trusted main only. The renderer learns whether it exists, never its path. |
 | `games.list` | None | Array of `{ id, name }`. Use a returned `id` for discovery. |
 | `game.context` | none | Active [game context](#game-transitions) and edit stamp. |
 | `game.detect` | { stamp, folder, dataPicker } | Normalize a picked data directory or detect configuration from installation. |

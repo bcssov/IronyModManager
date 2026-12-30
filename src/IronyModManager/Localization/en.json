@@ -1127,7 +1127,9 @@
     "PatchLeft": "The patch is deleted, but this file stayed: {File}. Irony tries to remove it again when you apply the collection.",
     "FolderLeft": "This folder is left: {Folder}",
     "FileNotOpened": "Could not open the file: {Path}",
-    "LogGone": "The log does not exist any more."
+    "LogGone": "The log does not exist any more.",
+    "PatchKept": "The patch was not deleted. All its files are still there.",
+    "LogUnchecked": "Irony could not check the log right now, because its engine did not answer."
   },
   "Lock": {
     "Title": "This game is locked",

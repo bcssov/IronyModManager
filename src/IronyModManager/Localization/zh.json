@@ -1126,7 +1126,9 @@
     "PatchLeft": "补丁已删除，但此文件仍然存在：{File}。应用合集时，Irony 会再次尝试删除它。",
     "FolderLeft": "此文件夹仍然存在：{Folder}",
     "FileNotOpened": "无法打开文件：{Path}",
-    "LogGone": "该日志已不存在。"
+    "LogGone": "该日志已不存在。",
+    "PatchKept": "补丁未删除。其所有文件仍然存在。",
+    "LogUnchecked": "Irony 目前无法检查日志，因为引擎没有响应。"
   },
   "Lock": {
     "Title": "此游戏已锁定",

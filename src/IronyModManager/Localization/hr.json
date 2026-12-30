@@ -1127,7 +1127,9 @@
     "PatchLeft": "Patch je izbrisan, ali ova je datoteka ostala: {File}. Irony će je ponovno pokušati ukloniti kad primijeniš kolekciju.",
     "FolderLeft": "Ova je mapa ostala: {Folder}",
     "FileNotOpened": "Datoteka se nije mogla otvoriti: {Path}",
-    "LogGone": "Log više ne postoji."
+    "LogGone": "Log više ne postoji.",
+    "PatchKept": "Patch nije izbrisan. Sve njegove datoteke i dalje postoje.",
+    "LogUnchecked": "Irony trenutačno ne može provjeriti log jer engine ne odgovara."
   },
   "Lock": {
     "Title": "Ova igra je zaključana",
