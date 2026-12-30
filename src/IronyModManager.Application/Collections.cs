@@ -39,6 +39,12 @@ public sealed record CollectionQuery(
 
 public sealed record CollectionInfo(string Id, string Name, int Count, bool Selected, bool PatchEnabled, bool Collision);
 
+public sealed record CatalogQuery([property: JsonRequired] Guid WorkspaceId, [property: JsonRequired] string Stamp,
+    [property: JsonRequired] string GameId, [property: JsonRequired] Guid Revision, [property: JsonRequired] int Offset);
+
+/// <summary>One bounded part of all collections of the game.</summary>
+public sealed record CatalogPart(Guid Revision, int Offset, int Count, CollectionInfo[] Choices);
+
 public sealed record MemberRow(int Position, string Descriptor, string Name, string Alias, string Version,
     string Source, string RemoteId, string InstalledId, string Availability,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Match = false);
@@ -210,6 +216,20 @@ public sealed partial class GameWorkspace
     private (InstalledDataset Mods, string Folder, int Count) mergedMods;
 
     // Every path is resolved on the disk, so one list is counted once.
+    public CatalogPart ReadCatalog(CatalogQuery query, DiscoveryRoot root, CancellationToken token)
+    {
+        if (query == null || query.WorkspaceId == Guid.Empty || query.Revision == Guid.Empty || !ValidId(query.Stamp) || query.Offset < 0 ||
+            query.GameId is not { Length: > 0 and <= 64 }) throw new DiscoveryException("invalid", "Invalid catalog query.");
+        lock (selectionLock)
+        {
+            token.ThrowIfCancellationRequested();
+            var context = Context(root, out var game);
+            if (workspaceId != query.WorkspaceId || game?.Abrv != query.GameId || context.Stamp != query.Stamp || library?.Revision != query.Revision)
+                throw new DiscoveryException("expired", "Collections changed.");
+            return new(library.Revision, query.Offset, library.Entries.Length, [.. library.Entries.Skip(query.Offset).Take(250).Select(e => e.Info)]);
+        }
+    }
+
     private int CountMergedMods(string folder)
     {
         if (installed == null) return 0;
