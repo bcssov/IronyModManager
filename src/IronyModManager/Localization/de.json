@@ -1038,7 +1038,9 @@
     "FolderUnknown": "Irony kann den Patch-Ordner gerade nicht prüfen. Der Datenträger oder der Spielordner ist möglicherweise nicht verfügbar.",
     "ConfirmDelete": "Möchtest du diesen Patch endgültig löschen? Er kann nicht wiederhergestellt werden.",
     "ConfirmMissing": "Der Patch-Ordner ist nicht mehr vorhanden. Möchtest du diesen Eintrag aus der Liste entfernen?",
-    "ConfirmRemove": "Möchtest du diesen Eintrag aus der Liste entfernen? Der Ordner bleibt auf dem Datenträger, und Irony bietet ihn nicht mehr an.",
+    "ConfirmRemove": "Möchtest du nur diesen Eintrag aus der Liste entfernen? Der Patch wird nicht gelöscht. Sein Ordner bleibt auf dem Datenträger, und Irony bietet ihn nicht mehr an.",
+    "PatchFolder": "Patch-Ordner",
+    "DeleteWhenBack": "Wenn der Datenträger nur nicht angeschlossen ist, brich hier ab. Sobald er wieder da ist, kannst du den Patch über diese Liste löschen.",
     "Remove": "Aus der Liste entfernen",
     "Removed": "„{Name}“ wurde aus der Liste entfernt.",
     "PatchDeleted": "Der Patch von „{Name}“ wurde gelöscht.",
@@ -1052,6 +1054,7 @@
     "ListFile": "Datei mit der Liste",
     "HistoryLocked": "Irony kann die Liste der gelöschten Sammlungen nicht lesen oder speichern und den Patch deshalb nicht behalten: {File}",
     "RegistrationLeft": "Die Sammlung wurde gelöscht, aber diese Datei ist noch vorhanden. Der Launcher zeigt den Patch deshalb möglicherweise weiter an: {File}",
+    "KeepFirst": "Wähle „Löschen und Patch behalten“. Lösche den Patch danach unter „Gelöschte Sammlungen“.",
     "NotLinked": "Der Patch wurde nicht verknüpft.",
     "OwnPatch": "Diese Sammlung hat bereits einen eigenen Patch.",
     "KeptGone": "Der behaltene Patch ist nicht mehr vorhanden."

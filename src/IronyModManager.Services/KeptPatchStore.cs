@@ -17,9 +17,10 @@ namespace IronyModManager.Services;
 internal sealed class KeptPatchStore(string profile)
 {
     // Root is the identity of the mod folder. It only tells a deleted patch from one in a folder that is not used any more.
+    // Place is the full path at that time. It is only shown to the user, never opened.
     // Next is the collection that is about to take the patch over. Until the profile names the folder, either owner is right.
     // Deleting means that the user asked for the permanent deletion and the folder may already be moved aside.
-    internal sealed record Entry(string Game, string Name, string Patch, Guid Owner, string Root, DateTime Deleted,
+    internal sealed record Entry(string Game, string Name, string Patch, Guid Owner, string Root, string Place, DateTime Deleted,
         Guid? Next = null, bool Deleting = false)
     {
         public string Id => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Game + "\n" + Patch.ToUpperInvariant())));
@@ -59,7 +60,7 @@ internal sealed class KeptPatchStore(string profile)
         }
         catch (JsonException ex) { throw Unusable(ex); }
         if (document is not { IronyFormat: Format, IronyFormatVersion: 1, Entries: { } entries } ||
-            entries.Any(e => e == null || string.IsNullOrEmpty(e.Game) || e.Name == null || e.Owner == Guid.Empty || string.IsNullOrEmpty(e.Root) || e.Next == Guid.Empty ||
+            entries.Any(e => e == null || string.IsNullOrEmpty(e.Game) || e.Name == null || e.Owner == Guid.Empty || string.IsNullOrEmpty(e.Root) || string.IsNullOrEmpty(e.Place) || e.Next == Guid.Empty ||
                 !CollectionPatch.Valid(e.Patch) || e.Patch.Length == CollectionPatch.Prefix.Length || e.Patch.EndsWith('.') || e.Patch.EndsWith(' ')) ||
             entries.DistinctBy(e => e.Id).Count() != entries.Length) throw Unusable();
         return entries;

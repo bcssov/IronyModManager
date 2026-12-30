@@ -1038,7 +1038,9 @@
     "FolderUnknown": "Irony trenutačno ne može provjeriti mapu patcha. Možda disk ili mapa igre nisu dostupni.",
     "ConfirmDelete": "Želiš li trajno izbrisati ovaj patch? Neće se moći vratiti.",
     "ConfirmMissing": "Mapa patcha više ne postoji. Želiš li ukloniti ovu stavku s popisa?",
-    "ConfirmRemove": "Želiš li ukloniti ovu stavku s popisa? Mapa ostaje na disku i Irony je više neće nuditi.",
+    "ConfirmRemove": "Želiš li ukloniti samo ovu stavku s popisa? Patch se ne briše. Njegova mapa ostaje na disku, a Irony je više neće nuditi.",
+    "PatchFolder": "Mapa patcha",
+    "DeleteWhenBack": "Ako disk samo nije priključen, odustani. Kad ponovno bude dostupan, patch možeš izbrisati s ovog popisa.",
     "Remove": "Ukloni s popisa",
     "Removed": "Stavka „{Name}” uklonjena je s popisa.",
     "PatchDeleted": "Patch kolekcije „{Name}” je izbrisan.",
@@ -1052,6 +1054,7 @@
     "ListFile": "Datoteka s popisom",
     "HistoryLocked": "Irony ne može pročitati ili spremiti popis izbrisanih kolekcija, pa ne može zadržati patch: {File}",
     "RegistrationLeft": "Kolekcija je izbrisana, ali ova je datoteka ostala pa launcher možda još prikazuje patch: {File}",
+    "KeepFirst": "Odaberi „Izbriši i zadrži patch”, a zatim izbriši patch pod „Izbrisane kolekcije”.",
     "NotLinked": "Patch nije povezan.",
     "OwnPatch": "Ova kolekcija već ima svoj patch.",
     "KeptGone": "Zadržanog patcha više nema."

@@ -255,6 +255,9 @@ public sealed partial class GameWorkspaceProfileTests
         }
         var kept = History(game).Single();
         Assert.Equal(state, kept.Folder);
+        // The user learns where the folder stays, before the entry is removed.
+        Assert.Equal(state == "missing" ? null : problem == "places" ? kept.Path : folder, kept.Path);
+        Assert.Equal(state != "missing", kept.Path?.EndsWith(CollectionPatch.Legacy("Order")) == true);
         // What the user saw must still be true.
         Assert.Equal("stale", Purge(game, kept, "found").Status);
         if (problem is not ("disk" or "custom"))
@@ -608,6 +611,73 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.Single(History(game));
         Assert.True(Directory.Exists(PatchFolder(game, "Order")));
         Assert.True(Directory.Exists(PatchFolder(game, "Other")));
+    }
+
+    // The link brings a patch from the data folder to a merge in the custom folder.
+    [Fact]
+    public async Task A_merge_with_its_patch_in_another_folder_says_why_it_stays()
+    {
+        using var game = await Patched();
+        Assert.Equal("changed", Lifecycle(game, "deleteKeep").Status);
+        await game.Healthy();
+        Open(game, "Other");
+        Assert.Equal("preview", ReviewMerge(game).Status);
+        Assert.Equal("changed", (await ApplyReviewed(game)).Status);
+        await game.Healthy();
+        Assert.Equal("changed", Lifecycle(game, "rename", "Order").Status);
+        Assert.Equal("changed", Lifecycle(game, "linkKept", kept: History(game).Single().Id).Status);
+        await game.Healthy();
+        var merged = Path.Combine(game.Custom, Row(game, "Order").MergedFolderName);
+        Assert.Equal(("apart", null), Record.Exception(() => ReviewMerge(game, "purgeMerge")).Cause());
+        Assert.True(Directory.Exists(merged));
+        Assert.True(Directory.Exists(PatchFolder(game, "Order")));
+        // The way that the message names.
+        Assert.Equal("preview", ReviewMerge(game, "purgeMergeKeep").Status);
+        Assert.Equal("changed", (await ApplyReviewed(game)).Status);
+        Assert.False(Directory.Exists(merged));
+        await game.Healthy();
+        Assert.Equal("changed", Purge(game, History(game).Single()).Status);
+        Assert.False(Directory.Exists(PatchFolder(game, "Order")));
+    }
+
+    // A merge goes away with its patch, but another program holds the file that shows the patch to the launcher.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_descriptor_that_stays_after_the_deletion_of_a_merge_is_told(bool keep)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        // One deletion covers one mod folder, so a patch that goes too lies where the merge is written.
+        using var game = await Patched(custom: !keep);
+        Assert.Equal("changed", Lifecycle(game, "deleteKeep").Status);
+        await game.Healthy();
+        Open(game, "Other");
+        Assert.Equal("preview", ReviewMerge(game).Status);
+        Assert.Equal("changed", (await ApplyReviewed(game)).Status);
+        await game.Healthy();
+        Assert.Equal("changed", Lifecycle(game, "rename", "Order").Status);
+        Assert.Equal("changed", Lifecycle(game, "linkKept", kept: History(game).Single().Id).Status);
+        await game.Healthy();
+        Assert.Equal("applied", (await Apply(game)).Status);
+        await game.Healthy();
+        var file = Registration(game, "Order");
+        var merged = Path.Combine(game.Custom, Row(game, "Order").MergedFolderName);
+        Assert.True(File.Exists(file));
+        Assert.Equal("preview", ReviewMerge(game, keep ? "purgeMergeKeep" : "purgeMerge").Status);
+        FileOperation answer;
+        using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read)) answer = await ApplyReviewed(game);
+        Assert.Equal(("changed", "registered", file), (answer.Status, answer.Reason, answer.Detail));
+        Assert.True(File.Exists(file));
+        Assert.DoesNotContain(game.Storage.GetModCollections(), c => c.Name == "Order");
+        Assert.False(Directory.Exists(merged));
+        Assert.Equal(keep, Directory.Exists(Path.Combine(keep ? game.Local : game.Custom, CollectionPatch.Legacy("Order"))));
+        if (keep)
+        {
+            // Refresh and the next start remove it for a kept patch.
+            game.Workspace.RecoverCollectionWork(profile.FullName);
+            Assert.False(File.Exists(file));
+        }
+        else File.SetAttributes(file, FileAttributes.Normal);
     }
 
     [Theory]

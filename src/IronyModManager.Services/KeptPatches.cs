@@ -29,7 +29,7 @@ public partial class ModCollectionService
             return [.. entries.OrderByDescending(e => e.Deleted).Select(entry =>
             {
                 var game = games.FirstOrDefault(g => g.Type == entry.Game);
-                return Describe(entry, game, work.KeptState(game, entry));
+                return Describe(entry, game, work.KeptState(game, entry), work);
             })];
         }
     }
@@ -166,7 +166,7 @@ public partial class ModCollectionService
             beginCommit();
             if (found != null)
             {
-                entry = entry with { Owner = work.SettleOwner(found, entry.Next ?? found.Owner), Root = found.Root.Id, Next = null, Deleting = true };
+                entry = entry with { Owner = work.SettleOwner(found, entry.Next ?? found.Owner), Root = found.Root.Id, Place = found.Patch, Next = null, Deleting = true };
                 store.Put(entry);
                 try { work.SetAside(found); }
                 catch
@@ -258,8 +258,14 @@ public partial class ModCollectionService
     private static bool Named(KeptPatchStore.Entry entry, IModCollection row) =>
         entry.Name.Trim().Equals(row.Name.Trim(), StringComparison.OrdinalIgnoreCase);
 
-    private static KeptPatch Describe(KeptPatchStore.Entry entry, IGame game, string state) =>
-        new(entry.Id, entry.Name, game?.Abrv ?? entry.Game, entry.Deleted, state);
+    // A folder that Irony does not delete is named, so that the user can find it without Irony.
+    private static KeptPatch Describe(KeptPatchStore.Entry entry, IGame game, string state, CollectionPatchWork work = null) =>
+        new(entry.Id, entry.Name, game?.Abrv ?? entry.Game, entry.Deleted, state, state switch
+        {
+            "foreign" => work?.Named(game, entry.Patch).FirstOrDefault() ?? entry.Place,
+            "earlier" or "unknown" => entry.Place,
+            _ => null
+        });
 
     // A patch in a mod folder that is not used now still belongs to the collection.
     private static bool Bare(CollectionPatchWork work, IGame game, IModCollection row) =>
@@ -268,8 +274,8 @@ public partial class ModCollectionService
     private static IModCollection[] Sorted(IEnumerable<IModCollection> all, IGame game) =>
         [.. all.Where(c => c.Game == game.Type).OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase.WithNaturalSort())];
 
-    private void KeepPatch(string profile, IModCollection row) => new KeptPatchStore(profile).Put(
-        new(row.Game, row.Name, CollectionPatch.Leaf(row), row.OwnershipId, row.OwnershipRoot, DateTime.UtcNow));
+    private void KeepPatch(string profile, IModCollection row, string place) => new KeptPatchStore(profile).Put(
+        new(row.Game, row.Name, CollectionPatch.Leaf(row), row.OwnershipId, row.OwnershipRoot, place, DateTime.UtcNow));
 
     private static void ForgetSolverState(string name)
     {

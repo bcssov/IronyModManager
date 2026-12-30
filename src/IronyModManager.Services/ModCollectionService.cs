@@ -912,7 +912,7 @@ namespace IronyModManager.Services
                 if (location != null && operation is "delete" or "deleteKeep") ForgetSolverState(source.Name);
                 beginCommit();
                 // The entry counts only when no collection names the folder. A stop before the profile is saved changes nothing.
-                if (operation == "deleteKeep") KeepPatch(profile, source);
+                if (operation == "deleteKeep") KeepPatch(profile, source, location);
                 work.Publish();
                 committed = StorageProvider.SetModCollections(all);
                 if (committed && operation == "deleteKeep")

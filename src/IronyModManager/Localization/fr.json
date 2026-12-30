@@ -1038,7 +1038,9 @@
     "FolderUnknown": "Irony ne peut pas vérifier le dossier du patch pour le moment. Le disque ou le dossier du jeu n'est peut-être pas disponible.",
     "ConfirmDelete": "Voulez-vous supprimer définitivement ce patch ? Il ne pourra pas être restauré.",
     "ConfirmMissing": "Le dossier du patch n'existe plus. Voulez-vous retirer cette entrée de la liste ?",
-    "ConfirmRemove": "Voulez-vous retirer cette entrée de la liste ? Le dossier reste sur le disque et Irony ne le proposera plus.",
+    "ConfirmRemove": "Voulez-vous retirer uniquement cette entrée de la liste ? Le patch n'est pas supprimé. Son dossier reste sur le disque et Irony ne le proposera plus.",
+    "PatchFolder": "Dossier du patch",
+    "DeleteWhenBack": "Si le disque est simplement débranché, annulez. Lorsqu'il sera de nouveau disponible, vous pourrez supprimer le patch depuis cette liste.",
     "Remove": "Retirer de la liste",
     "Removed": "« {Name} » a été retirée de la liste.",
     "PatchDeleted": "Le patch de « {Name} » est supprimé.",
@@ -1052,6 +1054,7 @@
     "ListFile": "Fichier de la liste",
     "HistoryLocked": "Irony ne peut pas lire ou enregistrer la liste des collections supprimées et ne peut donc pas garder le patch : {File}",
     "RegistrationLeft": "La collection est supprimée, mais ce fichier est resté. Le lanceur affiche peut-être encore le patch : {File}",
+    "KeepFirst": "Choisissez « Supprimer et garder le patch », puis supprimez le patch dans « Collections supprimées ».",
     "NotLinked": "Le patch n'a pas été lié.",
     "OwnPatch": "Cette collection a déjà son propre patch.",
     "KeptGone": "Le patch gardé n'est plus là."

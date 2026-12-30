@@ -1303,6 +1303,8 @@ namespace IronyModManager.Shared
             public const string ConfirmDelete = Prefix + "ConfirmDelete";
             public const string ConfirmMissing = Prefix + "ConfirmMissing";
             public const string ConfirmRemove = Prefix + "ConfirmRemove";
+            public const string PatchFolder = Prefix + "PatchFolder";
+            public const string DeleteWhenBack = Prefix + "DeleteWhenBack";
             public const string Remove = Prefix + "Remove";
             public const string Removed = Prefix + "Removed";
             public const string PatchDeleted = Prefix + "PatchDeleted";
@@ -1316,6 +1318,7 @@ namespace IronyModManager.Shared
             public const string ListFile = Prefix + "ListFile";
             public const string HistoryLocked = Prefix + "HistoryLocked";
             public const string RegistrationLeft = Prefix + "RegistrationLeft";
+            public const string KeepFirst = Prefix + "KeepFirst";
             public const string NotLinked = Prefix + "NotLinked";
             public const string OwnPatch = Prefix + "OwnPatch";
             public const string KeptGone = Prefix + "KeptGone";

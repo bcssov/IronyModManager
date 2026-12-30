@@ -273,8 +273,10 @@ namespace IronyModManager.Services.Common
         public Guid Note { get; init; }
     }
 
-    /// <summary>The patch of a deleted collection. Folder is found, missing, foreign or unknown.</summary>
-    public sealed record KeptPatch(string Id, string Name, string Game, DateTime Deleted, string Folder);
+    /// <summary>The patch of a deleted collection. Folder is found, missing, earlier, foreign or unknown.
+    /// Path names a folder that Irony neither uses nor deletes.</summary>
+    public sealed record KeptPatch(string Id, string Name, string Game, DateTime Deleted, string Folder,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string Path = null);
 
     public sealed record CollectionEditOutcome(string Status, IModCollection[] Rows = null, string CreatedId = null, bool RecoveryRequired = false,
         string Reason = null, string Detail = null);

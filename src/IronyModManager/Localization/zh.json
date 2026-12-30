@@ -1037,7 +1037,9 @@
     "FolderUnknown": "Irony 目前无法检查补丁文件夹。磁盘或游戏文件夹可能不可用。",
     "ConfirmDelete": "要永久删除此补丁吗？删除后无法恢复。",
     "ConfirmMissing": "补丁文件夹已不存在。要从列表中移除此条目吗？",
-    "ConfirmRemove": "要从列表中移除此条目吗？文件夹会保留在磁盘上，Irony 不会再提供关联。",
+    "ConfirmRemove": "仅从列表中移除此条目吗？补丁不会被删除。其文件夹会保留在磁盘上，Irony 不会再提供关联。",
+    "PatchFolder": "补丁文件夹",
+    "DeleteWhenBack": "如果磁盘只是未连接，请取消。磁盘恢复可用后，你可以从此列表中删除补丁。",
     "Remove": "从列表中移除",
     "Removed": "“{Name}”已从列表中移除。",
     "PatchDeleted": "“{Name}”的补丁已删除。",
@@ -1051,6 +1053,7 @@
     "ListFile": "列表文件",
     "HistoryLocked": "Irony 无法读取或保存已删除合集的列表，因此无法保留补丁：{File}",
     "RegistrationLeft": "合集已删除，但此文件仍然存在，因此启动器可能仍会显示该补丁：{File}",
+    "KeepFirst": "请选择“删除并保留补丁”，然后在“已删除的合集”中删除补丁。",
     "NotLinked": "补丁未关联。",
     "OwnPatch": "此合集已有自己的补丁。",
     "KeptGone": "保留的补丁已不存在。"

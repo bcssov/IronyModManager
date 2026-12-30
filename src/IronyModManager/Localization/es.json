@@ -1038,7 +1038,9 @@
     "FolderUnknown": "Irony no puede comprobar la carpeta del parche ahora mismo. Puede que el disco o la carpeta del juego no estén disponibles.",
     "ConfirmDelete": "¿Quieres eliminar definitivamente este parche? No se podrá recuperar.",
     "ConfirmMissing": "La carpeta del parche ya no existe. ¿Quieres quitar esta entrada de la lista?",
-    "ConfirmRemove": "¿Quieres quitar esta entrada de la lista? La carpeta sigue en el disco e Irony no volverá a ofrecerla.",
+    "ConfirmRemove": "¿Quieres quitar solo esta entrada de la lista? El parche no se elimina. Su carpeta sigue en el disco e Irony no volverá a ofrecerla.",
+    "PatchFolder": "Carpeta del parche",
+    "DeleteWhenBack": "Si el disco solo está desconectado, cancela. Cuando vuelva a estar disponible, podrás eliminar el parche desde esta lista.",
     "Remove": "Quitar de la lista",
     "Removed": "«{Name}» se ha quitado de la lista.",
     "PatchDeleted": "El parche de «{Name}» se ha eliminado.",
@@ -1052,6 +1054,7 @@
     "ListFile": "Archivo de la lista",
     "HistoryLocked": "Irony no puede leer o guardar la lista de colecciones eliminadas, así que no puede conservar el parche: {File}",
     "RegistrationLeft": "La colección se ha eliminado, pero este archivo sigue ahí. Puede que el lanzador aún muestre el parche: {File}",
+    "KeepFirst": "Elige «Eliminar y conservar el parche» y después elimina el parche en «Colecciones eliminadas».",
     "NotLinked": "El parche no se ha vinculado.",
     "OwnPatch": "Esta colección ya tiene su propio parche.",
     "KeptGone": "El parche conservado ya no está."

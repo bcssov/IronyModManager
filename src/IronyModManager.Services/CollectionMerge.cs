@@ -134,6 +134,7 @@ public partial class ModCollectionService
             new KeptPatchStore(profile).Read();
             previousPatch = null;
         }
+        if (delete && !legacy && previousPatch != null && work.Apart(game,previousPatch,leaf)) throw new IOException().Because("apart");
         var copyPatch = compress && patch != null;
         var physical = work.InspectImport(game,row,copyPatch || previousPatch != null,false,Guid.NewGuid(),token,inherited?.Root);
         var root = physical.Root.Path;
@@ -404,7 +405,7 @@ public partial class ModCollectionService
                 if (proof.Kept != null) work.CheckKeep(old,proof.Kept);
                 if (plan.Delete) ForgetSolverState(old.Name);
                 // The entry has no effect while the collection exists, so a stop after it changes nothing.
-                if (proof.Kept != null) KeepPatch(profile,old);
+                if (proof.Kept != null) KeepPatch(profile,old,proof.Kept);
                 beginCommit();
                 phase("install");
                 work.PublishImport();
