@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using IronyModManager.IO.Common;
@@ -34,6 +35,33 @@ public partial class ModCollectionService
         });
     }
 
+    // V1 compares with Contains, which also finds a folder whose name only begins the same way.
+    // Compressed merges and imported bundles hold several mods, each with its own descriptor.
+    private static bool InFolder(IMod mod, string folder)
+    {
+        if (string.IsNullOrEmpty(mod.FullPath)) return false;
+        var path = Path.TrimEndingDirectorySeparator(mod.IsValid ? PatchCompatibility.Physical(mod.FullPath) : Path.GetFullPath(mod.FullPath));
+        return path.Equals(folder, StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public int CountMods(string folder, IEnumerable<IMod> installed)
+    {
+        var real = PatchCompatibility.Physical(folder);
+        // The number is for the question only. A mod on a disk that is gone is not counted, and its disk is asked once.
+        var lost = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return installed.Count(mod =>
+        {
+            if (string.IsNullOrEmpty(mod.FullPath) || lost.Contains(Path.GetPathRoot(mod.FullPath) ?? string.Empty)) return false;
+            try { return InFolder(mod, real); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (Path.GetPathRoot(mod.FullPath) is { } root && !Directory.Exists(root)) lost.Add(root);
+                return false;
+            }
+        });
+    }
+
     private LegacyMerge InspectLegacy(IGame game, IModCollection source, IMod[] installed)
     {
         var keys = new ModKeys();
@@ -57,14 +85,8 @@ public partial class ModCollectionService
         if (all.FirstOrDefault(row => row.CollectionId != source.CollectionId && Uses(row)) is { } user)
             throw new IOException().Because("merged", user.Name);
         var real = PatchCompatibility.Physical(path);
-        string Real(IMod mod) => string.IsNullOrEmpty(mod.FullPath) ? null :
-            mod.IsValid ? PatchCompatibility.Physical(mod.FullPath) : Path.GetFullPath(mod.FullPath);
-        // V1 compares with Contains. Only a descriptor of exactly this folder belongs to it.
-        var own = installed.ToLookup(mod => keys.SameFolder(Real(mod), real));
-        if (own[false].FirstOrDefault(mod => Real(mod)?.StartsWith(real + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) == true) is { } nested)
-            throw new IOException().Because("nested", nested.Name);
         return new(root, leaf, game.HasDescriptorFiles
-            ? [.. own[true].Where(mod => Path.GetDirectoryName(mod.DescriptorFile) == Shared.Constants.ModDirectory)
+            ? [.. installed.Where(mod => InFolder(mod, real)).Where(mod => Path.GetDirectoryName(mod.DescriptorFile) == Shared.Constants.ModDirectory)
                 .Select(mod => Path.GetFileName(mod.DescriptorFile)).Order(StringComparer.Ordinal)] : []);
     }
 }

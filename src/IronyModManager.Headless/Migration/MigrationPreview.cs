@@ -46,7 +46,8 @@ internal sealed record LegacyPreferences(string Game, string Locale, string Them
     bool ConflictSolverLanguagesSet, string MergedCollectionNameTemplate, string MergeCollectionModNameTemplate,
     bool HasExternalEditorConfiguration);
 internal sealed record LegacyAppState(bool CollectionJumpOnPositionChange, bool UseNewDiffViewer = true,
-    string InstalledModsSearchTerm = null, string CollectionModsSearchTerm = null);
+    string InstalledModsSearchTerm = null, string CollectionModsSearchTerm = null,
+    string InstalledModsSortColumn = null, int InstalledModsSortMode = 0, string CollectionModsSelectedMod = null);
 internal sealed record LegacyWindowState(int? Width, int? Height, int? LocationX, int? LocationY, bool? IsMaximized);
 
 internal sealed record CollectionPreview(string Name, string Game, IReadOnlyList<ModPreview> LoadOrder, PatchPreview Patch);

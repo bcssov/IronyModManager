@@ -12,9 +12,13 @@ namespace IronyModManager.Application;
 public sealed record WorkspaceSnapshot(Guid WorkspaceId, long Revision, string ActiveGameId, string Selection,
     string GameId, WorkspaceConfiguration Configuration, string LockReason, WorkspaceDiscovery Discovery,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string LockFolder = null,
+    // Only when the data folder of the game does not exist: "new" for a game that Irony has never read, otherwise "known".
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string DataFolder = null,
     // The game is not locked, but its new or changed mods could not be registered automatically.
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool InstallRefused = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InstallNote InstallNote = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InstallNote InstallNote = null,
+    // The files that this game can export and import.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[] FileFormats = null);
 
 public sealed record WorkspaceConfiguration(bool HasSettings, bool DataOverride, string Executable,
     string Installation, bool HasArguments, DiscoverySources Sources, bool CanRefresh, bool DescriptorFiles);
@@ -119,6 +123,7 @@ public sealed partial class GameWorkspace
         token.ThrowIfCancellationRequested();
         WorkspaceDiscovery discovery = null;
         InstalledModsResult scanned = null;
+        string dataFolder = null;
         if (refresh && eligible)
         {
             PrepareDiscovery(game);
@@ -153,9 +158,14 @@ public sealed partial class GameWorkspace
             if (finishing && !safety.CompleteRevalidation(game, check))
                 Publish((restriction = safety.GetLock(game))?.Reason.ToString());
             else if (finishing) restriction = null;
+            if (restriction?.Reason == GameStateLockReason.ExpectedSourceMissing && scanned != null && active == game.Abrv &&
+                restriction.Folder == game.UserDirectory)
+                // A saved catalog proves an earlier read. A collection can also come from v1 or from another computer.
+                dataFolder = !scanned.FromCache && library is { Entries.Length: 0 } ? "new" : "known";
         }
         return new(workspaceId, observation, active, selection, game.Abrv, configuration, restriction?.Reason.ToString(), discovery,
-            restriction?.Folder, refused && restriction == null, restriction == null ? note : null);
+            restriction?.Folder, dataFolder, refused && restriction == null, restriction == null ? note : null,
+            ((ICollectionFileService)collections).ListFormats(game));
 
         void Publish(string reason)
         {

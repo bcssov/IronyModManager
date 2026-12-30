@@ -39,9 +39,17 @@ public sealed record CollectionQuery(
 
 public sealed record CollectionInfo(string Id, string Name, int Count, bool Selected, bool PatchEnabled, bool Collision);
 
+public sealed record CatalogQuery([property: JsonRequired] Guid WorkspaceId, [property: JsonRequired] string Stamp,
+    [property: JsonRequired] string GameId, [property: JsonRequired] Guid Revision, [property: JsonRequired] int Offset);
+
+/// <summary>One bounded part of all collections of the game.</summary>
+public sealed record CatalogPart(Guid Revision, int Offset, int Count, CollectionInfo[] Choices);
+
 public sealed record MemberRow(int Position, string Descriptor, string Name, string Alias, string Version,
     string Source, string RemoteId, string InstalledId, string Availability,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Match = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Match = false,
+    // Only a known result. It is checked in the background and never while a list is read.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string Achievement = null);
 
 public sealed record CollectionPage(Guid WorkspaceId, string Stamp, string GameId, long Scan, Guid Revision,
     string Selection, CollectionInfo Active, CollectionInfo Inspected, int CatalogOffset, int Count, CollectionInfo[] Choices,
@@ -50,7 +58,8 @@ public sealed record CollectionPage(Guid WorkspaceId, string Stamp, string GameI
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string Coverage = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? Inspection = null,
     bool HashCollection = false, bool HashGame = false, int MergeModes = 0, bool Generated = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string MergedFolder = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string MergedFolder = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int MergedMods = 0);
 
 public sealed partial class GameWorkspace
 {
@@ -176,7 +185,8 @@ public sealed partial class GameWorkspace
             var mapping = OperationTiming.Start();
             var rows = ordered.Skip(offset).Take(complete ? ordered.Length : query.Limit).Select(o => new MemberRow(o.Position,
                 Display(o.Descriptor, 512), Display(o.Mod.Name), Display(o.Mod.NameOverride), Display(o.Mod.Version, 64),
-                o.Mod.Source.ToString(), o.Mod.RemoteId?.ToString(CultureInfo.InvariantCulture), o.Id, o.Availability, hits?.Contains(o.Position) == true)).ToArray();
+                o.Mod.Source.ToString(), o.Mod.RemoteId?.ToString(CultureInfo.InvariantCulture), o.Id, o.Availability, hits?.Contains(o.Position) == true,
+                restriction == null && dataset?.KnownAchievement(o.Mod) is { } achievement ? achievement.ToString() : null)).ToArray();
             token.ThrowIfCancellationRequested();
             OperationTiming.End("map", mapping, rows.Length);
             var nameOrder = target != null && target == library.Active && authority == "current" && restriction == null
@@ -201,8 +211,34 @@ public sealed partial class GameWorkspace
                 System.IO.File.Exists(game.ExecutableLocation),
             target != null && target == library.Active && authority == "current" && restriction == null &&
             projection.Rows.Any(r=>!r.Mod.IsVirtual) ? (int)game.SupportedMergeTypes : 0,
-            merged && recorded, merged && !recorded ? folder : null);
+            merged && recorded, merged && !recorded ? folder : null,
+            merged && !recorded ? CountMergedMods(folder) : 0);
         }
+    }
+
+    public CatalogPart ReadCatalog(CatalogQuery query, DiscoveryRoot root, CancellationToken token)
+    {
+        if (query == null || query.WorkspaceId == Guid.Empty || query.Revision == Guid.Empty || !ValidId(query.Stamp) || query.Offset < 0 ||
+            query.GameId is not { Length: > 0 and <= 64 }) throw new DiscoveryException("invalid", "Invalid catalog query.");
+        lock (selectionLock)
+        {
+            token.ThrowIfCancellationRequested();
+            var context = Context(root, out var game);
+            if (workspaceId != query.WorkspaceId || game?.Abrv != query.GameId || context.Stamp != query.Stamp || library?.Revision != query.Revision)
+                throw new DiscoveryException("expired", "Collections changed.");
+            return new(library.Revision, query.Offset, library.Entries.Length, [.. library.Entries.Skip(query.Offset).Take(250).Select(e => e.Info)]);
+        }
+    }
+
+    private (InstalledDataset Mods, string Folder, int Count) mergedMods;
+
+    // Every path is resolved on the disk, so one list is counted once.
+    private int CountMergedMods(string folder)
+    {
+        if (installed == null) return 0;
+        if (mergedMods.Mods != installed || mergedMods.Folder != folder)
+            mergedMods = (installed, folder, collections.CountMods(folder, installed.Mods));
+        return mergedMods.Count;
     }
 
     // Only the two context labels can expand beyond the bounded picker previews.

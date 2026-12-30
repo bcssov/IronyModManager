@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -282,13 +283,89 @@ public sealed partial class GameWorkspaceProfileTests
         await Refused(game, "merged", "Other");
     }
 
+    // A compressed merge holds one archive for each mod, a bundle that v1 imported also folders.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task All_mods_inside_the_folder_go_with_it(bool custom)
+    {
+        using var game = await Legacy(custom: custom);
+        var root = custom ? game.Custom : game.Local;
+        var folder = Path.Combine(root, "Merged");
+        File.Delete(Path.Combine(game.Local, "Merged.mod"));
+        File.Delete(Path.Combine(folder, "descriptor.mod"));
+        AddMod(game, folder, "Inner");
+        // "Merged Two" begins with the same text and also holds a mod.
+        AddMod(game, Path.Combine(root, "Merged Two"), "Stays");
+        foreach (var name in new[] { "First", "Second" })
+        {
+            using (var zip = ZipFile.Open(Path.Combine(folder, name + ".zip"), ZipArchiveMode.Create))
+            using (var entry = new StreamWriter(zip.CreateEntry("descriptor.mod").Open())) entry.Write($"name=\"{name}\"\n");
+            File.WriteAllText(Path.Combine(game.Local, name + ".mod"), $"name=\"{name}\"\narchive=\"{Path.Combine(folder, name + ".zip").Replace('\\', '/')}\"\n");
+        }
+        await game.Healthy();
+        var page = game.Page();
+        Assert.Equal((folder, 3), (page.MergedFolder, page.MergedMods));
+
+        var review = ReviewMerge(game, "purgeMerge");
+        Assert.Equal(("preview", 3), (review.Status, review.Review.PreviousDescriptors));
+        Assert.Equal("changed", (await ApplyReviewed(game)).Status);
+        Assert.False(Directory.Exists(folder));
+        Assert.Equal(["Merged Two.mod", "Plain.mod", "Stays.mod"], Directory.GetFiles(game.Local, "*.mod").Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.True(File.Exists(Path.Combine(root, "Merged Two", "Stays", "common", "content.txt")));
+        await game.Healthy();
+        Assert.Equal(["Merged Two", "Plain", "Stays"], game.Installed().Select(m => m.Name).Order(StringComparer.Ordinal));
+    }
+
     [Fact]
-    public async Task Another_mod_inside_the_folder_stops_the_deletion()
+    public async Task A_mod_on_an_unreachable_share_does_not_end_the_count()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var game = await Legacy();
+        var mods = (await game.Get<IModService>().InspectCatalogAsync(game.Game, profile.FullName, false, default)).Mods.ToArray();
+        foreach (var name in new[] { "Plain", "Merged Two" })
+        {
+            var mod = mods.Single(m => m.Name == name);
+            // This computer has no such share. The saved list still calls the mod valid.
+            mod.FullPath = @"\\127.0.0.1\irony-no-such-share\" + name;
+            mod.IsValid = true;
+        }
+        Assert.Equal(1, game.Get<IModCollectionService>().CountMods(Path.Combine(game.Local, "Merged"), mods));
+    }
+
+    [Fact]
+    public async Task A_mod_that_joins_the_folder_after_the_review_stops_the_deletion()
     {
         using var game = await Legacy();
+        Assert.Equal(1, game.Page().MergedMods);
+        Assert.Equal("preview", ReviewMerge(game, "purgeMerge").Status);
         AddMod(game, Path.Combine(game.Local, "Merged"), "Inner");
+        var before = Contents(game.Data);
+        Assert.NotEqual("changed", (await ApplyReviewed(game)).Status);
+        Assert.Equal(before, Contents(game.Data));
+        Assert.Equal(2, game.Storage.GetModCollections().Count());
+    }
+
+    [Fact]
+    public async Task A_folder_with_several_mods_goes_without_descriptor_files_too()
+    {
+        using var game = new SourceGame(this, ModDescriptorType.JsonMetadataV2);
+        var plain = game.Add(game.Local, "Plain");
+        game.Add(game.Local, "Merged/One", "One");
+        game.Add(game.Local, "Merged/Two", "Two");
+        game.Add(game.Local, "Merged Two/Stays", "Stays");
+        game.Collection(("irony-mod/Plain.json", plain));
+        var rows = game.Storage.GetModCollections().ToList();
+        rows.Single().MergedFolderName = "Merged";
+        Assert.True(game.Storage.SetModCollections(rows));
+        game.Restart();
         await game.Healthy();
-        await Refused(game, "nested", "Inner");
+        Assert.Equal(2, game.Page().MergedMods);
+        Assert.Equal("preview", ReviewMerge(game, "purgeMerge").Status);
+        Assert.Equal("changed", (await ApplyReviewed(game)).Status);
+        Assert.False(Directory.Exists(Path.Combine(game.Local, "Merged")));
+        await game.Healthy();
+        Assert.Equal(["Plain", "Stays"], game.Installed().Select(m => m.Name).Order(StringComparer.Ordinal));
     }
 
     [Theory]

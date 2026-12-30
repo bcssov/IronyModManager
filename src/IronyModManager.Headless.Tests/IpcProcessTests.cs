@@ -925,7 +925,8 @@ public sealed class IpcCollectionTests : EngineProcess
         var file = Path.Combine(source, "Database_1.28.json");
         WriteExecutionFixture(file, "Keep", "2026-01-01T00:00:00Z", data);
         var items = JsonNode.Parse(File.ReadAllText(file));
-        var state = new { CollectionJumpOnPositionChange = true, InstalledModsSearchTerm = "  Ž && izvor:steam", CollectionModsSearchTerm = "custom:ABC" };
+        var state = new { CollectionJumpOnPositionChange = true, InstalledModsSearchTerm = "  Ž && izvor:steam", CollectionModsSearchTerm = "custom:ABC",
+            InstalledModsSortColumn = "modVersion", InstalledModsSortMode = 2, CollectionModsSelectedMod = "mod/one.mod" };
         items.AsArray().Add(JsonSerializer.SerializeToNode(new { Type = "IronyModManager.Models.AppState", Name = "AppState", Value = state }));
         File.WriteAllText(file, items.ToJsonString());
         var legacy = File.ReadAllBytes(file);
@@ -944,11 +945,24 @@ public sealed class IpcCollectionTests : EngineProcess
         Assert.Equal(state.InstalledModsSearchTerm, original.GetProperty("installed").GetString());
         Assert.Equal(state.CollectionModsSearchTerm, original.GetProperty("members").GetString());
         Assert.Equal(original.GetRawText(), (await Search(ipc, state.InstalledModsSearchTerm)).GetProperty("result").GetRawText());
+        // The order and the selected mod of v1 are taken over.
+        (string, bool, string) Order(JsonElement terms) =>
+            (terms.GetProperty("sort").GetString(), terms.GetProperty("descending").GetBoolean(), terms.GetProperty("selected").GetString());
+        async Task<JsonElement> Remember(IpcChild child, object terms)
+        {
+            await child.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 19, method = "mods.search.v1", @params = terms }));
+            return await child.ReceiveAsync();
+        }
+        Assert.Equal(("version", true, "mod/one.mod"), Order(original));
         AssertError(await Search(ipc, "", new string('x', 257)), -32602, 19);
+        foreach (var bad in new object[] { new { installed = "", members = "", sort = "source", descending = true }, new { installed = "", members = "", sort = "name" },
+            new { installed = "", members = "", descending = true }, new { installed = "", members = "", selected = new string('x', 4097) } })
+            AssertError(await Remember(ipc, bad), -32602, 19);
         Assert.Equal(before, File.ReadAllBytes(StoreFile));
         Assert.Equal(state.CollectionModsSearchTerm, (await Search(ipc, "")).GetProperty("result").GetProperty("members").GetString());
         var query = new string('ž', 256);
         Assert.Equal("", (await Search(ipc, members: query)).GetProperty("result").GetProperty("installed").GetString());
+        await Remember(ipc, new { installed = (string)null, members = (string)null, sort = "selected", descending = false, selected = "mod/two.mod" });
         await StopIpc(ipc);
 
         await using var reopened = StartIpc(data);
@@ -956,6 +970,7 @@ public sealed class IpcCollectionTests : EngineProcess
         var restored = (await Search(reopened)).GetProperty("result");
         Assert.Equal(query, restored.GetProperty("members").GetString());
         Assert.Equal("", restored.GetProperty("installed").GetString());
+        Assert.Equal(("selected", false, "mod/two.mod"), Order(restored));
         await reopened.SendAsync("""{"jsonrpc":"2.0","id":20,"method":"collections.focus.v1","params":{"enabled":null}}""");
         Assert.True((await reopened.ReceiveAsync()).GetProperty("result").GetBoolean());
         Assert.Equal(legacy, File.ReadAllBytes(file));

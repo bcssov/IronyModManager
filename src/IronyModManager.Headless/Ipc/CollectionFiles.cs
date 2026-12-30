@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -30,6 +31,17 @@ internal sealed partial class RpcEngine
         transferFile?.Output?.Dispose();
         transferFile = null;
         operations?.Workspace.ForgetFile();
+    }
+
+    // The review shows the name that the user knows, not the one that v1, a launcher or Steam stores.
+    private FileOperation Named(FileOperation result)
+    {
+        if (result.Review == null) return result;
+        var games = operations.Workspace.GetGames();
+        string Name(string id) => id == null ? null : games.FirstOrDefault(g => id.Equals(g.Type, StringComparison.OrdinalIgnoreCase) ||
+            id.Equals(g.ParadoxGameId, StringComparison.OrdinalIgnoreCase) ||
+            id == g.SteamAppId.ToString(System.Globalization.CultureInfo.InvariantCulture))?.Name is { Length: > 0 } name ? name : id;
+        return result with { Review = result.Review with { SourceGame = Name(result.Review.SourceGame), Game = Name(result.Review.Game) } };
     }
 
     private async Task<object> FileCommand(FileRequest request, PendingRequest work)
@@ -78,7 +90,7 @@ internal sealed partial class RpcEngine
                 importResult = new("unconfirmed");
                 Invalidate();
                 Phase("import");
-                return importResult = await workspace.ApplyFile(request.Scope,discoveryRoot,profilePath,work.BeginCommit,Phase,work.Token);
+                return importResult = Named(await workspace.ApplyFile(request.Scope,discoveryRoot,profilePath,work.BeginCommit,Phase,work.Token));
             }
             if (request.Operation is not ("export" or "preview")) throw InvalidParameters();
             ClearFile();
@@ -97,7 +109,7 @@ internal sealed partial class RpcEngine
                 transferFile.Access = Environment.TickCount64;
                 if (streamOut != null) streamOut.Position = 0;
             }
-            return result with { Ticket = transferFile?.Ticket };
+            return Named(result) with { Ticket = transferFile?.Ticket };
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

@@ -1296,6 +1296,7 @@ namespace IronyModManager.Shared
             public const string MembershipUnknown = Prefix + "MembershipUnknown";
             public const string SearchNotSaved = Prefix + "SearchNotSaved";
             public const string SearchNotRead = Prefix + "SearchNotRead";
+            public const string ViewNotSaved = Prefix + "ViewNotSaved";
             public const string SaveWaits = Prefix + "SaveWaits";
             public const string NotChanged = Prefix + "NotChanged";
             public const string Locked = Prefix + "Locked";
@@ -1323,13 +1324,13 @@ namespace IronyModManager.Shared
             public const string NotMerged = Prefix + "NotMerged";
             public const string NotDeleted = Prefix + "NotDeleted";
             public const string MergedFolder = Prefix + "MergedFolder";
+            public const string MergedCount = Prefix + "MergedCount";
             public const string DeleteCollectionOnly = Prefix + "DeleteCollectionOnly";
             public const string MergedGone = Prefix + "MergedGone";
             public const string MergedOutside = Prefix + "MergedOutside";
             public const string MergedLink = Prefix + "MergedLink";
             public const string MergedPatch = Prefix + "MergedPatch";
             public const string MergedShared = Prefix + "MergedShared";
-            public const string MergedNested = Prefix + "MergedNested";
             public const string MergedApart = Prefix + "MergedApart";
             public const string MergedUnsafe = Prefix + "MergedUnsafe";
             public const string NothingToMerge = Prefix + "NothingToMerge";
@@ -1350,6 +1351,12 @@ namespace IronyModManager.Shared
             public const string FileInUse = Prefix + "FileInUse";
             public const string FileFailed = Prefix + "FileFailed";
             public const string OtherGame = Prefix + "OtherGame";
+            public const string OtherGameFile = Prefix + "OtherGameFile";
+            public const string SwitchFailed = Prefix + "SwitchFailed";
+            public const string GameNow = Prefix + "GameNow";
+            public const string BackToGame = Prefix + "BackToGame";
+            public const string ModsNotRead = Prefix + "ModsNotRead";
+            public const string NoActiveMods = Prefix + "NoActiveMods";
             public const string NotExported = Prefix + "NotExported";
             public const string ExportPlace = Prefix + "ExportPlace";
             public const string DiskFull = Prefix + "DiskFull";
@@ -1383,6 +1390,8 @@ namespace IronyModManager.Shared
             public const string Title = Prefix + "Title";
             public const string Unchecked = Prefix + "Unchecked";
             public const string Missing = Prefix + "Missing";
+            public const string NeverRun = Prefix + "NeverRun";
+            public const string RunOnce = Prefix + "RunOnce";
             public const string Unreadable = Prefix + "Unreadable";
             public const string NoWrite = Prefix + "NoWrite";
             public const string Why = Prefix + "Why";
