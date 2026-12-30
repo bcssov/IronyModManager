@@ -16,9 +16,10 @@ namespace IronyModManager.Services;
 // and the schema stay as they are, and a build that does not know the file leaves it alone.
 internal sealed class KeptPatchStore(string profile)
 {
+    // Root is the identity of the mod folder. It only tells a deleted patch from one in a folder that is not used any more.
     // Next is the collection that is about to take the patch over. Until the profile names the folder, either owner is right.
     // Deleting means that the user asked for the permanent deletion and the folder may already be moved aside.
-    internal sealed record Entry(string Game, string Name, string Patch, Guid Owner, DateTime Deleted,
+    internal sealed record Entry(string Game, string Name, string Patch, Guid Owner, string Root, DateTime Deleted,
         Guid? Next = null, bool Deleting = false)
     {
         public string Id => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Game + "\n" + Patch.ToUpperInvariant())));
@@ -39,22 +40,29 @@ internal sealed class KeptPatchStore(string profile)
     // A file that cannot be understood is never replaced. The folders it names stay on the disk.
     public Entry[] Read()
     {
+        try { return Load(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw Unusable(ex); }
+    }
+
+    private InvalidDataException Unusable(Exception ex = null) =>
+        new InvalidDataException("The list of the kept patches cannot be used.", ex).Because("history", path);
+
+    private Entry[] Load()
+    {
         if (!PatchOwnership.Exists(path, false)) return [];
         Document document;
         try
         {
             using var stream = new FileRetry(CancellationToken.None).Run(() => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read));
-            if (stream.Length > 16 << 20) throw Unreadable();
+            if (stream.Length > 16 << 20) throw Unusable();
             document = JsonSerializer.Deserialize<Document>(stream);
         }
-        catch (JsonException) { throw Unreadable(); }
+        catch (JsonException ex) { throw Unusable(ex); }
         if (document is not { IronyFormat: Format, IronyFormatVersion: 1, Entries: { } entries } ||
-            entries.Any(e => e == null || string.IsNullOrEmpty(e.Game) || e.Name == null || e.Owner == Guid.Empty || e.Next == Guid.Empty ||
+            entries.Any(e => e == null || string.IsNullOrEmpty(e.Game) || e.Name == null || e.Owner == Guid.Empty || string.IsNullOrEmpty(e.Root) || e.Next == Guid.Empty ||
                 !CollectionPatch.Valid(e.Patch) || e.Patch.Length == CollectionPatch.Prefix.Length || e.Patch.EndsWith('.') || e.Patch.EndsWith(' ')) ||
-            entries.DistinctBy(e => e.Id).Count() != entries.Length) throw Unreadable();
+            entries.DistinctBy(e => e.Id).Count() != entries.Length) throw Unusable();
         return entries;
-
-        InvalidDataException Unreadable() => new InvalidDataException("The kept patches cannot be read.").Because("history", path);
     }
 
     public void Put(Entry entry) => Write([.. Read().Where(e => !e.Same(entry)), entry]);
@@ -62,6 +70,12 @@ internal sealed class KeptPatchStore(string profile)
     public void Remove(Entry entry) => Write([.. Read().Where(e => !e.Same(entry))]);
 
     private void Write(Entry[] entries)
+    {
+        try { Save(entries); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw Unusable(ex); }
+    }
+
+    private void Save(Entry[] entries)
     {
         var temporary = path + ".tmp";
         if (PatchOwnership.Exists(temporary, false)) File.Delete(temporary);

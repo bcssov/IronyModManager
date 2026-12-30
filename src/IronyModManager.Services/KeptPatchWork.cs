@@ -15,7 +15,7 @@ internal sealed partial class CollectionPatchWork
     // The deletion renames the folder first, so a file that a program uses stops it before anything is lost.
     private static string Aside(OwnershipSlot kept) => Path.Combine(kept.Root.Path, ".irony-stage-" + kept.Owner.ToString("N"));
 
-    /// <summary>Found, missing, foreign when another folder has the name, or unknown when the place cannot be read.</summary>
+    /// <summary>Found, missing, earlier when its mod folder is not one of those set now, foreign when another folder has the name, or unknown when the place cannot be read.</summary>
     public string KeptState(IGame game, KeptPatchStore.Entry entry)
     {
         try
@@ -23,7 +23,7 @@ internal sealed partial class CollectionPatchWork
             if (string.IsNullOrWhiteSpace(game?.UserDirectory)) return "unknown";
             if (entry.Deleting && Interrupted(game, entry) != null) return "found";
             var places = Named(game, entry.Patch);
-            return places.Length == 0 ? "missing" : Proven(game, entry, places) == null ? "foreign" : "found";
+            return places.Length == 0 ? OwnRootKnown(game, entry.Root) ? "missing" : "earlier" : Proven(game, entry, places) == null ? "foreign" : "found";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "unknown"; }
     }
@@ -106,7 +106,9 @@ internal sealed partial class CollectionPatchWork
         foreach (var root in PhysicalRoots(game))
         {
             var kept = Owned(entry, root);
-            if (kept == null || Exists(kept.Patch, true)) continue;
+            if (kept == null) continue;
+            // It was not moved aside, so nothing of it is deleted.
+            if (Exists(kept.Patch, true)) return kept.Patch;
             var aside = Aside(kept);
             try
             {

@@ -120,6 +120,7 @@ public sealed partial class GameWorkspace
         (string Descriptor, string Path)[] generated = null;
         string[] unpacked = null;
         var descriptorFiles = true;
+        string registered = null;
         var status = "changed";
         lock (selectionLock)
         {
@@ -152,6 +153,7 @@ public sealed partial class GameWorkspace
             {
                 if (!committed && !File.Exists(Path.Combine(profile,"collection-work.json")))
                 {
+                    if (merging && ex.Cause() is { Reason: "history" } history) return new("destination",Reason: history.Reason,Detail: history.Detail);
                     if (merging && ex is not OperationCanceledException) return new("stale");
                     throw;
                 }
@@ -159,6 +161,7 @@ public sealed partial class GameWorkspace
                 return new("recovery");
             }
             if (result.Rows == null) return new(result.Status);
+            registered = result.Reason == "registered" ? result.Detail : null;
             if (proposal.Review.Format is "merge" or "compress")
                 generated = result.Rows.Single(row => row.IsSelected).Members
                     .Select(member => (member.Descriptor, Path.GetFullPath(member.Path))).ToArray();
@@ -220,6 +223,9 @@ public sealed partial class GameWorkspace
                         if (!generated.All(bindings.Contains)) return new("recovery", proposal.Review);
                     }
                 }
+                // The scan has tried it again for a kept patch.
+                if (registered != null && File.Exists(registered))
+                    return new(status,proposal.Review,Installed:installedCount,Reason:"registered",Detail:registered);
                 return new(status,proposal.Review,Installed:installedCount);
             }
         }

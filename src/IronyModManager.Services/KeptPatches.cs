@@ -70,7 +70,11 @@ public partial class ModCollectionService
     {
         var writing = false;
         try { return Locked(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { return Failure(ex, writing); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            // Part of it may be saved, so the open collection learns what the profile says now.
+            return Failure(ex, writing) with { Rows = writing ? [.. StorageProvider.GetModCollections().Where(c => c.Game == game.Type)] : null };
+        }
 
         // The lock has its own method for the reason given in EditStoredCollections.
         CollectionEditOutcome Locked()
@@ -143,7 +147,7 @@ public partial class ModCollectionService
             // The user agreed to what the list said about the folder.
             if (work.KeptState(game, entry) != state) return new("stale");
             var store = new KeptPatchStore(profile);
-            if (state is "unknown" or "foreign")
+            if (state is "unknown" or "foreign" or "earlier")
             {
                 // Nothing on the disk is touched.
                 beginCommit();
@@ -154,14 +158,15 @@ public partial class ModCollectionService
             if (gameStateSafetyService?.IsLocked(game) != false) return new("blocked", Reason: "locked");
             using var lease = work.Lock(game);
             if (work.KeptState(game, entry) != state) return new("stale");
-            var found = entry.Deleting ? null : work.FindKept(game, entry);
+            // Null after an interrupted deletion that already moved the folder aside.
+            var found = work.FindKept(game, entry);
             if (found != null && !IsExclusivePatch(game, string.Empty, entry.Patch, found.Patch, out var shared))
                 return new("blocked", Reason: "shared", Detail: shared);
 
             beginCommit();
             if (found != null)
             {
-                entry = entry with { Owner = work.SettleOwner(found, entry.Next ?? found.Owner), Next = null, Deleting = true };
+                entry = entry with { Owner = work.SettleOwner(found, entry.Next ?? found.Owner), Root = found.Root.Id, Next = null, Deleting = true };
                 store.Put(entry);
                 try { work.SetAside(found); }
                 catch
@@ -264,7 +269,7 @@ public partial class ModCollectionService
         [.. all.Where(c => c.Game == game.Type).OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase.WithNaturalSort())];
 
     private void KeepPatch(string profile, IModCollection row) => new KeptPatchStore(profile).Put(
-        new(row.Game, row.Name, CollectionPatch.Leaf(row), row.OwnershipId, DateTime.UtcNow));
+        new(row.Game, row.Name, CollectionPatch.Leaf(row), row.OwnershipId, row.OwnershipRoot, DateTime.UtcNow));
 
     private static void ForgetSolverState(string name)
     {

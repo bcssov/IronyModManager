@@ -79,7 +79,7 @@ public sealed partial class GameWorkspace
             (command.Operation == "importOrder" ? command.ImportTicket == null || command.ImportTicket == Guid.Empty : command.ImportTicket != null) ||
             (command.Operation is "removeVirtual" or "importOrder" ? command.Inspection == null || command.Inspection == Guid.Empty || command.ActiveId != command.CollectionId : command.Inspection != null) ||
             (command.Operation == "toggleAll" || command.Operation == "uncheck" ? command.FilterId is null || command.FilterId == Guid.Empty : command.FilterId != null && (command.Operation != "add" || command.FilterId == Guid.Empty)) ||
-            (command.Operation is "undo" or "redo" or "toggleAll" or "uncheck" or "deselectAll" or "patchOn" or "patchOff" or "patchDelete" && command.CollectionId != command.ActiveId) ||
+            (command.Operation is "undo" or "redo" or "toggleAll" or "uncheck" or "deselectAll" or "patchOn" or "patchOff" or "patchDelete" or "linkKept" && command.CollectionId != command.ActiveId) ||
             !ValidMembership(command) ||
             (command.Operation is "sortAsc" or "sortDesc" ? command.SortScan is not > 0 ||
                 command.ActiveId == null || command.ActiveId != command.CollectionId : command.SortScan != null) ||
@@ -136,6 +136,13 @@ public sealed partial class GameWorkspace
         patchAnswer = null;
         keptCount = null;
         if (returned != null && result.Status is "mismatch" or "unavailable") result = new("mismatch", Reason: returned.Reason, Detail: returned.Detail, RecoveryRequired: result.RecoveryRequired);
+        if (command.Operation == "linkKept" && result.Status == "failed")
+        {
+            var stored = result.Rows?.FirstOrDefault(row => row.CollectionId == command.CollectionId);
+            foreach (var entry in library.Entries.Where(e => stored != null && e.Info.Id == command.CollectionId))
+                (entry.Model.OwnershipRoot, entry.Model.PatchDirectoryName) = (stored.OwnershipRoot, stored.PatchDirectoryName);
+            return new(command, result.Status, Reason: result.Reason, Detail: result.Detail);
+        }
         if (result.Rows == null) return new(command, result.Status, Reason: result.Reason, Detail: result.Detail);
 
         projection = null;

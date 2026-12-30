@@ -1032,6 +1032,7 @@
     "Explanation": "这些合集已删除，但它们的补丁已保留。",
     "Empty": "已没有已删除合集的补丁。",
     "FolderMissing": "补丁文件夹不存在。",
+    "FolderEarlier": "补丁可能仍在之前设置的模组文件夹中。重新设置该文件夹即可使用补丁。",
     "FolderForeign": "Irony 无法确认此名称的文件夹就是保留的补丁，因此不会使用或删除它。",
     "FolderUnknown": "Irony 目前无法检查补丁文件夹。磁盘或游戏文件夹可能不可用。",
     "ConfirmDelete": "要永久删除此补丁吗？删除后无法恢复。",

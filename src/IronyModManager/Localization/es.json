@@ -1033,6 +1033,7 @@
     "Explanation": "Estas colecciones se han eliminado, pero sus parches se han conservado.",
     "Empty": "No quedan parches de colecciones eliminadas.",
     "FolderMissing": "Falta la carpeta del parche.",
+    "FolderEarlier": "Puede que el parche siga en la carpeta de mods configurada antes. Vuelve a configurar esa carpeta para usar el parche.",
     "FolderForeign": "Irony no puede confirmar que la carpeta con este nombre sea el parche conservado, así que no la usa ni la elimina.",
     "FolderUnknown": "Irony no puede comprobar la carpeta del parche ahora mismo. Puede que el disco o la carpeta del juego no estén disponibles.",
     "ConfirmDelete": "¿Quieres eliminar definitivamente este parche? No se podrá recuperar.",

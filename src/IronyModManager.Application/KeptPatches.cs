@@ -52,7 +52,7 @@ public sealed partial class GameWorkspace
 
     public KeptDeletion DeleteKept(string profile, string id, string folder, DiscoveryRoot root, Action beginCommit)
     {
-        if (!ValidId(id) || folder is not ("found" or "missing" or "foreign" or "unknown"))
+        if (!ValidId(id) || folder is not ("found" or "missing" or "foreign" or "earlier" or "unknown"))
             throw new DiscoveryException("invalid", "Invalid kept patch.");
         lock (selectionLock)
         {

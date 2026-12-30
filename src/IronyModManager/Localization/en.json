@@ -1033,6 +1033,7 @@
     "Explanation": "These collections are deleted, but their patches were kept.",
     "Empty": "No patches of deleted collections are left.",
     "FolderMissing": "The patch folder is missing.",
+    "FolderEarlier": "The patch may still be in the mod folder that was set before. Set that folder again to use the patch.",
     "FolderForeign": "Irony cannot confirm that the folder with this name is the kept patch, so it does not use it and does not delete it.",
     "FolderUnknown": "Irony cannot check the patch folder right now. The disk or the game folder may not be available.",
     "ConfirmDelete": "Do you want to delete this patch permanently? It cannot be restored.",

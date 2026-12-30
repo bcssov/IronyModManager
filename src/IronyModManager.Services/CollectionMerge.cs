@@ -130,6 +130,8 @@ public partial class ModCollectionService
         {
             if (!IsExclusivePatch(game,source.CollectionId,source.PatchDirectoryName,kept,out var sharing))
                 throw sharing == null ? new IOException() : new IOException().Because("shared",sharing);
+            // An unreadable list is told before anything begins.
+            new KeptPatchStore(profile).Read();
             previousPatch = null;
         }
         var copyPatch = compress && patch != null;
@@ -401,9 +403,10 @@ public partial class ModCollectionService
                 token.ThrowIfCancellationRequested();
                 if (proof.Kept != null) work.CheckKeep(old,proof.Kept);
                 if (plan.Delete) ForgetSolverState(old.Name);
+                // The entry has no effect while the collection exists, so a stop after it changes nothing.
+                if (proof.Kept != null) KeepPatch(profile,old);
                 beginCommit();
                 phase("install");
-                if (proof.Kept != null) KeepPatch(profile,old);
                 work.PublishImport();
                 if (old!=null) all.Remove(old);
                 if (!plan.Delete)
@@ -417,11 +420,10 @@ public partial class ModCollectionService
                 committed=true;
             }
             finally { work.FinishImport(committed); }
-            // The registration of the patch goes with the collection. What stays is tried again at the next scan.
-            if (plan.Delete && (proof.Kept != null || plan.DropPatch))
-                Unregister(game,old.PatchDirectoryName,proof.Kept);
+            // The registration of the patch goes with the collection.
+            var registered = plan.Delete && (proof.Kept != null || plan.DropPatch) ? Unregister(game,old.PatchDirectoryName,proof.Kept) : null;
             return new("changed",all.Where(x=>x.Game==game.Type).OrderBy(x=>x.Name,StringComparer.OrdinalIgnoreCase.WithNaturalSort()).ToArray(),
-                plan.Delete ? null : row.CollectionId);
+                plan.Delete ? null : row.CollectionId, Reason: registered == null ? null : "registered", Detail: registered);
         }
     }
 }

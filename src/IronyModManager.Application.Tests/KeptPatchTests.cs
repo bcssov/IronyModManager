@@ -167,9 +167,10 @@ public sealed partial class GameWorkspaceProfileTests
         // The proof of the merged mod still belongs to the collection, so both can be deleted together.
         await game.Healthy();
         Assert.True(game.Page().Generated);
+        Assert.True(Directory.Exists(Path.Combine(game.Custom, merged)));
         Assert.Equal("preview", ReviewMerge(game, "purgeMergeKeep").Status);
         Assert.Equal("changed", (await ApplyReviewed(game)).Status);
-        Assert.False(Directory.Exists(Path.Combine(game.Local, merged)));
+        Assert.False(Directory.Exists(Path.Combine(game.Custom, merged)));
         Assert.DoesNotContain(game.Storage.GetModCollections(), c => c.Name == name);
         Assert.Equal((name, "found"), History(game).Select(k => (k.Name, k.Folder)).Single());
         Assert.False(File.Exists(Registration(game, "Order")));
@@ -220,7 +221,7 @@ public sealed partial class GameWorkspaceProfileTests
     [InlineData("places", "foreign")]
     [InlineData("link", "foreign")]
     [InlineData("disk", "unknown")]
-    [InlineData("custom", "missing")]
+    [InlineData("custom", "earlier")]
     public async Task A_folder_that_is_gone_or_foreign_is_neither_linked_nor_deleted(string problem, string state)
     {
         using var game = await Patched(custom: problem is "disk" or "custom");
@@ -269,6 +270,7 @@ public sealed partial class GameWorkspaceProfileTests
         var rest = problem switch { "missing" => null, "link" or "disk" => moved, _ => folder };
         if (problem == "disk") rest = Path.Combine(moved, CollectionPatch.Legacy("Order"));
         if (rest != null) Assert.Equal("Order", File.ReadAllText(Fix(rest)));
+        Assert.True(problem != "custom" || Directory.Exists(folder));
         if (problem == "link") Directory.Delete(folder);
         if (problem == "disk") Directory.Move(moved, game.Custom);
     }
@@ -298,6 +300,91 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.Equal([CollectionPatch.Legacy("Other")], Records(game));
         Assert.False(File.Exists(HistoryFile));
         Assert.Equal(0, game.Page().Kept);
+    }
+
+    [Fact]
+    public async Task A_custom_folder_that_is_set_again_brings_the_patch_back()
+    {
+        using var game = await Patched(custom: true);
+        Assert.Equal("changed", Lifecycle(game, "deleteKeep").Status);
+        await game.Healthy();
+        var custom = game.Custom;
+        void Set(string folder)
+        {
+            game.Workspace.StopSources();
+            game.Custom = folder;
+            game.Restart();
+            MapLauncher(game);
+        }
+        // Also an interrupted deletion waits for the folder.
+        var text = File.ReadAllText(HistoryFile);
+        File.WriteAllText(HistoryFile, text.Replace("\"Deleting\":false", "\"Deleting\":true"));
+        Set(Directory.CreateDirectory(Path.Combine(profile.FullName, "second")).FullName);
+        await game.Healthy();
+        Assert.Equal("earlier", History(game).Single().Folder);
+        Assert.Equal("changed", Lifecycle(game, "create", "Order").Status);
+        Assert.Null(game.Page().Offer);
+        var refused = Lifecycle(game, "linkKept", kept: History(game).Single().Id);
+        Assert.Equal(("blocked", "gone"), (refused.Status, refused.Reason));
+        Set(custom);
+        // The first scan only accepts the changed settings, and the next start settles the patch.
+        await game.Healthy();
+        game.Workspace.RecoverCollectionWork(profile.FullName);
+        Assert.Equal("found", History(game).Single().Folder);
+        var again = Lifecycle(game, "linkKept", kept: History(game).Single().Id);
+        Assert.Equal(("changed", null), (again.Status, again.Reason));
+        Assert.True(game.Page().Patch);
+    }
+
+    // The start settles only the open game. The list must delete what an earlier stop left of another one.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_list_ends_a_deletion_that_stopped_before(bool aside)
+    {
+        using var game = await Patched();
+        var owner = Row(game, "Order").OwnershipId;
+        Assert.Equal("changed", Lifecycle(game, "deleteKeep").Status);
+        await game.Healthy();
+        game.Workspace.StopSources();
+        File.WriteAllText(HistoryFile, File.ReadAllText(HistoryFile).Replace("\"Deleting\":false", "\"Deleting\":true"));
+        if (aside) Directory.Move(PatchFolder(game, "Order"), Path.Combine(game.Local, ".irony-stage-" + owner.ToString("N")));
+        var purged = Purge(game, History(game).Single());
+        Assert.Equal(("changed", null), (purged.Status, purged.Reason));
+        Assert.False(Directory.Exists(PatchFolder(game, "Order")));
+        Assert.Empty(Directory.GetDirectories(game.Local, ".irony-stage-*"));
+        Assert.Equal([CollectionPatch.Legacy("Other")], Records(game));
+        Assert.False(File.Exists(HistoryFile));
+    }
+
+    [Fact]
+    public async Task A_link_that_stops_halfway_leaves_a_collection_that_can_be_saved()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var game = await Patched();
+        game.Workspace.WorkingStatus(profile.FullName, false);
+        Assert.Equal("changed", Lifecycle(game, "deleteKeep").Status);
+        await game.Healthy();
+        // The other collection had a patch, and its folder was deleted by hand.
+        Open(game, "Other");
+        Assert.Equal("changed", Lifecycle(game, "rename", "Order").Status);
+        game.Workspace.StopSources();
+        Directory.Delete(PatchFolder(game, "Other"), true);
+        await game.Healthy();
+        var kept = History(game).Single();
+        using (File.Open(OwnerRecord(game, "Order"), FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.Equal("failed", Lifecycle(game, "linkKept", kept: kept.Id).Status);
+        Assert.Null(Row(game, "Order").OwnershipRoot);
+        MembershipChange change = new(game.Scan, [], [1]);
+        var page = game.Page();
+        Assert.Equal("changed", game.Workspace.EditCollection(new(Guid.NewGuid(), page.WorkspaceId, page.Stamp, "test", page.Revision,
+            page.Active.Id, page.Active.Id, "remove", null, change), null, profile.FullName, () => { }, default).Status);
+        Assert.Equal("saved", game.Workspace.WorkingStatus(profile.FullName, true).State);
+        Assert.False(File.Exists(Path.Combine(profile.FullName, "working-collection.bin")));
+        Assert.Equal("changed", Lifecycle(game, "linkKept", kept: kept.Id).Status);
+        Assert.Equal("Order", File.ReadAllText(Fix(PatchFolder(game, "Order"))));
+        Assert.True(game.Page().Patch);
+        Assert.Empty(History(game));
     }
 
     // The game and its launcher see a patch through this file, and Apply writes it only for the open collection.
@@ -521,6 +608,45 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.Single(History(game));
         Assert.True(Directory.Exists(PatchFolder(game, "Order")));
         Assert.True(Directory.Exists(PatchFolder(game, "Other")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_list_that_cannot_be_used_stops_the_deletion_of_a_merge_with_its_reason(bool late)
+    {
+        using var game = await Patched();
+        Assert.Equal("changed", Lifecycle(game, "deleteKeep").Status);
+        await game.Healthy();
+        Open(game, "Other");
+        Assert.Equal("preview", ReviewMerge(game).Status);
+        Assert.Equal("changed", (await ApplyReviewed(game)).Status);
+        await game.Healthy();
+        Assert.Equal("changed", Lifecycle(game, "rename", "Order").Status);
+        Assert.Equal("changed", Lifecycle(game, "linkKept", kept: History(game).Single().Id).Status);
+        await game.Healthy();
+        var folder = Path.Combine(game.Custom, Row(game, "Order").MergedFolderName);
+        if (late)
+        {
+            Assert.Equal("preview", ReviewMerge(game, "purgeMergeKeep").Status);
+            File.WriteAllText(HistoryFile, "{");
+            var answer = await ApplyReviewed(game);
+            Assert.Equal(("destination", "history", HistoryFile), (answer.Status, answer.Reason, answer.Detail));
+        }
+        else
+        {
+            File.WriteAllText(HistoryFile, "{");
+            Assert.Equal(("history", HistoryFile), Record.Exception(() => ReviewMerge(game, "purgeMergeKeep")).Cause());
+        }
+        Assert.False(game.Workspace.RecoveryRequired);
+        Assert.True(Directory.Exists(folder), folder);
+        Assert.Contains(game.Storage.GetModCollections(), c => c.Name == "Order");
+        File.Delete(HistoryFile);
+        await game.Healthy();
+        Assert.Equal("preview", ReviewMerge(game, "purgeMergeKeep").Status);
+        Assert.Equal("changed", (await ApplyReviewed(game)).Status);
+        Assert.False(Directory.Exists(folder));
+        Assert.Equal("found", History(game).Single().Folder);
     }
 
     [Theory]

@@ -1033,6 +1033,7 @@
     "Explanation": "Ove su kolekcije izbrisane, ali su njihovi patchevi zadržani.",
     "Empty": "Nema više patcheva izbrisanih kolekcija.",
     "FolderMissing": "Mapa patcha više ne postoji.",
+    "FolderEarlier": "Patch je možda još u mapi modova koja je prije bila postavljena. Ako ga želiš koristiti, ponovno postavi tu mapu.",
     "FolderForeign": "Irony ne može potvrditi da je mapa s ovim imenom zadržani patch, pa je ne koristi i ne briše.",
     "FolderUnknown": "Irony trenutačno ne može provjeriti mapu patcha. Možda disk ili mapa igre nisu dostupni.",
     "ConfirmDelete": "Želiš li trajno izbrisati ovaj patch? Neće se moći vratiti.",

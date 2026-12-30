@@ -1033,6 +1033,7 @@
     "Explanation": "Diese Sammlungen sind gelöscht, aber ihre Patches wurden behalten.",
     "Empty": "Es sind keine Patches gelöschter Sammlungen mehr vorhanden.",
     "FolderMissing": "Der Patch-Ordner fehlt.",
+    "FolderEarlier": "Der Patch liegt möglicherweise noch in dem Mod-Ordner, der vorher eingestellt war. Stelle diesen Ordner wieder ein, um den Patch zu verwenden.",
     "FolderForeign": "Irony kann nicht bestätigen, dass der Ordner mit diesem Namen der behaltene Patch ist. Deshalb verwendet und löscht Irony ihn nicht.",
     "FolderUnknown": "Irony kann den Patch-Ordner gerade nicht prüfen. Der Datenträger oder der Spielordner ist möglicherweise nicht verfügbar.",
     "ConfirmDelete": "Möchtest du diesen Patch endgültig löschen? Er kann nicht wiederhergestellt werden.",

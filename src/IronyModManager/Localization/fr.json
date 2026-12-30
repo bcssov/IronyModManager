@@ -1033,6 +1033,7 @@
     "Explanation": "Ces collections sont supprimées, mais leurs patchs ont été gardés.",
     "Empty": "Il ne reste aucun patch de collection supprimée.",
     "FolderMissing": "Le dossier du patch est introuvable.",
+    "FolderEarlier": "Le patch se trouve peut-être encore dans le dossier de mods défini auparavant. Définissez à nouveau ce dossier pour utiliser le patch.",
     "FolderForeign": "Irony ne peut pas confirmer que le dossier portant ce nom est le patch gardé. Il ne l'utilise pas et ne le supprime pas.",
     "FolderUnknown": "Irony ne peut pas vérifier le dossier du patch pour le moment. Le disque ou le dossier du jeu n'est peut-être pas disponible.",
     "ConfirmDelete": "Voulez-vous supprimer définitivement ce patch ? Il ne pourra pas être restauré.",

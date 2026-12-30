@@ -85,7 +85,7 @@ Preferences store only the changed keys, as a JSON object from action to keys. T
 
 `kept-patches.json` in the profile folder lists the patches that stayed after their collections were deleted. It exists only while there is one. Schema 4 does not change, and collections that exist do not grow. An older v2 build neither reads nor removes the file, and the ownership record beside each patch folder keeps protecting the folder from it.
 
-An entry has the game, the name of the collection, the name of the patch folder, its owner and the time of the deletion. `Next` names the collection that a running link gives the patch to, and `Deleting` marks a permanent deletion. An entry counts only while no collection of the game names the same folder. This order makes each stop recoverable:
+An entry has the game, the name of the collection, the name of the patch folder, its owner, the identity of the mod folder and the time of the deletion. The identity only tells a deleted patch from one in a mod folder that is not set any more. A moved or restored folder is proven by its record, its marker and its name. `Next` names the collection that a running link gives the patch to, and `Deleting` marks a permanent deletion. An entry counts only while no collection of the game names the same folder. This order makes each stop recoverable:
 
 1. Keep: write the entry, save the collections without the deleted one, remove the descriptor.
 2. Link: write `Next`, replace the owner in the record on the disk, save the collection with the folder name, remove the entry.

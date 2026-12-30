@@ -1297,6 +1297,7 @@ namespace IronyModManager.Shared
             public const string Explanation = Prefix + "Explanation";
             public const string Empty = Prefix + "Empty";
             public const string FolderMissing = Prefix + "FolderMissing";
+            public const string FolderEarlier = Prefix + "FolderEarlier";
             public const string FolderForeign = Prefix + "FolderForeign";
             public const string FolderUnknown = Prefix + "FolderUnknown";
             public const string ConfirmDelete = Prefix + "ConfirmDelete";
