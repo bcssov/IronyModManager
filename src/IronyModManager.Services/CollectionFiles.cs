@@ -75,6 +75,16 @@ public partial class ModCollectionService : ICollectionFileService
             Skipped: whole ? skipped.Take(32).Select(n => n.Length > 256 ? n[..256] : n).ToArray() : null);
     }
 
+    // As in v1, a format is offered only where the game or its launcher can use it.
+    public string[] ListFormats(IGame game)
+    {
+        var formats = new List<string> { "native", "whole", "file", "active" };
+        if (game.AdvancedFeatures == GameAdvancedFeatures.Full) formats.Add("order");
+        if (game.ModDescriptorType != ModDescriptorType.JsonMetadataV2) formats.AddRange(["launcher", "database", "beta"]);
+        if (game.ModDescriptorType == ModDescriptorType.DescriptorMod) formats.AddRange(["launcherOld", "paradoxos"]);
+        return [.. formats];
+    }
+
     // Only problems of the chosen file are reported as problems of the file.
     private PortableOrder InspectFile(string path, string database, CancellationToken token)
     {
@@ -102,7 +112,18 @@ public partial class ModCollectionService : ICollectionFileService
     {
         string database = format is "database" or "beta" ? format : null;
         if (database != null) path = Path.Combine(game.UserDirectory, database == "beta" ? "launcher-v2_openbeta.sqlite" : "launcher-v2.sqlite");
-        var input = InspectFile(path, database, token);
+        // The list that the launcher wrote for the game.
+        var active = format == "active";
+        if (active) path = Path.Combine(game.UserDirectory, game.ModDescriptorType switch
+        {
+            ModDescriptorType.DescriptorMod => "dlc_load.json",
+            ModDescriptorType.JsonMetadata => "content_load.json",
+            _ => "playsets.json"
+        });
+        PortableOrder input;
+        try { input = InspectFile(path, database, token); }
+        catch (Exception ex) when (active && ex.Cause().Reason == "missing") { throw new IOException().Because("inactive"); }
+        if (active && input.Members.Length == 0) throw new IOException().Because("inactive");
         if (database != null && input.Format != database || input.Members.Length > 50000) throw new InvalidDataException();
         var native = input.Format is "native" or "legacy";
         var compatible = input.Game == null ? !native :
@@ -111,6 +132,16 @@ public partial class ModCollectionService : ICollectionFileService
         name = (name ?? input.Name)?.Trim();
         if (string.IsNullOrWhiteSpace(name) || name.Length > 256 || name.Any(char.IsControl) ||
             input.Name?.Length > 256 || input.Game?.Length > 128) throw new InvalidDataException();
+        if (!compatible)
+        {
+            var target = GameService.Get().FirstOrDefault(g => native ? StringComparer.OrdinalIgnoreCase.Equals(g.Type, input.Game) :
+                input.Game != null && StringComparer.OrdinalIgnoreCase.Equals(input.Game, input.Format.StartsWith("paradoxos", StringComparison.Ordinal) ?
+                    g.SteamAppId.ToString() : g.ParadoxGameId));
+            // The mods of the other game are not read yet, so nothing can be matched.
+            return new(new(input.Format, input.Name, input.Game, target?.Type ?? game.Type, name, input.Members.Length, 0, 0, 0, 0,
+                input.Enabled, input.Patch, input.PatchBytes, input.Bundles?.Length ?? 0, input.ModBytes, false, false, false),
+                null, null, [], target?.Abrv);
+        }
         var existing = rows.SingleOrDefault(r => StringComparer.OrdinalIgnoreCase.Equals(r.Name.Trim(), name));
         var draft = Create() ?? throw new InvalidDataException();
         draft.Name = existing?.Name ?? name;

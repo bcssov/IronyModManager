@@ -16,7 +16,9 @@ public sealed record WorkspaceSnapshot(Guid WorkspaceId, long Revision, string A
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string DataFolder = null,
     // The game is not locked, but its new or changed mods could not be registered automatically.
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool InstallRefused = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InstallNote InstallNote = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InstallNote InstallNote = null,
+    // The files that this game can export and import.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[] FileFormats = null);
 
 public sealed record WorkspaceConfiguration(bool HasSettings, bool DataOverride, string Executable,
     string Installation, bool HasArguments, DiscoverySources Sources, bool CanRefresh, bool DescriptorFiles);
@@ -162,7 +164,8 @@ public sealed partial class GameWorkspace
                 dataFolder = !scanned.FromCache && library is { Entries.Length: 0 } ? "new" : "known";
         }
         return new(workspaceId, observation, active, selection, game.Abrv, configuration, restriction?.Reason.ToString(), discovery,
-            restriction?.Folder, dataFolder, refused && restriction == null, restriction == null ? note : null);
+            restriction?.Folder, dataFolder, refused && restriction == null, restriction == null ? note : null,
+            ((ICollectionFileService)collections).ListFormats(game));
 
         void Publish(string reason)
         {

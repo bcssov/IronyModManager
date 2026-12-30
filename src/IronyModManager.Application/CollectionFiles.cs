@@ -12,7 +12,8 @@ public sealed record FileOperation(string Status, FileReview Review = null, long
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string Reason = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string Detail = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] long Needed = 0,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] long Free = 0);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] long Free = 0,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string Target = null);
 
 public sealed partial class GameWorkspace
 {
@@ -49,7 +50,7 @@ public sealed partial class GameWorkspace
             {
                 var proposal = service.Preview(game,path,format,name,library.Entries.Select(e => e.Model).ToArray(),
                     installed.Mods.ToArray(),profile,token);
-                if (!proposal.Review.Compatible) return new("incompatible", proposal.Review);
+                if (!proposal.Review.Compatible) return new("incompatible", proposal.Review, Target: proposal.Target);
                 reviewedFile = proposal;
                 return new("preview",proposal.Review);
             }

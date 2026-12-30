@@ -1351,6 +1351,12 @@ namespace IronyModManager.Shared
             public const string FileInUse = Prefix + "FileInUse";
             public const string FileFailed = Prefix + "FileFailed";
             public const string OtherGame = Prefix + "OtherGame";
+            public const string OtherGameFile = Prefix + "OtherGameFile";
+            public const string SwitchFailed = Prefix + "SwitchFailed";
+            public const string GameNow = Prefix + "GameNow";
+            public const string BackToGame = Prefix + "BackToGame";
+            public const string ModsNotRead = Prefix + "ModsNotRead";
+            public const string NoActiveMods = Prefix + "NoActiveMods";
             public const string NotExported = Prefix + "NotExported";
             public const string ExportPlace = Prefix + "ExportPlace";
             public const string DiskFull = Prefix + "DiskFull";
