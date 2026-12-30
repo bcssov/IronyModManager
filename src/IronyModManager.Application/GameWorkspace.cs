@@ -55,6 +55,25 @@ public sealed partial class GameWorkspace(IGameService games, IModService mods, 
         }
     }
 
+    /// <summary>The log of errors that the active game writes, or null. Only a real log file is named.</summary>
+    public string FindErrorLog()
+    {
+        lock (selectionLock)
+        {
+            IGame game;
+            if (library == null) game = games.GetSelected();
+            else Context(library.Root, out game);
+            if (string.IsNullOrWhiteSpace(game?.LogLocation)) return null;
+            try
+            {
+                var file = new FileInfo(game.LogLocation);
+                return file.Exists && file.LinkTarget == null && file.Extension.Equals(".log", StringComparison.OrdinalIgnoreCase)
+                    ? file.FullName : null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        }
+    }
+
     public GameSelectionResult SelectGame(string gameId)
     {
         lock (selectionLock)

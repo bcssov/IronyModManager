@@ -1622,6 +1622,41 @@ public sealed class IpcSessionTests : EngineProcess
     }
 
     [Fact]
+    public async Task Logs_are_named_only_while_they_exist()
+    {
+        await using var ipc = StartIpc();
+        var initialized = await InitializeIpc(ipc);
+        var capabilities = initialized.GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()).ToArray();
+        Assert.Contains("engine.logs.v1", capabilities);
+        Assert.Contains("collections.patch.v1", capabilities);
+        async Task<JsonElement> Call(string method, object parameters = null)
+        {
+            await ipc.SendAsync(parameters == null ? $$"""{"jsonrpc":"2.0","id":7,"method":"{{method}}"}""" :
+                JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 7, method, @params = parameters }));
+            return (await ipc.ReceiveAsync()).GetProperty("result").Clone();
+        }
+        async Task<(string Folder, string ErrorLog)> Logs()
+        {
+            var logs = await Call("engine.logs.v1");
+            return (logs.GetProperty("folder").GetString(), logs.GetProperty("errorLog").GetString());
+        }
+        var gameId = (await Call("games.list")).EnumerateArray().Single(g => g.GetProperty("name").GetString() == "Stellaris").GetProperty("id").GetString();
+        var context = (await Call("game.context")).GetProperty("context");
+        if (context.GetProperty("activeGameId").GetString() != gameId) await Call("game.select", new { stamp = context.GetProperty("stamp"), gameId });
+        // Nothing went wrong yet, so the engine wrote no log.
+        Assert.Equal((null, null), await Logs());
+        var folder = Directory.CreateDirectory(Path.Combine(DiagnosticsRoot, "IronyModManager-v2-Logs")).FullName;
+        var log = Path.Combine(Directory.CreateDirectory(Path.Combine(root, "fixture-games", "Stellaris", "logs")).FullName, "error.log");
+        File.WriteAllText(log, "text");
+        Assert.Equal((folder, log), await Logs());
+        File.Delete(log);
+        Directory.CreateDirectory(log);
+        Directory.Delete(folder);
+        Assert.Equal((null, null), await Logs());
+        await StopIpc(ipc);
+    }
+
+    [Fact]
     public async Task Ipc_discovers_unicode_mods_and_preserves_a_game_safety_lock()
     {
         var data = Directory.CreateDirectory(Path.Combine(root, "game-data")).FullName;
