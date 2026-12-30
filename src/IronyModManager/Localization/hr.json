@@ -164,7 +164,8 @@
       "Logs": "Logovi",
       "ErrorLog": "Error.log",
       "Close": "Zatvori",
-      "DLC": "DLC"
+      "DLC": "DLC",
+      "About": "O programu"
     }
   },
   "JokeError": {

@@ -164,7 +164,8 @@
       "Logs": "Registros",
       "ErrorLog": "Error.log",
       "Close": "Cerrar",
-      "DLC": "DLC"
+      "DLC": "DLC",
+      "About": "Acerca de"
     }
   },
   "JokeError": {

@@ -55,7 +55,10 @@ public sealed partial class GameWorkspace(IGameService games, IModService mods, 
         }
     }
 
-    /// <summary>The log of errors that the active game writes, or null. Only a real log file is named.</summary>
+    /// <summary>
+    /// The log of errors that the selected game writes, or null. V1 always looks in the default folder.
+    /// V2 looks in the data folder that is set for the game. Only a real log file is named.
+    /// </summary>
     public string FindErrorLog()
     {
         lock (selectionLock)
@@ -63,10 +66,10 @@ public sealed partial class GameWorkspace(IGameService games, IModService mods, 
             IGame game;
             if (library == null) game = games.GetSelected();
             else Context(library.Root, out game);
-            if (string.IsNullOrWhiteSpace(game?.LogLocation)) return null;
+            if (string.IsNullOrWhiteSpace(game?.UserDirectory)) return null;
             try
             {
-                var file = new FileInfo(game.LogLocation);
+                var file = new FileInfo(Path.Combine(game.UserDirectory, Shared.Constants.GamesTypes.LogLocation));
                 return file.Exists && file.LinkTarget == null && file.Extension.Equals(".log", StringComparison.OrdinalIgnoreCase)
                     ? file.FullName : null;
             }

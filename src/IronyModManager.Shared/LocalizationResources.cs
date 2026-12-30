@@ -186,6 +186,7 @@ namespace IronyModManager.Shared
                 public const string ErrorLog = Prefix + "ErrorLog";
                 public const string Close = Prefix + "Close";
                 public const string DLC = Prefix + "DLC";
+                public const string About = Prefix + "About";
             }
         }
         public static class JokeError

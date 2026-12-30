@@ -164,7 +164,8 @@
       "Logs": "Journaux",
       "ErrorLog": "Error.log",
       "Close": "Fermer",
-      "DLC": "DLC"
+      "DLC": "DLC",
+      "About": "À propos"
     }
   },
   "JokeError": {

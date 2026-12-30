@@ -349,15 +349,67 @@ public sealed partial class GameWorkspaceProfileTests
 
     [Theory]
     [InlineData("error.log", true)]
-    [InlineData("error.exe", false)]
-    [InlineData("missing.log", false)]
-    public void Only_a_real_log_of_the_game_is_named(string name, bool shown)
+    [InlineData("folder", false)]
+    [InlineData("missing", false)]
+    public void The_error_log_is_read_from_the_data_folder_that_is_set(string kind, bool shown)
     {
         using var game = new SourceGame(this, ModDescriptorType.DescriptorMod);
-        var folder = Directory.CreateDirectory(Path.Combine(game.Data, "logs")).FullName;
-        if (name != "missing.log") File.WriteAllText(Path.Combine(folder, name), "text");
-        game.Log = Path.Combine(folder, name);
+        var log = Path.Combine(Directory.CreateDirectory(Path.Combine(game.Data, "logs")).FullName, "error.log");
+        if (kind == "folder") Directory.CreateDirectory(log);
+        else if (kind != "missing") File.WriteAllText(log, "text");
+        // The default folder of the game has a log too. V1 would show this one.
+        game.Log = Path.Combine(Directory.CreateDirectory(Path.Combine(profile.FullName, "default", "logs")).FullName, "error.log");
+        File.WriteAllText(game.Log, "old");
         game.Restart();
-        Assert.Equal(shown ? game.Log : null, game.Workspace.FindErrorLog());
+        Assert.Equal(shown ? log : null, game.Workspace.FindErrorLog());
+
+        // The user sets another data folder.
+        game.Data = Directory.CreateDirectory(Path.Combine(profile.FullName, "moved")).FullName;
+        var moved = Path.Combine(Directory.CreateDirectory(Path.Combine(game.Data, "logs")).FullName, "error.log");
+        game.Restart();
+        Assert.Null(game.Workspace.FindErrorLog());
+        File.WriteAllText(moved, "new");
+        Assert.Equal(moved, game.Workspace.FindErrorLog());
+    }
+
+    // The user deletes the patch and puts the folder back, for example from a backup.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_patch_folder_that_comes_back_is_only_used_when_its_owner_is_known(bool throughIrony)
+    {
+        using var game = await Patched();
+        var live = PatchFolder(game, "Order");
+        var backup = Path.Combine(profile.FullName, "backup");
+        CopyTree(live, backup);
+        if (throughIrony) Assert.Equal("changed", Change(game, "patchDelete").Status);
+        else Directory.Delete(live, true);
+        CopyTree(backup, live);
+        game.Restart();
+        MapLauncher(game);
+        await game.Healthy();
+        Assert.True(game.Page().Patch);
+        Assert.Equal(["one:available", "two:available"], game.Members());
+
+        var run = await Apply(game);
+        var list = Path.Combine(game.Data, "dlc_load.json");
+        if (!throughIrony)
+        {
+            Assert.Equal("applied", run.Status);
+            Assert.Contains(CollectionPatch.Legacy("Order"), File.ReadAllText(list));
+            Assert.True(new FileInfo(await ExportFile(game, this, "native")).Length > 0);
+            Assert.Equal("changed", Change(game, "patchDelete").Status);
+            Assert.False(Directory.Exists(live));
+            return;
+        }
+        // The deletion ended the ownership. Nothing is applied, exported or deleted, and the folder stays whole.
+        Assert.Equal(("mismatch", false), (run.Status, run.Applied));
+        Assert.False(File.Exists(list));
+        await Assert.ThrowsAsync<PatchMismatchException>(() => ExportFile(game, this, "native"));
+        Assert.Equal("mismatch", Change(game, "patchDelete").Status);
+        var page = game.Page();
+        Assert.Equal("mismatch", game.Workspace.EditCollection(new(Guid.NewGuid(), page.WorkspaceId, page.Stamp, "test", page.Revision,
+            page.Active.Id, page.Active.Id, "delete", null), null, profile.FullName, () => { }, default).Status);
+        Assert.Equal("Order", File.ReadAllText(Path.Combine(live, "common", "fix.txt")));
     }
 }

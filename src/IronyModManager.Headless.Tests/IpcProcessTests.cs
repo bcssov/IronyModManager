@@ -1475,6 +1475,14 @@ public sealed class IpcSessionTests : EngineProcess
             var result = await Call("workspace.members.v1", new { query = query with { collectionId = collectionId }, @base = basis });
             return result.GetProperty("result");
         }
+        // More starts than can be prepared at once wait for their turn. A refused read would empty the panel for a moment.
+        for (var id = 100; id < 108; id++)
+            await ipc.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id, method = "workspace.members.v1", @params = new { query, @base = (string)null } }));
+        for (var id = 100; id < 108; id++)
+        {
+            var reply = await ipc.ReceiveAsync();
+            Assert.False(reply.TryGetProperty("error", out var refused) && refused.GetProperty("code").GetInt32() == -32003, reply.GetRawText()[..Math.Min(300, reply.GetRawText().Length)]);
+        }
         var first = await Start(null);
         Assert.False(first.GetProperty("complete").GetBoolean());
         var choices = first.GetProperty("header").GetProperty("choices");
@@ -1646,6 +1654,16 @@ public sealed class IpcSessionTests : EngineProcess
         File.Delete(log);
         Directory.CreateDirectory(log);
         Assert.Null(await Logs());
+        // After a change of the game the entry belongs to the new game.
+        var other = Path.Combine(Directory.CreateDirectory(Path.Combine(root, "fixture-games", "Hearts of Iron IV", "logs")).FullName, "error.log");
+        File.WriteAllText(other, "text");
+        Directory.Delete(log);
+        File.WriteAllText(log, "text");
+        Assert.Equal(log, await Logs());
+        var second = (await Call("games.list")).EnumerateArray().Single(g => g.GetProperty("name").GetString() == "HeartsofIronIV").GetProperty("id").GetString();
+        context = (await Call("game.context")).GetProperty("context");
+        await Call("game.select", new { stamp = context.GetProperty("stamp"), gameId = second });
+        Assert.Equal(other, await Logs());
         await StopIpc(ipc);
     }
 
