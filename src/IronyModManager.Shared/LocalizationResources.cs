@@ -1324,12 +1324,12 @@ namespace IronyModManager.Shared
             public const string NotDeleted = Prefix + "NotDeleted";
             public const string MergedFolder = Prefix + "MergedFolder";
             public const string DeleteCollectionOnly = Prefix + "DeleteCollectionOnly";
+            public const string MergedCount = Prefix + "MergedCount";
             public const string MergedGone = Prefix + "MergedGone";
             public const string MergedOutside = Prefix + "MergedOutside";
             public const string MergedLink = Prefix + "MergedLink";
             public const string MergedPatch = Prefix + "MergedPatch";
             public const string MergedShared = Prefix + "MergedShared";
-            public const string MergedNested = Prefix + "MergedNested";
             public const string MergedApart = Prefix + "MergedApart";
             public const string MergedUnsafe = Prefix + "MergedUnsafe";
             public const string NothingToMerge = Prefix + "NothingToMerge";

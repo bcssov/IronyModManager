@@ -50,7 +50,8 @@ public sealed record CollectionPage(Guid WorkspaceId, string Stamp, string GameI
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string Coverage = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? Inspection = null,
     bool HashCollection = false, bool HashGame = false, int MergeModes = 0, bool Generated = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string MergedFolder = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string MergedFolder = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int MergedMods = 0);
 
 public sealed partial class GameWorkspace
 {
@@ -201,8 +202,20 @@ public sealed partial class GameWorkspace
                 System.IO.File.Exists(game.ExecutableLocation),
             target != null && target == library.Active && authority == "current" && restriction == null &&
             projection.Rows.Any(r=>!r.Mod.IsVirtual) ? (int)game.SupportedMergeTypes : 0,
-            merged && recorded, merged && !recorded ? folder : null);
+            merged && recorded, merged && !recorded ? folder : null,
+            merged && !recorded ? CountMergedMods(folder) : 0);
         }
+    }
+
+    private (InstalledDataset Mods, string Folder, int Count) mergedMods;
+
+    // Every path is resolved on the disk, so one list is counted once.
+    private int CountMergedMods(string folder)
+    {
+        if (installed == null) return 0;
+        if (mergedMods.Mods != installed || mergedMods.Folder != folder)
+            mergedMods = (installed, folder, collections.CountMods(folder, installed.Mods));
+        return mergedMods.Count;
     }
 
     // Only the two context labels can expand beyond the bounded picker previews.

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using IronyModManager.Models.Common;
@@ -15,6 +16,8 @@ public interface ICollectionFileService
 {
     /// <summary>The full path of the merged mod that the profile names, or null when its folder does not exist.</summary>
     string FindMergedFolder(IGame game, IModCollection row);
+    /// <summary>The number of registered mods that are this folder or lie inside it.</summary>
+    int CountMods(string folder, IEnumerable<IMod> installed);
     FileProposal ReviewMerge(IGame game, string mode, string prefix, string modPrefix, IModCollection source,
         IMod[] members, IModCollection[] rows, IMod[] installed, string profile, Action<string> phase, CancellationToken token);
     CollectionEditOutcome Merge(IGame game, FileProposal offer, IModCollection[] expected, string profile,

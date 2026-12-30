@@ -277,7 +277,7 @@ public partial class ModCollectionService
             string.IsNullOrEmpty(mod.FullPath) ? null : Path.GetFullPath(mod.FullPath);
         var keys = new ModKeys();
         bool Replaced(IMod mod) => game.HasDescriptorFiles ? oldFiles.Contains(mod.DescriptorFile) :
-            physical.Merge.Old != null && Real(mod) is { } real && keys.SameFolder(real,output);
+            physical.Merge.Old != null && Real(mod) is { } real && (keys.SameFolder(real,output) || legacy && InFolder(mod,output));
         if (inputs.Any(i=>Overlap(PatchCompatibility.Physical(i.Path)))) throw new IOException();
         if (installed.FirstOrDefault(i=>Overlap(Real(i)) && !Replaced(i)) is { } occupant)
             throw new IOException().Because("occupied",occupant.Name);
