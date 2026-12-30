@@ -204,6 +204,10 @@ namespace IronyModManager.Services.Common
         [GameStateSafetyExempt("Runs after an authoritative scan and checks the lock and ownership itself.")]
         bool AcceptMovedPatches(IGame game, string profile, GameStateLockInfo revalidationLock = null);
 
+        /// <summary>Whether the patch folder of this collection exists and holds files. The folder is not verified.</summary>
+        [GameStateSafetyExempt("Reads only whether a folder exists.")]
+        bool PatchExists(IGame game, IModCollection row);
+
         /// <summary>Commit one reviewed edit, including any associated patch work.</summary>
         [GameStateSafetyExempt("Profile-only edits do not depend on discovery. The service gates physical work separately.")]
         CollectionEditOutcome EditStoredCollections(IGame game, IReadOnlyList<(string Id, string Name, bool Selected)> expected,

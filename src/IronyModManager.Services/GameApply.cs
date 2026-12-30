@@ -150,7 +150,6 @@ public partial class ModService
             Action PrepareRegistration(string file, bool internalFile)
             {
                 var parent = Path.GetDirectoryName(file);
-                var guard = new PatchCompatibility();
                 // The patch must be a real folder. The registration folder may be a configured link.
                 void VerifyParent() => _ = internalFile ? PatchCompatibility.DirectoryId(parent) : PatchCompatibility.RootId(parent);
                 if (Directory.Exists(parent)) VerifyParent();
@@ -158,20 +157,9 @@ public partial class ModService
                 FileAttributes attributes = 0;
                 if (PatchOwnership.Exists(file, false)) retry.Run(() =>
                 {
-                    using var stream = guard.OpenReportInput(file);
-                    if (stream.Length > 4194304) throw new IOException();
-                    var text = DescriptorProof.Read(file, out prior);
-                    if (prior == null) throw new IOException();
-                    using var pin = prior.Pin(file);
-                    attributes = pin.Attributes;
-                    if (!internalFile)
-                    {
-                        // The patch folder is already proven. After a move its registration still holds the old path.
-                        var parsed = Mapper.Map<IMod>(ModParser.Parse(text.Split('\n'), MapDescriptorModType(game.ModDescriptorType), new ModParserArgs()));
-                        if (parsed.Name != leaf || string.IsNullOrEmpty(parsed.FileName)) throw new IOException();
-                        var target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(parsed.FileName, game.UserDirectory));
-                        if (Path.GetFileName(target) != leaf || probe.Kind == SourceKind.Absent && Directory.Exists(target)) throw new IOException();
-                    }
+                    // The patch folder is already proven. After a move its registration still holds the old path.
+                    prior = internalFile ? ReadPatchDescriptor(file, out _, out attributes) :
+                        ReadPatchRegistration(game, leaf, file, probe.Kind == SourceKind.Absent, out attributes);
                 });
                 // Writing into the patch needs the lock of its folder too. The other file lies in the game data.
                 void Writing(Action write)

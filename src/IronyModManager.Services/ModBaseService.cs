@@ -860,6 +860,43 @@ namespace IronyModManager.Services
             return GetPatchModDirectory(game, CollectionPatch.Leaf(modCollection));
         }
 
+        /// <summary>
+        /// Proves that a file registers the patch with this folder name. After a move it can still hold the old path.
+        /// </summary>
+        /// <param name="game">The game.</param>
+        /// <param name="leaf">The folder name of the patch.</param>
+        /// <param name="file">The registration file.</param>
+        /// <param name="gone">If set to <c>true</c>, the patch folder does not exist, so the file must not name one that does.</param>
+        /// <param name="attributes">The attributes of the file.</param>
+        /// <returns>The proof of the file that was read.</returns>
+        protected DescriptorProof ReadPatchRegistration(IGame game, string leaf, string file, bool gone, out FileAttributes attributes)
+        {
+            var proof = ReadPatchDescriptor(file, out var text, out attributes);
+            var parsed = Mapper.Map<IMod>(ModParser.Parse(text.Split('\n'), MapDescriptorModType(game.ModDescriptorType), new ModParserArgs()));
+            if (parsed.Name != leaf || string.IsNullOrEmpty(parsed.FileName)) throw new IOException();
+            var target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(parsed.FileName, game.UserDirectory));
+            if (Path.GetFileName(target) != leaf || gone && Directory.Exists(target)) throw new IOException();
+            return proof;
+        }
+
+        /// <summary>
+        /// Reads a descriptor of a patch together with the proof of the exact file.
+        /// </summary>
+        /// <param name="file">The file.</param>
+        /// <param name="text">The text.</param>
+        /// <param name="attributes">The attributes.</param>
+        /// <returns>The proof of the file that was read.</returns>
+        protected DescriptorProof ReadPatchDescriptor(string file, out string text, out FileAttributes attributes)
+        {
+            using var stream = new PatchCompatibility().OpenReportInput(file);
+            if (stream.Length > 4194304) throw new IOException();
+            text = DescriptorProof.Read(file, out var proof);
+            if (proof == null) throw new IOException();
+            using var pin = proof.Pin(file);
+            attributes = pin.Attributes;
+            return proof;
+        }
+
         protected IDisposable ProtectDescriptorLocations(IGame game, IEnumerable<IMod> mods, bool requireStandardRoot = false) =>
             new PatchCompatibility().Acquire([.. GetDescriptorPatchTargets(game, mods, requireStandardRoot)]);
 

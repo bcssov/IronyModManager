@@ -59,7 +59,9 @@ public sealed record CollectionPage(Guid WorkspaceId, string Stamp, string GameI
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? Inspection = null,
     bool HashCollection = false, bool HashGame = false, int MergeModes = 0, bool Generated = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string MergedFolder = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int MergedMods = 0);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int MergedMods = 0,
+    // Only for the active collection. The folder is not verified here.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Patch = false);
 
 public sealed partial class GameWorkspace
 {
@@ -212,7 +214,8 @@ public sealed partial class GameWorkspace
             target != null && target == library.Active && authority == "current" && restriction == null &&
             projection.Rows.Any(r=>!r.Mod.IsVirtual) ? (int)game.SupportedMergeTypes : 0,
             merged && recorded, merged && !recorded ? folder : null,
-            merged && !recorded ? CountMergedMods(folder) : 0);
+            merged && !recorded ? CountMergedMods(folder) : 0,
+            target != null && target == library.Active && collections.PatchExists(game, target.Model));
         }
     }
 

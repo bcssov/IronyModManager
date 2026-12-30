@@ -1118,7 +1118,16 @@
     "ResultUnknown": "Irony konnte das Ergebnis nicht bestätigen.",
     "NotReport": "Diese Datei ist kein Bericht, den Irony lesen kann. Es wurde nichts verglichen.",
     "ReportNotFinished": "Der Bericht wurde nicht abgeschlossen. Deine Mods und Sammlungen wurden nicht geändert.",
-    "ReportTooLarge": "Nicht kopiert. Der Bericht ist zu groß für die Zwischenablage, aber du kannst ihn als Datei speichern."
+    "ReportTooLarge": "Nicht kopiert. Der Bericht ist zu groß für die Zwischenablage, aber du kannst ihn als Datei speichern.",
+    "PatchOn": "Der Patch ist aktiviert. Das Spiel ändert sich, wenn du die Sammlung anwendest.",
+    "PatchOff": "Der Patch ist deaktiviert. Das Spiel ändert sich, wenn du die Sammlung anwendest.",
+    "PatchDeleted": "Der Patch ist gelöscht. Das Spiel ändert sich, wenn du die Sammlung anwendest.",
+    "PatchGone": "Diese Sammlung hat keinen Patch-Ordner mehr.",
+    "PatchNotOwned": "Irony kann nicht nachweisen, dass dieser Ordner der Patch dieser Sammlung ist, und löscht ihn deshalb nicht. Du kannst den Patch stattdessen deaktivieren.",
+    "PatchLeft": "Der Patch ist gelöscht, aber diese Datei ist geblieben: {File}. Irony versucht erneut, sie zu entfernen, wenn du die Sammlung anwendest.",
+    "FolderLeft": "Dieser Ordner ist übrig: {Folder}",
+    "FileNotOpened": "Die Datei konnte nicht geöffnet werden: {Path}",
+    "LogGone": "Das Protokoll ist nicht mehr vorhanden."
   },
   "Lock": {
     "Title": "Dieses Spiel ist gesperrt",

@@ -85,8 +85,53 @@ public sealed class OwnershipProcessTests : EngineProcess
         await using var restart = StartIpc(legacyRoot: source);
         Assert.Equal("existing", (await InspectOnboarding(restart)).GetProperty("kind").GetString());
         await InitializeIpc(restart);
-        await StopIpc(restart);
         Assert.Equal(physical, File.Exists(marker));
+
+        // The patch that came with the v1 profile is switched on and deleted like any other.
+        // A folder that Irony never proved to be the patch of this collection stays.
+        if (!physical) File.WriteAllText(Path.Combine(patch, "keep.txt"), "mine");
+        else File.WriteAllText(Path.Combine(patch, "state.irony"), "v1");
+        async Task<JsonElement> Call(string method, object parameters)
+        {
+            await restart.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 701, method, @params = parameters }));
+            var reply = await restart.ReceiveAsync();
+            // The installed mods are still being compared.
+            for (var i = 0; i < 100 && reply.TryGetProperty("error", out var error) && error.GetProperty("code").GetInt32() == -32018; i++)
+            {
+                await Task.Delay(50);
+                await restart.SendAsync(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 701, method, @params = parameters }));
+                reply = await restart.ReceiveAsync();
+            }
+            Assert.True(reply.TryGetProperty("result", out var result), reply.GetRawText());
+            return result.Clone();
+        }
+        var gameId = (await Call("games.list", new { })).EnumerateArray().Single(g => g.GetProperty("name").GetString() == "Stellaris").GetProperty("id").GetString();
+        var context = (await Call("game.context", new { })).GetProperty("context");
+        if (context.GetProperty("activeGameId").GetString() != gameId)
+        {
+            await Call("game.select", new { stamp = context.GetProperty("stamp"), gameId });
+            context = (await Call("game.context", new { })).GetProperty("context");
+        }
+        await Call("workspace.inspect", new { gameId, refresh = true });
+        async Task<JsonElement> Page() => await Call("collections.page", new { workspaceId = context.GetProperty("workspaceId"), stamp = context.GetProperty("stamp"),
+            gameId, scan = 0, revision = (string)null, collectionId = (string)null, catalogOffset = 0, search = "", sort = "order",
+            descending = false, offset = 0, limit = 80, installedIds = Array.Empty<string>() });
+        async Task<string> Edit(string operation)
+        {
+            var page = await Page();
+            var id = page.GetProperty("active").GetProperty("id");
+            return (await Call("collections.edit", new { attempt = Guid.NewGuid(), workspaceId = context.GetProperty("workspaceId"), stamp = context.GetProperty("stamp"),
+                gameId, revision = page.GetProperty("revision"), activeId = id, collectionId = id, operation, name = (string)null }))
+                .GetProperty("status").GetString();
+        }
+        Assert.True((await Page()).GetProperty("patch").GetBoolean());
+        Assert.Equal("changed", await Edit("patchOn"));
+        Assert.True((await Page()).GetProperty("active").GetProperty("patchEnabled").GetBoolean());
+        Assert.Equal(physical ? "changed" : "mismatch", await Edit("patchDelete"));
+        Assert.Equal(!physical, Directory.Exists(patch));
+        Assert.Equal(!physical, (await Page()).TryGetProperty("patch", out _));
+        await StopIpc(restart);
+        Assert.Equal(before, HashFile(file));
     }
 
     [Fact]

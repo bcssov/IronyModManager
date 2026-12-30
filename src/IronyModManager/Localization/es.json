@@ -1118,7 +1118,16 @@
     "ResultUnknown": "Irony no pudo confirmar el resultado.",
     "NotReport": "Este archivo no es un informe que Irony pueda leer. No se ha comparado nada.",
     "ReportNotFinished": "El informe no se completó. Tus mods y colecciones no han cambiado.",
-    "ReportTooLarge": "No se ha copiado. El informe es demasiado grande para el portapapeles, pero puedes guardarlo como archivo."
+    "ReportTooLarge": "No se ha copiado. El informe es demasiado grande para el portapapeles, pero puedes guardarlo como archivo.",
+    "PatchOn": "El parche está activado. El juego cambia cuando aplicas la colección.",
+    "PatchOff": "El parche está desactivado. El juego cambia cuando aplicas la colección.",
+    "PatchDeleted": "El parche está eliminado. El juego cambia cuando aplicas la colección.",
+    "PatchGone": "Esta colección ya no tiene carpeta de parche.",
+    "PatchNotOwned": "Irony no puede demostrar que esta carpeta sea el parche de esta colección, así que no la elimina. En su lugar, puedes desactivar el parche.",
+    "PatchLeft": "El parche está eliminado, pero quedó este archivo: {File}. Irony intentará eliminarlo de nuevo cuando apliques la colección.",
+    "FolderLeft": "Quedó esta carpeta: {Folder}",
+    "FileNotOpened": "No se pudo abrir el archivo: {Path}",
+    "LogGone": "Este registro ya no existe."
   },
   "Lock": {
     "Title": "Este juego está bloqueado",

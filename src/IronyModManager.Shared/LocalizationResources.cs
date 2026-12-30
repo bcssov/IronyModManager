@@ -1383,6 +1383,15 @@ namespace IronyModManager.Shared
             public const string NotReport = Prefix + "NotReport";
             public const string ReportNotFinished = Prefix + "ReportNotFinished";
             public const string ReportTooLarge = Prefix + "ReportTooLarge";
+            public const string PatchOn = Prefix + "PatchOn";
+            public const string PatchOff = Prefix + "PatchOff";
+            public const string PatchDeleted = Prefix + "PatchDeleted";
+            public const string PatchGone = Prefix + "PatchGone";
+            public const string PatchNotOwned = Prefix + "PatchNotOwned";
+            public const string PatchLeft = Prefix + "PatchLeft";
+            public const string FolderLeft = Prefix + "FolderLeft";
+            public const string FileNotOpened = Prefix + "FileNotOpened";
+            public const string LogGone = Prefix + "LogGone";
         }
         public static class Lock
         {

@@ -31,6 +31,7 @@ The engine process starts in a waiting state. Call `session.initialize` before e
 | `session.describe` | none | `{ protocolVersion, engine, capabilities, maximumPayloadBytes, catalogRevision }`. Read-only compatibility metadata. |
 | `session.initialize` | `{ "protocolVersion": { "major": 1, "minor": 0 } }` | Same descriptor after successful initialization. |
 | `engine.info` | None | `{ name, version, runtime, platform, architecture }`. Platform is `windows`, `linux`, `macos`, or `other`. |
+| `engine.logs.v1` | None | `{ folder, errorLog }`. The existing folder of the engine's log files and the existing error log of the active game. Each is null when its target does not exist, is a link or, for the error log, does not end in `.log`. Trusted main only. The renderer learns whether each exists, never its path. |
 | `games.list` | None | Array of `{ id, name }`. Use a returned `id` for discovery. |
 | `game.context` | none | Active [game context](#game-transitions) and edit stamp. |
 | `game.detect` | { stamp, folder, dataPicker } | Normalize a picked data directory or detect configuration from installation. |
@@ -256,6 +257,8 @@ Before initialization, onboarding.inspect may report coordination. The parameter
 
 
 ## Explicit membership changes
+
+`collections.patch.v1` adds the operations `patchOn`, `patchOff` and `patchDelete` to the same two methods, with matching activeId and collectionId and a null name. The page carries `patch: true` while the patch folder of the active collection exists. Without the folder every operation answers `blocked` with reason `gone`. The switches change only the stored collection and answer `unchanged` when nothing changes. The deletion removes the proven patch folder and its descriptor and keeps the switch. A folder whose ownership is not proven answers `mismatch`, a shared one `blocked` with reason `shared` and the other collection as detail. `changed` with reason `left` names a descriptor that stayed. `cleanup` names a folder that stayed, which recovery removes at the next start. The collection history does not contain these operations and keeps its steps.
 
 Protocol 1.0 adds optional capability `collections.membership.v1` at both qualification and initialization, dependent on collection selection and the edit/result pair. Use the same `collections.edit` and `collections.result` methods. Add the required membership object to the existing nine edit properties for operations `add` and `remove`. Send null name and matching non-null activeId and collectionId. The original lifecycle commands omit membership.
 

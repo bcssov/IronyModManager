@@ -1118,7 +1118,16 @@
     "ResultUnknown": "Irony n’a pas pu confirmer le résultat.",
     "NotReport": "Ce fichier n’est pas un rapport qu’Irony peut lire. Rien n’a été comparé.",
     "ReportNotFinished": "Le rapport n’est pas terminé. Vos mods et vos collections n’ont pas été modifiés.",
-    "ReportTooLarge": "Non copié. Le rapport est trop volumineux pour le presse-papiers, mais vous pouvez l’enregistrer dans un fichier."
+    "ReportTooLarge": "Non copié. Le rapport est trop volumineux pour le presse-papiers, mais vous pouvez l’enregistrer dans un fichier.",
+    "PatchOn": "Le patch est activé. Le jeu change lorsque vous appliquez la collection.",
+    "PatchOff": "Le patch est désactivé. Le jeu change lorsque vous appliquez la collection.",
+    "PatchDeleted": "Le patch est supprimé. Le jeu change lorsque vous appliquez la collection.",
+    "PatchGone": "Cette collection n’a plus de dossier de patch.",
+    "PatchNotOwned": "Irony ne peut pas prouver que ce dossier est le patch de cette collection et ne le supprime donc pas. Vous pouvez désactiver le patch à la place.",
+    "PatchLeft": "Le patch est supprimé, mais ce fichier est resté : {File}. Irony essaiera de nouveau de le supprimer lorsque vous appliquerez la collection.",
+    "FolderLeft": "Ce dossier est resté : {Folder}",
+    "FileNotOpened": "Impossible d’ouvrir le fichier : {Path}",
+    "LogGone": "Ce journal n’existe plus."
   },
   "Lock": {
     "Title": "Ce jeu est verrouillé",

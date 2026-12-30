@@ -1117,7 +1117,16 @@
     "ResultUnknown": "Irony 无法确认结果。",
     "NotReport": "此文件不是 Irony 可以读取的报告。没有进行任何比较。",
     "ReportNotFinished": "报告未完成。您的模组和合集没有更改。",
-    "ReportTooLarge": "未复制。报告过大，无法放入剪贴板，但可以保存为文件。"
+    "ReportTooLarge": "未复制。报告过大，无法放入剪贴板，但可以保存为文件。",
+    "PatchOn": "补丁已启用。应用合集后，游戏才会更改。",
+    "PatchOff": "补丁已禁用。应用合集后，游戏才会更改。",
+    "PatchDeleted": "补丁已删除。应用合集后，游戏才会更改。",
+    "PatchGone": "此合集已没有补丁文件夹。",
+    "PatchNotOwned": "Irony 无法确认此文件夹是此合集的补丁，因此不会删除它。您可以改为禁用补丁。",
+    "PatchLeft": "补丁已删除，但此文件仍然存在：{File}。应用合集时，Irony 会再次尝试删除它。",
+    "FolderLeft": "此文件夹仍然存在：{Folder}",
+    "FileNotOpened": "无法打开文件：{Path}",
+    "LogGone": "该日志已不存在。"
   },
   "Lock": {
     "Title": "此游戏已锁定",

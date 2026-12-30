@@ -1118,7 +1118,16 @@
     "ResultUnknown": "Irony could not confirm the result.",
     "NotReport": "This file is not a report that Irony can read. Nothing was compared.",
     "ReportNotFinished": "The report was not finished. Your mods and collections were not changed.",
-    "ReportTooLarge": "Not copied. The report is too large for the clipboard, but you can save it as a file."
+    "ReportTooLarge": "Not copied. The report is too large for the clipboard, but you can save it as a file.",
+    "PatchOn": "The patch is on. The game changes when you apply the collection.",
+    "PatchOff": "The patch is off. The game changes when you apply the collection.",
+    "PatchDeleted": "The patch is deleted. The game changes when you apply the collection.",
+    "PatchGone": "This collection has no patch folder any more.",
+    "PatchNotOwned": "Irony cannot prove that this folder is the patch of this collection, so it does not delete it. You can switch the patch off instead.",
+    "PatchLeft": "The patch is deleted, but this file stayed: {File}. Irony tries to remove it again when you apply the collection.",
+    "FolderLeft": "This folder is left: {Folder}",
+    "FileNotOpened": "Could not open the file: {Path}",
+    "LogGone": "The log does not exist any more."
   },
   "Lock": {
     "Title": "This game is locked",
