@@ -28,7 +28,7 @@ public sealed partial class GameWorkspace
         lock (selectionLock)
         {
             // These read or move the patch of the open collection.
-            var returned = (output == null ? format is "merge" or "compress" or "purgeMerge" : format is "native" or "whole") &&
+            var returned = (output == null ? format is "merge" or "compress" or "purgeMerge" or "purgeMergeKeep" : format is "native" or "whole") &&
                 ReportCurrent(scope, root, out var current) ? LinkPatch(current, profile, root, library.Active?.Model) : null;
             try { return ReviewLinked(scope, root, profile, format, path, name, output, token, phase, label); }
             catch (PatchCompatibilityException) when (returned != null)
@@ -47,15 +47,16 @@ public sealed partial class GameWorkspace
             if (!ReportCurrent(scope, root, out var game) || installed.Plan?.MatchesCatalog(game, installed.Mods, token) != true)
                 return new("stale");
             var service = (ICollectionFileService)collections;
-            if (output == null && format is "merge" or "compress" or "purgeMerge")
+            var purge = format is "purgeMerge" or "purgeMergeKeep";
+            if (output == null && format is "merge" or "compress" || output == null && purge)
             {
-                if (scope.Inspection == null || projection == null || format != "purgeMerge" &&
+                if (scope.Inspection == null || projection == null || !purge &&
                     projection.Rows.Any(r=>r.Availability=="ambiguous")) return new("stale");
                 reviewedFile = service.ReviewMerge(game,format,label("MergedCollectionPrefix"),label("MergeCompressModPrefix"),
                     library.Active.Model,projection.Rows.Select(r=>r.Mod).ToArray(),library.Entries.Select(e=>e.Model).ToArray(),
                     installed.Mods.ToArray(),profile,phase,token);
                 // The user agreed to delete the folder that the question named. The apply checks the reviewed one again.
-                if (format == "purgeMerge" && path != null && path != collections.FindMergedFolder(game,library.Active.Model))
+                if (purge && path != null && path != collections.FindMergedFolder(game,library.Active.Model))
                 {
                     reviewedFile = null;
                     return new("stale");
@@ -164,6 +165,7 @@ public sealed partial class GameWorkspace
             projection = null;
             history.Clear();
             library = BuildLibrary(result.Rows,library.Stamp,root,CancellationToken.None);
+            OfferKept(game,profile,root,proposal.Review.Format is "purgeMerge" or "purgeLegacy" ? null : library.Active?.Info.Id);
             if (proposal.Bundle != null)
             {
                 phase("install");

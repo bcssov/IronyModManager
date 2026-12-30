@@ -79,6 +79,12 @@ public sealed partial class GameWorkspace
         // The start, another game and Refresh add new mods first, as in v1. A locked game writes nothing.
         var register = check != null || beginCommit != null && refresh && eligible && configurationLock == null &&
             catalogProfile != null && game.HasDescriptorFiles;
+        // Before the scan, because it can remove a registration that a crash or another program left.
+        if (beginCommit != null && refresh && eligible && configurationLock == null && catalogProfile != null && !overridden)
+        {
+            collections.SettleKeptPatches(game, catalogProfile);
+            keptCount = null;
+        }
         var refused = false;
         InstallNote note = null;
 

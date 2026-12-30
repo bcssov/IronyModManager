@@ -60,8 +60,11 @@ public sealed record CollectionPage(Guid WorkspaceId, string Stamp, string GameI
     bool HashCollection = false, bool HashGame = false, int MergeModes = 0, bool Generated = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string MergedFolder = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int MergedMods = 0,
-    // Only for the active collection. The folder is not verified here.
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Patch = false);
+    // The folder is not verified here.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Patch = false,
+    // The patches of deleted collections, for all games. -1 when the history cannot be read.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Kept = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] KeptOffer Offer = null);
 
 public sealed partial class GameWorkspace
 {
@@ -71,11 +74,11 @@ public sealed partial class GameWorkspace
     private sealed record Entry(CollectionInfo Info, IModCollection Model);
     // A folder on a disk that does not answer can take long to look for, and every page needs the answer.
     // A new scan or a changed collection asks again.
-    private (Guid Revision, long Scan, bool Exists)? patchAnswer;
+    private (Guid Revision, long Scan, string Id, bool Exists)? patchAnswer;
     private bool HasPatch(IGame game, IModCollection row, long scan)
     {
-        if (patchAnswer is not { } known || known.Revision != library.Revision || known.Scan != scan)
-            patchAnswer = known = (library.Revision, scan, collections.PatchExists(game, row));
+        if (patchAnswer is not { } known || known.Revision != library.Revision || known.Scan != scan || known.Id != row.CollectionId)
+            patchAnswer = known = (library.Revision, scan, row.CollectionId, collections.PatchExists(game, row));
         return known.Exists;
     }
 
@@ -225,7 +228,8 @@ public sealed partial class GameWorkspace
             projection.Rows.Any(r=>!r.Mod.IsVirtual) ? (int)game.SupportedMergeTypes : 0,
             merged && recorded, merged && !recorded ? folder : null,
             merged && !recorded ? CountMergedMods(folder) : 0,
-            target != null && target == library.Active && HasPatch(game, target.Model, query.Scan));
+            target != null && HasPatch(game, target.Model, query.Scan), CountKept(root),
+            target != null && target.Info.Id == keptOffer?.Collection ? keptOffer : null);
         }
     }
 

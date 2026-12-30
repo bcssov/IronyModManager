@@ -216,6 +216,32 @@ namespace IronyModManager.Services.Common
         [GameStateSafetyExempt("Reads only whether a folder exists.")]
         bool PatchExists(IGame game, IModCollection row);
 
+        /// <summary>The patches of deleted collections that the user kept, for all games. The newest is first.</summary>
+        [GameStateSafetyExempt("Reads the history and whether the folders exist.")]
+        KeptPatch[] GetKeptPatches(string profile);
+
+        /// <summary>How many patches of deleted collections are kept, or -1 when the history cannot be read.</summary>
+        [GameStateSafetyExempt("Reads only the history.")]
+        int CountKeptPatches(string profile);
+
+        /// <summary>The kept patches that have the name of this collection. Empty when it has a patch of its own.</summary>
+        [GameStateSafetyExempt("Checks the lock itself and changes nothing.")]
+        KeptPatch[] FindKeptPatches(IGame game, string profile, string id);
+
+        /// <summary>Give a kept patch to a collection with its name. The mods and their order stay.</summary>
+        [GameStateSafetyExempt("Checks the lock and the ownership itself, again right before the write.")]
+        CollectionEditOutcome LinkKeptPatch(IGame game, string profile, string id, string kept, bool diagnosticRoot,
+            Func<bool> isCurrent, Action beginCommit);
+
+        /// <summary>Delete a kept patch for good. A folder that is not proven to be the kept one stays.</summary>
+        /// <param name="state">What the user saw about the folder.</param>
+        [GameStateSafetyExempt("Checks the lock of the game of the patch and the ownership itself.")]
+        CollectionEditOutcome DeleteKeptPatch(string profile, string kept, string state, Action beginCommit);
+
+        /// <summary>Finish what a crash left between the history, the profile and the folders of this game.</summary>
+        [GameStateSafetyExempt("Checks the lock and the ownership itself.")]
+        void SettleKeptPatches(IGame game, string profile);
+
         /// <summary>Commit one reviewed edit, including any associated patch work.</summary>
         [GameStateSafetyExempt("Profile-only edits do not depend on discovery. The service gates physical work separately.")]
         CollectionEditOutcome EditStoredCollections(IGame game, IReadOnlyList<(string Id, string Name, bool Selected)> expected,
@@ -246,6 +272,9 @@ namespace IronyModManager.Services.Common
         /// <summary>Tells the same answer from a new one.</summary>
         public Guid Note { get; init; }
     }
+
+    /// <summary>The patch of a deleted collection. Folder is found, missing, foreign or unknown.</summary>
+    public sealed record KeptPatch(string Id, string Name, string Game, DateTime Deleted, string Folder);
 
     public sealed record CollectionEditOutcome(string Status, IModCollection[] Rows = null, string CreatedId = null, bool RecoveryRequired = false,
         string Reason = null, string Detail = null);
