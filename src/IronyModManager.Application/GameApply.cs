@@ -53,6 +53,7 @@ public sealed partial class GameWorkspace
         var service = mods;
         var launch = mode is "launch" or "resume";
         var asked = scope;
+        ReturnedPatch returned = null;
         IGame game = null;
         bool Current() => ReportCurrent(scope, root, out game) && installed.Plan?.MatchesCatalog(game, installed.Mods, token) == true;
         async Task<bool> Reconcile()
@@ -88,6 +89,7 @@ public sealed partial class GameWorkspace
                 if (service.CheckDispatch(game, mode) is string failure) return new(failure);
                 phase("flush");
                 if (!Drain()) return new("save");
+                returned = LinkPatch(game, profile, root, library.Active.Model);
                 if (launch && game.RefreshDescriptors && game.HasDescriptorFiles)
                 {
                     phase("planning");
@@ -104,7 +106,7 @@ public sealed partial class GameWorkspace
                         return new("warning", Ticket: lossReview.Ticket, Missing: plan.WithoutReplacement,
                             Losses: plan.Losses.Take(128).ToArray());
                     }
-                    if (service.LaunchFailure(game, library.Active.Model, profile) is { } refused) return refused;
+                    if (service.LaunchFailure(game, library.Active.Model, profile) is { } refused) return Named(refused);
                     if (!Current() || service.CheckDispatch(game, mode) != null) return result;
                     reconciling = true;
                     var effects = Reload(plan.Evidence);
@@ -124,8 +126,8 @@ public sealed partial class GameWorkspace
                     return result with { Status = "stale" };
                 var members = projection.Rows.Where(r => !r.Mod.IsVirtual).Select(r => r.Mod).ToArray();
                 var names = projection.Rows.Where(r => r.Mod.IsVirtual).Take(128).Select(r => MissingName(r.Mod)).ToArray();
-                var order = service.ApplyOrder(game, library.Active.Model, members, installed.Mods.ToArray(),
-                    profile, Current, commit, phase, token);
+                var order = Named(service.ApplyOrder(game, library.Active.Model, members, installed.Mods.ToArray(),
+                    profile, Current, commit, phase, token));
                 result = order with { Deleted = result.Deleted, Installed = result.Installed,
                     Skipped = projection.Rows.Length - members.Length, MissingMods = order.Applied && names.Length > 0 ? names : null,
                     Refresh = result.Refresh || order.PatchChanged || order.Locked, Note = result.Note };
@@ -148,6 +150,9 @@ public sealed partial class GameWorkspace
         {
             return result with { Status = reconciling ? "recovery" : "failed" };
         }
+
+        GameRun Named(GameRun run) => returned != null && run.Status == "mismatch" ?
+            run with { Reason = returned.Reason, Detail = returned.Detail } : run;
 
         GameRun Start()
         {

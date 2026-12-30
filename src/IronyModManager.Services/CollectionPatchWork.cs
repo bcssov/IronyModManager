@@ -141,6 +141,69 @@ internal sealed partial class CollectionPatchWork(string profile)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
+    // Every place where a folder with this name exists now. A link counts too. Nothing is followed or written.
+    public string[] Named(IGame game, string leaf)
+    {
+        if (!CollectionPatch.Valid(leaf) || leaf.Length == CollectionPatch.Prefix.Length || leaf.EndsWith('.')) return [];
+        return Roots(game).DistinctBy(PatchCompatibility.RootId).Select(root => Path.Combine(root, leaf)).Where(path =>
+        {
+            try { return File.GetAttributes(path).HasFlag(FileAttributes.Directory); }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return false; }
+        }).ToArray();
+    }
+
+    // Why a folder without an owner is not linked with the collection that stores its name. Null when nothing is against it.
+    public (string Reason, string Detail)? Refusal(IGame game, IModCollection row, string[] found, out OwnershipSlot target, out string directory)
+    {
+        target = null;
+        directory = null;
+        var path = found[0];
+        var leaf = row.PatchDirectoryName;
+        if (found.Length > 1) return ("places", leaf);
+        if (PatchCompatibility.IsLink(new DirectoryInfo(path))) return ("links", path);
+        var root = Path.GetDirectoryName(path);
+        if (Directory.EnumerateFileSystemEntries(PatchCompatibility.Physical(root)).Select(Path.GetFileName)
+                .FirstOrDefault(name => name != leaf && name.Equals(leaf, StringComparison.OrdinalIgnoreCase)) is { } other)
+            return ("name", other);
+        directory = PatchCompatibility.DirectoryId(path);
+        var own = Path.TrimEndingDirectorySeparator(Path.GetFullPath(profile));
+        if (own.Equals(path, StringComparison.OrdinalIgnoreCase) ||
+            own.StartsWith(path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
+            Untouchable(path, CancellationToken.None)) return ("links", path);
+        target = new OwnershipSlot(new PhysicalRoot(game.UserDirectory, PatchCompatibility.RootId(game.UserDirectory), root,
+            PatchCompatibility.RootId(root)), leaf, row.OwnershipId, null);
+        if (!PatchOwnership.Matches(target.Marker, ownership.Marker)) return ("marker", path);
+        try
+        {
+            ownership.CheckSlot(target, false);
+            if (PatchOwnership.Exists(target.Slot, true) && PatchOwnership.Exists(target.OwnerPath, false)) ownership.VerifyCommitted(target);
+        }
+        catch (PatchCompatibilityException) { return ("owner", path); }
+        return null;
+    }
+
+    // The caller holds the lease and checked everything right before this. The profile is saved after it.
+    public void Link(OwnershipSlot target, string directory)
+    {
+        if (PatchCompatibility.DirectoryId(target.Patch) != directory) throw new IOException("Patch directory was replaced.");
+        ownership.Adopt(target, SequentialGuidGenerator.Shared.Next());
+    }
+
+    // The collection is deleted and its folder was already gone. Its own record goes too, no other.
+    // Returns what could not be removed.
+    public string Forget(string leaf, Guid owner)
+    {
+        string left = null;
+        foreach (var root in locked.DistinctBy(r => r.Id))
+        {
+            var target = new OwnershipSlot(root, leaf, owner, null);
+            try { new FileRetry(CancellationToken.None).Run(() => ownership.Forget(target)); }
+            catch (PatchCompatibilityException) { } // Not proven to be the record of this collection.
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { left ??= target.Slot; }
+        }
+        return left;
+    }
+
     // A deleted patch folder is only certain when the folder that would hold it can be read.
     // Unreadable roots already failed when the lock was taken.
     public bool RootReadable(IGame game, string stored) => locked.Any(r => r.Id == stored ||
@@ -197,17 +260,22 @@ internal sealed partial class CollectionPatchWork(string profile)
         else CheckTree(source, token);
     }
 
-    private void CheckTree(string root, CancellationToken token, bool top = true)
+    private void CheckTree(string root, CancellationToken token)
+    {
+        if (Untouchable(root, token)) throw new IOException("Linked or protected patch content.");
+    }
+
+    // Links and names that only Irony uses.
+    private bool Untouchable(string root, CancellationToken token, bool top = true)
     {
         foreach (var item in new DirectoryInfo(root).EnumerateFileSystemInfos())
         {
             token.ThrowIfCancellationRequested();
-            if (PatchCompatibility.IsLink(item)) throw new IOException("Linked patch content.");
-            if (PatchCompatibility.IsReserved(item.Name) &&
-                !(top && item is FileInfo && (item.Name == PatchCompatibility.EmbeddedFile || item.Name == Proof)))
-                throw new IOException("Protected child.");
-            if (item is DirectoryInfo) CheckTree(item.FullName, token, false);
+            if (PatchCompatibility.IsLink(item) || PatchCompatibility.IsReserved(item.Name) &&
+                !(top && item is FileInfo && (item.Name == PatchCompatibility.EmbeddedFile || Prepared && item.Name == Proof)) ||
+                item is DirectoryInfo && Untouchable(item.FullName, token, false)) return true;
         }
+        return false;
     }
 
     private Dictionary<string,string> replacements;

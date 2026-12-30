@@ -274,7 +274,6 @@ public sealed partial class GameWorkspaceProfileTests
     [InlineData("link")]
     [InlineData("shared")]
     [InlineData("two-roots")]
-    [InlineData("unbound")]
     public async Task A_moved_patch_without_exact_proof_is_refused_and_nothing_changes(string kind)
     {
         using var moved = new MovedGame(this, custom: kind == "two-roots");
@@ -301,17 +300,12 @@ public sealed partial class GameWorkspaceProfileTests
                 break;
         }
         moved.Open();
-        if (kind is "shared" or "unbound")
+        if (kind == "shared")
         {
             rows = game.Storage.GetModCollections().ToList();
-            if (kind == "shared")
-            {
-                var other = moved.Row("Other", false);
-                other.MergedFolderName = leaf;
-                rows.Add(other);
-            }
-            // The state after importing a v1 profile whose patch was not there. Its later return grants nothing.
-            else rows[0].OwnershipRoot = stored = null;
+            var other = moved.Row("Other", false);
+            other.MergedFolderName = leaf;
+            rows.Add(other);
             Assert.True(game.Storage.SetModCollections(rows));
             game.Restart();
         }
@@ -551,7 +545,8 @@ public sealed partial class GameWorkspaceProfileTests
     [Theory]
     [InlineData("deleted", "delete", "changed")]
     [InlineData("deleted-and-moved", "delete", "changed")]
-    [InlineData("deleted", "duplicate", "mismatch")]
+    [InlineData("deleted", "duplicate", "changed")]
+    [InlineData("custom-missing", "duplicate", "")]
     [InlineData("mod-missing", "delete", "")]
     [InlineData("custom-missing", "delete", "")]
     [InlineData("data-missing", "delete", "")]
@@ -580,7 +575,7 @@ public sealed partial class GameWorkspaceProfileTests
 
         if (expected.Length > 0) Assert.Equal(expected, result);
         else Assert.Contains(result, new[] { "blocked", "unavailable" });
-        Assert.Equal(result != "changed", game.Storage.GetModCollections().Any(r => r.Name == "Order"));
+        Assert.Equal(operation == "duplicate" || result != "changed", game.Storage.GetModCollections().Any(r => r.Name == "Order"));
         if (gone != null) Directory.Move(gone + "-away", gone);
     }
 }

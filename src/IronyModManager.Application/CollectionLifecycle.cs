@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Text.Json.Serialization;
 using System.Threading;
+using IronyModManager.Services.Common;
 
 namespace IronyModManager.Application;
 
@@ -121,6 +122,7 @@ public sealed partial class GameWorkspace
         else if (name != null && entries.Any(e => (command.Operation != "rename" || e.Model != source) &&
             string.Equals(e.Model.Name.Trim(), name, StringComparison.OrdinalIgnoreCase))) return new(command, "collision");
 
+        var returned = command.Operation is "duplicate" or "delete" or "patchDelete" ? LinkPatch(game, profile, root, source) : null;
         var result = collections.EditStoredCollections(game,
             entries.Select(e => (e.Info.Id, e.Model.Name, e.Info.Selected)).ToArray(), index,
             command.Operation, name, profile, context.OverrideDirectory != null,
@@ -128,6 +130,7 @@ public sealed partial class GameWorkspace
             beginCommit, token);
         recoveryRequired = result.RecoveryRequired;
         patchAnswer = null;
+        if (returned != null && result.Status is "mismatch" or "unavailable") result = new("mismatch", Reason: returned.Reason, Detail: returned.Detail, RecoveryRequired: result.RecoveryRequired);
         if (result.Rows == null) return new(command, result.Status, Reason: result.Reason, Detail: result.Detail);
 
         projection = null;

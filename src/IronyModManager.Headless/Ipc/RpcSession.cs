@@ -165,7 +165,7 @@ internal sealed class RpcSession(RpcFrames frames, RpcEngine engine)
             await foreach (var watermark in notices.Reader.ReadAllAsync())
                 if (!disconnected)
                     await frames.WriteAsync(new { jsonrpc = "2.0", method = "workspace.changed.v1",
-                        @params = new { watermark, inventory = engine.Inventory, reload = engine.ReloadPhase, report = engine.ReportPhase } });
+                        @params = new { watermark, inventory = engine.Inventory, reload = engine.ReloadPhase, report = engine.ReportPhase, patches = engine.Patches } });
         }
         void Changed() => notices.Writer.TryWrite(engine.Watermark);
         engine.SourceNotice += Changed;

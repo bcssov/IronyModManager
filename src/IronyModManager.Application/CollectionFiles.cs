@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using IronyModManager.Services.Common;
+using IronyModManager.Shared;
 
 namespace IronyModManager.Application;
 
@@ -23,6 +24,22 @@ public sealed partial class GameWorkspace
 
     public FileOperation ReviewFile(ReportScope scope, DiscoveryRoot root, string profile, string format,
         string path, string name, Stream output, CancellationToken token, Action<string> phase = null, Func<string,string> label = null)
+    {
+        lock (selectionLock)
+        {
+            // These read or move the patch of the open collection.
+            var returned = (output == null ? format is "merge" or "compress" or "purgeMerge" : format is "native" or "whole") &&
+                ReportCurrent(scope, root, out var current) ? LinkPatch(current, profile, root, library.Active?.Model) : null;
+            try { return ReviewLinked(scope, root, profile, format, path, name, output, token, phase, label); }
+            catch (PatchCompatibilityException) when (returned != null)
+            {
+                return new("mismatch", Reason: returned.Reason, Detail: returned.Detail);
+            }
+        }
+    }
+
+    private FileOperation ReviewLinked(ReportScope scope, DiscoveryRoot root, string profile, string format,
+        string path, string name, Stream output, CancellationToken token, Action<string> phase, Func<string,string> label)
     {
         lock (selectionLock)
         {

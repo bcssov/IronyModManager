@@ -24,7 +24,7 @@ public partial class ModCollectionService
                 ? gameStateSafetyService?.IsLocked(game) != false
                 : gameStateSafetyService?.IsCurrentRevalidation(game, revalidationLock) != true)) return false;
             var all = StorageProvider.GetModCollections().ToList();
-            // A row without a stored binding never had a verified v2 patch. A later folder grants it nothing.
+            // LinkReturnedPatches handles the rows without a stored binding.
             var rows = all.Where(c => c.Game == game.Type && !string.IsNullOrEmpty(c.OwnershipRoot)).ToArray();
             var work = new CollectionPatchWork(profile);
             if (rows.Length == 0 || work.Pending || work.Relocated(game, rows).Length == 0) return false;

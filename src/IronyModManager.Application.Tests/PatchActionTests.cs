@@ -124,10 +124,11 @@ public sealed partial class GameWorkspaceProfileTests
         if (next == "native") Assert.True(new FileInfo(await ExportFile(game, this, "native")).Length > 0);
         else if (next == "moved")
         {
-            // A folder that comes back later is not proven to belong to this collection.
+            // Another folder with this name has no marker, so it is not proven to be a patch.
             Directory.CreateDirectory(PatchFolder(game, "Order"));
             File.WriteAllText(Path.Combine(PatchFolder(game, "Order"), "keep.txt"), "mine");
-            Assert.Equal("mismatch", Change(game, "patchDelete").Status);
+            var refused = Change(game, "patchDelete");
+            Assert.Equal(("mismatch", "marker"), (refused.Status, refused.Reason));
             Assert.True(File.Exists(Path.Combine(PatchFolder(game, "Order"), "keep.txt")));
         }
         else
@@ -175,7 +176,6 @@ public sealed partial class GameWorkspaceProfileTests
     [Theory]
     [InlineData("owner", "mismatch", null)]
     [InlineData("marker", "mismatch", null)]
-    [InlineData("root", "mismatch", null)]
     [InlineData("shared", "blocked", "shared")]
     [InlineData("merged", "blocked", "shared")]
     [InlineData("linkedFolder", "unavailable", null)]
@@ -194,7 +194,6 @@ public sealed partial class GameWorkspaceProfileTests
         {
             case "owner": File.WriteAllText(record, File.ReadAllText(record).Replace(rows.Single(r => r.Name == "Order").OwnershipId.ToString(), Guid.NewGuid().ToString())); break;
             case "marker": File.Delete(Path.Combine(folder, PatchCompatibility.EmbeddedFile)); break;
-            case "root": rows.Single(r => r.Name == "Order").OwnershipRoot = null; break;
             case "shared": rows.Single(r => r.Name == "Other").PatchDirectoryName = Path.GetFileName(folder); break;
             case "merged": rows.Single(r => r.Name == "Other").MergedFolderName = Path.GetFileName(folder); break;
             case "linkedFolder":
@@ -208,7 +207,7 @@ public sealed partial class GameWorkspaceProfileTests
                 File.WriteAllText(Path.Combine(folder, "keep.txt"), "mine");
                 break;
         }
-        if (problem is "root" or "shared" or "merged")
+        if (problem is "shared" or "merged")
         {
             Assert.True(game.Storage.SetModCollections(rows));
             game.Restart();
@@ -372,11 +371,50 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.Equal(moved, game.Workspace.FindErrorLog());
     }
 
-    // The user deletes the patch and puts the folder back, for example from a backup.
+    private static string Control(SourceGame game) => Path.Combine(game.Local, PatchCompatibility.OwnershipDirectory);
+    private static string OwnerRecord(SourceGame game, string name) => Path.Combine(Control(game), CollectionPatch.Legacy(name), PatchCompatibility.OwnerFile);
+
+    // What was told since the last call.
+    private readonly HashSet<Guid> heard = [];
+    private ReturnedPatch[] Notes(SourceGame game) => [.. game.Workspace.PatchNotes.Where(n => heard.Add(n.Note))];
+
+    private static string[] Records(SourceGame game) => [.. Directory.GetFileSystemEntries(Control(game)).Select(Path.GetFileName).Where(n => n != "guard.lock")];
+    // Apply protects the registration of the patch, so the test folder could not be removed.
+    private static void Unprotect(SourceGame game)
+    {
+        if (File.Exists(Registration(game, "Order"))) File.SetAttributes(Registration(game, "Order"), FileAttributes.Normal);
+    }
+
+    private CollectionEditResult Edit(SourceGame game, string operation)
+    {
+        var page = game.Page();
+        return game.Workspace.EditCollection(new(Guid.NewGuid(), page.WorkspaceId, page.Stamp, "test", page.Revision,
+            page.Active.Id, page.Active.Id, operation, null), null, profile.FullName, () => { }, default);
+    }
+
+    // The patch folder was deleted by hand or through Irony, and the user put it back, for example from a backup.
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_patch_folder_that_comes_back_is_only_used_when_its_owner_is_known(bool throughIrony)
+    [InlineData(true, true, "apply")]
+    [InlineData(true, false, "apply")]
+    [InlineData(false, true, "apply")]
+    [InlineData(false, false, "apply")]
+    [InlineData(true, true, "native")]
+    [InlineData(true, false, "native")]
+    [InlineData(false, true, "native")]
+    [InlineData(false, false, "native")]
+    [InlineData(true, true, "duplicate")]
+    [InlineData(true, false, "duplicate")]
+    [InlineData(false, true, "duplicate")]
+    [InlineData(false, false, "duplicate")]
+    [InlineData(true, true, "delete")]
+    [InlineData(true, false, "delete")]
+    [InlineData(false, true, "delete")]
+    [InlineData(false, false, "delete")]
+    [InlineData(true, true, "patchDelete")]
+    [InlineData(true, false, "patchDelete")]
+    [InlineData(false, true, "patchDelete")]
+    [InlineData(false, false, "patchDelete")]
+    public async Task A_patch_folder_that_comes_back_works_as_before(bool throughIrony, bool refreshed, string action)
     {
         using var game = await Patched();
         var live = PatchFolder(game, "Order");
@@ -384,32 +422,285 @@ public sealed partial class GameWorkspaceProfileTests
         CopyTree(live, backup);
         if (throughIrony) Assert.Equal("changed", Change(game, "patchDelete").Status);
         else Directory.Delete(live, true);
+        await game.Healthy();
+        Assert.False(game.Page().Patch);
+        Assert.Empty(Notes(game));
         CopyTree(backup, live);
+        // Without the scan, the folder came back between the last scan and the action.
+        if (refreshed)
+        {
+            await game.Healthy();
+            Assert.Equal(throughIrony ? ["Order"] : [], Notes(game).Where(n => n.Reason == null).Select(n => n.Name));
+            Assert.True(game.Page().Patch);
+        }
+        switch (action)
+        {
+            case "apply":
+                Assert.Equal("applied", (await Apply(game)).Status);
+                Assert.Contains(CollectionPatch.Legacy("Order"), File.ReadAllText(Path.Combine(game.Data, "dlc_load.json")));
+                Unprotect(game);
+                break;
+            case "native":
+                var file = await ExportFile(game, this, "native");
+                using (var archive = System.IO.Compression.ZipFile.OpenRead(file))
+                    Assert.Contains(archive.Entries, e => e.FullName.EndsWith("fix.txt", StringComparison.Ordinal));
+                break;
+            case "duplicate":
+                Assert.Equal("changed", Edit(game, action).Status);
+                var copy = game.Storage.GetModCollections().Single(c => c.IsSelected);
+                Assert.Equal("Order", File.ReadAllText(Path.Combine(game.Local, copy.PatchDirectoryName, "common", "fix.txt")));
+                Assert.True(Directory.Exists(live));
+                break;
+            default:
+                Assert.Equal("changed", Edit(game, action).Status);
+                Assert.False(Directory.Exists(live));
+                Assert.False(File.Exists(OwnerRecord(game, "Order")));
+                break;
+        }
+        if (!refreshed) Assert.Equal(throughIrony ? ["Order"] : [], Notes(game).Select(n => n.Name));
+        Assert.True(File.Exists(OwnerRecord(game, "Other")));
+        Assert.False(File.Exists(Path.Combine(profile.FullName, "collection-work.json")));
+    }
+
+    // As in v1, a collection whose patch folder is gone works without a patch.
+    [Theory]
+    [InlineData(true, "apply")]
+    [InlineData(false, "apply")]
+    [InlineData(true, "native")]
+    [InlineData(false, "native")]
+    [InlineData(true, "duplicate")]
+    [InlineData(false, "duplicate")]
+    [InlineData(true, "delete")]
+    [InlineData(false, "delete")]
+    [InlineData(true, "patchDelete")]
+    [InlineData(false, "patchDelete")]
+    public async Task A_collection_works_while_its_patch_folder_is_missing(bool throughIrony, string action)
+    {
+        using var game = await Patched();
+        if (throughIrony) Assert.Equal("changed", Change(game, "patchDelete").Status);
+        else Directory.Delete(PatchFolder(game, "Order"), true);
+        await game.Healthy();
+        switch (action)
+        {
+            case "apply":
+                Assert.Equal("applied", (await Apply(game)).Status);
+                Assert.DoesNotContain(CollectionPatch.Legacy("Order"), File.ReadAllText(Path.Combine(game.Data, "dlc_load.json")));
+                break;
+            case "native":
+                using (var archive = System.IO.Compression.ZipFile.OpenRead(await ExportFile(game, this, "native")))
+                    Assert.DoesNotContain(archive.Entries, e => e.FullName.EndsWith("fix.txt", StringComparison.Ordinal));
+                break;
+            case "patchDelete":
+                Assert.Equal("gone", Edit(game, action).Reason);
+                break;
+            default:
+                Assert.Equal("changed", Edit(game, action).Status);
+                if (action == "delete") Assert.False(Directory.Exists(Path.GetDirectoryName(OwnerRecord(game, "Order"))));
+                else
+                {
+                    var copy = game.Storage.GetModCollections().Single(c => c.IsSelected);
+                    Assert.Null(copy.OwnershipRoot);
+                    Assert.Equal(2, copy.Mods.Count());
+                    Assert.False(Directory.Exists(Path.Combine(game.Local, copy.PatchDirectoryName)));
+                }
+                break;
+        }
+        Assert.Empty(Notes(game));
+        Assert.True(File.Exists(OwnerRecord(game, "Other")));
+    }
+
+    [Fact]
+    public async Task Ten_rounds_of_deletion_and_return_leave_no_record()
+    {
+        using var game = await Patched();
+        var live = PatchFolder(game, "Order");
+        var backup = Path.Combine(profile.FullName, "backup");
+        CopyTree(live, backup);
+        MembershipChange change = new(game.Scan, [], [1]);
+        var page = game.Page();
+        Assert.Equal("changed", game.Workspace.EditCollection(new(Guid.NewGuid(), page.WorkspaceId, page.Stamp, "test", page.Revision,
+            page.Active.Id, page.Active.Id, "remove", null, change), null, profile.FullName, () => { }, default).Status);
+        for (var i = 0; i < 10; i++)
+        {
+            Assert.Equal("changed", Change(game, "patchDelete").Status);
+            Assert.False(Directory.Exists(live));
+            CopyTree(backup, live);
+            await game.Healthy();
+            Assert.Equal(("Order", null), Notes(game).Select(n => (n.Name, n.Reason)).Single());
+            Assert.True(game.Page().CanUndo);
+            Assert.Single(Directory.GetFiles(Path.GetDirectoryName(OwnerRecord(game, "Order"))!));
+        }
+        Assert.Equal("changed", Change(game, "undo").Status);
+        Assert.Equal(2, game.Page().Active.Count);
+        Assert.Equal("changed", Edit(game, "delete").Status);
+        Assert.Equal([CollectionPatch.Legacy("Other")], Records(game));
+        Assert.Empty(Directory.GetFileSystemEntries(game.Local, ".irony-stage-*"));
+    }
+
+    [Theory]
+    [InlineData("marker", "marker")]
+    [InlineData("noMarker", "marker")]
+    [InlineData("owner", "owner")]
+    [InlineData("damaged", "owner")]
+    [InlineData("shared", "shared")]
+    [InlineData("merged", "shared")]
+    [InlineData("otherGame", "shared")]
+    [InlineData("places", "places")]
+    [InlineData("name", "name")]
+    [InlineData("linkedFolder", "links")]
+    [InlineData("linkedChild", "links")]
+    [InlineData("reserved", "links")]
+    [InlineData("locked", null)]
+    [InlineData("pending", "pending")]
+    public async Task A_returned_folder_with_a_problem_is_not_linked_and_the_reason_is_named(string problem, string reason)
+    {
+        using var game = await Patched();
+        var folder = PatchFolder(game, "Order");
+        var record = OwnerRecord(game, "Order");
+        var rows = game.Storage.GetModCollections().ToList();
+        var order = rows.Single(r => r.Name == "Order");
+        order.OwnershipRoot = null;
+        var outside = Directory.CreateDirectory(Path.Combine(profile.FullName, "outside")).FullName;
+        File.WriteAllText(Path.Combine(outside, "keep.txt"), "mine");
+        if (problem is not ("owner" or "damaged")) Directory.Delete(Path.GetDirectoryName(record)!, true);
+        var marker = Path.Combine(folder, PatchCompatibility.EmbeddedFile);
+        var journal = Path.Combine(profile.FullName, "collection-work.json");
+        switch (problem)
+        {
+            case "marker": File.AppendAllText(marker, " "); break;
+            case "noMarker": File.Delete(marker); break;
+            case "owner": File.WriteAllText(record, File.ReadAllText(record).Replace(order.OwnershipId.ToString(), Guid.NewGuid().ToString())); break;
+            case "damaged": File.WriteAllText(record, "{"); break;
+            case "shared": rows.Single(r => r.Name == "Other").PatchDirectoryName = Path.GetFileName(folder); break;
+            case "merged": rows.Single(r => r.Name == "Other").MergedFolderName = Path.GetFileName(folder); break;
+            case "otherGame":
+                var foreign = rows.Single(r => r.Name == "Other");
+                foreign.Game = "Unknown";
+                foreign.PatchDirectoryName = Path.GetFileName(folder);
+                break;
+            case "places": CopyTree(folder, Path.Combine(game.Custom, Path.GetFileName(folder))); break;
+            case "name":
+                if (!OperatingSystem.IsWindows()) return;
+                Directory.Move(folder, folder + "-x");
+                Directory.Move(folder + "-x", Path.Combine(game.Local, Path.GetFileName(folder).ToUpperInvariant()));
+                break;
+            case "linkedFolder":
+                Directory.Move(folder, folder + "-real");
+                Link(folder, folder + "-real");
+                break;
+            case "linkedChild": Link(Path.Combine(folder, "link"), outside); break;
+            case "reserved": File.WriteAllText(Path.Combine(folder, "common", PatchCompatibility.EmbeddedFile), "mine"); break;
+        }
+        Assert.True(game.Storage.SetModCollections(rows));
+        if (problem == "locked") game.Get<IGameStateSafetyService>().Lock(game.Game, GameStateLockReason.WriteAccessFailure, game.Data, new IOException());
+        if (problem == "pending") File.WriteAllText(journal, "{}");
+        string[] Files() => Directory.EnumerateFileSystemEntries(game.Data, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 })
+            .Concat(Directory.EnumerateFileSystemEntries(game.Custom, "*", SearchOption.AllDirectories))
+            .Where(p => Path.GetFileName(p) != PatchCompatibility.LockFile && !p.Contains("logs")).Order(StringComparer.Ordinal)
+            .Select(p => p + "|" + (File.Exists(p) ? File.ReadAllText(p) : "")).ToArray();
+        var before = Files();
+        var answers = game.Get<IModCollectionService>().LinkReturnedPatches(game.Game, profile.FullName);
+        var answer = answers.Single(a => a.Name == "Order");
+        Assert.Equal((reason ?? "locked", null), (answer.Reason, answer.Root));
+        Assert.Null(Row(game, "Order").OwnershipRoot);
+        Assert.Equal(before, Files());
+        if (reason is null or "pending" or "otherGame" || problem is "places") { File.Delete(journal); CleanLinks(); return; }
+
+        // The same with the workspace. The reason is told once, and the refused action names it.
         game.Restart();
         MapLauncher(game);
         await game.Healthy();
-        Assert.True(game.Page().Patch);
-        Assert.Equal(["one:available", "two:available"], game.Members());
-
-        var run = await Apply(game);
-        var list = Path.Combine(game.Data, "dlc_load.json");
-        if (!throughIrony)
+        Assert.Equal([reason], Notes(game).Where(n => n.Name == "Order").Select(n => n.Reason));
+        await game.Healthy();
+        Assert.Empty(Notes(game));
+        if (reason != "shared")
         {
-            Assert.Equal("applied", run.Status);
-            Assert.Contains(CollectionPatch.Legacy("Order"), File.ReadAllText(list));
-            Assert.True(new FileInfo(await ExportFile(game, this, "native")).Length > 0);
-            Assert.Equal("changed", Change(game, "patchDelete").Status);
-            Assert.False(Directory.Exists(live));
-            return;
+            var refused = Edit(game, "delete");
+            Assert.Equal(("mismatch", reason), (refused.Status, refused.Reason));
+            Assert.NotNull(refused.Detail);
+            var run = await Apply(game);
+            Assert.False(run.Applied);
+            if (run.Status == "mismatch") Assert.Equal(reason, run.Reason);
         }
-        // The deletion ended the ownership. Nothing is applied, exported or deleted, and the folder stays whole.
-        Assert.Equal(("mismatch", false), (run.Status, run.Applied));
-        Assert.False(File.Exists(list));
-        await Assert.ThrowsAsync<PatchMismatchException>(() => ExportFile(game, this, "native"));
-        Assert.Equal("mismatch", Change(game, "patchDelete").Status);
-        var page = game.Page();
-        Assert.Equal("mismatch", game.Workspace.EditCollection(new(Guid.NewGuid(), page.WorkspaceId, page.Stamp, "test", page.Revision,
-            page.Active.Id, page.Active.Id, "delete", null), null, profile.FullName, () => { }, default).Status);
-        Assert.Equal("Order", File.ReadAllText(Path.Combine(live, "common", "fix.txt")));
+        Assert.Null(Row(game, "Order").OwnershipRoot);
+        CleanLinks();
+
+        void CleanLinks()
+        {
+            if (problem.StartsWith("linked", StringComparison.Ordinal)) Directory.Delete(problem == "linkedFolder" ? folder : Path.Combine(folder, "link"));
+        }
+    }
+
+    // Irony stopped while it linked the folder. The profile does not know the owner yet.
+    [Theory]
+    [InlineData("record", true)]
+    [InlineData("record", false)]
+    [InlineData("temporary", true)]
+    [InlineData("temporary", false)]
+    [InlineData("torn", true)]
+    [InlineData("torn", false)]
+    [InlineData("folder", true)]
+    [InlineData("folder", false)]
+    public async Task An_interrupted_link_is_finished_or_removed(string stopped, bool returns)
+    {
+        using var game = await Patched();
+        var row = Row(game, "Order");
+        var folder = PatchFolder(game, "Order");
+        var slot = Path.GetDirectoryName(OwnerRecord(game, "Order"))!;
+        var temporary = Path.Combine(Control(game), ".commit-" + row.OwnershipId.ToString("N"));
+        var complete = File.ReadAllBytes(OwnerRecord(game, "Order"));
+        var rows = game.Storage.GetModCollections().ToList();
+        rows.Single(r => r.Name == "Order").OwnershipRoot = null;
+        Assert.True(game.Storage.SetModCollections(rows));
+        if (stopped != "record")
+        {
+            Directory.Delete(slot, true);
+            File.WriteAllBytes(temporary, stopped == "torn" ? complete[..10] : complete);
+            if (stopped == "folder") Directory.CreateDirectory(slot);
+        }
+        if (!returns) Directory.Delete(folder, true);
+        game.Restart();
+        MapLauncher(game);
+        await game.Healthy();
+        if (returns)
+        {
+            Assert.Null(Notes(game).Single().Reason);
+            Assert.NotNull(Row(game, "Order").OwnershipRoot);
+            Assert.Equal("applied", (await Apply(game)).Status);
+            Unprotect(game);
+            await game.Healthy();
+        }
+        Assert.Equal("changed", Edit(game, "delete").Status);
+        Assert.Equal([CollectionPatch.Legacy("Other")], Records(game));
+        Assert.False(Directory.Exists(folder));
+    }
+
+    // The folder is gone, but the record names someone else. Deleting the collection leaves it alone.
+    [Fact]
+    public async Task A_record_of_another_owner_stays_when_the_collection_is_deleted()
+    {
+        using var game = await Patched();
+        var record = OwnerRecord(game, "Order");
+        File.WriteAllText(record, File.ReadAllText(record).Replace(Row(game, "Order").OwnershipId.ToString(), Guid.NewGuid().ToString()));
+        var before = File.ReadAllText(record);
+        Directory.Delete(PatchFolder(game, "Order"), true);
+        await game.Healthy();
+        Assert.Equal("changed", Edit(game, "delete").Status);
+        Assert.Equal(before, File.ReadAllText(record));
+    }
+
+    [Fact]
+    public async Task A_record_that_cannot_be_removed_is_named()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var game = await Patched();
+        Directory.Delete(PatchFolder(game, "Order"), true);
+        await game.Healthy();
+        using (new FileStream(OwnerRecord(game, "Order"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var result = Edit(game, "delete");
+            Assert.Equal(("changed", "left", Path.GetDirectoryName(OwnerRecord(game, "Order"))), (result.Status, result.Reason, result.Detail));
+        }
+        Assert.DoesNotContain(game.Storage.GetModCollections(), c => c.Name == "Order");
     }
 }

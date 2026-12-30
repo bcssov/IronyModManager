@@ -204,6 +204,14 @@ namespace IronyModManager.Services.Common
         [GameStateSafetyExempt("Runs after an authoritative scan and checks the lock and ownership itself.")]
         bool AcceptMovedPatches(IGame game, string profile, GameStateLockInfo revalidationLock = null);
 
+        /// <summary>
+        /// Link a patch folder that is on the disk again with the collection that stores its name and has no owner.
+        /// </summary>
+        /// <param name="id">One collection, or null for all collections of the game.</param>
+        /// <returns>One answer for each such folder. An empty array when there is none.</returns>
+        [GameStateSafetyExempt("Checks the lock, the marker and the ownership itself, again right before the write.")]
+        ReturnedPatch[] LinkReturnedPatches(IGame game, string profile, string id = null, GameStateLockInfo revalidationLock = null);
+
         /// <summary>Whether the patch folder of this collection exists and holds files. The folder is not verified.</summary>
         [GameStateSafetyExempt("Reads only whether a folder exists.")]
         bool PatchExists(IGame game, IModCollection row);
@@ -227,6 +235,16 @@ namespace IronyModManager.Services.Common
         IWorkingCollections WorkingCollections(string profile, bool recover);
 
         #endregion Methods
+    }
+
+    /// <summary>A patch folder that is on the disk again. Root is set when it is linked, otherwise Reason says why not.</summary>
+    public sealed record ReturnedPatch([property: System.Text.Json.Serialization.JsonIgnore] string Id, string Name,
+        [property: System.Text.Json.Serialization.JsonIgnore] string Root,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string Reason = null,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string Detail = null)
+    {
+        /// <summary>Tells the same answer from a new one.</summary>
+        public Guid Note { get; init; }
     }
 
     public sealed record CollectionEditOutcome(string Status, IModCollection[] Rows = null, string CreatedId = null, bool RecoveryRequired = false,

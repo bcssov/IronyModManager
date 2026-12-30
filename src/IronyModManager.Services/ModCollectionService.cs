@@ -245,6 +245,7 @@ namespace IronyModManager.Services
             // The marker is deliberately invisible to ModDirectoryExists. Resolve even
             // an empty patch from its stored physical binding under the whole lease.
             string verified = null;
+            var missing = false;
             var ownership = new PatchOwnership();
             foreach (var target in targets)
             {
@@ -252,6 +253,9 @@ namespace IronyModManager.Services
                 var root = new PhysicalRoot(game.UserDirectory, PatchCompatibility.RootId(game.UserDirectory),
                     target.Root, PatchCompatibility.RootId(target.Root));
                 var slot = new OwnershipSlot(root, target.Leaf, model.OwnershipId, null);
+                // As in v1, a collection whose patch folder is gone is exported without it. The folder that would hold it was read.
+                missing |= model.OwnershipRoot == root.Id || target.Root == Path.Combine(game.UserDirectory, Shared.Constants.ModDirectory);
+                if (model.OwnershipRoot == root.Id && !PatchOwnership.Exists(slot.Patch, true)) continue;
                 if (model.OwnershipRoot != root.Id)
                 {
                     if (PatchOwnership.Exists(slot.Patch, true)) throw new PatchMismatchException();
@@ -261,13 +265,12 @@ namespace IronyModManager.Services
 
                 var rows = StorageProvider.GetModCollections().Where(c => c.CollectionId == model.CollectionId).ToArray();
                 if (rows.Length != 1 || rows[0].Game != game.Type || rows[0].OwnershipId != model.OwnershipId ||
-                    rows[0].OwnershipRoot != root.Id || rows[0].PatchDirectoryName != target.Leaf ||
-                    !PatchOwnership.Exists(slot.Patch, true)) throw new PatchCompatibilityException();
+                    rows[0].OwnershipRoot != root.Id || rows[0].PatchDirectoryName != target.Leaf) throw new PatchCompatibilityException();
                 ownership.VerifyCommitted(slot);
                 verified = slot.Patch;
             }
 
-            if (model.OwnershipRoot != null && verified == null) throw new PatchMismatchException();
+            if (model.OwnershipRoot != null && verified == null && !missing) throw new PatchMismatchException();
             return verified;
         }
 
@@ -861,9 +864,9 @@ namespace IronyModManager.Services
                     else if (operation == "patchDelete") return new("blocked", Reason: "gone");
                     else if (source.OwnershipRoot != null)
                     {
-                        // As in v1, a collection can be deleted after its patch folder. An unavailable disk is not a deleted folder.
+                        // As in v1, a collection can be deleted or copied without its patch folder. An unavailable disk is not a deleted folder.
                         if (gameStateSafetyService?.IsLocked(game) != false) return new("blocked", Reason: "locked");
-                        if (operation != "delete" || !work.RootReadable(game, source.OwnershipRoot)) return new("mismatch");
+                        if (!work.RootReadable(game, source.OwnershipRoot)) return new("mismatch");
                     }
                 }
 
@@ -896,6 +899,8 @@ namespace IronyModManager.Services
                 work.Publish();
                 committed = StorageProvider.SetModCollections(all);
                 if (committed && operation == "patchDelete") return ForgetPatch(game, source, location, next);
+                if (committed && operation == "delete" && location == null && gameStateSafetyService?.IsLocked(game) == false &&
+                    work.Forget(checkedKey, source.OwnershipId) is { } left) return new("changed", next, Reason: "left", Detail: left);
                 return committed ? new("changed", next, newId) : new("stale");
             }
         }

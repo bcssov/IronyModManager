@@ -43,6 +43,8 @@ internal sealed partial class RpcEngine(string profilePath, string steamRoot, Di
     private sealed record RecoveryScan(long Scan);
     internal event Action SourceNotice;
     internal InventoryUpdate Inventory => operations?.Workspace.Inventory;
+    // Null until a patch folder comes back.
+    internal Services.Common.ReturnedPatch[] Patches => operations?.Workspace.PatchNotes is { Length: > 0 } notes ? notes : null;
     internal bool GateClosed => operations?.Workspace.Reconciling == true;
 
     private void SourceChanged()
