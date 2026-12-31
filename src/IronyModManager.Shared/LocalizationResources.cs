@@ -172,6 +172,7 @@ namespace IronyModManager.Shared
         public static class App
         {
             public const string Prefix = "App.";
+            public const string CopyDetails = Prefix + "CopyDetails";
             public const string FontFamily = Prefix + "FontFamily";
             public const string SupportedNameBlock = Prefix + "SupportedNameBlock";
             public const string Title = Prefix + "Title";
@@ -1499,7 +1500,11 @@ namespace IronyModManager.Shared
             public const string Descending = Prefix + "Descending";
             public const string Previous = Prefix + "Previous";
             public const string Next = Prefix + "Next";
-            public const string Range = Prefix + "Range";
+            public const string ModsOne = Prefix + "ModsOne";
+            public const string ModsFew = Prefix + "ModsFew";
+            public const string ModsMany = Prefix + "ModsMany";
+            public const string ModsOther = Prefix + "ModsOther";
+            public const string Found = Prefix + "Found";
             public const string NoMatch = Prefix + "NoMatch";
             public const string Descriptor = Prefix + "Descriptor";
             public const string Unknown = Prefix + "Unknown";
@@ -1585,8 +1590,6 @@ namespace IronyModManager.Shared
         public static class Desktop
         {
             public const string Prefix = "Desktop.";
-            public const string DevelopmentBuild = Prefix + "DevelopmentBuild";
-            public const string VersionedBuild = Prefix + "VersionedBuild";
             public const string Engine = Prefix + "Engine";
             public const string Unavailable = Prefix + "Unavailable";
             public const string Connecting = Prefix + "Connecting";
