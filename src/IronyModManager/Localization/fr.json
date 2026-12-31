@@ -1302,7 +1302,7 @@
     "Workshop": "Steam Workshop",
     "Custom": "Dossier de mods personnalisé",
     "Loading": "Lecture des données du jeu…",
-    "Failed": "Impossible de lire l’espace de travail. Réessayez.",
+    "Failed": "Impossible de lire le jeu et ses mods. Réessayez.",
     "Refresh": "Actualiser",
     "Cancel": "Annuler",
     "Cancelled": "Consultation annulée.",

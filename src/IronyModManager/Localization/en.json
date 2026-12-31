@@ -1302,7 +1302,7 @@
     "Workshop": "Steam Workshop",
     "Custom": "Custom mod folder",
     "Loading": "Reading game information…",
-    "Failed": "Could not read the workspace. Try again.",
+    "Failed": "Could not read the game and its mods. Try again.",
     "Refresh": "Refresh",
     "Cancel": "Cancel",
     "Cancelled": "Inspection cancelled.",

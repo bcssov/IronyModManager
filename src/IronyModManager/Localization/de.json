@@ -1302,7 +1302,7 @@
     "Workshop": "Steam Workshop",
     "Custom": "Eigener Mod-Ordner",
     "Loading": "Spieldaten werden gelesen…",
-    "Failed": "Der Arbeitsbereich konnte nicht geladen werden. Versuche es erneut.",
+    "Failed": "Das Spiel und seine Mods konnten nicht geladen werden. Versuche es erneut.",
     "Refresh": "Aktualisieren",
     "Cancel": "Abbrechen",
     "Cancelled": "Ansicht abgebrochen.",
