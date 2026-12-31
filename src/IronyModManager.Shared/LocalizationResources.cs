@@ -41,7 +41,6 @@ namespace IronyModManager.Shared
         {
             public const string Prefix = "ContentReport.";
             public const string Ready = Prefix + "Ready";
-            public const string Match = Prefix + "Match";
             public const string Different = Prefix + "Different";
             public const string Incomplete = Prefix + "Incomplete";
             public const string Ambiguous = Prefix + "Ambiguous";
@@ -94,7 +93,6 @@ namespace IronyModManager.Shared
             public const string CustomOrder = Prefix + "CustomOrder";
             public const string Working = Prefix + "Working";
             public const string Checkpoint = Prefix + "Checkpoint";
-            public const string RetrySave = Prefix + "RetrySave";
             public const string OrderUnchanged = Prefix + "OrderUnchanged";
             public const string SortDescendingHint = Prefix + "SortDescendingHint";
             public const string BlockStart = Prefix + "BlockStart";
@@ -1423,7 +1421,6 @@ namespace IronyModManager.Shared
             public const string BrowserNotOpened = Prefix + "BrowserNotOpened";
             public const string AliasUnknown = Prefix + "AliasUnknown";
             public const string OpenUnknown = Prefix + "OpenUnknown";
-            public const string AllDone = Prefix + "AllDone";
             public const string SomeNotChanged = Prefix + "SomeNotChanged";
             public const string NothingChanged = Prefix + "NothingChanged";
             public const string ResultUnknown = Prefix + "ResultUnknown";
@@ -1451,6 +1448,16 @@ namespace IronyModManager.Shared
             public const string LogGone = Prefix + "LogGone";
             public const string PatchKept = Prefix + "PatchKept";
             public const string LogUnchecked = Prefix + "LogUnchecked";
+            public const string Details = Prefix + "Details";
+            public const string HideDetails = Prefix + "HideDetails";
+            public const string MoreMessages = Prefix + "MoreMessages";
+            public const string Stopped = Prefix + "Stopped";
+            public const string ListRefreshed = Prefix + "ListRefreshed";
+            public const string ListNotRefreshed = Prefix + "ListNotRefreshed";
+            public const string PatchFolderUnused = Prefix + "PatchFolderUnused";
+            public const string DescriptorsLost = Prefix + "DescriptorsLost";
+            public const string DescriptorsUnwritten = Prefix + "DescriptorsUnwritten";
+            public const string EditsNotSaved = Prefix + "EditsNotSaved";
         }
         public static class Lock
         {

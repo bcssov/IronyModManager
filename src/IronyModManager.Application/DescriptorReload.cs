@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using IronyModManager.Models.Common;
 using IronyModManager.Services.Common;
 
 namespace IronyModManager.Application;
@@ -12,12 +13,22 @@ public sealed record ReloadReview(DescriptorReview Menu, DescriptorOffer Reload,
 public sealed record ReloadReport(DescriptorCommand Command, string Status, Guid? Confirmation = null,
     int Delete = 0, int Create = 0, int Update = 0, int WithoutReplacement = 0, int Deleted = 0, int Created = 0,
     int Updated = 0, int Unchanged = 0, string Problem = null,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] InstallNote Note = null);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] InstallNote Note = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LostMods Lost = null);
 
 public sealed partial class GameWorkspace
 {
     private sealed record ReloadAuthority(AttributeReview Scope, string Action = null, string Evidence = null);
     private ReloadAuthority reloadReview;
+
+    private static LostMods Lost(ReloadEffects effects)
+    {
+        static string[] Names(IMod[] mods) => mods.Take(128).Select(MissingName).ToArray();
+        var complete = effects.Status is "complete" or "missing";
+        if (!complete && effects.Lost == null) return null;
+        IMod[] lost = effects.Lost ?? [], unwritten = effects.Unwritten ?? [];
+        return new(Names(lost), lost.Length, Names(unwritten), unwritten.Length, complete);
+    }
 
     private bool ReloadContext(ModTargetQuery query, DiscoveryRoot root)
     {
@@ -89,7 +100,7 @@ public sealed partial class GameWorkspace
                 reloadReview = new(prior with { Offer = prior.Offer with { Ticket = next.Value } }, command.Action, result.Evidence);
             }
             report = new(command, result.Status, next, result.Delete, result.Create, result.Update,
-                result.WithoutReplacement, result.Deleted, result.Created, result.Updated, result.Unchanged, result.Problem, result.Note);
+                result.WithoutReplacement, result.Deleted, result.Created, result.Updated, result.Unchanged, result.Problem, result.Note, Lost(result));
             if (!execute) return report;
         }
 

@@ -112,7 +112,7 @@ public sealed partial class GameWorkspace
                     var effects = Reload(plan.Evidence);
                     result = new(effects.Status is "complete" or "missing" ? "ready" :
                         effects.Status == "cancelled" ? "cancelled" : "descriptors",
-                        Deleted: effects.Deleted, Installed: effects.Created + effects.Updated, Refresh: true, Note: effects.Note);
+                        Deleted: effects.Deleted, Installed: effects.Created + effects.Updated, Refresh: true, Note: effects.Note, Lost: Lost(effects));
                 }
             }
             if (result.Refresh)
@@ -130,7 +130,7 @@ public sealed partial class GameWorkspace
                     profile, Current, commit, phase, token));
                 result = order with { Deleted = result.Deleted, Installed = result.Installed,
                     Skipped = projection.Rows.Length - members.Length, MissingMods = order.Applied && names.Length > 0 ? names : null,
-                    Refresh = result.Refresh || order.PatchChanged || order.Locked, Note = result.Note };
+                    Refresh = result.Refresh || order.PatchChanged || order.Locked, Note = result.Note, Lost = result.Lost };
                 if (order.PatchChanged) reconciling = true;
             }
             // The next inspection of a locked game reads nothing and shows the lock.

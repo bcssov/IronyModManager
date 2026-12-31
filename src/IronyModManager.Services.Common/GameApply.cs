@@ -14,7 +14,9 @@ public sealed record GameRun(string Status, int Written = 0, int Unchanged = 0, 
     // Names of the members that are not installed. Skipped counts all of them.
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string[] MissingMods = null,
     // The folder or the collection that the reason is about.
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string Detail = null);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string Detail = null,
+    // Descriptors that the refresh before the start deleted for good.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] LostMods Lost = null);
 
 public interface IGameApply
 {
