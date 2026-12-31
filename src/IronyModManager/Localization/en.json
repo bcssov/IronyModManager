@@ -153,6 +153,7 @@
     "Back": "Previous collections"
   },
   "App": {
+    "CopyDetails": "Copy for a bug report",
     "FontFamily": "Noto Sans",
     "SupportedNameBlock": "",
     "Title": "Irony Mod Manager: v{AppVersion}",
@@ -1227,7 +1228,11 @@
     "Descending": "Descending",
     "Previous": "Previous page",
     "Next": "Next page",
-    "Range": "{First}–{Last} of {Matches} · Total {Total}",
+    "ModsOne": "{Count} mod",
+    "ModsFew": "{Count} mods",
+    "ModsMany": "{Count} mods",
+    "ModsOther": "{Count} mods",
+    "Found": "{Shown} of {Total}",
     "NoMatch": "No matching mods.",
     "Descriptor": "Descriptor",
     "Unknown": "Unknown",
@@ -1307,8 +1312,6 @@
     "Restricted": "Changes are locked. Refresh cannot unlock this game."
   },
   "Desktop": {
-    "DevelopmentBuild": "Development build",
-    "VersionedBuild": "Development build {Version}",
     "Engine": "Engine",
     "Unavailable": "Engine unavailable",
     "Connecting": "Connecting to the engine",

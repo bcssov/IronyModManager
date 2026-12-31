@@ -153,6 +153,7 @@
     "Back": "Vorherige Sammlungen"
   },
   "App": {
+    "CopyDetails": "Für einen Fehlerbericht kopieren",
     "FontFamily": "Noto Sans",
     "SupportedNameBlock": "",
     "Title": "Irony Mod Manager: v{AppVersion}",
@@ -1227,7 +1228,11 @@
     "Descending": "Absteigend",
     "Previous": "Vorherige Seite",
     "Next": "Nächste Seite",
-    "Range": "{First}–{Last} von {Matches} · Gesamt {Total}",
+    "ModsOne": "{Count} Mod",
+    "ModsFew": "{Count} Mods",
+    "ModsMany": "{Count} Mods",
+    "ModsOther": "{Count} Mods",
+    "Found": "{Shown} von {Total}",
     "NoMatch": "Keine passenden Mods.",
     "Descriptor": "Deskriptor",
     "Unknown": "Unbekannt",
@@ -1307,8 +1312,6 @@
     "Restricted": "Änderungen sind gesperrt. Aktualisieren hebt die Sperre nicht auf."
   },
   "Desktop": {
-    "DevelopmentBuild": "Entwicklungsversion",
-    "VersionedBuild": "Entwicklungsversion {Version}",
     "Engine": "Engine",
     "Unavailable": "Engine nicht verfügbar",
     "Connecting": "Verbindung zur Engine wird hergestellt",

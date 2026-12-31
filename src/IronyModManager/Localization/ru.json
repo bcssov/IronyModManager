@@ -153,6 +153,7 @@
     "Back": "Предыдущие коллекции"
   },
   "App": {
+    "CopyDetails": "Копировать для отчёта об ошибке",
     "FontFamily": "Noto Sans",
     "SupportedNameBlock": "",
     "Title": "Irony Mod Manager: v{AppVersion}",
@@ -1227,7 +1228,11 @@
     "Descending": "По убыванию",
     "Previous": "Предыдущая страница",
     "Next": "Следующая страница",
-    "Range": "{First}–{Last} из {Matches} · Всего {Total}",
+    "ModsOne": "{Count} мод",
+    "ModsFew": "{Count} мода",
+    "ModsMany": "{Count} модов",
+    "ModsOther": "{Count} мода",
+    "Found": "{Shown} из {Total}",
     "NoMatch": "Подходящих модов нет.",
     "Descriptor": "Дескриптор",
     "Unknown": "Неизвестно",
@@ -1307,8 +1312,6 @@
     "Restricted": "Изменения заблокированы. Обновление не снимает блокировку."
   },
   "Desktop": {
-    "DevelopmentBuild": "Версия для разработки",
-    "VersionedBuild": "Версия для разработки {Version}",
     "Engine": "Движок",
     "Unavailable": "Движок недоступен",
     "Connecting": "Подключение к движку",

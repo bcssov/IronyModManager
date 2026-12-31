@@ -153,6 +153,7 @@
     "Back": "Colecciones anteriores"
   },
   "App": {
+    "CopyDetails": "Copiar para informar de un error",
     "FontFamily": "Noto Sans",
     "SupportedNameBlock": "",
     "Title": "Irony Mod Manager: v{AppVersion}",
@@ -1227,7 +1228,11 @@
     "Descending": "Descendente",
     "Previous": "Página anterior",
     "Next": "Página siguiente",
-    "Range": "{First}–{Last} de {Matches} · Total {Total}",
+    "ModsOne": "{Count} mod",
+    "ModsFew": "{Count} mods",
+    "ModsMany": "{Count} mods",
+    "ModsOther": "{Count} mods",
+    "Found": "{Shown} de {Total}",
     "NoMatch": "No se encontraron mods coincidentes.",
     "Descriptor": "Descriptor",
     "Unknown": "Desconocido",
@@ -1307,8 +1312,6 @@
     "Restricted": "Los cambios están bloqueados. Actualizar no desbloquea el juego."
   },
   "Desktop": {
-    "DevelopmentBuild": "Versión de desarrollo",
-    "VersionedBuild": "Versión de desarrollo {Version}",
     "Engine": "Motor",
     "Unavailable": "Motor no disponible",
     "Connecting": "Conectando con el motor",

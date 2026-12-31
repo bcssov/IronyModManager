@@ -153,6 +153,7 @@
     "Back": "上一组合集"
   },
   "App": {
+    "CopyDetails": "复制以便报告错误",
     "FontFamily": "Noto Sans SC",
     "SupportedNameBlock": "IsCJKUnifiedIdeographs",
     "Title": "Irony 模组管理器：v{AppVersion}",
@@ -1226,7 +1227,11 @@
     "Descending": "降序",
     "Previous": "上一页",
     "Next": "下一页",
-    "Range": "第 {First}–{Last} 项，匹配 {Matches} 项，共 {Total} 项",
+    "ModsOne": "{Count} 个模组",
+    "ModsFew": "{Count} 个模组",
+    "ModsMany": "{Count} 个模组",
+    "ModsOther": "{Count} 个模组",
+    "Found": "{Shown} / {Total}",
     "NoMatch": "没有匹配的模组。",
     "Descriptor": "描述文件",
     "Unknown": "未知",
@@ -1306,8 +1311,6 @@
     "Restricted": "更改已锁定。刷新无法解锁此游戏。"
   },
   "Desktop": {
-    "DevelopmentBuild": "开发版本",
-    "VersionedBuild": "开发版本 {Version}",
     "Engine": "引擎",
     "Unavailable": "引擎不可用",
     "Connecting": "正在连接引擎",

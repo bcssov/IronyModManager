@@ -153,6 +153,7 @@
     "Back": "Prethodne kolekcije"
   },
   "App": {
+    "CopyDetails": "Kopiraj za prijavu greške",
     "FontFamily": "Noto Sans",
     "SupportedNameBlock": "",
     "Title": "Irony Mod Manager: v{AppVersion}",
@@ -1227,7 +1228,11 @@
     "Descending": "Silazno",
     "Previous": "Prethodna stranica",
     "Next": "Sljedeća stranica",
-    "Range": "{First}–{Last} od {Matches} · Ukupno {Total}",
+    "ModsOne": "{Count} mod",
+    "ModsFew": "{Count} moda",
+    "ModsMany": "{Count} modova",
+    "ModsOther": "{Count} modova",
+    "Found": "{Shown} od {Total}",
     "NoMatch": "Nema odgovarajućih modova.",
     "Descriptor": "Deskriptor",
     "Unknown": "Nepoznato",
@@ -1307,8 +1312,6 @@
     "Restricted": "Promjene su zaključane. Osvježavanje ne može otključati igru."
   },
   "Desktop": {
-    "DevelopmentBuild": "Razvojna verzija",
-    "VersionedBuild": "Razvojna verzija {Version}",
     "Engine": "Engine",
     "Unavailable": "Engine nije dostupan",
     "Connecting": "Povezivanje s engineom",
