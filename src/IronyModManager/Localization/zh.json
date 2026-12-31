@@ -1182,12 +1182,14 @@
     "PatchKept": "补丁未删除。其所有文件仍然存在。",
     "LogUnchecked": "Irony 目前无法检查日志，因为引擎没有响应。",
     "Details": "详细信息",
+    "HideDetails": "隐藏详细信息",
     "MoreMessages": "还有 {Count} 条",
     "Stopped": "操作已取消。",
     "ListRefreshed": "模组列表已刷新。",
     "ListNotRefreshed": "模组列表未刷新。",
     "PatchFolderUnused": "Irony 不使用合集“{Name}”的补丁文件夹。",
-    "DescriptorsLost": "游戏中现在缺少部分模组。请刷新，然后重新添加它们。\n它们的描述文件已删除，Irony 没有找到替代文件。",
+    "DescriptorsLost": "游戏不再能看到部分模组。\nIrony 删除了它们的描述文件，但找不到可用于创建新描述文件的内容。请重新安装或重新订阅这些模组，然后刷新。",
+    "DescriptorsUnwritten": "游戏不再能看到部分模组。\nIrony 删除了它们的描述文件，但新的描述文件没有写入。请刷新以重新添加这些模组。",
     "EditsNotSaved": "您最近的更改尚未保存。Irony 会在保持打开期间保留它们。"
   },
   "Lock": {

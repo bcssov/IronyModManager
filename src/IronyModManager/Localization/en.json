@@ -1183,12 +1183,14 @@
     "PatchKept": "The patch was not deleted. All its files are still there.",
     "LogUnchecked": "Irony could not check the log right now, because its engine did not answer.",
     "Details": "Details",
+    "HideDetails": "Hide details",
     "MoreMessages": "{Count} more",
     "Stopped": "The action was cancelled.",
     "ListRefreshed": "The mod list has been refreshed.",
     "ListNotRefreshed": "The mod list was not refreshed.",
     "PatchFolderUnused": "Irony does not use the patch folder of “{Name}”.",
-    "DescriptorsLost": "Some mods are missing from the game now. Refresh, then add them again.\nTheir descriptors were deleted, and Irony found no replacement.",
+    "DescriptorsLost": "The game no longer sees some mods.\nIrony deleted their descriptors and found nothing to create new ones from. Install the mods again or subscribe to them again, then refresh.",
+    "DescriptorsUnwritten": "The game no longer sees some mods.\nIrony deleted their descriptors, but the new ones were not written. Refresh to add the mods again.",
     "EditsNotSaved": "Your last changes are not saved. Irony keeps them while it stays open."
   },
   "Lock": {

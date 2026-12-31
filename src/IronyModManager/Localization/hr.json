@@ -1183,12 +1183,14 @@
     "PatchKept": "Patch nije izbrisan. Sve njegove datoteke i dalje postoje.",
     "LogUnchecked": "Irony trenutačno ne može provjeriti log jer engine ne odgovara.",
     "Details": "Detalji",
+    "HideDetails": "Sakrij detalje",
     "MoreMessages": "Još {Count}",
     "Stopped": "Radnja je prekinuta.",
     "ListRefreshed": "Popis modova je osvježen.",
     "ListNotRefreshed": "Popis modova nije osvježen.",
     "PatchFolderUnused": "Irony ne koristi mapu patcha kolekcije „{Name}”.",
-    "DescriptorsLost": "Neki modovi sada nedostaju u igri. Osvježi pa ih ponovno dodaj.\nNjihovi su deskriptori izbrisani, a Irony nije pronašao zamjenu.",
+    "DescriptorsLost": "Igra više ne vidi neke modove.\nIrony je izbrisao njihove deskriptore i nije našao iz čega bi izradio nove. Ponovno instaliraj modove ili se pretplati na njih, a zatim osvježi.",
+    "DescriptorsUnwritten": "Igra više ne vidi neke modove.\nIrony je izbrisao njihove deskriptore, ali novi nisu zapisani. Osvježi da se modovi ponovno dodaju.",
     "EditsNotSaved": "Tvoje posljednje promjene nisu spremljene. Irony ih čuva dok je otvoren."
   },
   "Lock": {

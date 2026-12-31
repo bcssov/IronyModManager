@@ -60,6 +60,13 @@ public partial class ModService
         var eachMod = delete.Length == 0 && package == null && revalidationLock == null;
         var left = new List<SkippedMod>();
         var invalid = new List<string>();
+        // Deleted files that nothing has replaced yet.
+        var gone = new List<ReloadFile>();
+        ReloadEffects Told(ReloadEffects effects) => gone.Count == 0 ? effects : effects with
+        {
+            Lost = gone.Where(f => f.After == null).Select(f => f.Before).ToArray(),
+            Unwritten = gone.Where(f => f.After != null).Select(f => f.Before).ToArray()
+        };
         InstallNote Note()
         {
             if (reason == null && skipped.Count == 0 && duplicates.Count == 0 && left.Count == 0 && invalid.Count == 0) return null;
@@ -398,6 +405,7 @@ public partial class ModService
                 Validate(file);
                 attempted = true;
                 DescriptorPin.Remove(file.Path, file.Proof, file.Flags);
+                gone.Add(file);
                 report = report with { Deleted = report.Deleted + 1 };
                 attempted = false;
             }
@@ -410,6 +418,7 @@ public partial class ModService
                     attempted = true;
                     var prior = file.Delete ? null : file.Proof;
                     DescriptorPin.Publish(file.Path, prior, file.Flags, file.Bytes, file.Locked);
+                    gone.Remove(file);
                     report = prior == null ? report with { Created = report.Created + 1 } : report with { Updated = report.Updated + 1 };
                 }
                 catch (Exception ex) when (Leave(ex, subject)) { failed = true; }
@@ -418,11 +427,11 @@ public partial class ModService
             }
             // The planned note does not know the mods that failed while they were written.
             if (failed) report = report with { Note = Note(), AccessFailure = denied ? GameStateLockReason.WriteAccessFailure : null };
-            return report with { Status = failed ? "failed" : report.WithoutReplacement == 0 ? "complete" : "missing" };
+            return Told(report with { Status = failed ? "failed" : report.WithoutReplacement == 0 ? "complete" : "missing" });
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            return report with { Status = "cancelled" };
+            return Told(report with { Status = "cancelled" });
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -436,8 +445,8 @@ public partial class ModService
             reason ??= access != null || ex is IOException and not PatchCompatibilityException or UnauthorizedAccessException ? "access" : "blocked";
             cause = Cause(ex);
             if (eachMod) left.AddRange(waiting.Select(name => new SkippedMod(Short(name), reason, reason == "blocked" ? cause : null)));
-            return report with { Status = attempted ? "uncertain" : report.Status == "planned" ? "failed" : "refused",
-                Problem = problem, Note = Note(), AccessFailure = access };
+            return Told(report with { Status = attempted ? "uncertain" : report.Status == "planned" ? "failed" : "refused",
+                Problem = problem, Note = Note(), AccessFailure = access });
         }
     }
 }

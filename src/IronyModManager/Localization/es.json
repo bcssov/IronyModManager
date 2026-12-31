@@ -1183,12 +1183,14 @@
     "PatchKept": "El parche no se eliminó. Todos sus archivos siguen ahí.",
     "LogUnchecked": "Irony no pudo comprobar el registro en este momento porque su motor no respondió.",
     "Details": "Detalles",
+    "HideDetails": "Ocultar detalles",
     "MoreMessages": "{Count} más",
     "Stopped": "La acción se ha cancelado.",
     "ListRefreshed": "La lista de mods se ha actualizado.",
     "ListNotRefreshed": "La lista de mods no se ha actualizado.",
     "PatchFolderUnused": "Irony no usa la carpeta de parche de «{Name}».",
-    "DescriptorsLost": "Ahora faltan algunos mods en el juego. Actualiza y vuelve a añadirlos.\nSus descriptores se han eliminado e Irony no ha encontrado un reemplazo.",
+    "DescriptorsLost": "El juego ya no ve algunos mods.\nIrony eliminó sus descriptores y no encontró nada con lo que crear otros nuevos. Vuelve a instalar los mods o a suscribirte a ellos y después actualiza.",
+    "DescriptorsUnwritten": "El juego ya no ve algunos mods.\nIrony eliminó sus descriptores, pero los nuevos no se escribieron. Actualiza para volver a añadir los mods.",
     "EditsNotSaved": "Tus últimos cambios no están guardados. Irony los conserva mientras siga abierto."
   },
   "Lock": {

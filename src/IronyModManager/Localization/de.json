@@ -1183,12 +1183,14 @@
     "PatchKept": "Der Patch wurde nicht gelöscht. Alle seine Dateien sind noch vorhanden.",
     "LogUnchecked": "Irony konnte das Protokoll gerade nicht prüfen, weil die Engine nicht geantwortet hat.",
     "Details": "Details",
+    "HideDetails": "Details ausblenden",
     "MoreMessages": "{Count} weitere",
     "Stopped": "Die Aktion wurde abgebrochen.",
     "ListRefreshed": "Die Mod-Liste wurde aktualisiert.",
     "ListNotRefreshed": "Die Mod-Liste wurde nicht aktualisiert.",
     "PatchFolderUnused": "Irony verwendet den Patch-Ordner von „{Name}“ nicht.",
-    "DescriptorsLost": "Einige Mods fehlen jetzt im Spiel. Aktualisiere und füge sie wieder hinzu.\nIhre Deskriptoren wurden gelöscht, und Irony hat keinen Ersatz gefunden.",
+    "DescriptorsLost": "Das Spiel sieht einige Mods nicht mehr.\nIrony hat ihre Deskriptoren gelöscht und nichts gefunden, woraus es neue erstellen könnte. Installiere oder abonniere die Mods erneut und aktualisiere dann.",
+    "DescriptorsUnwritten": "Das Spiel sieht einige Mods nicht mehr.\nIrony hat ihre Deskriptoren gelöscht, aber die neuen wurden nicht geschrieben. Aktualisiere, um die Mods wieder hinzuzufügen.",
     "EditsNotSaved": "Deine letzten Änderungen sind nicht gespeichert. Irony behält sie, solange es geöffnet ist."
   },
   "Lock": {

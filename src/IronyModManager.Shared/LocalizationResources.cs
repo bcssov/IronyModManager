@@ -1449,12 +1449,14 @@ namespace IronyModManager.Shared
             public const string PatchKept = Prefix + "PatchKept";
             public const string LogUnchecked = Prefix + "LogUnchecked";
             public const string Details = Prefix + "Details";
+            public const string HideDetails = Prefix + "HideDetails";
             public const string MoreMessages = Prefix + "MoreMessages";
             public const string Stopped = Prefix + "Stopped";
             public const string ListRefreshed = Prefix + "ListRefreshed";
             public const string ListNotRefreshed = Prefix + "ListNotRefreshed";
             public const string PatchFolderUnused = Prefix + "PatchFolderUnused";
             public const string DescriptorsLost = Prefix + "DescriptorsLost";
+            public const string DescriptorsUnwritten = Prefix + "DescriptorsUnwritten";
             public const string EditsNotSaved = Prefix + "EditsNotSaved";
         }
         public static class Lock

@@ -1183,12 +1183,14 @@
     "PatchKept": "Le patch n’a pas été supprimé. Tous ses fichiers sont toujours là.",
     "LogUnchecked": "Irony n’a pas pu vérifier le journal, car son moteur n’a pas répondu.",
     "Details": "Détails",
+    "HideDetails": "Masquer les détails",
     "MoreMessages": "Encore {Count}",
     "Stopped": "L’action a été annulée.",
     "ListRefreshed": "La liste des mods a été actualisée.",
     "ListNotRefreshed": "La liste des mods n’a pas été actualisée.",
     "PatchFolderUnused": "Irony n’utilise pas le dossier de patch de « {Name} ».",
-    "DescriptorsLost": "Certains mods manquent maintenant dans le jeu. Actualisez, puis ajoutez-les à nouveau.\nLeurs descripteurs ont été supprimés et Irony n’a trouvé aucun remplacement.",
+    "DescriptorsLost": "Le jeu ne voit plus certains mods.\nIrony a supprimé leurs descripteurs et n’a rien trouvé pour en créer de nouveaux. Réinstallez les mods ou abonnez-vous-y de nouveau, puis actualisez.",
+    "DescriptorsUnwritten": "Le jeu ne voit plus certains mods.\nIrony a supprimé leurs descripteurs, mais les nouveaux n’ont pas été écrits. Actualisez pour ajouter de nouveau les mods.",
     "EditsNotSaved": "Vos dernières modifications ne sont pas enregistrées. Irony les garde tant qu’il reste ouvert."
   },
   "Lock": {

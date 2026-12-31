@@ -21,4 +21,9 @@ public sealed record InstallNote(string Problem = null, string Reason = null, Du
 public sealed record ReloadEffects(string Status, string Evidence = null, int Delete = 0, int Create = 0,
     int Update = 0, int WithoutReplacement = 0, int Deleted = 0, int Created = 0, int Updated = 0,
     string Problem = null, int Unchanged = 0, string[] Losses = null, InstallNote Note = null, // Set only when the file system itself refused access. Never sent to the desktop.
-    [property: System.Text.Json.Serialization.JsonIgnore] GameStateLockReason? AccessFailure = null);
+    [property: System.Text.Json.Serialization.JsonIgnore] GameStateLockReason? AccessFailure = null,
+    // Mods whose descriptor was really deleted: Lost had no source for a new one, for Unwritten the new one was not written.
+    [property: System.Text.Json.Serialization.JsonIgnore] IronyModManager.Models.Common.IMod[] Lost = null,
+    [property: System.Text.Json.Serialization.JsonIgnore] IronyModManager.Models.Common.IMod[] Unwritten = null);
+// The mods that the game no longer sees. The user agreed to lose those in Names, but not those in Unwritten.
+public sealed record LostMods(string[] Names, int Count, string[] Unwritten, int UnwrittenCount);
