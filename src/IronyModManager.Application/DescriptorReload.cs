@@ -24,7 +24,10 @@ public sealed partial class GameWorkspace
     private static LostMods Lost(ReloadEffects effects)
     {
         static string[] Names(IMod[] mods) => mods.Take(128).Select(MissingName).ToArray();
-        return effects.Lost == null ? null : new(Names(effects.Lost), effects.Lost.Length, Names(effects.Unwritten), effects.Unwritten.Length);
+        var complete = effects.Status is "complete" or "missing";
+        if (!complete && effects.Lost == null) return null;
+        IMod[] lost = effects.Lost ?? [], unwritten = effects.Unwritten ?? [];
+        return new(Names(lost), lost.Length, Names(unwritten), unwritten.Length, complete);
     }
 
     private bool ReloadContext(ModTargetQuery query, DiscoveryRoot root)

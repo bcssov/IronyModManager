@@ -415,6 +415,39 @@ public sealed partial class GameWorkspaceProfileTests
         Assert.Equal(["One", "Steam", "Zulu"], game.Installed().Select(r => r.Name));
     }
 
+    [Theory]
+    [InlineData("reloadAll")]
+    [InlineData("stopped")]
+    [InlineData("kept")]
+    public async Task A_mod_whose_descriptor_has_another_name_is_not_lost(string row)
+    {
+        using var linked = new LinkedGame(this, ModDescriptorType.DescriptorMod);
+        var game = linked.Game;
+        // other.mod leads to the folder of One. Irony itself writes one.mod for it.
+        linked.Register("other", "One", linked.One);
+        if (row != "kept") File.Delete(Path.Combine(game.Local, "one.mod"));
+        game.Restart();
+        // Without a stamp nothing is registered, so other.mod is still the only one.
+        await game.Healthy();
+        var offer = game.Review().Reload;
+        var plan = await game.Workspace.ReloadAsync(new(Guid.NewGuid(), offer.Ticket, "reloadAll"), null, false, _ => { }, default);
+        Assert.Equal(("planned", 0), (plan.Status, plan.WithoutReplacement));
+        using var stop = new System.Threading.CancellationTokenSource();
+        var report = await game.Workspace.ReloadAsync(new(Guid.NewGuid(), plan.Confirmation.Value, "reloadAll"), null, true,
+            phase => { if (row == "stopped" && phase == "installing") stop.Cancel(); }, stop.Token);
+        Assert.False(File.Exists(Path.Combine(game.Local, "other.mod")));
+        Assert.Equal(0, report.Lost.Count);
+        if (row == "stopped")
+        {
+            Assert.Equal(("cancelled", 3, false), (report.Status, report.Lost.UnwrittenCount, report.Lost.Complete));
+            Assert.Contains("One (mod/other.mod)", report.Lost.Unwritten);
+            return;
+        }
+        Assert.Equal(("complete", 0, true), (report.Status, report.Lost.UnwrittenCount, report.Lost.Complete));
+        await game.Healthy();
+        Assert.Equal(["One", "Steam", "Zulu"], game.Installed().Select(r => r.Name));
+    }
+
     [Fact]
     public async Task A_reload_that_stops_after_the_deletion_names_the_mods_that_should_have_come_back()
     {

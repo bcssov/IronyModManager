@@ -26,4 +26,5 @@ public sealed record ReloadEffects(string Status, string Evidence = null, int De
     [property: System.Text.Json.Serialization.JsonIgnore] IronyModManager.Models.Common.IMod[] Lost = null,
     [property: System.Text.Json.Serialization.JsonIgnore] IronyModManager.Models.Common.IMod[] Unwritten = null);
 // The mods that the game no longer sees. The user agreed to lose those in Names, but not those in Unwritten.
-public sealed record LostMods(string[] Names, int Count, string[] Unwritten, int UnwrittenCount);
+// Complete: every descriptor that could be written is there, so nothing from an earlier action is missing either.
+public sealed record LostMods(string[] Names, int Count, string[] Unwritten, int UnwrittenCount, bool Complete);

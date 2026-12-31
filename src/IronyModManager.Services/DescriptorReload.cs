@@ -60,12 +60,12 @@ public partial class ModService
         var eachMod = delete.Length == 0 && package == null && revalidationLock == null;
         var left = new List<SkippedMod>();
         var invalid = new List<string>();
-        // Deleted files that nothing has replaced yet.
-        var gone = new List<ReloadFile>();
+        // Mods whose descriptor was deleted, with the file that will bring each one back, if there is one.
+        var gone = new List<(IMod Mod, ReloadFile New)>();
         ReloadEffects Told(ReloadEffects effects) => gone.Count == 0 ? effects : effects with
         {
-            Lost = gone.Where(f => f.After == null).Select(f => f.Before).ToArray(),
-            Unwritten = gone.Where(f => f.After != null).Select(f => f.Before).ToArray()
+            Lost = gone.Where(x => x.New == null).Select(x => x.Mod).ToArray(),
+            Unwritten = gone.Where(x => x.New != null).Select(x => x.Mod).ToArray()
         };
         InstallNote Note()
         {
@@ -372,10 +372,28 @@ public partial class ModService
                 f.Path, f.Proof, f.Flags, f.Delete, f.Locked, f.Source, f.After?.FullPath,
                 Output = f.Bytes == null ? null : Convert.ToHexString(SHA256.HashData(f.Bytes))
             }))));
+            // A descriptor can have another name than its mod. The mod is not lost while another descriptor leads to it.
+            var replaced = new Dictionary<ReloadFile, ReloadFile>(ReferenceEqualityComparer.Instance);
+            var unmatched = files.Where(f => f.Delete && f.After == null).ToArray();
+            if (unmatched.Length > 0)
+            {
+                var others = new Dictionary<string, ReloadFile>(comparer);
+                void Leads(string source, ReloadFile file)
+                {
+                    if (string.IsNullOrWhiteSpace(source)) return;
+                    others.TryAdd(source, file);
+                    others.TryAdd(PatchCompatibility.Physical(source), file);
+                }
+                foreach (var (_, mod) in old.Where(x => x.Value.IsValid && !remove.Contains(x.Key) && !writes.ContainsKey(x.Key))) Leads(mod.FullPath, null);
+                foreach (var file in files.Where(f => f.After != null)) Leads(file.After.FullPath, file);
+                foreach (var file in unmatched.Where(f => f.Before.IsValid))
+                    if (others.TryGetValue(file.Before.FullPath, out var other) || others.TryGetValue(PatchCompatibility.Physical(file.Before.FullPath), out other))
+                        replaced.Add(file, other);
+            }
+            var losses = unmatched.Where(f => !replaced.ContainsKey(f)).Select(f => Path.GetFileName(f.Path)).ToArray();
             var create = files.Count(f => f.After != null && (f.Before == null || f.Delete));
             report = new("planned", evidence, remove.Count, create, files.Count(f => f.After != null) - create,
-                files.Count(f => f.Delete && f.After == null), Unchanged: unchanged,
-                Losses: files.Where(f => f.Delete && f.After == null).Select(f => Path.GetFileName(f.Path)).ToArray(), Note: Note(),
+                losses.Length, Unchanged: unchanged, Losses: losses, Note: Note(),
                 AccessFailure: denied ? GameStateLockReason.WriteAccessFailure : null);
             if (confirmation == null) return report;
             if (confirmation != evidence) return new("stale");
@@ -405,7 +423,9 @@ public partial class ModService
                 Validate(file);
                 attempted = true;
                 DescriptorPin.Remove(file.Path, file.Proof, file.Flags);
-                gone.Add(file);
+                if (file.After != null) gone.Add((file.Before, file));
+                else if (!replaced.TryGetValue(file, out var other)) gone.Add((file.Before, null));
+                else if (other != null) gone.Add((file.Before, other));
                 report = report with { Deleted = report.Deleted + 1 };
                 attempted = false;
             }
@@ -418,7 +438,7 @@ public partial class ModService
                     attempted = true;
                     var prior = file.Delete ? null : file.Proof;
                     DescriptorPin.Publish(file.Path, prior, file.Flags, file.Bytes, file.Locked);
-                    gone.Remove(file);
+                    gone.RemoveAll(x => ReferenceEquals(x.New, file));
                     report = prior == null ? report with { Created = report.Created + 1 } : report with { Updated = report.Updated + 1 };
                 }
                 catch (Exception ex) when (Leave(ex, subject)) { failed = true; }
