@@ -11,6 +11,11 @@ using Xunit;
 
 namespace IronyModManager.IO.Tests;
 
+// These tests share the service container and the settings of RepoDb with the whole process.
+[CollectionDefinition("Launcher database", DisableParallelization = true)]
+public class LauncherDatabaseCollection;
+
+[Collection("Launcher database")]
 public class SqliteSchemaReaderTests
 {
     // As the launcher creates them. Its older and newer versions differ in the lists below.

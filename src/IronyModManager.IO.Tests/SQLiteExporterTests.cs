@@ -20,6 +20,7 @@ using Xunit;
 
 namespace IronyModManager.IO.Tests
 {
+    [Collection("Launcher database")]
     public class SQLiteExporterTests
     {
         [Theory]
