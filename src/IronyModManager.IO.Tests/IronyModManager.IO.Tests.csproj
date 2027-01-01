@@ -34,6 +34,7 @@
 
   <ItemGroup>
     <Compile Include="..\..\GlobalSuppressions.cs" Link="GlobalSuppressions.cs" />
+    <Content Include="../../References/CopyAll/Databases/empty_paradox_launcher.sqlite" Link="Databases/empty_paradox_launcher.sqlite" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

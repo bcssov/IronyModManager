@@ -414,7 +414,8 @@ namespace IronyModManager.IO.Mods.Importers
         /// <returns>IDbConnection.</returns>
         private IDbConnection GetConnection(ModCollectionExporterParams parameters)
         {
-            return new SqliteConnection($"Data Source=\"{GetDbPath(parameters)}\"").EnsureOpen();
+            // A pooled connection would keep the database of the launcher open after the import.
+            return new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = GetDbPath(parameters), Pooling = false }.ToString()).EnsureOpen();
         }
 
         /// <summary>
