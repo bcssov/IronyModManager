@@ -14,8 +14,6 @@ namespace IronyModManager.IO.Mods;
 
 public partial class ModWriter
 {
-    private const string StagePrefix = ".irony-order-";
-
     // Every file that Apply itself can put into its private folder, for all launcher formats.
     private static readonly string[] StageFiles =
     [
@@ -55,8 +53,9 @@ public partial class ModWriter
         var root = order.RootDirectory;
         guard.VerifyDescriptorSource(root);
         var identity = PatchCompatibility.RootId(root);
-        RemoveOldStages(root, identity);
-        var stage = Path.Combine(root, StagePrefix + Guid.NewGuid().ToString("N"));
+        var folder = new PrivateFolder(logger, ".irony-order-", StageFiles);
+        folder.RemoveOld(root, identity);
+        var stage = folder.NewPath(root);
         DescriptorPin.RequireAbsent(stage);
         Directory.CreateDirectory(stage);
         var stageId = PatchCompatibility.DirectoryId(stage);
@@ -131,59 +130,7 @@ public partial class ModWriter
         finally
         {
             order.RootDirectory = root;
-            RemoveStage(stage, Verify);
-        }
-    }
-
-    // The cleanup never decides about the result of Apply, so its errors only go to the log.
-    private void RemoveStage(string stage, Action verify)
-    {
-        try
-        {
-            var left = false;
-            foreach (var name in StageFiles)
-            {
-                verify();
-                try { File.Delete(Path.Combine(stage, name)); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    left = true;
-                    logger.Error(ex);
-                }
-            }
-            verify();
-            if (!left) Directory.Delete(stage);
-        }
-        catch (Exception ex) { logger.Error(ex); }
-    }
-
-    // A folder whose cleanup failed stays until the next Apply. The caller holds the lock of this game,
-    // so no other Irony works in it. A folder with anything that Irony did not put there is never touched.
-    private void RemoveOldStages(string root, string identity)
-    {
-        try
-        {
-            foreach (var old in new DirectoryInfo(root).GetDirectories(StagePrefix + "*")) RemoveOld(old);
-        }
-        catch (Exception ex) { logger.Error(ex); }
-
-        void RemoveOld(DirectoryInfo old)
-        {
-            try
-            {
-                var id = old.Name[StagePrefix.Length..];
-                if (!old.Name.StartsWith(StagePrefix, StringComparison.Ordinal) || !Guid.TryParseExact(id, "N", out var guid) ||
-                    guid.ToString("N") != id || PatchCompatibility.IsLink(old) ||
-                    old.EnumerateFileSystemInfos().Any(e => e is not System.IO.FileInfo || PatchCompatibility.IsLink(e) ||
-                        !StageFiles.Contains(e.Name, StringComparer.Ordinal))) return;
-                var folder = PatchCompatibility.DirectoryId(old.FullName);
-                RemoveStage(old.FullName, () =>
-                {
-                    if (identity != PatchCompatibility.RootId(root) || folder != PatchCompatibility.DirectoryId(old.FullName))
-                        throw new IOException();
-                });
-            }
-            catch (Exception ex) { logger.Error(ex); }
+            folder.Remove(stage, Verify);
         }
     }
 

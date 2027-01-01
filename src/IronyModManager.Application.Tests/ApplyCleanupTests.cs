@@ -141,6 +141,81 @@ public sealed partial class GameWorkspaceProfileTests
         Directory.Delete(Path.Combine(folder, "content_load.json"));
     }
 
+    // The same rule for the choice of the DLC.
+    private DlcResult SaveDlc(SourceGame game, Action commit = null)
+    {
+        DlcResult Dlc(Guid? ticket, bool[] enabled) => game.Workspace.Dlc(new(game.Context.WorkspaceId, "test", game.Scan, ticket, enabled),
+            null, profile.FullName, commit ?? (() => { }), default);
+        var review = Dlc(null, null);
+        Assert.Equal("ready", review.Status);
+        return Dlc(review.Ticket, [!review.Rows.Single().Enabled]);
+    }
+
+    private static string[] DlcFolders(SourceGame game) => Directory.GetDirectories(game.Data, ".irony-dlc-*");
+
+    [Theory]
+    [InlineData(null, "saved", false)]
+    [InlineData("use", "unconfirmed", true)]
+    [InlineData("other", "failed", false)]
+    public async Task A_failed_cleanup_never_changes_the_answer_about_the_DLC(string first, string status, bool locks)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var game = new SourceGame(this);
+        AddDlc(game);
+        game.Collection();
+        await game.Healthy();
+        await ApplyOrder(game);
+        var file = Path.Combine(game.Data, "content_load.json");
+        var before = File.ReadAllBytes(file);
+        var logged = Logged(game);
+        FileStream held = null, used = null;
+        var result = SaveDlc(game, () =>
+        {
+            // This format does not write playsets.json, so only the cleanup meets it.
+            held = Keep(Path.Combine(DlcFolders(game).Single(), "playsets.json"));
+            if (first == "use") used = Keep(file);
+            if (first == "other") throw new InvalidOperationException();
+        });
+        used?.Dispose();
+        Assert.Equal((status, locks), (result.Status, result.Locked));
+        Assert.Equal(first == null, !before.SequenceEqual(File.ReadAllBytes(file)));
+        // The cleanup, the first error and the lock each write one line.
+        Assert.Equal(logged + (first == null ? 1 : locks ? 3 : 2), Logged(game));
+        Assert.Equal(locks ? "WriteAccessFailure" : null, (await game.Read()).LockReason);
+        // Everything else is gone, and the rest follows at the next save that can delete it.
+        Assert.Equal(["playsets.json"], Directory.GetFileSystemEntries(Assert.Single(DlcFolders(game))).Select(Path.GetFileName));
+        if (locks) game.Restart();
+        await game.Healthy();
+        Assert.Equal("saved", SaveDlc(game).Status);
+        Assert.Single(DlcFolders(game));
+        held.Dispose();
+        Assert.Equal("saved", SaveDlc(game).Status);
+        Assert.Empty(DlcFolders(game));
+    }
+
+    [Theory]
+    [InlineData(".irony-dlc-0123456789abcdef0123456789abcdef", null, true)]
+    [InlineData(".irony-dlc-0123456789abcdef0123456789abcdef", "dlc_load.json", true)]
+    [InlineData(".irony-dlc-0123456789abcdef0123456789abcdef", "notes.txt", false)]
+    [InlineData(".irony-dlc-0123456789abcdef0123456789abcdef", "launcher-v2.sqlite", false)]
+    [InlineData(".irony-dlc-0123456789ABCDEF0123456789abcdef", null, false)]
+    [InlineData("mod/.irony-dlc-0123456789abcdef0123456789abcdef", null, false)]
+    [InlineData(OldStage, null, false)]
+    public async Task Only_a_proven_old_folder_of_the_DLC_is_removed(string name, string extra, bool removed)
+    {
+        using var game = new SourceGame(this);
+        AddDlc(game);
+        game.Collection();
+        await game.Healthy();
+        var old = Directory.CreateDirectory(Path.Combine(game.Data, name)).FullName;
+        File.WriteAllText(Path.Combine(old, "content_load.json"), "{}");
+        if (extra != null) File.WriteAllText(Path.Combine(old, extra), extra);
+        var before = Contents(old);
+        Assert.Equal("saved", SaveDlc(game).Status);
+        Assert.Equal(!removed, Directory.Exists(old));
+        if (!removed) Assert.Equal(before, Contents(old));
+    }
+
     // Irony reads a copy of the launcher database here. The real one must be free when Apply replaces it.
     [Theory]
     [InlineData("database")]

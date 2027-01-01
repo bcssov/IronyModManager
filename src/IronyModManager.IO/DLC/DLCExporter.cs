@@ -38,6 +38,11 @@ namespace IronyModManager.IO.DLC
         /// </summary>
         private readonly JsonExporter jsonExporter;
 
+        /// <summary>
+        /// The logger
+        /// </summary>
+        private readonly ILogger logger;
+
         #endregion Fields
 
         #region Constructors
@@ -45,8 +50,10 @@ namespace IronyModManager.IO.DLC
         /// <summary>
         /// Initializes a new instance of the <see cref="DLCExporter" /> class.
         /// </summary>
-        public DLCExporter()
+        /// <param name="logger">The logger.</param>
+        public DLCExporter(ILogger logger)
         {
+            this.logger = logger;
             jsonExporter = new JsonExporter();
         }
 
