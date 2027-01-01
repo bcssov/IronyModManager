@@ -14,6 +14,13 @@ namespace IronyModManager.IO.Mods;
 
 public partial class ModWriter
 {
+    // Every file that Apply itself can put into its private folder, for all launcher formats.
+    private static readonly string[] StageFiles =
+    [
+        Constants.Mod_registry_path, Constants.Game_data_path, Constants.DLC_load_path, Constants.Content_load_path, Constants.Playsets_path,
+        .. new[] { Constants.Sql_db_path, Constants.Sql_db_beta_path }.SelectMany(file => new[] { file, file + "-wal", file + "-shm", file + "-journal" })
+    ];
+
     // Run the existing writers against private copies. Publish each file atomically,
     // counting verified moves so the caller can distinguish partial installation.
     public void PublishOrder(ModWriterParameters order, Action beforePublish, Action<bool> completed,
@@ -46,7 +53,9 @@ public partial class ModWriter
         var root = order.RootDirectory;
         guard.VerifyDescriptorSource(root);
         var identity = PatchCompatibility.RootId(root);
-        var stage = Path.Combine(root, ".irony-order-" + Guid.NewGuid().ToString("N"));
+        var folder = new PrivateFolder(logger, ".irony-order-", StageFiles);
+        folder.RemoveOld(root, identity);
+        var stage = folder.NewPath(root);
         DescriptorPin.RequireAbsent(stage);
         Directory.CreateDirectory(stage);
         var stageId = PatchCompatibility.DirectoryId(stage);
@@ -121,14 +130,7 @@ public partial class ModWriter
         finally
         {
             order.RootDirectory = root;
-            Verify();
-            foreach (var name in names)
-            {
-                File.Delete(Path.Combine(stage, name));
-                if (name.EndsWith(".sqlite", StringComparison.Ordinal))
-                    foreach (var suffix in new[] { "-wal", "-shm", "-journal" }) File.Delete(Path.Combine(stage, name + suffix));
-            }
-            Directory.Delete(stage);
+            folder.Remove(stage, Verify);
         }
     }
 

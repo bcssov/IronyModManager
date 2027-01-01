@@ -8,6 +8,7 @@ using System.Threading;
 using IronyModManager.IO.Common;
 using IronyModManager.IO.Common.DLC;
 using IronyModManager.IO.Common.Readers;
+using IronyModManager.IO.Mods;
 using IronyModManager.Shared;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -167,7 +168,10 @@ public partial class DLCExporter
         var (original, digest) = ReadPatiently(root, name);
         if (digest != expected || original != null && File.GetAttributes(target).HasFlag(FileAttributes.ReadOnly))
             throw new IOException();
-        var stage = Path.Combine(root, ".irony-dlc-" + Guid.NewGuid().ToString("N"));
+        var identity = PatchCompatibility.RootId(root);
+        var folder = new PrivateFolder(logger, ".irony-dlc-", [Paths.DLC_load_path, Paths.Content_load_path, Paths.Playsets_path]);
+        folder.RemoveOld(root, identity);
+        var stage = folder.NewPath(root);
         DescriptorPin.RequireAbsent(stage);
         Directory.CreateDirectory(stage);
         var stageId = PatchCompatibility.DirectoryId(stage);
@@ -212,11 +216,10 @@ public partial class DLCExporter
         }
         finally
         {
-            if (stageId == PatchCompatibility.DirectoryId(stage))
+            folder.Remove(stage, () =>
             {
-                File.Delete(file);
-                Directory.Delete(stage);
-            }
+                if (identity != PatchCompatibility.RootId(root) || stageId != PatchCompatibility.DirectoryId(stage)) throw new IOException();
+            });
         }
     }
 }

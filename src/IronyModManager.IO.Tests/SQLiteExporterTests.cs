@@ -6,18 +6,21 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using AutoMapper;
+using IronyModManager.DI;
 using IronyModManager.IO.Common;
 using IronyModManager.IO.Common.Mods;
 using IronyModManager.IO.Mods;
 using IronyModManager.Models.Common;
 using IronyModManager.Shared;
 using IronyModManager.Shared.MessageBus;
+using IronyModManager.Tests.Common;
 using Microsoft.Data.Sqlite;
 using Moq;
 using Xunit;
 
 namespace IronyModManager.IO.Tests
 {
+    [Collection("Launcher database")]
     public class SQLiteExporterTests
     {
         [Theory]
@@ -55,6 +58,50 @@ namespace IronyModManager.IO.Tests
                 beta.Close();
                 SqliteConnection.ClearPool(stable);
                 SqliteConnection.ClearPool(beta);
+                directory.Delete(recursive: true);
+            }
+        }
+
+        // The finalizer thread stands still, so a command that was left open would keep the file.
+        [Theory]
+        [InlineData("initialSchema")]
+        [InlineData("modifyPositionToInteger")]
+        [InlineData("addModShortDescription")]
+        public async Task An_export_and_an_import_leave_no_file_open(string migration)
+        {
+            var directory = Directory.CreateTempSubdirectory("IronySQLiteExporterTests-");
+            string[] files = [Path.Combine(directory.FullName, "launcher-v2.sqlite"), Path.Combine(directory.FullName, "launcher-v2_openbeta.sqlite")];
+            void Free()
+            {
+                foreach (var file in files)
+                    using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+            }
+            try
+            {
+                DISetup.SetupContainer();
+                new OrmInitialization().OnPostStartup();
+                foreach (var file in files)
+                    using (var connection = new SqliteConnection($@"Data Source=""{file}"";Pooling=False")) CreateDatabase(connection, migration, true);
+                var writer = new ModWriter(Mock.Of<ILogger>(), Mock.Of<IMapper>(), Mock.Of<IDriveInfoProvider>(), Mock.Of<IMessageBus>());
+                var mod = Mock.Of<IMod>(m => m.DescriptorFile == "mod/patch.mod" && m.FileName == "mod/patch" && m.Name == "Patch");
+                var exporter = DIResolver.Get<IModCollectionExporter>();
+                var source = new ModCollectionExporterParams { ModDirectory = Path.Combine(directory.FullName, "mod"), DescriptorType = DescriptorType.DescriptorMod };
+                using (new StoppedFinalizers())
+                {
+                    Assert.True(await writer.ApplyModsAsync(new ModWriterParameters
+                    {
+                        AppendOnly = true, DescriptorType = DescriptorType.DescriptorMod, RootDirectory = directory.FullName, TopPriorityMods = [mod]
+                    }));
+                    Free();
+                    Assert.Equal(["mod/patch.mod"], (await exporter.ImportParadoxLauncherAsync(source)).Descriptors);
+                    Assert.Equal(["mod/patch.mod"], (await exporter.ImportParadoxLauncherBetaAsync(source)).Descriptors);
+                    Free();
+                }
+            }
+            finally
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
                 directory.Delete(recursive: true);
             }
         }
