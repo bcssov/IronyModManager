@@ -63,6 +63,11 @@ namespace IronyModManager.IO.Mods
         private readonly JsonExporter jsonExporter;
 
         /// <summary>
+        /// The logger
+        /// </summary>
+        private readonly ILogger logger;
+
+        /// <summary>
         /// The mapper
         /// </summary>
         private readonly IMapper mapper;
@@ -98,6 +103,7 @@ namespace IronyModManager.IO.Mods
             jsonExporter = new JsonExporter();
             sqliteExporter = new SQLiteExporter(logger, false);
             sqliteExporterBeta = new SQLiteExporter(logger, true);
+            this.logger = logger;
             this.mapper = mapper;
             this.driveInfoProvider = driveInfoProvider;
             this.mbus = mbus;

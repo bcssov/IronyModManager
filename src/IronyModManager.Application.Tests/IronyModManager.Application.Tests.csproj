@@ -29,6 +29,7 @@
     <ProjectReference Include="../IronyModManager.Storage/IronyModManager.Storage.csproj" Aliases="RuntimeModule" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../IronyModManager.Tests.Common/StoppedFinalizers.cs" Link="StoppedFinalizers.cs" />
     <Content Include="../../References/CopyAll/Databases/empty_paradox_launcher.sqlite" Link="Databases/empty_paradox_launcher.sqlite" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
